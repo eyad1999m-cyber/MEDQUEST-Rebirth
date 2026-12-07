@@ -1,4 +1,4 @@
-import Arena from "./rush/Game"; import Tutor from "./tutor/Tutor";
+import {FocusLaboratory} from "./focus/FocusLaboratory";import Arena from "./rush/Game"; import Tutor from "./tutor/Tutor";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -20,33 +20,6 @@ import "@fontsource-variable/manrope";
 import "./tokens.css";
 import "./style.css";
 
-function Clock() {
-  const t = useTimer();
-  return (
-    <div className="clock row">
-      <Timer />
-      <select
-        aria-label="Timer mode (changing resets timer)"
-        value={t.phase}
-        onChange={(e) => t.reset(+e.target.value)}
-      >
-        <option value="0">Focus</option>
-        <option value="1">Break</option>
-      </select>
-      <b role="timer">{t.time}</b>
-      <button
-        className="play"
-        title={t.running ? "Pause" : "Start"}
-        onClick={t.toggle}
-      >
-        {t.running ? <Pause /> : <Play />}
-      </button>
-      <button title="Reset timer" onClick={() => t.reset()}>
-        <RotateCcw />
-      </button>
-    </div>
-  );
-}
 function App() {
   const demo = useDemo();
   const [entry, enter] = useState("");
@@ -150,7 +123,7 @@ function App() {
               2× XP
             </button>
           </div>
-          <Clock />
+          <FocusLaboratory />
           <button
             className="bell"
             title="Notifications"
@@ -199,7 +172,7 @@ function App() {
               : modal === "XP booster"
                 ? "Active in the sample profile only. No multiplier is applied."
                 : modal === "About this demo"
-                  ? "All statistics, rewards and unlocks are illustrative. Both portraits are temporary. Only the question response is saved in this browser."
+                  ? "All statistics, rewards and unlocks are illustrative. Both portraits are temporary. Completed focus samples and the daily answer are saved in this browser."
                   : "Local demo"}
           </Empty>
         </Modal>
@@ -212,4 +185,5 @@ if (import.meta.env.DEV && location.pathname === "/character-lab") {
   import("./lab/Lab").then(({ default: Lab }) => root.render(<Lab />));
 } else root.render(<App />);
 import "./dashboard.css";
+
 
