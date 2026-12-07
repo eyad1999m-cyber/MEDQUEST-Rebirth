@@ -20,13 +20,15 @@ export const rules = {
   comboScore: 10,
 };
 export const trackRules = {
-  baseSpeed: 0.079,
-  maxSpeed: 0.125,
+  baseSpeed: 0.095,
+  maxSpeed: 0.134,
   speedStep: 0.003,
   normalSpacing: 0.34,
   firstNormal: 0.3,
   gateDepth: 1,
   gateStop: 0.86,
+  slowStart: 0.745,
+  slowFloor: 0.24,
   laneSpeed: 5,
 };
 export type NormalKind = "books" | "crate" | "ruler" | "desk";
@@ -273,6 +275,11 @@ export class Session {
     if (!["countdown", "victory", "defeat"].includes(this.phase))
       this.elapsed += dt;
     if (this.phase === "question" || this.phase === "feedback") return;
+    // Keep study time in real seconds. Slow the world, strides, footsteps and effects together.
+    if (this.phase === "running" && this.z > trackRules.slowStart) {
+      const t = Math.min(1, (this.z - trackRules.slowStart) / (trackRules.gateStop - trackRules.slowStart));
+      dt *= 1 - (1 - trackRules.slowFloor) * t * t * (3 - 2 * t);
+    }
     const before = this.age;
     this.age += dt;
     this.clock += dt;
@@ -308,13 +315,7 @@ export class Session {
         (this.boost > 0 ? 1.25 : 1);
       this.boost = Math.max(0, this.boost - dt);
       const prev = this.z;
-      this.z = Math.min(
-        0.86,
-        this.z +
-          velocity *
-            dt *
-            Math.min(1, Math.sqrt(Math.max(0.015, (0.86 - this.z) / 0.12))),
-      );
+      this.z = Math.min(trackRules.gateStop, this.z + velocity * dt);
       this.distance += (this.z - prev) * 42;
       for (const row of this.normals)
         if (!row.passed && this.z >= row.at) {
@@ -332,7 +333,7 @@ export class Session {
       if (Math.floor(before * 4) < Math.floor(this.age * 4)) this.sound("step");
       if (Math.floor(before * 2) < Math.floor(this.age * 2))
         this.sound("music", Math.floor(this.clock * 2));
-      if (this.z >= 0.86) {
+      if (this.z >= trackRules.gateStop) {
         this.gateLane = this.lane;
         this.obstacle = this.gate.lanes[this.lane + 1];
         this.set("question");
@@ -359,3 +360,4 @@ export class Session {
     } else if (this.age > 1.65) this.set("results");
   }
 }
+

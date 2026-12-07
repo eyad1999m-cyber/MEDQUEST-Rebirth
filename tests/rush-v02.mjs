@@ -69,3 +69,20 @@ assert.equal(g.lives, 3);
 console.log(
   "1000 safe layouts, hit, shield, six gate branches and single pickup passed",
 );
+const pace = make();
+pace.set("running");
+pace.items = [];
+pace.normals = [];
+for (const [position, min, max] of [[0.2, 0.99, 1.01], [0.8, 0.6, 0.7], [0.859, 0.24, 0.25]]) {
+  pace.z = position;
+  const before = pace.anim;
+  pace.tick(0.01);
+  const strideScale = (pace.anim - before) / 0.01;
+  assert(strideScale >= min && strideScale <= max);
+  assert(Math.abs(pace.z - position - 0.01 * trackRules.baseSpeed * strideScale) < 1e-9);
+}
+while (pace.phase === "running") pace.tick(1 / 60);
+const stopped = pace.z;
+pace.tick(120);
+assert.equal(pace.phase, "question");
+assert.equal(pace.z, stopped);
