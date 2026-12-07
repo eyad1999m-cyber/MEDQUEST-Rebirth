@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 export const options = [
   "Mitral valve",
   "Tricuspid valve",
@@ -33,27 +33,32 @@ export function useDemo() {
 }
 export type Demo = ReturnType<typeof useDemo>;
 const durations = [5400, 1200];
-export function useTimer() {
+export function useTimer(onFinish?: (phase:number, completedAt:number)=>void) {
+  const callback=useRef(onFinish);callback.current=onFinish;
+  const finished=useRef(0);
+  const [total,setTotal]=useState(durations[0]*1000);
+  function start(ms:number,p:number){setPhase(p);setTotal(ms);set(ms);finished.current=0;deadline(Date.now()+ms)}
+  function finish(){if(finished.current===end)return;finished.current=end;callback.current?.(phase,end);reset(1-phase)}
   const [phase, setPhase] = useState(0),
     [remaining, set] = useState(durations[0] * 1000),
     [end, deadline] = useState(0);
   function reset(p = phase) {
     deadline(0);
     setPhase(p);
-    set(durations[p] * 1000);
+    set(durations[p] * 1000); setTotal(durations[p]*1000);
   }
   useEffect(() => {
     if (!end) return;
     const id = setInterval(() => {
       const left = end - Date.now();
-      if (left <= 0) reset(1 - phase);
+      if (left <= 0) finish();
       else set(left);
     }, 200);
     return () => clearInterval(id);
   }, [end, phase]);
   function toggle() {
     if (!end) deadline(Date.now() + remaining);
-    else if (end <= Date.now()) reset(1 - phase);
+    else if (end <= Date.now()) finish();
     else {
       set(end - Date.now());
       deadline(0);
@@ -64,6 +69,7 @@ export function useTimer() {
     phase,
     reset,
     toggle,
+    start,total,remaining,
     running: !!end,
     time: [Math.floor(s / 60), s % 60]
       .map((x) => String(x).padStart(2, "0"))
@@ -71,3 +77,4 @@ export function useTimer() {
   };
 }
 export const nextLevelXP = 4000;
+
