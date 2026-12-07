@@ -1,0 +1,17 @@
+# Phase 1 review
+Implemented the dashboard, grouped navigation, development placeholders, local clock and fixed quiz. Reviewed the legacy HTML styling in a separate temporary clone. No legacy files changed.
+Checked TypeScript and the production bundle. Inspected Brave screenshots at 390 and 1440px and checked overflow at seven widths from 320 to 1440px. Tested timer navigation, pause, reset and expiry, correct and incorrect answers and reload persistence.
+Pending approval of artwork and progression values. AI, uploads, study engines, hospital simulation, games, authentication, database, social systems, live notifications and production rewards remain outside scope. No deployment or Phase 2 work.
+
+## Visual refinement QA
+Inspected Brave captures at 1920×1080, 1366×768, 768×1024 and 390×844. The unanswered desktop dashboard fits 1080p at default zoom. At 1366×768 it scrolls 277px vertically. Feedback can expand the quiz. Eight tested widths from 320 to 1920px had no horizontal overflow. Verified the timer, navigation, drawer, AI dialog, both quiz outcomes, persistence and all three XP meters. Type checking and bundling passed.
+
+## Phase 02.1 · v0.1.0
+Added the session-only tutor and linked all four dashboard actions. Type checking and bundling passed. Brave checks covered chat creation, search, rename, archive, restore, deletion, mode and preference controls, sample quiz, attachment selection, citations, cancellation, retry, missing lecture, dashboard answer retention and timer continuity. No page or sample table overflow at 1920×1080, 1366×768, 768×1024, 390×844 or 320×640.
+Live inference, retrieval, generation, persistence and animated characters remain deferred. Await approval.
+
+## Developer Character Lab
+Tested both previews, stepping, non-loop playback, restart, invalid grid rejection, transparent multi-row import, pixel colors at 8x, offsets and independent character slots. Reviewed desktop and phone captures. Engine checks, tutor and dashboard regression checks, type checking and bundling passed. Production assets exclude the lab and board. Production sheets, skins, integration and games remain pending review.
+
+## Persistent Character Lab
+Removed concept pose playback. General and Desk Rush use independent slots. Verified transparent 256 × 256 cells, invalid geometry rejection, 8x scaling, frame stepping and recovery of original PNG, offsets, anchor, FPS and loop after reload in Brave. Tutor and dashboard regression checks passed. Await individual production sheets and review. No game added.

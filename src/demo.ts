@@ -1,0 +1,73 @@
+import { useState, useEffect } from "react";
+export const options = [
+  "Mitral valve",
+  "Tricuspid valve",
+  "Aortic valve",
+  "Pulmonary valve",
+];
+const key = "medquest.demo.valve.v1";
+function saved() {
+  try {
+    const a = localStorage.getItem(key);
+    if (a && options.includes(a)) return a;
+  } catch {}
+  return "";
+}
+export function useDemo() {
+  const [answer, setAnswer] = useState(saved);
+  useEffect(() => {
+    const sync = () => setAnswer(saved());
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  function submit(a: string) {
+    if (answer) return;
+    const choice = saved() || a;
+    try {
+      localStorage.setItem(key, choice);
+    } catch {}
+    setAnswer(choice);
+  }
+  const correct = answer === options[0];
+  return { answer, submit, correct, xp: 2450 + (correct ? 50 : 0) };
+}
+export type Demo = ReturnType<typeof useDemo>;
+const durations = [5400, 1200];
+export function useTimer() {
+  const [phase, setPhase] = useState(0),
+    [remaining, set] = useState(durations[0] * 1000),
+    [end, deadline] = useState(0);
+  function reset(p = phase) {
+    deadline(0);
+    setPhase(p);
+    set(durations[p] * 1000);
+  }
+  useEffect(() => {
+    if (!end) return;
+    const id = setInterval(() => {
+      const left = end - Date.now();
+      if (left <= 0) reset(1 - phase);
+      else set(left);
+    }, 200);
+    return () => clearInterval(id);
+  }, [end, phase]);
+  function toggle() {
+    if (!end) deadline(Date.now() + remaining);
+    else if (end <= Date.now()) reset(1 - phase);
+    else {
+      set(end - Date.now());
+      deadline(0);
+    }
+  }
+  const s = Math.ceil(remaining / 1000);
+  return {
+    phase,
+    reset,
+    toggle,
+    running: !!end,
+    time: [Math.floor(s / 60), s % 60]
+      .map((x) => String(x).padStart(2, "0"))
+      .join(":"),
+  };
+}
+export const nextLevelXP = 4000;

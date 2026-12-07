@@ -1,0 +1,18 @@
+:root {
+  color-scheme: dark;
+  --bg: #080f20;
+  --panel: #111d34;
+  --rail: #0c162a;
+  --line: #293954;
+  --text: #f4f7ff;
+  --muted: #afbdd5;
+  --cyan: #38dfef;
+  --blue: #418fff;
+  --mint: #4be3ae;
+  --violet: #bb9aff;
+  --gold: #ffcf5e;
+  --gap: 18px;
+  --pad: 24px;
+  --radius: 15px;
+  --font: "Manrope Variable", Tahoma, sans-serif;
+}
