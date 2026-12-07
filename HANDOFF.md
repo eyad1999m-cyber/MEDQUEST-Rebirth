@@ -1,0 +1,30 @@
+# Google Antigravity handoff
+
+Open the repository root as the workspace. The source baseline is `3ede0bdba4f8ceb08f848dac4dc1bd4f91edf9bf` on `master`, including the faster run and question-gate slow motion. Handoff documentation follows that commit. The earlier V0.2 checkpoint is `bee464b`. Use `git log -1` for the current documentation revision.
+
+## First session
+
+1. Clone the private repository and follow the install and test commands in [README.md](README.md). GitHub authentication is needed for the clone. Application startup needs no credentials.
+2. Confirm `git remote get-url origin` points to `https://github.com/eyad1999m-cyber/MEDQUEST-Rebirth.git` and inspect `git status -sb`. A normal clone restores code and game art. Local tutor sessions, quiz answers and imported character sheets belong to the previous browser.
+3. Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for architecture, [CURRENT_STATE.md](CURRENT_STATE.md) for behavior and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) before triage. [ROADMAP.md](ROADMAP.md) separates review work from future systems.
+4. Follow the smoke test below on a disposable browser profile. The dashboard quiz allows one attempt per origin.
+
+| Area | Smoke test |
+| --- | --- |
+| Shell | Start the focus timer, visit Professor AI, return and confirm time advanced. Pause and reset. Answer the daily question, reload and verify the recorded result and XP. |
+| Tutor | Open the sample page citation, answer its quiz, create a thread and attach a filename. Remove the sample cardiac lecture and retry its scripted question to see the missing-source state. |
+| Character Lab | In development, inspect both doctors in the Desk Rush set. Step through Rear Run. Import a disposable uniform transparent PNG into a test slot, edit its anchor, reload and verify the saved clip. |
+| Desk Rush | Select lectures and doctor. Start, change lane with A/D and arrows, then pause. On touch, swipe and use the buttons. Confirm normal hits consume a shield or heart. At a question, check the slow approach, unlimited reading, disabled steering, action, explanation and results. |
+| Responsive layout | Check desktop at 1920×1080 and 1366×768, tablet at 768×1024 and phone in portrait and landscape. Inspect the game HUD and answer targets with the keyboard and touch. |
+
+## Build and deploy
+
+Run `pnpm build` and serve the contents of `dist/` at the origin root, including its hashed assets. The current app uses root-relative image URLs. A static HTTPS host is sufficient. Configure an index.html fallback if direct navigation to `/desk-rush` is required. Hash routes and `/?play=desk-rush` work from the root document. `pnpm preview` is for local build verification. Character Lab and runner developer controls are gated by Vite's development flag.
+
+The existing owner-private [Desk Rush site](https://medquest-desk-rush-play-7b83.recentchipmunk5.chatgpt.site/?play=desk-rush) was published through ChatGPT Sites using a separate staging checkout. Its root entry was configured to open Desk Rush. GitHub master uses the dashboard as its default. Pushing to this GitHub repository does not trigger a deployment. No hosting credentials or deployment workflow are tracked here. To update that site, the owner needs Sites publishing access, a build from the intended revision, and a verified deployment result. For another host, publish the same static build and test a direct game link.
+
+## Asset maintenance
+
+Use `python scripts/assets.py` from the root with Pillow and NumPy installed when deliberately rebuilding assets. Inspect generated PNGs at native resolution and on a contrasting background. The runtime consumes manifests in `assets/manifests/`. Review and sync the two root manifest copies if output changes. Keep source boards intact. Consult [ASSET_PROCESSING_REPORT.md](ASSET_PROCESSING_REPORT.md) for temporary artwork provenance.
+
+The ignored `.qa/` directory on the original machine held screenshots, ad hoc browser scripts, a backup bundle and Sites staging. A clean clone needs none of these to run the app. Playwright is a development dependency. There is no committed end-to-end test command.
