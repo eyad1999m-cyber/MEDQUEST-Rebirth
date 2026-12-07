@@ -1,0 +1,165 @@
+{
+  "female.png": {
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": [
+      255,
+      255
+    ],
+    "outputs": [
+      "characters/female/rear.png"
+    ]
+  },
+  "male.png": {
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": [
+      255,
+      255
+    ],
+    "outputs": [
+      "characters/male/rear.png"
+    ]
+  },
+  "MEDQUEST Desk Rush Animation Sheet.png": {
+    "size": [
+      1448,
+      1086
+    ],
+    "alpha": [
+      255,
+      255
+    ],
+    "outputs": []
+  },
+  "MedQuest Doctor Animation Pack-2.png": {
+    "size": [
+      1536,
+      1024
+    ],
+    "alpha": [
+      7,
+      252
+    ],
+    "outputs": [
+      "collectibles/coin.png",
+      "collectibles/xp.png",
+      "collectibles/boost.png",
+      "collectibles/heart.png",
+      "collectibles/gate.png",
+      "collectibles/shield.png",
+      "vfx/xp-ring.png",
+      "obstacles/traffic.png"
+    ],
+    "regions": {
+      "collectibles/coin": [
+        1150,
+        607,
+        1206,
+        662
+      ],
+      "collectibles/xp": [
+        1226,
+        607,
+        1282,
+        662
+      ],
+      "collectibles/boost": [
+        1304,
+        607,
+        1360,
+        662
+      ],
+      "collectibles/heart": [
+        1382,
+        607,
+        1438,
+        662
+      ],
+      "collectibles/gate": [
+        1462,
+        607,
+        1518,
+        662
+      ],
+      "collectibles/shield": [
+        997,
+        949,
+        1044,
+        1001
+      ],
+      "vfx/xp-ring": [
+        864,
+        771,
+        929,
+        823
+      ],
+      "obstacles/traffic": [
+        1145,
+        513,
+        1218,
+        563
+      ]
+    }
+  },
+  "MEDQUEST Pixel Art Animation Pack-1.png": {
+    "size": [
+      1536,
+      1024
+    ],
+    "alpha": [
+      1,
+      253
+    ],
+    "outputs": []
+  },
+  "MEDQUEST Pixel Doctor Asset Sheet.png": {
+    "size": [
+      1536,
+      1024
+    ],
+    "alpha": [
+      6,
+      252
+    ],
+    "outputs": []
+  },
+  "props.png": {
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": [
+      255,
+      255
+    ],
+    "outputs": [
+      "obstacles/ruler.png",
+      "obstacles/desk.png",
+      "obstacles/books.png",
+      "obstacles/crate.png",
+      "obstacles/barrier.png",
+      "obstacles/bar.png",
+      "environment/plant.png",
+      "environment/anatomy.png",
+      "environment/scope.png"
+    ]
+  },
+  "room.png": {
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": [
+      255,
+      255
+    ],
+    "outputs": [
+      "environment/room.png"
+    ]
+  }
+}

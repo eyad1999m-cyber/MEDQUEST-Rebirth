@@ -39,7 +39,7 @@ export async function register(entry: Entry, file?: Blob) {
     } else {
       const previous = clips.get(entry.id);
       previous.onsuccess = () =>
-        previous.result?.version === entry.version
+        (previous.result?.version ?? "bundled") === entry.version
           ? clips.put(entry)
           : tx.abort();
     }
@@ -54,6 +54,7 @@ export async function preload(
     result<Entry>(tx.objectStore("clips").get(id)),
     result<Blob>(tx.objectStore("png").get(id)),
   ]);
+  if(entry?.version==="bundled"){const {builtin}=await import("../rush/assets");const base=await builtin(id);return {version:"bundled",clip:{...entry.meta,image:base.clip.image}}}
   if (!entry || !file) throw Error("Sheet unavailable");
   const image = new Image(),
     url = URL.createObjectURL(file);
@@ -65,3 +66,4 @@ export async function preload(
     URL.revokeObjectURL(url);
   }
 }
+

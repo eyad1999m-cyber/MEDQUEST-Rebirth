@@ -1,0 +1,930 @@
+{
+  "male:Rear Idle": {
+    "id": "male:Rear Idle",
+    "gender": "Male",
+    "animation": "Rear Idle",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": true,
+    "transition": "Rear Run",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 0,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Rear Run": {
+    "id": "male:Rear Run",
+    "gender": "Male",
+    "animation": "Rear Run",
+    "direction": "rear",
+    "frameCount": 4,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 8,
+    "durationMs": 125.0,
+    "loop": true,
+    "transition": "Rear Run",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 512,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 768,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Rear Jump": {
+    "id": "male:Rear Jump",
+    "gender": "Male",
+    "animation": "Rear Jump",
+    "direction": "rear",
+    "frameCount": 5,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 5,
+    "durationMs": 200.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 768,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Rear Slide": {
+    "id": "male:Rear Slide",
+    "gender": "Male",
+    "animation": "Rear Slide",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 0,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Rear Dodge Left": {
+    "id": "male:Rear Dodge Left",
+    "gender": "Male",
+    "animation": "Rear Dodge Left",
+    "direction": "rear",
+    "frameCount": 3,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 512,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 768,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Rear Dodge Right": {
+    "id": "male:Rear Dodge Right",
+    "gender": "Male",
+    "animation": "Rear Dodge Right",
+    "direction": "rear",
+    "frameCount": 3,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 768,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 256,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Rear Hit": {
+    "id": "male:Rear Hit",
+    "gender": "Male",
+    "animation": "Rear Hit",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Wrong Answer",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Wrong Answer": {
+    "id": "male:Wrong Answer",
+    "gender": "Male",
+    "animation": "Wrong Answer",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run or Defeat",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 768,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Rear Fall": {
+    "id": "male:Rear Fall",
+    "gender": "Male",
+    "animation": "Rear Fall",
+    "direction": "rear",
+    "frameCount": 2,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Get Up",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 768,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Rear Get Up": {
+    "id": "male:Rear Get Up",
+    "gender": "Male",
+    "animation": "Rear Get Up",
+    "direction": "rear",
+    "frameCount": 2,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 768,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Victory": {
+    "id": "male:Victory",
+    "gender": "Male",
+    "animation": "Victory",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Results",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 512,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "male:Defeat": {
+    "id": "male:Defeat",
+    "gender": "Male",
+    "animation": "Defeat",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Results",
+    "source": "male.png",
+    "atlas": "characters/male/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 768,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Rear Idle": {
+    "id": "female:Rear Idle",
+    "gender": "Female",
+    "animation": "Rear Idle",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": true,
+    "transition": "Rear Run",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 0,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Rear Run": {
+    "id": "female:Rear Run",
+    "gender": "Female",
+    "animation": "Rear Run",
+    "direction": "rear",
+    "frameCount": 4,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 8,
+    "durationMs": 125.0,
+    "loop": true,
+    "transition": "Rear Run",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 512,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 768,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Rear Jump": {
+    "id": "female:Rear Jump",
+    "gender": "Female",
+    "animation": "Rear Jump",
+    "direction": "rear",
+    "frameCount": 5,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 5,
+    "durationMs": 200.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 768,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Rear Slide": {
+    "id": "female:Rear Slide",
+    "gender": "Female",
+    "animation": "Rear Slide",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 0,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Rear Dodge Left": {
+    "id": "female:Rear Dodge Left",
+    "gender": "Female",
+    "animation": "Rear Dodge Left",
+    "direction": "rear",
+    "frameCount": 3,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 512,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 768,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Rear Dodge Right": {
+    "id": "female:Rear Dodge Right",
+    "gender": "Female",
+    "animation": "Rear Dodge Right",
+    "direction": "rear",
+    "frameCount": 3,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 768,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 1024,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 256,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Rear Hit": {
+    "id": "female:Rear Hit",
+    "gender": "Female",
+    "animation": "Rear Hit",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Wrong Answer",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Wrong Answer": {
+    "id": "female:Wrong Answer",
+    "gender": "Female",
+    "animation": "Wrong Answer",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run or Defeat",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 768,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Rear Fall": {
+    "id": "female:Rear Fall",
+    "gender": "Female",
+    "animation": "Rear Fall",
+    "direction": "rear",
+    "frameCount": 2,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Get Up",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 256,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 768,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Rear Get Up": {
+    "id": "female:Rear Get Up",
+    "gender": "Female",
+    "animation": "Rear Get Up",
+    "direction": "rear",
+    "frameCount": 2,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Rear Run",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 768,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Victory": {
+    "id": "female:Victory",
+    "gender": "Female",
+    "animation": "Victory",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Results",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 512,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "female:Defeat": {
+    "id": "female:Defeat",
+    "gender": "Female",
+    "animation": "Defeat",
+    "direction": "rear",
+    "frameCount": 1,
+    "width": 256,
+    "height": 256,
+    "anchor": {
+      "x": 128,
+      "y": 248
+    },
+    "fps": 10,
+    "durationMs": 100.0,
+    "loop": false,
+    "transition": "Results",
+    "source": "female.png",
+    "atlas": "characters/female/rear.png",
+    "status": "Temporary generated poses + procedural motion",
+    "frames": [
+      {
+        "x": 768,
+        "y": 256,
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  }
+}

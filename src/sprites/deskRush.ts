@@ -9,7 +9,7 @@ export const rearStates = [
   "Rear Hit",
   "Rear Fall",
   "Rear Get Up",
-  "Victory",
+  "Victory", "Wrong Answer", "Defeat",
 ] as const;
 export type RearState = (typeof rearStates)[number];
 export const lanes = ["left", "center", "right"] as const;
@@ -64,3 +64,4 @@ export interface RunnerSnapshot {
   coins: number;
   difficulty: number;
 }
+

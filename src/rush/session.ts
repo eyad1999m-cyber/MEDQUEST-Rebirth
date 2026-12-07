@@ -1,0 +1,361 @@
+import type { LectureMCQ, RearState } from "../sprites/deskRush";
+export const obstacles = [
+  "ruler",
+  "desk",
+  "books",
+  "crate",
+  "barrier",
+  "bar",
+  "gate",
+] as const;
+export const pickups = ["coin", "xp", "shield", "boost", "heart"] as const;
+export type Item = (typeof pickups)[number];
+export const rules = {
+  answerXP: 20,
+  coin: 5,
+  xp: 10,
+  boostSeconds: 5,
+  milestone: 3,
+  answerScore: 100,
+  comboScore: 10,
+};
+export const trackRules = {
+  baseSpeed: 0.079,
+  maxSpeed: 0.125,
+  speedStep: 0.003,
+  normalSpacing: 0.34,
+  firstNormal: 0.3,
+  gateDepth: 1,
+  gateStop: 0.86,
+  laneSpeed: 5,
+};
+export type NormalKind = "books" | "crate" | "ruler" | "desk";
+export type NormalRow = {
+  at: number;
+  lanes: number[];
+  kind: NormalKind;
+  passed: boolean;
+};
+export type QuestionGate = {
+  kind: "Question Gate";
+  at: number;
+  lanes: Array<"ruler" | "desk" | "barrier" | "bar">;
+};
+export type Phase =
+  | "ready"
+  | "countdown"
+  | "running"
+  | "question"
+  | "action"
+  | "feedback"
+  | "victory"
+  | "defeat"
+  | "results";
+export interface SessionSink {
+  recordOnce(
+    id: string,
+    summary: {
+      xp: number;
+      coins: number;
+      best: number;
+      distance: number;
+      correct: number;
+      score: number;
+      won: boolean;
+    },
+  ): Promise<void>;
+}
+export class Session {
+  id = Math.random().toString(36).slice(2);
+  phase: Phase = "ready";
+  paused = false;
+  won = false;
+  lane = 0;
+  x = 0;
+  gateLane = 0;
+  z = 0;
+  distance = 0;
+  elapsed = 0;
+  clock = 0;
+  age = 0;
+  lives = 3;
+  shield = false;
+  boost = 0;
+  xp = 0;
+  coins = 0;
+  combo = 0;
+  best = 0;
+  score = 0;
+  speed = 1;
+  obstacle: (typeof obstacles)[number] = "ruler";
+  pose: RearState = "Rear Idle";
+  anim = 0;
+  protectedHit = false;
+  resolved = false;
+  answers: number[] = [];
+  normals: NormalRow[] = [];
+  gate: QuestionGate = {
+    kind: "Question Gate",
+    at: 1,
+    lanes: ["ruler", "desk", "ruler"],
+  };
+  items = Array.from({ length: 11 }, () => ({
+    kind: "coin" as Item,
+    x: 0,
+    at: 0,
+    used: false,
+  }));
+  events: { name: string; time: number; x: number }[] = [];
+  deck: LectureMCQ[];
+  sound: (name: string, beat?: number) => void;
+  constructor(
+    deck: LectureMCQ[],
+    sound: (name: string, beat?: number) => void,
+  ) {
+    this.deck = deck;
+    this.sound = sound;
+    this.spawn();
+  }
+  get index() {
+    return this.answers.length;
+  }
+  get correct() {
+    return this.answers.filter((a, i) => a === this.deck[i].correct).length;
+  }
+  get ok() {
+    return (
+      this.index > 0 &&
+      this.answers.at(-1) === this.deck[this.index - 1].correct
+    );
+  }
+
+  get high() {
+    return ["bar", "desk", "gate"].includes(this.obstacle);
+  }
+  get changeLane() {
+    return (
+      !this.paused &&
+      this.phase === "running" &&
+      this.z < trackRules.gateStop &&
+      this.pose !== "Rear Hit"
+    );
+  }
+  set(p: Phase) {
+    this.phase = p;
+    this.age = 0;
+  }
+  animate(p: RearState) {
+    this.pose = p;
+    this.anim = 0;
+  }
+  effect(name: string) {
+    this.sound(name);
+    this.events.push({ name, time: this.clock, x: this.x });
+  }
+  spawn() {
+    this.z = 0;
+    this.resolved = false;
+    this.gateLane = this.lane;
+    const pick = (n: number) => Math.floor(Math.random() * n);
+    const sides = [-1, 0, 1];
+    const types: NormalKind[] = ["books", "crate", "ruler", "desk"];
+    this.normals = [0, 1].map((_, i) => {
+      const safe = sides[pick(3)],
+        blocked = sides.filter((l) => l !== safe);
+      return {
+        at: trackRules.firstNormal + trackRules.normalSpacing * i,
+        lanes: pick(2) ? blocked : [blocked[pick(2)]],
+        kind: types[pick(4)],
+        passed: false,
+      };
+    });
+    const cycle = ["ruler", "desk", "barrier", "bar"] as const;
+    this.gate = {
+      kind: "Question Gate",
+      at: trackRules.gateDepth,
+      lanes: sides.map((_, i) => cycle[(this.index + i) % 4]),
+    };
+    this.items.forEach((p, i) => {
+      const group = i < 5 ? 0 : 1,
+        j = i - (group ? 5 : 0),
+        row = this.normals[group];
+      const safe = sides.filter((l) => !row.lanes.includes(l));
+      Object.assign(p, {
+        at: row.at - 0.2 + j * 0.028,
+        x: safe[(this.index + group) % safe.length],
+        used: false,
+        kind:
+          j === 3
+            ? "xp"
+            : j === 4
+              ? (["shield", "boost", "heart"] as const)[
+                  (this.index + group) % 3
+                ]
+              : "coin",
+      });
+    });
+  }
+  hit() {
+    this.combo = 0;
+    this.animate("Rear Hit");
+    this.effect("hit");
+    this.protectedHit = this.shield;
+    if (this.shield) {
+      this.shield = false;
+      this.effect("break");
+    } else this.lives = Math.max(0, this.lives - 1);
+  }
+  start() {
+    if (this.phase === "ready") {
+      this.set("countdown");
+      this.sound("count");
+    }
+  }
+  move(dir: number) {
+    if (!this.changeLane || Math.abs(this.lane + dir) > 1) return;
+    this.lane += dir;
+    this.animate(dir < 0 ? "Rear Dodge Left" : "Rear Dodge Right");
+    this.effect("dodge");
+  }
+  collect(kind: Item) {
+    if (kind === "coin") this.coins += rules.coin;
+    if (kind === "xp") this.xp += rules.xp;
+    if (kind === "shield") this.shield = true;
+    if (kind === "heart") this.lives = Math.min(3, this.lives + 1);
+    if (kind === "boost") this.boost = rules.boostSeconds;
+    this.effect(kind);
+  }
+  answer(i: number) {
+    if (
+      this.paused ||
+      this.phase !== "question" ||
+      !Number.isInteger(i) ||
+      i < 0 ||
+      i > 3
+    )
+      return;
+    this.answers.push(i);
+    this.set("action");
+    this.protectedHit = false;
+    if (this.ok) {
+      this.combo++;
+      this.best = Math.max(this.best, this.combo);
+      this.xp += rules.answerXP;
+      this.score += rules.answerScore + rules.comboScore * (this.combo - 1);
+      this.effect("correct");
+      if (this.combo % rules.milestone === 0) this.effect("combo");
+      this.animate(this.high ? "Rear Slide" : "Rear Jump");
+      this.effect(this.high ? "slide" : "jump");
+    } else {
+      this.combo = 0;
+      this.effect("wrong");
+      this.animate("Rear Run");
+    }
+  }
+  finish(won: boolean) {
+    this.won = won;
+    this.set(won ? "victory" : "defeat");
+    this.animate(won ? "Victory" : "Defeat");
+    this.effect(this.phase);
+  }
+  next() {
+    if (this.paused || this.phase !== "feedback") return;
+    if (!this.lives || this.index === this.deck.length)
+      this.finish(this.lives > 0);
+    else {
+      this.spawn();
+      this.set("running");
+      this.animate("Rear Run");
+    }
+  }
+  tick(dt: number) {
+    if (this.paused || ["ready", "results"].includes(this.phase)) return;
+    if (!["countdown", "victory", "defeat"].includes(this.phase))
+      this.elapsed += dt;
+    if (this.phase === "question" || this.phase === "feedback") return;
+    const before = this.age;
+    this.age += dt;
+    this.clock += dt;
+    this.anim += dt;
+    while (this.events.length && this.clock - this.events[0].time > 2)
+      this.events.shift();
+    this.x +=
+      Math.sign(this.lane - this.x) *
+      Math.min(Math.abs(this.lane - this.x), dt * trackRules.laneSpeed);
+    if (this.phase === "countdown") {
+      if (Math.floor(this.age) > Math.floor(before))
+        this.sound(this.age >= 3 ? "go" : "count");
+      if (this.age >= 3.6) {
+        this.set("running");
+        this.animate("Rear Run");
+      }
+    } else if (this.phase === "running") {
+      if (!this.lives) {
+        if (this.anim >= 0.42) this.finish(false);
+        return;
+      }
+      if (
+        this.pose !== "Rear Run" &&
+        this.anim > (this.pose.includes("Dodge") ? 0.28 : 1)
+      )
+        this.animate("Rear Run");
+      const velocity =
+        Math.min(
+          trackRules.maxSpeed,
+          trackRules.baseSpeed + this.index * trackRules.speedStep,
+        ) *
+        this.speed *
+        (this.boost > 0 ? 1.25 : 1);
+      this.boost = Math.max(0, this.boost - dt);
+      const prev = this.z;
+      this.z = Math.min(
+        0.86,
+        this.z +
+          velocity *
+            dt *
+            Math.min(1, Math.sqrt(Math.max(0.015, (0.86 - this.z) / 0.12))),
+      );
+      this.distance += (this.z - prev) * 42;
+      for (const row of this.normals)
+        if (!row.passed && this.z >= row.at) {
+          row.passed = true;
+          if (row.lanes.some((l) => Math.abs(this.x - l) < 0.6)) {
+            this.hit();
+            if (!this.lives) return;
+          }
+        }
+      for (const item of this.items)
+        if (!item.used && this.z >= item.at) {
+          item.used = true;
+          if (Math.abs(this.x - item.x) < 0.46) this.collect(item.kind);
+        }
+      if (Math.floor(before * 4) < Math.floor(this.age * 4)) this.sound("step");
+      if (Math.floor(before * 2) < Math.floor(this.age * 2))
+        this.sound("music", Math.floor(this.clock * 2));
+      if (this.z >= 0.86) {
+        this.gateLane = this.lane;
+        this.obstacle = this.gate.lanes[this.lane + 1];
+        this.set("question");
+        this.animate("Rear Idle");
+      }
+    } else if (this.phase === "action") {
+      const prev = this.z;
+      this.z = Math.min(this.ok ? 1.18 : 0.99, 0.86 + this.age * 0.26);
+      this.distance += (this.z - prev) * 42;
+      if (!this.resolved && this.z >= 0.985) {
+        this.resolved = true;
+        if (!this.ok) this.hit();
+      }
+      if (this.age > 1.06 && this.pose === "Rear Jump") {
+        this.effect("land");
+        this.animate("Rear Run");
+      }
+      if (this.age > 0.94 && this.pose === "Rear Hit")
+        this.animate("Wrong Answer");
+      if (this.age > 1.48) {
+        this.set("feedback");
+        if (this.ok) this.animate("Rear Run");
+      }
+    } else if (this.age > 1.65) this.set("results");
+  }
+}

@@ -1,0 +1,271 @@
+.arena {
+  background:
+    linear-gradient(90deg, #07162bf5, #07162b20),
+    url("../../assets/processed/environment/room.png") center/cover;
+  padding: clamp(25px, 5vw, 80px);
+  min-height: 280px;
+}
+.arena h2,
+.rush-logo h1 {
+  font-size: clamp(34px, 6vw, 76px);
+  font-weight: 900;
+}
+.arena p {
+  margin: 12px 0 22px;
+  max-width: 380px;
+}
+.rush {
+  inset: 0;
+  padding: 0;
+  margin: auto;
+  width: min(1400px, 100vw);
+  height: min(850px, 100dvh);
+  max-width: 100vw;
+  max-height: 100dvh;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.rush[open] {
+  display: flex;
+}
+.rush .world {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+}
+.rush canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.rush-logo,
+.hud,
+.steer,
+.count,
+.veil {
+  position: absolute;
+}
+.rush-logo {
+  top: 10%;
+  left: 6%;
+  text-shadow: 0 3px 16px black;
+}
+.setup {
+  width: min(380px, 40%);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  background: var(--panel);
+  padding: 22px;
+}
+.rush label {
+  display: block;
+}
+.rush select {
+  display: block;
+  background: var(--rail);
+  color: var(--text);
+  padding: 8px;
+  border: 1px solid var(--line);
+  width: 100%;
+  border-radius: 6px;
+}
+.source-choice {
+  padding: 8px;
+  background: var(--rail);
+  margin: 4px 0;
+}
+.source-choice svg {
+  vertical-align: middle;
+  margin: 0 8px;
+}
+.rush summary {
+  cursor: pointer;
+}
+.rush summary svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.rush details label {
+  padding: 4px;
+}
+.rush button {
+  min-height: 40px;
+}
+.rush button:disabled {
+  opacity: 0.55;
+}
+.hud {
+  inset: 10px 10px auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+.hud > div,
+.steer button,
+.steer b {
+  background: #09142be8;
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+.hud button {
+  pointer-events: auto;
+}
+.hud b {
+  font-size: clamp(10px, 1.3vw, 15px);
+}
+.hud img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.hearts {
+  gap: 4px;
+}
+.steer {
+  inset: auto 12px 10px;
+}
+.steer button {
+  width: 52px;
+  justify-content: center;
+}
+.veil {
+  inset: 0;
+  background: #0610218c;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+}
+.veil article {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  gap: 13px;
+  background: #101d32f7;
+}
+.count {
+  top: 30%;
+  width: 100%;
+  text-align: center;
+  font-size: clamp(45px, 7vw, 90px);
+  text-shadow: 0 3px 15px black;
+}
+.results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.results > div {
+  padding: 7px;
+  background: var(--rail);
+  font-size: 12px;
+}
+.results strong {
+  display: block;
+  font-size: 18px;
+}
+.dev {
+  position: absolute;
+  bottom: 0;
+  left: 10%;
+  max-height: 48%;
+  overflow: auto;
+  background: var(--rail);
+  padding: 5px;
+}
+.dev button {
+  display: inline-flex;
+}
+.rush .action {
+  justify-content: center;
+}
+.rush .answers button {
+  min-height: 46px;
+}
+@media (max-width: 700px) {
+  .rush {
+    border-radius: 0;
+  }
+  .rush.config {
+    flex-direction: column;
+  }
+  .setup {
+    width: 100%;
+    max-height: 73%;
+    padding: 14px;
+    gap: 7px;
+  }
+  .route {
+    position: absolute;
+    top: 66px;
+    left: 0;
+  }
+  .hud progress {
+    display: none;
+  }
+  .rush .answers {
+    grid-template-columns: 1fr;
+  }
+  .rush-logo h1 {
+    font-size: 30px;
+  }
+  .hud img {
+    width: 18px;
+    height: 18px;
+  }
+}
+.rush .world {
+  touch-action: none;
+}
+.rush .steer {
+  pointer-events: none;
+}
+.rush .steer button {
+  pointer-events: auto;
+  background: #0b1939a3;
+}
+.shield-live {
+  display: inline-flex;
+  align-items: center;
+  color: var(--cyan);
+  gap: 4px;
+}
+.rush:not(.still) .hud .gold,
+.rush:not(.still) .hud .cyan {
+  animation: rush-counter 0.32s ease-out;
+}
+@keyframes rush-counter {
+  35% {
+    transform: scale(1.14);
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .rush.config {
+    flex-direction: row;
+  }
+  .rush .setup {
+    max-height: 100%;
+    width: 42%;
+  }
+  .rush .veil article {
+    padding: 10px 16px;
+    gap: 5px;
+  }
+  .rush .answers {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hud .route {
+    position: static;
+  }
+  .rush .veil {
+    padding: 8px;
+  }
+}

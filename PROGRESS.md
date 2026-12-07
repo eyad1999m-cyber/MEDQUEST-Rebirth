@@ -15,3 +15,5 @@ Tested both previews, stepping, non-loop playback, restart, invalid grid rejecti
 
 ## Persistent Character Lab
 Removed concept pose playback. General and Desk Rush use independent slots. Verified transparent 256 × 256 cells, invalid geometry rejection, 8x scaling, frame stepping and recovery of original PNG, offsets, anchor, FPS and loop after reload in Brave. Tutor and dashboard regression checks passed. Await individual production sheets and review. No game added.
+Desk Rush playable preview built and type-checked. Brave passed setup, countdown, first gate, answer and feedback. Checkpoint 8bfac08.
+V0.2 browser review and simulation checks passed. See DESK_RUSH_SPEC.md, CHANGELOG.md and tests/rush-v02.mjs.

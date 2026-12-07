@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { Session, trackRules } from "../src/rush/session.ts";
+import { demo } from "../src/rush/questions.ts";
+const make = () => new Session(demo.deck(["Heart Valves"], 2, false), () => {});
+for (let i = 0; i < 1000; i++) {
+  const g = make();
+  assert.equal(g.normals.length, 2);
+  for (const r of g.normals)
+    assert(
+      [1, 2].includes(new Set(r.lanes).size) &&
+        r.at < trackRules.gateStop - 0.12,
+    );
+  assert(
+    (g.normals[1].at - g.normals[0].at) / (trackRules.maxSpeed * 1.25) > 2,
+  );
+}
+for (const shield of [false, true]) {
+  const g = make();
+  g.set("running");
+  g.shield = shield;
+  const row = g.normals[0];
+  g.x = g.lane = row.lanes[0];
+  g.items.forEach((i) => (i.used = true));
+  g.z = row.at - 0.00001;
+  g.tick(0.02);
+  assert.equal(g.lives, shield ? 3 : 2);
+  assert.equal(g.shield, false);
+  assert.equal(g.pose, "Rear Hit");
+  g.tick(0.02);
+  assert.equal(g.lives, shield ? 3 : 2);
+  assert.equal(g.phase, "running");
+}
+for (const lane of [-1, 0, 1])
+  for (const correct of [false, true]) {
+    const g = make();
+    g.set("running");
+    g.lane = g.x = lane;
+    g.z = 0.85999;
+    g.items.forEach((i) => (i.used = true));
+    g.normals.forEach((r) => (r.passed = true));
+    g.tick(0.03);
+    assert.equal(g.phase, "question");
+    g.move(1);
+    assert.equal(g.lane, lane);
+    const time = g.clock;
+    g.tick(3600);
+    assert.equal(g.clock, time);
+    const a = g.deck[0].correct;
+    g.answer(correct ? a : (a + 1) % 4);
+    g.answer(a);
+    assert.equal(g.index, 1);
+    if (correct) assert.equal(g.pose, lane === 0 ? "Rear Slide" : "Rear Jump");
+    while (g.phase === "action") g.tick(0.016);
+    assert.equal(g.phase, "feedback");
+    assert.equal(g.lives, correct ? 3 : 2);
+  }
+const g = make();
+g.set("running");
+g.items.forEach((i, k) =>
+  Object.assign(i, { kind: "coin", at: k === 0 ? 0 : 2, x: 0 }),
+);
+g.tick(0.01);
+g.tick(0.01);
+assert.equal(g.coins, 5);
+g.lives = 2;
+g.collect("heart");
+g.collect("heart");
+assert.equal(g.lives, 3);
+console.log(
+  "1000 safe layouts, hit, shield, six gate branches and single pickup passed",
+);

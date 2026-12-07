@@ -30,3 +30,4 @@ src/sprites/deskRush.ts defines contracts only. Start with three lives. Rear Idl
 Resolve each obstacle once. Correct answers automatically trigger Rear Jump over low obstacles, Rear Slide under high ones, or Rear Dodge Left or Rear Dodge Right into a safe adjacent lane. Resume Rear Run after clearance. Incorrect answers trigger Rear Hit and Rear Fall, subtract one life and show a source-linked explanation. After review, use Rear Get Up and resume if lives remain. End at zero lives. Victory marks successful completion.
 
 Reserve combo, shields, collectibles, XP, coins, difficulty and equipped skin/outfit fields. Effects, rewards and balancing require approval. No simulation, question provider, game UI or production animations are implemented. Learning access always remains independent of level.
+Desk Rush playable preview and asset preparation are documented in DESK_RUSH_SPEC.md and ASSET_PROCESSING_REPORT.md.

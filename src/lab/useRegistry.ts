@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import {bundled,builtin} from "../rush/assets";import { useEffect, useRef, useState } from "react";
 import { catalog, register, preload, type Metadata } from "../sprites/registry";
 import type { Clip } from "../sprites/engine";
 export function useRegistry(id: string) {
@@ -9,7 +9,7 @@ export function useRegistry(id: string) {
   useEffect(() => {
     catalog()
       .then((entries) => {
-        set(Object.fromEntries(entries.map((e) => [e.id, e.meta])));
+        set({...bundled,...Object.fromEntries(entries.map((e) => [e.id,e.meta]))});
         message("Local registry ready");
       })
       .catch(() =>
@@ -21,7 +21,7 @@ export function useRegistry(id: string) {
     let active = true;
     load(undefined);
     if (index?.[id])
-      preload(id)
+      (index[id]===bundled[id]?builtin(id):preload(id))
         .then((a) => {
           if (active) load((old) => old ?? { id, ...a });
         })
@@ -57,3 +57,4 @@ export function useRegistry(id: string) {
     asset: asset?.id === id ? asset : undefined,
   };
 }
+

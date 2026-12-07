@@ -1,4 +1,4 @@
-import Tutor from "./tutor/Tutor";
+import Arena from "./rush/Game"; import Tutor from "./tutor/Tutor";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -50,7 +50,7 @@ function Clock() {
 function App() {
   const demo = useDemo();
   const [entry, enter] = useState("");
-  const [hash, route] = useState(location.hash),
+  const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
     [drawer, open] = useState(false),
     [modal, show] = useState("");
@@ -181,7 +181,7 @@ function App() {
                 }}
               />
             ) : (
-              <article className="placeholder">
+              page==="Game Arena"?<Arena/>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
@@ -212,3 +212,4 @@ if (import.meta.env.DEV && location.pathname === "/character-lab") {
   import("./lab/Lab").then(({ default: Lab }) => root.render(<Lab />));
 } else root.render(<App />);
 import "./dashboard.css";
+

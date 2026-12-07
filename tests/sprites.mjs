@@ -23,8 +23,9 @@ assert.equal(p.frame,4)
 assert.equal(p.playing,false)
 console.log('Sprite engine checks passed')
 import {rearStates, movement, initialLives} from '../src/sprites/deskRush.ts'
-assert.equal(rearStates.length,10)
+assert.equal(rearStates.length,12)
 assert.equal(initialLives,3)
 assert.equal(movement.low,'Rear Jump')
 assert.equal(movement.high,'Rear Slide')
 assert.notEqual(slot(v,'Victory'),slot(v,'Victory','Desk Rush'))
+
