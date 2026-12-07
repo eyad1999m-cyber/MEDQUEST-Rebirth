@@ -12,3 +12,7 @@ This is a handoff of working software. Items below describe dependencies and rev
 | Optional progression and hospital | Approve account rewards, unlocks, cosmetics and hospital mechanics independently | Session rewards cannot be collected twice and all core educational tools remain open. |
 
 Additional arcade modes await Desk Rush approval. Light theme, Arabic interface localization, sustained-device performance and accessibility are separate review tracks.
+
+## Approved, awaiting implementation
+
+[Focus Laboratory V1](docs/features/FOCUS_LABORATORY.md) is approved for future Google Antigravity development. It will present the focus timer as an interactive centrifuge and store one labeled blood sample per completed study session. Implementation and integration of the owner's separately prepared artwork are pending.
