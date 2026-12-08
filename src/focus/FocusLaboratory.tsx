@@ -4,7 +4,8 @@ import { FlaskConical, Pause, Play, Square } from "lucide-react";
 import { useTimer } from "../demo";
 import {
   milestones,
-  readSamples,
+  cabinetSamples,
+  moveCabinetSample,
   storeSample,
   type Sample,
   type StudySession,
@@ -18,7 +19,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     [topic, topicSet] = useState("Cardiac Cycle"),
     [minutes, duration] = useState("90");
   const [session, setSession] = useState<StudySession | null>(null),
-    [samples, list] = useState<Sample[]>([]),
+    [samples, list] = useState<ReturnType<typeof cabinetSamples>>([]),
     [last, completed] = useState<Sample | null>(null),
     [notice, notify] = useState(""),
     [pending, retry] = useState<Sample | null>(null);
@@ -29,14 +30,19 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const transition = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
+  const detailDialog = useRef<HTMLDialogElement>(null);
   const rpm = useRef<HTMLOutputElement>(null);
   const chamber = useRef<HTMLDivElement>(null);
   const rotor = useRef<HTMLDivElement>(null);
   const speed = useRef(0),
     angle = useRef(0);
+  const [preferred, reserve] = useState<number | null>(null);
+  const [moving, move] = useState<string | null>(null);
+  const doorTouched = useRef(false);
+  const landing = useRef<HTMLButtonElement>(null);
   function refresh() {
     try {
-      list(readSamples(localStorage));
+      list(cabinetSamples(localStorage));
     } catch {
       notify("Local sample storage is unavailable.");
     }
@@ -44,9 +50,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   function save(s: Sample) {
     try {
       storeSample(localStorage, s);
-      list(readSamples(localStorage));
+      list(cabinetSamples(localStorage, s.id, preferred));
+      reserve(null);
       retry(null);
-      notify("Sample stored.");
+      if (pending) notify("Sample stored.");
     } catch {
       retry(s);
       notify("Local storage unavailable. Retry before closing this tab.");
@@ -57,8 +64,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       const sample = { ...session, completedAt: date };
       completed(sample);
       save(sample);
-      pageSet(0);
-      doorSet(true);
+      doorTouched.current = false;
       stageSet("braking");
 
     }
@@ -166,9 +172,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           else if (last) {
             stageSet("reveal");
             transition.current = setTimeout(() => {
+              const index = samples.findIndex(s => s.id === last.id);
+              if (index < 0) { stageSet("idle"); return; }
+              pageSet(Math.floor(samples[index].slot / 6));
+              if (!doorTouched.current) doorSet(true);
               stageSet("transfer");
-              transition.current = setTimeout(() => stageSet("idle"), 850);
-            }, 1250);
+            }, 360);
           } else stageSet("idle");
         }, 800);
         return;
@@ -179,45 +188,47 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     return () => cancelAnimationFrame(id);
   }, [target, active, timer.running, stage, last]);
   useEffect(() => {
-    if (
-      stage !== "transfer" ||
-      !target ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const src = target.querySelector<HTMLElement>(".specimen .rotor-vial"),
-      dest = target.querySelector(".stored");
-    if (!src || !dest) return;
-    const a = src.getBoundingClientRect(),
-      b = dest.getBoundingClientRect();
-    const img = src.cloneNode(true) as HTMLElement;
-    Object.assign(img.style, {
-      position: "fixed",
-      left: a.left + a.width / 2 + "px",
-      top: a.top + "px",
-      height: a.height + "px",
-      width: a.width + "px",
-      pointerEvents: "none",
-      zIndex: "10",
-    });
-    target.append(img);
-    const dx = b.left + b.width / 2 - a.left - a.width / 2,
-      dy = b.top - a.top;
-    const animation = img.animate(
-      [
-        { transform: "translate(-50%,0)" },
-        { transform: "translate(-50%,-32px)", offset: 0.2 },
-        {
-          transform: "translate(calc(-50% + " + dx + "px)," + dy + "px)",
-          opacity: 0.2,
-        },
-      ],
-      { duration: 820, easing: "ease-in-out" },
-    );
-    return () => {
-      animation.cancel();
-      img.remove();
+    if (stage !== "transfer") return;
+    const src = target?.querySelector<HTMLElement>(".specimen .rotor-vial");
+    const dest = landing.current;
+    const rack = dest?.parentElement;
+    const finish = () => {
+      stageSet("idle");
+      notify("Sample stored.");
+      if (!doorTouched.current) doorSet(false);
     };
+    if (!src || !dest || !rack) { finish(); return; }
+    const flight = document.createElement("img");
+    flight.src = art("sample");
+    flight.alt = "";
+    flight.className = "sample-flight";
+    rack.insertBefore(flight, dest);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const startTime = performance.now();
+    let frameId = 0;
+    const ease = (n: number) => n * n * (3 - 2 * n);
+    function draw(now: number) {
+      if (!src || !dest || !rack) return;
+      const a = src.getBoundingClientRect(), b = dest.getBoundingClientRect();
+      const origin = rack.getBoundingClientRect();
+      if (reduced.matches || [a,b].some(r => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)) {
+        finish(); return;
+      }
+      const t = Math.min(1, (now - startTime) / 1500);
+      const travel = ease(Math.min(1, t / .73));
+      const lower = ease(Math.max(0, (t - .73) / .27));
+      const mix = (from: number, to: number) => from + (to - from) * travel;
+      const width = mix(a.width,b.width);
+      Object.assign(flight.style, {
+        left: (mix(a.left+a.width/2,b.left+b.width/2)-width/2-origin.left) + "px",
+        top: (mix(a.top,b.top-b.height*.65)+lower*b.height*.65-origin.top) + "px",
+        width: width + "px", height: mix(a.height,b.height) + "px"
+      });
+      if (t < 1) frameId = requestAnimationFrame(draw);
+      else finish();
+    }
+    draw(startTime);
+    return () => { cancelAnimationFrame(frameId); flight.remove(); };
   }, [stage, target]);
   const locked = stage !== "idle",
     stages = ["whole", "quarter", "half", "threequarter", "full"],
@@ -236,7 +247,34 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       ))}
     </span>
   );
-  const slice = samples.slice(page * 6, page * 6 + 6);
+  const arriving = last && ["braking", "opening", "reveal", "transfer"].includes(stage) ? last.id : null;
+  const count = samples.filter(s => s.id !== arriving).length;
+  const slice = Array.from({ length: 6 }, (_, i) => samples.find(s => s.slot === page * 6 + i));
+  const lastPage = samples.reduce((max, s) => Math.max(max, Math.floor(s.slot / 6) + 1), 0);
+  async function chooseSlot(slot: number) {
+    if (!moving) { reserve(preferred === slot ? null : slot); return; }
+    const source = samples.find(s => s.id === moving);
+    try {
+      const place = () => moveCabinetSample(localStorage, moving, slot);
+      const placed = navigator.locks ? await navigator.locks.request("medquest-cabinet-move", place) : place();
+      refresh();
+      if (!placed || !source) { notify("Slot unavailable. Choose another."); return; }
+      move(null);
+      if (slot === preferred) reserve(null);
+      notify("Sample moved.");
+      requestAnimationFrame(() => {
+        const tube = target?.querySelector<HTMLElement>(`[data-cabinet-slot="${slot}"] img`);
+        if (!tube || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const dx = (source.slot % 6 - slot % 6) * 123;
+        tube.animate([
+          { transform: `translate(${dx}%, 0)` },
+          { transform: `translate(${dx}%, -75%)`, offset: .25 },
+          { transform: "translateY(-75%)", offset: .75 },
+          { transform: "none" }
+        ], { duration: 650, easing: "ease-in-out" });
+      });
+    } catch { notify("Could not save this move. Try again."); }
+  }
   function toggle() {
     if (active) pauseOrResume();
     else if (!locked && timer.phase === 1)
@@ -333,11 +371,11 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <img src={art("rotor")} alt="" />
                     </div>
                   </div>
-                  {(active || ["braking", "opening", "reveal", "transfer"].includes(stage)) &&
-                    [1, -1].map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance")} style={{ "--side": side } as React.CSSProperties}>
+                  {(active || last || ["braking", "opening", "reveal", "transfer"].includes(stage)) &&
+                    (last && stage === "idle" ? [-1] : [1, -1]).map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance")} style={{ "--side": side } as React.CSSProperties}>
                       <span className="rotor-vial">
-                        <img src={side === -1 ? art("tube") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
-                        {side === 1 && progress > 0 && <img className="plasma-layer" src="/focus/tube_whole_blood_v2.png" alt="" style={{clipPath: `inset(36% 0 ${64 - 33 * progress}% 0)`}} />}
+                        <img src={side === -1 ? art("tube") : last ? art("sample") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
+                        {side === 1 && !last && progress > 0 && <img className="plasma-layer" src="/focus/tube_whole_blood_v2.png" alt="" style={{clipPath: `inset(36% 0 ${64 - 33 * progress}% 0)`}} />}
                       </span>
                     </div>)}
                   <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
@@ -384,54 +422,72 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 <strong>{Math.floor(progress * 100)}%</strong>
               </section>
               <section className="bl-store">
-                <h3>Sample cabinet · {samples.length}</h3>
+                <h3>Sample cabinet · {count}</h3>
                 <div className={"cab " + (door ? "opened" : "")}>
                   <div className="rack">
                     <img className="rack-frame" src={art("rack")} alt="" />
-                  {slice.map((s, i) => (
+                  {slice.map((s, i) => s ? (
                     <button
                       key={s.id}
-                      className="stored"
-                      disabled={!door}
+                      data-cabinet-slot={s.slot}
+                      ref={s.id === arriving ? landing : undefined}
+                      className={"stored" + (s.id === arriving ? " arriving" : "")}
+                      disabled={!door || !!moving || s.id === arriving}
                       title={s.topic}
                       aria-label={"Inspect " + s.id}
                       style={{ "--slot": i } as React.CSSProperties}
-                      onClick={() => select(s)}
+                      onClick={() => { select(s); detailDialog.current?.showModal(); }}
                     >
                       <img src={art("sample")} alt="" />
                     </button>
+                  ) : (
+                    <button key={i} type="button" className="empty-slot" style={{ "--slot": i } as React.CSSProperties}
+                      aria-label={`Empty slot ${i + 1}, page ${page + 1}`} aria-pressed={preferred === page * 6 + i}
+                      disabled={!door || !!arriving} onClick={() => chooseSlot(page * 6 + i)} />
                   ))}
                   </div>
-                  <img className="door" src={art("door")} alt="" />
+                  {["left", "right"].map(side => (
+                    <div key={side} className={"cab-leaf " + side}>
+                      <button type="button" className="cab-handle"
+                        aria-label={`${door ? "Close" : "Open"} cabinet (${side} handle)`}
+                        aria-expanded={door} onClick={() => { doorTouched.current = true; doorSet(open => !open); }} />
+                    </div>
+                  ))}
                 </div>
-                <button onClick={() => doorSet(!door)}>
-                  {door ? "Close" : "Open"} cabinet
-                </button>
                 <div className="split">
-                  <button disabled={!page} onClick={() => pageSet(page - 1)}>
+                  <button disabled={!!arriving || !page} onClick={() => pageSet(page - 1)}>
                     Previous
                   </button>
                   <button
-                    disabled={(page + 1) * 6 >= samples.length}
+                    disabled={!!arriving || page >= lastPage}
                     onClick={() => pageSet(page + 1)}
                   >
                     Next
                   </button>
                 </div>
-                {selected && (
-                  <div className="detail">
-                    <img src={art("label")} alt="" />
-                    <b>
-                      {selected.subject} · {selected.topic}
-                    </b>
-                    <p>
-                      {selected.minutes} min ·{" "}
-                      {new Date(selected.completedAt).toLocaleDateString()}
-                    </p>
-                    <small>{selected.id}</small>
-                    <button onClick={() => select(null)}>Close details</button>
-                  </div>
-                )}
+                <small>Page {page + 1}</small>
+                {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
+                <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title">
+                  <h2 id="sample-detail-title">Sample details</h2>
+                  {selected && <div className="sample-record">
+                    <img src="/focus/tube_whole_blood_v2.png" alt="Blood sample tube" />
+                    <dl>
+                      <dt>Sample ID</dt><dd>{selected.id}</dd>
+                      <dt>Subject</dt><dd>{selected.subject}</dd>
+                      <dt>Topic</dt><dd>{selected.topic}</dd>
+                      <dt>Completed focus duration</dt><dd>{selected.minutes} min</dd>
+                      <dt>Completed on</dt><dd>{selected.completedAt != null && Number.isFinite(new Date(selected.completedAt).getTime())
+                        ? new Date(selected.completedAt).toLocaleString() : "Not recorded"}</dd>
+                      <dt>Status</dt><dd>Completed</dd>
+                      <dt>Separation progress</dt><dd>100%</dd>
+                    </dl>
+                  </div>}
+                  <button type="button" disabled={!selected || !!arriving} onClick={() => {
+                    if (selected) move(selected.id);
+                    detailDialog.current?.close();
+                  }}>Move Sample</button>
+                  <button type="button" onClick={() => detailDialog.current?.close()}>Close details</button>
+                </dialog>
               </section>
             </div>
             <div className="bl-foot">
