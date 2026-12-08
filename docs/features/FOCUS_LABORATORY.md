@@ -1,6 +1,6 @@
 # Focus Laboratory V1
 
-**Status: Approved for future development in Google Antigravity. Implementation is pending.**
+**Status: Implemented and browser-tested.**
 
 Turn a focus session into a visual laboratory simulation. Replace the traditional timer appearance with an interactive centrifuge while preserving the dashboard layout, the global timer across navigation and a readable time remaining.
 
@@ -19,7 +19,7 @@ Count distinct completed samples toward achievements at **1, 100 and 500**. Each
 
 ## Presentation and scope
 
-The owner has prepared visual assets separately on their computer. Asset integration is pending. Inspect the supplied layers before implementation. Use CSS for controls and lid transitions, and Canvas 2D where useful for rotor motion and progressive separation. Rive is optional. Provide keyboard-accessible controls and a reduced-motion view showing time and separation progress without continuous spinning.
+The implementation uses optimized WebP derivatives of the supplied laboratory background, centrifuge layers, tube, sample and achievement badge in public/focus/. Use CSS for controls and lid transitions, and Canvas 2D where useful for rotor motion and progressive separation. Rive is optional. Provide keyboard-accessible controls and a reduced-motion view showing time and separation progress without continuous spinning.
 
 Keep V1 limited to the centrifuge, sessions, sample records and three milestones. Equipment upgrades and additional currencies are out of scope.
 
@@ -29,3 +29,4 @@ Keep V1 limited to the centrifuge, sessions, sample records and three milestones
 - Pause halfway, wait, then resume. The paused interval must not advance the sample.
 - Stop early, then complete a new session. Only the completed session appears in stored samples.
 - Replay completion after a reload or retry. Verify the same sample, reward credits and milestone count remain unchanged.
+

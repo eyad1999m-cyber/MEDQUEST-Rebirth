@@ -28,3 +28,7 @@ The existing owner-private [Desk Rush site](https://medquest-desk-rush-play-7b83
 Use `python scripts/assets.py` from the root with Pillow and NumPy installed when deliberately rebuilding assets. Inspect generated PNGs at native resolution and on a contrasting background. The runtime consumes manifests in `assets/manifests/`. Review and sync the two root manifest copies if output changes. Keep source boards intact. Consult [ASSET_PROCESSING_REPORT.md](ASSET_PROCESSING_REPORT.md) for temporary artwork provenance.
 
 The ignored `.qa/` directory on the original machine held screenshots, ad hoc browser scripts, a backup bundle and Sites staging. A clean clone needs none of these to run the app. Playwright is a development dependency. There is no committed end-to-end test command.
+
+## Focus Laboratory V1
+Open Focus Lab in the global header. Current sessions are memory-only, consistent with the original timer. Completed samples persist under one localStorage key per session ID. Milestones are derived from distinct records. Account XP, coins and focused care remain demo values with no supported credit API. No credits are issued. If storage fails, retry saving before closing the tab.
+Run node tests/focus.mjs in addition to the existing suites. Browser checks used clock advancement in Brave at 1366x768 and 390x844 for pause/resume, navigation, break expiry, stop, sample persistence and the first achievement. The 100 and 500 thresholds were checked using synthetic records.
