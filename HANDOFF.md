@@ -35,3 +35,6 @@ Run node tests/focus.mjs in addition to the existing suites. Browser checks used
 
 ## Focus Laboratory V1.1 review branch
 Use /#focus-lab with pnpm dev. The mounted header owns the shared clock and renders the laboratory into its route. Session records retain the V1 storage format. Header break controls, machine controls, two rotor tubes, progressive separation, a six-slot paged cabinet and milestone counts are present. Samples persist before the visual transfer. Local browser preview was checked at 1366 and 390 CSS pixels. Animation choreography and supplied layer alignment await owner visual review. No merge or hosted deployment requested by this checkpoint.
+
+## Focus Laboratory V1.3 machine review
+The trimmed 580 × 494 body already includes the LCD bezel, indicator lights and all three keys. Register overlays against the body in src/focus/calibration.ts. The runtime masks only the painted numbers and drives RPM from simulated rotor speed. Use a single hinged cover and project the rotating wheel into the fixed elliptical well. The supplied PNG audit and runtime WebP audit are in docs/features. The original background returned PermissionError. Its runtime copy was readable.

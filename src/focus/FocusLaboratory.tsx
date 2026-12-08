@@ -9,6 +9,7 @@ import {
   type Sample,
   type StudySession,
 } from "./samples";
+import { machineLayers } from "./calibration";
 import "./focus.css";
 
 const art = (name: string) => "/focus/" + name + ".webp";
@@ -28,6 +29,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const transition = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
+  const rpm = useRef<HTMLOutputElement>(null);
   const rotor = useRef<HTMLDivElement>(null);
   const speed = useRef(0),
     angle = useRef(0);
@@ -139,6 +141,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       speed.current +=
         Math.sign(goal - speed.current) *
         Math.min(Math.abs(goal - speed.current), 650 * dt);
+      if (rpm.current) rpm.current.textContent = Math.round(speed.current / 440 * 5200).toLocaleString("en-US");
       angle.current = (angle.current + dt * speed.current) % 360;
       if (rotor.current)
         rotor.current.style.transform =
@@ -295,9 +298,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
               <div
                 className={"bl-machine " + stage + (active ? " occupied" : "")}
               >
-                <div className="bl-body">
+                <div className="bl-body" data-spinning={active && timer.running}>
                   <img className="base" src={art("body")} alt="Centrifuge" />
-                  <div className="bl-ellipse">
+                  <div className="bl-ellipse" style={machineLayers.rotor}>
                     <div ref={rotor} className="bl-wheel">
                       <img src={art("rotor")} alt="" />
                       {(active ||
@@ -310,19 +313,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       )}
                     </div>
                   </div>
-                  <img className="glass" src={art("glass")} alt="" />
-                  <img className="lid" src={art("lid")} alt="" />
-                  <img
-                    className="led"
-                    src={art("led")}
-                    alt=""
-                    style={{ opacity: timer.running && active ? 0.8 : 0.15 }}
-                  />
-                  <div className="screen">
-                    <small>{status}</small>
-                    <b>{time}</b>
-                  </div>
-                  <div className="keys">
+                  <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
+                  <div className="screen" style={machineLayers.clock} title={status}><b>{time}</b></div>
+                  <output ref={rpm} aria-label="Simulated RPM" aria-live="off" className="machine-rpm" style={machineLayers.rpm}>0</output>
+                  <div className="keys" style={machineLayers.controls}>
                     {["Start", "Pause / Resume", "Stop"].map((n, i) => (
                       <button
                         key={n}
@@ -427,3 +421,4 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     </>
   );
 }
+

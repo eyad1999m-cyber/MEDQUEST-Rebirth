@@ -1,0 +1,465 @@
+[
+  {
+    "file": "01-Visual-References/Neon Focus Laboratory Interface.png",
+    "size": [
+      1672,
+      941
+    ],
+    "alphaRange": [
+      255,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1672,
+      941
+    ]
+  },
+  {
+    "file": "Achievements/MEDQUEST First Sample Achievement Badge.png",
+    "size": [
+      1312,
+      1199
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      53,
+      0,
+      1298,
+      1199
+    ]
+  },
+  {
+    "file": "Blood-Samples/Centrifuged Blood Tube Layers (1).png",
+    "size": [
+      1024,
+      1536
+    ],
+    "alphaRange": [
+      1,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1024,
+      1536
+    ]
+  },
+  {
+    "file": "Blood-Samples/Centrifuged Blood Tube Layers.png",
+    "size": [
+      1024,
+      1536
+    ],
+    "alphaRange": [
+      0,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1024,
+      1536
+    ]
+  },
+  {
+    "file": "Blood-Samples/Glossy Blood Separation Tube.png",
+    "size": [
+      1024,
+      1536
+    ],
+    "alphaRange": [
+      0,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1024,
+      1536
+    ]
+  },
+  {
+    "file": "Blood-Samples/Glossy Separated Blood Collection Tube.png",
+    "size": [
+      1024,
+      1536
+    ],
+    "alphaRange": [
+      2,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1024,
+      1536
+    ]
+  },
+  {
+    "file": "Blood-Samples/Glossy Whole Blood Centrifuge Tube.png",
+    "size": [
+      1024,
+      1536
+    ],
+    "alphaRange": [
+      0,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1024,
+      1536
+    ]
+  },
+  {
+    "file": "Blood-Samples/Neon Sample Completion Rewards Banner-1.png",
+    "size": [
+      2172,
+      724
+    ],
+    "alphaRange": [
+      0,
+      254
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      2144,
+      704
+    ]
+  },
+  {
+    "file": "Blood-Samples/Polished Teal-Capped Test Tube Icon.png",
+    "size": [
+      1024,
+      1536
+    ],
+    "alphaRange": [
+      0,
+      254
+    ],
+    "visibleBounds": [
+      0,
+      21,
+      1008,
+      1526
+    ]
+  },
+  {
+    "file": "Blood-Samples/Sample Completed! Reward Banner-2.png",
+    "size": [
+      2172,
+      724
+    ],
+    "alphaRange": [
+      0,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      2172,
+      724
+    ]
+  },
+  {
+    "file": "Blood-Samples/tube_completed_label.png",
+    "size": [
+      1024,
+      1536
+    ],
+    "alphaRange": [
+      1,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1024,
+      1536
+    ]
+  },
+  {
+    "file": "Centrifuge/Cyan-Glowing Centrifuge Lid Asset.png",
+    "size": [
+      1254,
+      1254
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1240,
+      1254
+    ]
+  },
+  {
+    "file": "Centrifuge/Futuristic Centrifuge Body UI Asset.png",
+    "size": [
+      1312,
+      1199
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      37,
+      1286,
+      1177
+    ]
+  },
+  {
+    "file": "Centrifuge/Futuristic Centrifuge Control Panel (1).png",
+    "size": [
+      2172,
+      724
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      30,
+      0,
+      2143,
+      724
+    ]
+  },
+  {
+    "file": "Centrifuge/Futuristic Centrifuge Control Panel.png",
+    "size": [
+      2172,
+      724
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      29,
+      2171,
+      724
+    ]
+  },
+  {
+    "file": "Centrifuge/Futuristic Cyan Centrifuge Rotor.png",
+    "size": [
+      1254,
+      1254
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      9,
+      1240,
+      1254
+    ]
+  },
+  {
+    "file": "Centrifuge/Futuristic Cyan Lab Centrifuge-1.png",
+    "size": [
+      1223,
+      1286
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1181,
+      1286
+    ]
+  },
+  {
+    "file": "Centrifuge/Glowing Blue Glass Cover.png",
+    "size": [
+      1536,
+      1024
+    ],
+    "alphaRange": [
+      0,
+      254
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1536,
+      1024
+    ]
+  },
+  {
+    "file": "Centrifuge/Neon Cyan Pixel-Art Centrifuge-3 - Copy.png",
+    "size": [
+      1312,
+      1199
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      12,
+      1294,
+      1199
+    ]
+  },
+  {
+    "file": "Centrifuge/Neon Cyan Pixel-Art Centrifuge-3.png",
+    "size": [
+      1312,
+      1199
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      12,
+      1294,
+      1199
+    ]
+  },
+  {
+    "file": "Centrifuge/Neon Pixel Art Centrifuge-2.png",
+    "size": [
+      1199,
+      1312
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1179,
+      1312
+    ]
+  },
+  {
+    "file": "Centrifuge/Symmetrical Cyan Centrifuge Glow Elements.png",
+    "size": [
+      1536,
+      1024
+    ],
+    "alphaRange": [
+      0,
+      254
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1522,
+      1024
+    ]
+  },
+  {
+    "file": "laboratory_background.png",
+    "error": "PermissionError"
+  },
+  {
+    "file": "laboratory_background.png/MedQuest Laboratory Workspace.png",
+    "size": [
+      1672,
+      941
+    ],
+    "alphaRange": [
+      255,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1672,
+      941
+    ]
+  },
+  {
+    "file": "Sample-Storage/Ectopic Pregnancy Blood Tube Icon.png",
+    "size": [
+      1024,
+      1536
+    ],
+    "alphaRange": [
+      0,
+      254
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1023,
+      1536
+    ]
+  },
+  {
+    "file": "Sample-Storage/Futuristic Glass Cabinet Door Overlay.png",
+    "size": [
+      1161,
+      1354
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      4,
+      1161,
+      1320
+    ]
+  },
+  {
+    "file": "Sample-Storage/Glossy Neon Sample Storage Cabinet.png",
+    "size": [
+      1161,
+      1354
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      2,
+      1160,
+      1354
+    ]
+  },
+  {
+    "file": "Sample-Storage/Glossy Sci-Fi Test Tube Rack.png",
+    "size": [
+      1774,
+      887
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      39,
+      0,
+      1758,
+      869
+    ]
+  }
+]

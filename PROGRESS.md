@@ -19,3 +19,6 @@ Desk Rush playable preview built and type-checked. Brave passed setup, countdown
 V0.2 browser review and simulation checks passed. See DESK_RUSH_SPEC.md, CHANGELOG.md and tests/rush-v02.mjs.
 Focus Laboratory V1 completed on feature/focus-laboratory-v1. Supplied art integrated, existing timer extended and local sample and achievement checks passed. Physical-device QA remains optional follow-up.
 Focus Laboratory V1.1 is on feature/focus-laboratory-v1.1. Browser automation checked start, pause/resume, stop, shared display, timed completion after navigation, cabinet selection and reload persistence. Production build and three committed test scripts passed. Local preview only. Await owner review before merging.
+
+## Focus Laboratory V1.3 phases 0 and 1
+Machine calibration and assembly prepared for owner review. The original art duplicated the lighting, keypad and screen when separate full-panel layers were applied. The new assembly retains the body details and uses native button targets. Desktop and narrow Brave viewport checks covered pause, resume, stop, navigation, completion and refresh. Phase 2 awaits approval.

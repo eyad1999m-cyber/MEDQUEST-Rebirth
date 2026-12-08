@@ -1,0 +1,342 @@
+[
+  {
+    "file": "badge.webp",
+    "size": [
+      140,
+      138
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      140,
+      138
+    ]
+  },
+  {
+    "file": "body.webp",
+    "size": [
+      580,
+      494
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      580,
+      494
+    ]
+  },
+  {
+    "file": "buttons.webp",
+    "size": [
+      500,
+      152
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      500,
+      152
+    ]
+  },
+  {
+    "file": "cabinet.webp",
+    "size": [
+      454,
+      500
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      454,
+      500
+    ]
+  },
+  {
+    "file": "door.webp",
+    "size": [
+      453,
+      500
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      453,
+      500
+    ]
+  },
+  {
+    "file": "full.webp",
+    "size": [
+      312,
+      500
+    ],
+    "alphaRange": [
+      0,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      312,
+      500
+    ]
+  },
+  {
+    "file": "glass.webp",
+    "size": [
+      500,
+      308
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      500,
+      308
+    ]
+  },
+  {
+    "file": "half.webp",
+    "size": [
+      329,
+      500
+    ],
+    "alphaRange": [
+      1,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      329,
+      500
+    ]
+  },
+  {
+    "file": "label.webp",
+    "size": [
+      316,
+      500
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      316,
+      500
+    ]
+  },
+  {
+    "file": "lcd.webp",
+    "size": [
+      500,
+      133
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      500,
+      133
+    ]
+  },
+  {
+    "file": "led.webp",
+    "size": [
+      500,
+      423
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      500,
+      423
+    ]
+  },
+  {
+    "file": "lid.webp",
+    "size": [
+      460,
+      355
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      460,
+      355
+    ]
+  },
+  {
+    "file": "quarter.webp",
+    "size": [
+      333,
+      500
+    ],
+    "alphaRange": [
+      2,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      333,
+      500
+    ]
+  },
+  {
+    "file": "rack.webp",
+    "size": [
+      500,
+      256
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      500,
+      256
+    ]
+  },
+  {
+    "file": "room.webp",
+    "size": [
+      1300,
+      732
+    ],
+    "alphaRange": [
+      255,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      1300,
+      732
+    ]
+  },
+  {
+    "file": "rotor.webp",
+    "size": [
+      410,
+      409
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      410,
+      409
+    ]
+  },
+  {
+    "file": "sample.webp",
+    "size": [
+      31,
+      100
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      31,
+      100
+    ]
+  },
+  {
+    "file": "threequarter.webp",
+    "size": [
+      316,
+      500
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      316,
+      500
+    ]
+  },
+  {
+    "file": "tube.webp",
+    "size": [
+      44,
+      150
+    ],
+    "alphaRange": [
+      0,
+      255
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      44,
+      150
+    ]
+  },
+  {
+    "file": "whole.webp",
+    "size": [
+      318,
+      500
+    ],
+    "alphaRange": [
+      0,
+      253
+    ],
+    "visibleBounds": [
+      0,
+      0,
+      318,
+      500
+    ]
+  }
+]

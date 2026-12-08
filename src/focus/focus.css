@@ -411,36 +411,10 @@ main:has(.benchlab) > .heading {
   position: absolute;
   inset: 0;
 }
-.bl-body .lid,
-.bl-body .glass {
-  position: absolute;
-  width: 74%;
-  left: 13%;
-  transform-origin: 50% 94%;
-  bottom: 87%;
-  transition:
-    transform 0.7s ease,
-    opacity 0.7s;
-}
-.bl-body .glass {
-  width: 71%;
-  left: 14.5%;
-  bottom: 59%;
-  opacity: 0;
-}
-.running .glass,
-.braking .glass {
-  opacity: 0.45;
-}
-.running .lid,
-.braking .lid,
-.loading .lid {
-  transform: perspective(640px) rotateX(-127deg);
-  opacity: 0.3;
-}
-.loading .lid {
-  transition-delay: 0.32s;
-}
+.bl-body { container-type: inline-size; }
+.bl-ellipse { transform: translateY(-50%) scaleY(.38); }
+.bl-body .lid { transition: transform .7s ease; pointer-events: none; }
+.running .lid, .braking .lid, .loading .lid { transform: scaleY(-.83); }
 .loading .bl-wheel i {
   animation: insert 0.35s ease-out;
 }
@@ -450,47 +424,18 @@ main:has(.benchlab) > .heading {
     opacity: 0;
   }
 }
-.bl-body .led {
-  position: absolute;
-  width: 90%;
-  left: 5%;
-  bottom: 3%;
-  pointer-events: none;
+.bl-body .screen, .machine-rpm {
+  display: grid; place-items: center; background: #03131d;
+  color: #c9fffd; font: 700 6.6cqw/1 monospace;
+  font-variant-numeric: tabular-nums;
 }
-.screen {
-  position: absolute;
-  inset: 45% 11% 32%;
-  background: #061821 url(/focus/lcd.webp) center/100% 100%;
-  display: grid;
-  place-content: center;
-  text-align: center;
-}
-.screen b,
-.screen small {
-  background: #071827;
-  color: #92fff8;
-  padding: 0 9px;
-}
-.screen b {
-  font: 700 clamp(16px, 2vw, 32px) monospace;
-}
-.keys {
-  position: absolute;
-  inset: 68% 12% 8%;
-  background: url(/focus/buttons.webp) center/100% 100%;
-  display: flex;
-}
-.keys button {
-  width: 33.33%;
-  height: 100%;
-  background: transparent;
-}
-.keys button:hover:enabled {
-  outline: 1px solid cyan;
-}
-.keys button:disabled {
-  background: #10203542;
-}
+.machine-rpm { font-size: 4.7cqw; color: #72f348; }
+.keys { display: flex; justify-content: space-between; }
+.keys button { width: 30%; background: transparent; border-radius: 22%; padding: 0; }
+.keys button:disabled { background: #131c2855; }
+.keys button:active:enabled { background: #00152266; box-shadow: inset 0 2px 4px #071325; }
+.keys button:focus-visible, .keys button:hover:enabled { outline: 2px solid #aaf6ff; }
+.bl-machine.running .screen { color: #68ffff; }
 .bl-tube {
   height: 150px;
 }
@@ -621,5 +566,19 @@ main:has(.benchlab) > .heading {
   visibility: hidden;
 }
 
-.bl-body .screen{grid-template-columns:1fr;padding:3% 18%;overflow:hidden}.screen small,.screen b{width:100%;white-space:nowrap}.opened .door{opacity:.1;transform:scaleX(.055)}.bl-machine.running .lid,.bl-machine.braking .lid,.bl-machine.loading .lid{transform:scaleY(-.62);opacity:.35}
-
+.opened .door { opacity: .1; transform: scaleX(.055); }
+/* Illuminate the two light strips painted into the base. */
+.bl-body[data-spinning="true"]::before,
+.bl-body[data-spinning="true"]::after {
+  content: "";
+  position: absolute;
+  top: 94%;
+  width: 8%;
+  height: 1.1%;
+  border-radius: 50%;
+  background: #a4ffff99;
+  box-shadow: 0 0 3px #55efff;
+  pointer-events: none;
+}
+.bl-body[data-spinning="true"]::before { left: 23%; }
+.bl-body[data-spinning="true"]::after { right: 23%; }
