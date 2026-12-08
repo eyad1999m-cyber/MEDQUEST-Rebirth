@@ -18,3 +18,4 @@ Removed concept pose playback. General and Desk Rush use independent slots. Veri
 Desk Rush playable preview built and type-checked. Brave passed setup, countdown, first gate, answer and feedback. Checkpoint 8bfac08.
 V0.2 browser review and simulation checks passed. See DESK_RUSH_SPEC.md, CHANGELOG.md and tests/rush-v02.mjs.
 Focus Laboratory V1 completed on feature/focus-laboratory-v1. Supplied art integrated, existing timer extended and local sample and achievement checks passed. Physical-device QA remains optional follow-up.
+Focus Laboratory V1.1 is on feature/focus-laboratory-v1.1. Browser automation checked start, pause/resume, stop, shared display, timed completion after navigation, cabinet selection and reload persistence. Production build and three committed test scripts passed. Local preview only. Await owner review before merging.

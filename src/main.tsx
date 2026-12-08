@@ -20,7 +20,7 @@ import "@fontsource-variable/manrope";
 import "./tokens.css";
 import "./style.css";
 
-function App() {
+function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
   const [entry, enter] = useState("");
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
@@ -123,7 +123,7 @@ function App() {
               2× XP
             </button>
           </div>
-          <FocusLaboratory />
+          <FocusLaboratory target={labTarget}/>
           <button
             className="bell"
             title="Notifications"
@@ -154,7 +154,7 @@ function App() {
                 }}
               />
             ) : (
-              page==="Game Arena"?<Arena/>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<Arena/>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
@@ -185,5 +185,6 @@ if (import.meta.env.DEV && location.pathname === "/character-lab") {
   import("./lab/Lab").then(({ default: Lab }) => root.render(<Lab />));
 } else root.render(<App />);
 import "./dashboard.css";
+
 
 

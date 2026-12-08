@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { FlaskConical, Pause, Play, Square, X } from "lucide-react";
 import { useTimer } from "../demo";
@@ -11,9 +12,8 @@ import {
 import "./focus.css";
 
 const art = (name: string) => "/focus/" + name + ".webp";
-export function FocusLaboratory() {
-  const [open, show] = useState(false),
-    [subject, subjectSet] = useState("Cardiology"),
+export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
+  const [subject, subjectSet] = useState("Cardiology"),
     [topic, topicSet] = useState("Cardiac Cycle"),
     [minutes, duration] = useState("90");
   const [session, setSession] = useState<StudySession | null>(null),
@@ -21,7 +21,16 @@ export function FocusLaboratory() {
     [last, completed] = useState<Sample | null>(null),
     [notice, notify] = useState(""),
     [pending, retry] = useState<Sample | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [stage, stageSet] = useState("idle"),
+    [page, pageSet] = useState(0),
+    [selected, select] = useState<Sample | null>(null),
+    [door, doorSet] = useState(true);
+  const transition = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const rotor = useRef<HTMLDivElement>(null);
+  const speed = useRef(0),
+    angle = useRef(0);
   function refresh() {
     try {
       list(readSamples(localStorage));
@@ -45,6 +54,13 @@ export function FocusLaboratory() {
       const sample = { ...session, completedAt: date };
       completed(sample);
       save(sample);
+      pageSet(0);
+      doorSet(true);
+      stageSet("braking");
+      transition.current = setTimeout(() => {
+        stageSet("transfer");
+        transition.current = setTimeout(() => stageSet("idle"), 850);
+      }, 850);
     }
     setSession(null);
   });
@@ -54,8 +70,8 @@ export function FocusLaboratory() {
     return () => window.removeEventListener("storage", refresh);
   }, []);
   useEffect(() => {
-    if (open) dialog.current?.showModal();
-  }, [open]);
+    return () => clearTimeout(transition.current);
+  }, []);
   const active = !!session,
     progress = active
       ? Math.min(1, Math.max(0, 1 - timer.remaining / timer.total))
@@ -92,9 +108,16 @@ export function FocusLaboratory() {
     });
     completed(null);
     notify("");
-    timer.start(+minutes * 60000, 0);
+    stageSet("loading");
+    transition.current = setTimeout(() => {
+      stageSet("running");
+      timer.start(+minutes * 60000, 0);
+    }, 1000);
   }
   function stop() {
+    clearTimeout(transition.current);
+    stageSet("braking");
+    transition.current = setTimeout(() => stageSet("idle"), 850);
     timer.reset(0);
     setSession(null);
     completed(null);
@@ -104,196 +127,303 @@ export function FocusLaboratory() {
     !active && timer.phase === 0 && valid
       ? String(+minutes).padStart(2, "0") + ":00"
       : timer.time;
+  useEffect(() => {
+    if (!target) return;
+    let id = 0,
+      prev = performance.now();
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function frame(now: number) {
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      const goal = active && timer.running ? 440 : 0;
+      speed.current +=
+        Math.sign(goal - speed.current) *
+        Math.min(Math.abs(goal - speed.current), 650 * dt);
+      angle.current = (angle.current + dt * speed.current) % 360;
+      if (rotor.current)
+        rotor.current.style.transform =
+          "rotate(" + (reduced ? 0 : angle.current) + "deg)";
+      id = requestAnimationFrame(frame);
+    }
+    id = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(id);
+  }, [target, active, timer.running]);
+  useEffect(() => {
+    if (
+      stage !== "transfer" ||
+      !target ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const src = target.querySelector(".bl-ellipse"),
+      dest = target.querySelector(".stored"),
+      img = new Image();
+    if (!src || !dest) return;
+    const a = src.getBoundingClientRect(),
+      b = dest.getBoundingClientRect();
+    img.src = art("full");
+    Object.assign(img.style, {
+      position: "fixed",
+      left: a.left + a.width / 2 + "px",
+      top: a.top + "px",
+      height: "44px",
+      pointerEvents: "none",
+      zIndex: "10",
+    });
+    target.append(img);
+    const dx = b.left + b.width / 2 - a.left - a.width / 2,
+      dy = b.top - a.top;
+    const animation = img.animate(
+      [
+        { transform: "translate(-50%,0)" },
+        { transform: "translate(-50%,-32px)", offset: 0.2 },
+        {
+          transform: "translate(calc(-50% + " + dx + "px)," + dy + "px)",
+          opacity: 0.2,
+        },
+      ],
+      { duration: 820, easing: "ease-in-out" },
+    );
+    return () => {
+      animation.cancel();
+      img.remove();
+    };
+  }, [stage, target]);
+  const locked = stage !== "idle",
+    stages = ["whole", "quarter", "half", "threequarter", "full"],
+    level = progress * 4;
+  const tube = (
+    <span className="tube-stack">
+      {stages.map((n, i) => (
+        <img
+          key={n}
+          src={art(n)}
+          alt=""
+          style={{
+            opacity: i === 0 ? 1 : Math.max(0, Math.min(1, level - i + 1)),
+          }}
+        />
+      ))}
+    </span>
+  );
+  const slice = samples.slice(page * 6, page * 6 + 6);
+  function toggle() {
+    if ((active && stage === "running") || (!active && timer.phase === 1))
+      timer.toggle();
+    else if (!locked && !active) start();
+  }
   return (
     <>
-      <button
-        className="fl-launch"
-        aria-label={"Open Focus Laboratory, " + time}
-        onClick={() => show(true)}
-      >
-        <img src={art("body")} alt="" />
-        <span>Focus Lab</span>
-        <b role="timer">{time}</b>
-      </button>
-      {open && (
-        <dialog
-          className="focus-lab"
-          ref={dialog}
-          aria-label="Focus Laboratory"
-          onClose={() => show(false)}
+      <div className="clock row">
+        <a href="#focus-lab" title="Focus Lab">
+          <FlaskConical />
+        </a>
+        <select
+          aria-label="Timer mode"
+          disabled={locked || active}
+          value={timer.phase}
+          onChange={(e) => timer.reset(+e.target.value)}
         >
-          <div className="split fl-heading">
-            <div>
-              <small>MEDQUEST · Study workspace</small>
+          <option value={0}>Focus</option>
+          <option value={1}>Break</option>
+        </select>
+        <b role="timer">{time}</b>
+        <button
+          aria-label={timer.running ? "Pause timer" : "Start or resume timer"}
+          onClick={toggle}
+        >
+          {timer.running ? <Pause /> : <Play />}
+        </button>
+        <button
+          aria-label="Reset timer"
+          disabled={stage === "transfer" || stage === "braking"}
+          onClick={stop}
+        >
+          <Square />
+        </button>
+      </div>
+      {target &&
+        createPortal(
+          <section className="benchlab">
+            <div className="bl-title">
+              <FlaskConical />
               <h2>Focus Laboratory</h2>
+              <small>Study simulation</small>
             </div>
-            <button
-              aria-label="Close laboratory"
-              onClick={() => dialog.current?.close()}
-            >
-              <X />
-            </button>
-          </div>
-          <div className="fl-layout">
-            <div className="fl-scene">
-              <span className="fl-tag">{status} · Study simulation</span>
-              <div className={"fl-machine " + (active ? "sealed" : "")}>
-                <img className="fl-body" src={art("body")} alt="Centrifuge" />
-                <div className="fl-well">
-                  <img
-                    className={active ? "spinning" : ""}
-                    style={{
-                      animationPlayState: timer.running ? "running" : "paused",
-                    }}
-                    src={art("rotor")}
-                    alt=""
+            <div className="bl-grid">
+              <section className="fl-panel">
+                <h3>Study session</h3>
+                <label>
+                  Subject
+                  <input
+                    list="focus-subjects"
+                    maxLength={80}
+                    disabled={active}
+                    value={subject}
+                    onChange={(e) => subjectSet(e.target.value)}
                   />
-                </div>
-                <img className="fl-lid" src={art("lid")} alt="" />
-                <div className="fl-display">
-                  <small>{timer.phase ? "Break" : "Focus"}</small>
-                  <strong>{time}</strong>
-                </div>
-              </div>
-              <div className="fl-separation">
-                <div className="fl-vial">
-                  <div className="fl-liquid">
-                    <i style={{ height: progress * 56 + "%" }} />
+                </label>
+                <datalist id="focus-subjects">
+                  {["Cardiology", "Anatomy", "Pharmacology", "Pathology"].map(
+                    (x) => (
+                      <option key={x}>{x}</option>
+                    ),
+                  )}
+                </datalist>
+                <label>
+                  Topic
+                  <input
+                    maxLength={120}
+                    disabled={active}
+                    value={topic}
+                    onChange={(e) => topicSet(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Duration (minutes)
+                  <input
+                    type="number"
+                    min="1"
+                    max="720"
+                    step="1"
+                    disabled={active}
+                    value={minutes}
+                    onChange={(e) => duration(e.target.value)}
+                  />
+                </label>
+              </section>
+              <div
+                className={"bl-machine " + stage + (active ? " occupied" : "")}
+              >
+                <div className="bl-body">
+                  <img className="base" src={art("body")} alt="Centrifuge" />
+                  <div className="bl-ellipse">
+                    <div ref={rotor} className="bl-wheel">
+                      <img src={art("rotor")} alt="" />
+                      {(active ||
+                        stage === "braking" ||
+                        stage === "transfer") && (
+                        <>
+                          <i>{tube}</i>
+                          <i>{tube}</i>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <img src={art("tube")} alt="Simulated blood separation" />
-                </div>
-                <div>
-                  <small>Separation</small>
-                  <b>{Math.floor(progress * 100)}%</b>
+                  <img className="glass" src={art("glass")} alt="" />
+                  <img className="lid" src={art("lid")} alt="" />
+                  <img
+                    className="led"
+                    src={art("led")}
+                    alt=""
+                    style={{ opacity: timer.running && active ? 0.8 : 0.15 }}
+                  />
+                  <div className="screen">
+                    <small>{status}</small>
+                    <b>{time}</b>
+                  </div>
+                  <div className="keys">
+                    {["Start", "Pause / Resume", "Stop"].map((n, i) => (
+                      <button
+                        key={n}
+                        title={n}
+                        aria-label={n}
+                        disabled={
+                          i === 0
+                            ? locked || !!pending || !valid
+                            : i === 1
+                              ? stage !== "running"
+                              : !active
+                        }
+                        onClick={[start, timer.toggle, stop][i]}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-            <section className="fl-panel">
-              <h3>Study session</h3>
-              <label>
-                Subject
-                <input
-                  list="focus-subjects"
-                  maxLength={80}
-                  disabled={active}
-                  value={subject}
-                  onChange={(e) => subjectSet(e.target.value)}
-                />
-              </label>
-              <datalist id="focus-subjects">
-                {["Cardiology", "Anatomy", "Pharmacology", "Pathology"].map(
-                  (x) => (
-                    <option key={x}>{x}</option>
-                  ),
-                )}
-              </datalist>
-              <label>
-                Topic
-                <input
-                  maxLength={120}
-                  disabled={active}
-                  value={topic}
-                  onChange={(e) => topicSet(e.target.value)}
-                />
-              </label>
-              <label>
-                Duration (minutes)
-                <input
-                  type="number"
-                  min="1"
-                  max="720"
-                  step="1"
-                  disabled={active}
-                  value={minutes}
-                  onChange={(e) => duration(e.target.value)}
-                />
-              </label>
-              <div className="row">
-                {active ? (
-                  <>
-                    <button className="action" onClick={timer.toggle}>
-                      {timer.running ? <Pause /> : <Play />}
-                      {timer.running ? "Pause" : "Resume"}
+              <section className="bl-progress">
+                <h3>Separation progress</h3>
+                <div className="bl-tube">
+                  {active || last ? (
+                    tube
+                  ) : (
+                    <img src={art("tube")} alt="Empty sample tube" />
+                  )}
+                  <div>
+                    <b>Plasma</b>
+                    <p>≈ 55%</p>
+                    <b>Buffy coat</b>
+                    <p>&lt; 1%</p>
+                    <b>Red blood cells</b>
+                    <p>≈ 45%</p>
+                  </div>
+                </div>
+                <progress value={progress} max={1} />
+                <strong>{Math.floor(progress * 100)}%</strong>
+              </section>
+              <section className="bl-store">
+                <h3>Sample cabinet · {samples.length}</h3>
+                <div className={"cab " + (door ? "opened" : "")}>
+                  <img className="rack" src={art("rack")} alt="" />
+                  {slice.map((s, i) => (
+                    <button
+                      key={s.id}
+                      className="stored"
+                      disabled={!door}
+                      title={s.topic}
+                      aria-label={"Inspect " + s.id}
+                      style={{ left: 8 + i * 14.1 + "%" }}
+                      onClick={() => select(s)}
+                    >
+                      <img src={art("sample")} alt="" />
                     </button>
-                    <button onClick={stop}>
-                      <Square />
-                      Stop
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    disabled={!valid || !!pending}
-                    className="action"
-                    onClick={start}
-                  >
-                    <Play />
-                    Start study
+                  ))}
+                  <img className="door" src={art("door")} alt="" />
+                </div>
+                <button onClick={() => doorSet(!door)}>
+                  {door ? "Close" : "Open"} cabinet
+                </button>
+                <div className="split">
+                  <button disabled={!page} onClick={() => pageSet(page - 1)}>
+                    Previous
                   </button>
+                  <button
+                    disabled={(page + 1) * 6 >= samples.length}
+                    onClick={() => pageSet(page + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+                {selected && (
+                  <div className="detail">
+                    <img src={art("label")} alt="" />
+                    <b>
+                      {selected.subject} · {selected.topic}
+                    </b>
+                    <p>
+                      {selected.minutes} min ·{" "}
+                      {new Date(selected.completedAt).toLocaleDateString()}
+                    </p>
+                    <small>{selected.id}</small>
+                    <button onClick={() => select(null)}>Close details</button>
+                  </div>
                 )}
-              </div>
-              {!active && (
-                <button
-                  className="fl-break"
-                  onClick={() => {
-                    if (!timer.phase) {
-                      timer.start(1200000, 1);
-                    } else timer.toggle();
-                  }}
-                >
-                  {timer.phase
-                    ? timer.running
-                      ? "Pause break"
-                      : "Start / resume break"
-                    : "Start 20-minute break"}
-                </button>
-              )}
-              {!!timer.phase && !active && (
-                <button onClick={() => timer.reset(0)}>End break</button>
-              )}
-              <p role="status">{notice}</p>
+              </section>
+            </div>
+            <div className="bl-foot">
+              <p role="status">{notice || "Laboratory achievements"}</p>
               {pending && (
-                <button onClick={() => save(pending)}>
-                  Retry saving sample
-                </button>
+                <button onClick={() => save(pending)}>Retry save</button>
               )}
-            </section>
-          </div>
-          <div className="fl-collection">
-            <h3>
-              <FlaskConical /> Sample cabinet <b>{samples.length}</b>
-            </h3>
-            <div className="fl-awards">
               {milestones.map((n) => (
-                <span className={samples.length >= n ? "earned" : ""} key={n}>
-                  {n === 1 && <img src={art("badge")} alt="" />}
-                  {n} {n === 1 ? "sample" : "samples"} ·{" "}
-                  {samples.length >= n ? "Unlocked" : "Locked"}
+                <span key={n}>
+                  {samples.length >= n ? "✓" : "◇"} {n} samples
                 </span>
               ))}
             </div>
-            {samples.length === 0 ? (
-              <p>Finish a focus session to store your first sample.</p>
-            ) : (
-              <ul>
-                {samples.map((s) => (
-                  <li key={s.id}>
-                    <img src={art("sample")} alt="" />
-                    <div>
-                      <strong>
-                        {s.subject} · {s.topic}
-                      </strong>
-                      <p>
-                        {s.minutes} min ·{" "}
-                        {new Date(s.completedAt).toLocaleDateString()} · {s.id}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </dialog>
-      )}
+          </section>,
+          target,
+        )}
     </>
   );
 }

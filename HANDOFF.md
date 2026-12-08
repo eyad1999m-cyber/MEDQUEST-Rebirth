@@ -32,3 +32,6 @@ The ignored `.qa/` directory on the original machine held screenshots, ad hoc br
 ## Focus Laboratory V1
 Open Focus Lab in the global header. Current sessions are memory-only, consistent with the original timer. Completed samples persist under one localStorage key per session ID. Milestones are derived from distinct records. Account XP, coins and focused care remain demo values with no supported credit API. No credits are issued. If storage fails, retry saving before closing the tab.
 Run node tests/focus.mjs in addition to the existing suites. Browser checks used clock advancement in Brave at 1366x768 and 390x844 for pause/resume, navigation, break expiry, stop, sample persistence and the first achievement. The 100 and 500 thresholds were checked using synthetic records.
+
+## Focus Laboratory V1.1 review branch
+Use /#focus-lab with pnpm dev. The mounted header owns the shared clock and renders the laboratory into its route. Session records retain the V1 storage format. Header break controls, machine controls, two rotor tubes, progressive separation, a six-slot paged cabinet and milestone counts are present. Samples persist before the visual transfer. Local browser preview was checked at 1366 and 390 CSS pixels. Animation choreography and supplied layer alignment await owner visual review. No merge or hosted deployment requested by this checkpoint.

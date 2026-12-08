@@ -1,4 +1,4 @@
-import {
+import {FlaskConical} from "lucide-react";import {
   LayoutGrid,
   BrainCircuit,
   BookOpen,
@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 export const groups: Record<string, Record<string, LucideIcon>> = {
   Home: { Dashboard: LayoutGrid },
-  Learning: {
+  Learning: {"Focus Lab":FlaskConical,
     "Professor AI": BrainCircuit,
     "My Studies": BookOpen,
     Library,
@@ -45,3 +45,4 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
 export const pages = Object.values(groups).flatMap(Object.entries);
 export const href = (page: string) =>
   "#" + page.toLowerCase().replaceAll(" ", "-");
+
