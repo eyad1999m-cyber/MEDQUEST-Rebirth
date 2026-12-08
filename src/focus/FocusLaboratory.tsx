@@ -386,7 +386,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
               <section className="bl-store">
                 <h3>Sample cabinet · {samples.length}</h3>
                 <div className={"cab " + (door ? "opened" : "")}>
-                  <img className="rack" src={art("rack")} alt="" />
+                  <div className="rack">
+                    <img className="rack-frame" src={art("rack")} alt="" />
                   {slice.map((s, i) => (
                     <button
                       key={s.id}
@@ -394,12 +395,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       disabled={!door}
                       title={s.topic}
                       aria-label={"Inspect " + s.id}
-                      style={{ left: 8 + i * 14.1 + "%" }}
+                      style={{ "--slot": i } as React.CSSProperties}
                       onClick={() => select(s)}
                     >
                       <img src={art("sample")} alt="" />
                     </button>
                   ))}
+                  </div>
                   <img className="door" src={art("door")} alt="" />
                 </div>
                 <button onClick={() => doorSet(!door)}>
