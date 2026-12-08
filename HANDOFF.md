@@ -38,3 +38,6 @@ Use /#focus-lab with pnpm dev. The mounted header owns the shared clock and rend
 
 ## Focus Laboratory V1.3 machine review
 The trimmed 580 × 494 body already includes the LCD bezel, indicator lights and all three keys. Register overlays against the body in src/focus/calibration.ts. The runtime masks only the painted numbers and drives RPM from simulated rotor speed. Use a single hinged cover and project the rotating wheel into the fixed elliptical well. The supplied PNG audit and runtime WebP audit are in docs/features. The original background returned PermissionError. Its runtime copy was readable.
+
+## Precision animation checkpoint
+FocusLaboratory owns the visual stages and reads the existing useTimer clock. The projected rotor and two opposite slot anchors use the same angle. The body, glass and LCD stay outside the rotating layer. Sample persistence precedes braking and reveal. The local review recording is .qa/focus-lab-phase2.mp4. Cabinet changes, break settings and label work await separate approval.

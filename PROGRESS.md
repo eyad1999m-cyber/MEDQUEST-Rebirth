@@ -22,3 +22,6 @@ Focus Laboratory V1.1 is on feature/focus-laboratory-v1.1. Browser automation ch
 
 ## Focus Laboratory V1.3 phases 0 and 1
 Machine calibration and assembly prepared for owner review. The original art duplicated the lighting, keypad and screen when separate full-panel layers were applied. The new assembly retains the body details and uses native button targets. Desktop and narrow Brave viewport checks covered pause, resume, stop, navigation, completion and refresh. Phase 2 awaits approval.
+
+## Focus Laboratory V1.3 phase 2
+The shared timer starts after sample insertion and lid closure. Pause, stop and completion brake the simulated rotor to zero before the hinge opens. Resume closes the lid before restarting the clock. The completed tube is revealed before the existing cabinet transfer. The LCD mode follows the header. A real-time one-minute session in Brave at 1366 × 768 exercised insertion, acceleration, pause, resume, completion and break mode. A 390 × 844 viewport check covered the open lid and cancellation. All three committed suites and the production build passed.

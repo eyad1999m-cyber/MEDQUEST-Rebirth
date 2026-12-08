@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { FlaskConical, Pause, Play, Square, X } from "lucide-react";
+import { FlaskConical, Pause, Play, Square } from "lucide-react";
 import { useTimer } from "../demo";
 import {
   milestones,
@@ -30,6 +30,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     undefined,
   );
   const rpm = useRef<HTMLOutputElement>(null);
+  const chamber = useRef<HTMLDivElement>(null);
   const rotor = useRef<HTMLDivElement>(null);
   const speed = useRef(0),
     angle = useRef(0);
@@ -59,10 +60,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       pageSet(0);
       doorSet(true);
       stageSet("braking");
-      transition.current = setTimeout(() => {
-        stageSet("transfer");
-        transition.current = setTimeout(() => stageSet("idle"), 850);
-      }, 850);
+
     }
     setSession(null);
   });
@@ -111,46 +109,75 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     completed(null);
     notify("");
     stageSet("loading");
+    angle.current = 0;
+    transition.current = setTimeout(() => closeLid(() => timer.start(+minutes * 60000, 0)), 1050);
+  }
+  function closeLid(begin: () => void) {
+    stageSet("closing");
     transition.current = setTimeout(() => {
       stageSet("running");
-      timer.start(+minutes * 60000, 0);
-    }, 1000);
+      begin();
+    }, 800);
+  }
+  function pauseOrResume() {
+    if (stage === "paused") closeLid(timer.toggle);
+    if (stage === "running") {
+      timer.toggle();
+      stageSet("pausing");
+    }
   }
   function stop() {
     clearTimeout(transition.current);
     stageSet("braking");
-    transition.current = setTimeout(() => stageSet("idle"), 850);
+
     timer.reset(0);
     setSession(null);
     completed(null);
     notify("Session stopped.");
   }
   const time =
-    !active && timer.phase === 0 && valid
+    (!active || stage === "loading" || (stage === "closing" && !timer.running && timer.remaining === timer.total)) && timer.phase === 0 && valid
       ? String(+minutes).padStart(2, "0") + ":00"
       : timer.time;
   useEffect(() => {
-    if (!target) return;
+
     let id = 0,
       prev = performance.now();
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     function frame(now: number) {
-      const dt = Math.min(0.05, (now - prev) / 1000);
+      const dt = (now - prev) / 1000;
       prev = now;
-      const goal = active && timer.running ? 440 : 0;
+      const goal = stage === "running" && active && timer.running ? 440 : 0;
       speed.current +=
         Math.sign(goal - speed.current) *
-        Math.min(Math.abs(goal - speed.current), 650 * dt);
+        Math.min(Math.abs(goal - speed.current), 280 * dt);
       if (rpm.current) rpm.current.textContent = Math.round(speed.current / 440 * 5200).toLocaleString("en-US");
       angle.current = (angle.current + dt * speed.current) % 360;
       if (rotor.current)
         rotor.current.style.transform =
           "rotate(" + (reduced ? 0 : angle.current) + "deg)";
+      const radians = (reduced ? 0 : angle.current) * Math.PI / 180;
+      chamber.current?.style.setProperty("--slot-x", String(Math.sin(radians)));
+      chamber.current?.style.setProperty("--slot-y", String(Math.cos(radians)));
+      if (!speed.current && (stage === "braking" || stage === "pausing")) {
+        stageSet("opening");
+        transition.current = setTimeout(() => {
+          if (active) stageSet("paused");
+          else if (last) {
+            stageSet("reveal");
+            transition.current = setTimeout(() => {
+              stageSet("transfer");
+              transition.current = setTimeout(() => stageSet("idle"), 850);
+            }, 1250);
+          } else stageSet("idle");
+        }, 800);
+        return;
+      }
       id = requestAnimationFrame(frame);
     }
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
-  }, [target, active, timer.running]);
+  }, [target, active, timer.running, stage, last]);
   useEffect(() => {
     if (
       stage !== "transfer" ||
@@ -211,7 +238,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   );
   const slice = samples.slice(page * 6, page * 6 + 6);
   function toggle() {
-    if ((active && stage === "running") || (!active && timer.phase === 1))
+    if (active) pauseOrResume();
+    else if (!locked && timer.phase === 1)
       timer.toggle();
     else if (!locked && !active) start();
   }
@@ -298,23 +326,20 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
               <div
                 className={"bl-machine " + stage + (active ? " occupied" : "")}
               >
-                <div className="bl-body" data-spinning={active && timer.running}>
+                <div ref={chamber} className="bl-body" data-spinning={active && timer.running}>
                   <img className="base" src={art("body")} alt="Centrifuge" />
                   <div className="bl-ellipse" style={machineLayers.rotor}>
                     <div ref={rotor} className="bl-wheel">
                       <img src={art("rotor")} alt="" />
-                      {(active ||
-                        stage === "braking" ||
-                        stage === "transfer") && (
-                        <>
-                          <i>{tube}</i>
-                          <i>{tube}</i>
-                        </>
-                      )}
                     </div>
                   </div>
+                  {(active || ["braking", "opening", "reveal"].includes(stage)) &&
+                    [1, -1].map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance")} style={{ "--side": side } as React.CSSProperties}>
+                      <img src={art(side === -1 ? "tube" : stages[Math.round(level)])} alt={side === -1 ? "Balancing tube" : "Study sample"} />
+                    </div>)}
                   <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
                   <div className="screen" style={machineLayers.clock} title={status}><b>{time}</b></div>
+                  <span className="lcd-mode" style={machineLayers.mode}>{timer.phase ? "BREAK TIME" : "FOCUS TIME"}</span>
                   <output ref={rpm} aria-label="Simulated RPM" aria-live="off" className="machine-rpm" style={machineLayers.rpm}>0</output>
                   <div className="keys" style={machineLayers.controls}>
                     {["Start", "Pause / Resume", "Stop"].map((n, i) => (
@@ -326,10 +351,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                           i === 0
                             ? locked || !!pending || !valid
                             : i === 1
-                              ? stage !== "running"
+                              ? stage !== "running" && stage !== "paused"
                               : !active
                         }
-                        onClick={[start, timer.toggle, stop][i]}
+                        onClick={[start, pauseOrResume, stop][i]}
                       />
                     ))}
                   </div>
