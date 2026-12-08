@@ -41,3 +41,7 @@ The trimmed 580 × 494 body already includes the LCD bezel, indicator lights and
 
 ## Precision animation checkpoint
 FocusLaboratory owns the visual stages and reads the existing useTimer clock. The projected rotor and two opposite slot anchors use the same angle. The body, glass and LCD stay outside the rotating layer. Sample persistence precedes braking and reveal. The local review recording is .qa/focus-lab-phase2.mp4. Cabinet changes, break settings and label work await separate approval.
+
+## Phase 3.6 final checkpoint
+
+Branch `feature/focus-laboratory-v1.1` contains the approved Physical Sample Cabinet implementation and manual storage controls. Sample records retain their existing storage prefix. Legacy records are migrated to unique cabinet slots on read, while slot moves persist under `medquest.focus.position.v1.<sample-id>`. The cabinet has six visible slots per page, clickable empty slots, automatic first-free placement, cross-page move support, and a completed transfer animation. The glass door remains the interaction gate for stored samples. Use `node .qa/phase35-check.mjs` and `node .qa/phase35b-check.mjs` with isolated browser storage for focused browser regression checks, then run `node --test tests/*.mjs` and `npm run build`. The final local preview is `http://127.0.0.1:5191/#focus-lab`. The Phase 3 checkpoint was pushed to GitHub without merging into master. Phase 4 label work remains deferred.
