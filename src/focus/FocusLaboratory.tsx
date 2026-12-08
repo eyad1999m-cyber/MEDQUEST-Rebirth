@@ -25,8 +25,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     [pending, retry] = useState<Sample | null>(null);
   const [stage, stageSet] = useState("idle"),
     [page, pageSet] = useState(0),
+    [pageDirection, setPageDirection] = useState<"next" | "previous">("next"),
     [selected, select] = useState<Sample | null>(null),
-    [door, doorSet] = useState(true);
+    [door, doorSet] = useState(false);
   const transition = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -36,10 +37,17 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const rotor = useRef<HTMLDivElement>(null);
   const speed = useRef(0),
     angle = useRef(0);
-  const [preferred, reserve] = useState<number | null>(null);
+  const [preferred, reserve] = useState<{ page: number; shelf: number; slot: number } | null>(null);
+  const [activeShelf, setActiveShelf] = useState(0);
   const [moving, move] = useState<string | null>(null);
+  const [pageMotion, setPageMotion] = useState<{ from: number; to: number; direction: "next" | "previous" } | null>(null);
+  const pageTransition = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const doorTouched = useRef(false);
   const landing = useRef<HTMLButtonElement>(null);
+  function toggleDoor() {
+    doorTouched.current = true;
+    doorSet(open => !open);
+  }
   function refresh() {
     try {
       list(cabinetSamples(localStorage));
@@ -76,7 +84,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     return () => window.removeEventListener("storage", refresh);
   }, []);
   useEffect(() => {
-    return () => clearTimeout(transition.current);
+    return () => {
+      clearTimeout(transition.current);
+      clearTimeout(pageTransition.current);
+    };
   }, []);
   const active = !!session,
     progress = active
@@ -174,7 +185,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
             transition.current = setTimeout(() => {
               const index = samples.findIndex(s => s.id === last.id);
               if (index < 0) { stageSet("idle"); return; }
-              pageSet(Math.floor(samples[index].slot / 6));
+              pageSet(samples[index].page);
+              setActiveShelf(samples[index].shelf);
               if (!doorTouched.current) doorSet(true);
               stageSet("transfer");
             }, 360);
@@ -249,23 +261,38 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   );
   const arriving = last && ["braking", "opening", "reveal", "transfer"].includes(stage) ? last.id : null;
   const count = samples.filter(s => s.id !== arriving).length;
-  const slice = Array.from({ length: 6 }, (_, i) => samples.find(s => s.slot === page * 6 + i));
-  const lastPage = samples.reduce((max, s) => Math.max(max, Math.floor(s.slot / 6) + 1), 0);
-  async function chooseSlot(slot: number) {
-    if (!moving) { reserve(preferred === slot ? null : slot); return; }
+  const pageCount = Math.max(4, samples.reduce((max, s) => Math.max(max, s.page + 1), 0));
+  const pageNumbers = pageCount <= 7
+    ? Array.from({ length: pageCount }, (_, index) => index)
+    : [...new Set([0, Math.max(1, page - 1), page, Math.min(pageCount - 2, page + 1), pageCount - 1])].sort((a, b) => a - b);
+  function goToPage(nextPage: number) {
+    if (nextPage < 0 || nextPage >= pageCount || nextPage === page || arriving || pageMotion) return;
+    const direction = nextPage > page ? "next" : "previous";
+    setPageDirection(direction);
+    setPageMotion({ from: page, to: nextPage, direction });
+    pageTransition.current = setTimeout(() => {
+      pageSet(nextPage);
+      setPageMotion(null);
+    }, 620);
+  }
+  async function chooseSlot(shelf: number, slot: number, pageNumber = page) {
+    const destination = { page: pageNumber, shelf, slot };
+    if (!moving) { reserve(preferred && preferred.page === pageNumber && preferred.shelf === shelf && preferred.slot === slot ? null : destination); return; }
     const source = samples.find(s => s.id === moving);
     try {
-      const place = () => moveCabinetSample(localStorage, moving, slot);
+      const place = () => moveCabinetSample(localStorage, moving, destination);
       const placed = navigator.locks ? await navigator.locks.request("medquest-cabinet-move", place) : place();
       refresh();
       if (!placed || !source) { notify("Slot unavailable. Choose another."); return; }
       move(null);
-      if (slot === preferred) reserve(null);
+      if (preferred && destination.page === preferred.page && destination.shelf === preferred.shelf && destination.slot === preferred.slot) reserve(null);
+      pageSet(pageNumber);
+      setActiveShelf(shelf);
       notify("Sample moved.");
       requestAnimationFrame(() => {
-        const tube = target?.querySelector<HTMLElement>(`[data-cabinet-slot="${slot}"] img`);
+        const tube = target?.querySelector<HTMLElement>(`[data-cabinet-page="${pageNumber}"][data-cabinet-shelf="${shelf}"] [data-cabinet-slot="${slot}"] img`);
         if (!tube || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        const dx = (source.slot % 6 - slot % 6) * 123;
+        const dx = (source.slot - slot) * 123;
         tube.animate([
           { transform: `translate(${dx}%, 0)` },
           { transform: `translate(${dx}%, -75%)`, offset: .25 },
@@ -275,11 +302,60 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       });
     } catch { notify("Could not save this move. Try again."); }
   }
+  function addSample() {
+    if (!valid) return;
+    const firstFree = Array.from({ length: 6 }, (_, i) => i).find(slot => !samples.some(s => s.page === page && s.shelf === activeShelf && s.slot === slot));
+    const location = preferred ?? (firstFree == null ? null : { page, shelf: activeShelf, slot: firstFree });
+    if (!location) { notify("This shelf is full. Select an empty shelf slot."); return; }
+    const id = "FL-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase();
+    const sample = { id, subject: subject.trim(), topic: topic.trim(), minutes: +minutes, completedAt: Date.now() };
+    try {
+      storeSample(localStorage, sample);
+      list(cabinetSamples(localStorage, id, location));
+      reserve(null);
+      notify("Sample added to this shelf.");
+    } catch { notify("Could not save this sample."); }
+  }
   function toggle() {
     if (active) pauseOrResume();
     else if (!locked && timer.phase === 1)
       timer.toggle();
     else if (!locked && !active) start();
+  }
+  function renderStand(pageNumber: number, shelfNumber: number, className: string) {
+    const stand = Array.from({ length: 6 }, (_, i) => samples.find(s => s.page === pageNumber && s.shelf === shelfNumber && s.slot === i));
+    return (
+      <div data-cabinet-page={pageNumber} data-cabinet-shelf={shelfNumber} className={`rack stand ${className}`}>
+        <img className="rack-frame" src={art("rack")} alt="" />
+        {stand.map((s, i) => s ? (
+          <button
+            key={s.id}
+            data-cabinet-slot={s.slot}
+            ref={s.id === arriving && pageNumber === page ? landing : undefined}
+            className={"stored" + (s.id === arriving ? " arriving" : "")}
+            disabled={!door || !!moving || s.id === arriving || !!pageMotion}
+            title={s.topic}
+            aria-label={"Inspect " + s.id}
+            style={{ "--slot": i } as React.CSSProperties}
+            onClick={() => { select(s); detailDialog.current?.showModal(); }}
+          >
+            <img src={art("sample")} alt="" />
+            <span className="sample-label" aria-hidden="true">
+              <b>{s.id.slice(-6)}</b>
+              <span>{s.subject}</span>
+              <span>{s.topic}</span>
+              <small>WB · {new Date(s.completedAt).toLocaleDateString()}</small>
+              <small>Completed · P{pageNumber + 1}/H{shelfNumber + 1}/{s.slot + 1}</small>
+            </span>
+          </button>
+        ) : (
+          <button key={i} type="button" className="empty-slot" style={{ "--slot": i } as React.CSSProperties}
+            aria-label={`Empty slot ${i + 1}, shelf ${shelfNumber + 1}, page ${pageNumber + 1}`}
+            aria-pressed={!!preferred && preferred.page === pageNumber && preferred.shelf === shelfNumber && preferred.slot === i}
+            disabled={!door || !!arriving || !!pageMotion} onClick={() => chooseSlot(shelfNumber, i, pageNumber)} />
+        ))}
+      </div>
+    );
   }
   return (
     <>
@@ -423,49 +499,57 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
               </section>
               <section className="bl-store">
                 <h3>Sample cabinet · {count}</h3>
-                <div className={"cab " + (door ? "opened" : "")}>
-                  <div className="rack">
-                    <img className="rack-frame" src={art("rack")} alt="" />
-                  {slice.map((s, i) => s ? (
-                    <button
-                      key={s.id}
-                      data-cabinet-slot={s.slot}
-                      ref={s.id === arriving ? landing : undefined}
-                      className={"stored" + (s.id === arriving ? " arriving" : "")}
-                      disabled={!door || !!moving || s.id === arriving}
-                      title={s.topic}
-                      aria-label={"Inspect " + s.id}
-                      style={{ "--slot": i } as React.CSSProperties}
-                      onClick={() => { select(s); detailDialog.current?.showModal(); }}
-                    >
-                      <img src={art("sample")} alt="" />
-                    </button>
-                  ) : (
-                    <button key={i} type="button" className="empty-slot" style={{ "--slot": i } as React.CSSProperties}
-                      aria-label={`Empty slot ${i + 1}, page ${page + 1}`} aria-pressed={preferred === page * 6 + i}
-                      disabled={!door || !!arriving} onClick={() => chooseSlot(page * 6 + i)} />
-                  ))}
+                <div className={`cab ${door ? "opened" : ""} shelf-${activeShelf}`}>
+                  <div className="background-shelves" aria-label="Storage shelves">
+                    {[0, 1, 2].map(shelf => (
+                      <button key={shelf} type="button" className={activeShelf === shelf ? "selected" : ""}
+                        aria-label={`Open shelf ${shelf + 1}`} aria-pressed={activeShelf === shelf}
+                        disabled={!door || !!arriving || !!pageMotion} onClick={() => setActiveShelf(shelf)} />
+                    ))}
                   </div>
-                  {["left", "right"].map(side => (
-                    <div key={side} className={"cab-leaf " + side}>
-                      <button type="button" className="cab-handle"
+                  <div className="rack-stage">
+                    {pageMotion ? <>
+                      {renderStand(pageMotion.from, activeShelf, `outgoing ${pageMotion.direction}`)}
+                      {renderStand(pageMotion.to, activeShelf, `incoming ${pageMotion.direction}`)}
+                    </> : renderStand(page, activeShelf, `active ${pageDirection}`)}
+                  </div>
+                  <div className="cab-door">
+                    <img src={art("door")} alt="" onClick={toggleDoor} />
+                    {["left", "right"].map(side => (
+                      <button key={side} type="button" className={"cab-handle " + side}
                         aria-label={`${door ? "Close" : "Open"} cabinet (${side} handle)`}
-                        aria-expanded={door} onClick={() => { doorTouched.current = true; doorSet(open => !open); }} />
-                    </div>
-                  ))}
+                        aria-expanded={door} onClick={event => { event.stopPropagation(); toggleDoor(); }} />
+                    ))}
+                  </div>
                 </div>
                 <div className="split">
-                  <button disabled={!!arriving || !page} onClick={() => pageSet(page - 1)}>
+                  <button disabled={!!arriving || !!pageMotion || !page} onClick={() => goToPage(page - 1)}>
                     Previous
                   </button>
+                  <button type="button" onClick={toggleDoor} aria-expanded={door}>
+                    {door ? "Close cabinet" : "Open cabinet"}
+                  </button>
                   <button
-                    disabled={!!arriving || page >= lastPage}
-                    onClick={() => pageSet(page + 1)}
+                    disabled={!!arriving || !!pageMotion || page >= pageCount - 1}
+                    onClick={() => goToPage(page + 1)}
                   >
                     Next
                   </button>
                 </div>
-                <small>Page {page + 1}</small>
+                <nav className="cab-pagination" aria-label="Cabinet pages">
+                  <span className="pagination-orbit" aria-hidden="true">✦</span>
+                  {pageNumbers.map((number, index) => (
+                    <span className="cab-page-item" key={number}>
+                      {index > 0 && number - pageNumbers[index - 1] > 1 && <span className="cab-page-gap" aria-hidden="true">…</span>}
+                      <button type="button" className={page === number ? "active" : ""}
+                        aria-current={page === number ? "page" : undefined}
+                        aria-label={`Page ${number + 1}`} disabled={!!arriving || !!pageMotion}
+                        onClick={() => goToPage(number)}>{number + 1}</button>
+                    </span>
+                  ))}
+                </nav>
+                <small>Page {page + 1} · {pageCount} storage pages</small>
+                <button type="button" onClick={addSample} disabled={!door || !!arriving || !!moving || !!pageMotion || !valid}>Add Sample</button>
                 {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
                 <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title">
                   <h2 id="sample-detail-title">Sample details</h2>

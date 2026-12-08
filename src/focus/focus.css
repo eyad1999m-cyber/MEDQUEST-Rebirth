@@ -464,9 +464,85 @@ main:has(.benchlab) > .heading {
   left: 7%;
   bottom: 12%;
 }
+.rack-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  perspective: 900px;
+  transform-style: preserve-3d;
+  overflow: hidden;
+}
+.rack-stage .stand {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+.rack-stage .stand.outgoing.next {
+  animation: stand-back-next 620ms cubic-bezier(.22,.7,.25,1) both;
+}
+.rack-stage .stand.incoming.next {
+  animation: stand-forward-next 620ms cubic-bezier(.22,.7,.25,1) both;
+}
+.rack-stage .stand.outgoing.previous {
+  animation: stand-back-previous 620ms cubic-bezier(.22,.7,.25,1) both;
+}
+.rack-stage .stand.incoming.previous {
+  animation: stand-forward-previous 620ms cubic-bezier(.22,.7,.25,1) both;
+}
+@keyframes stand-back-next {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: .15; transform: translate3d(-5%, 0, -120px) scale(.82); }
+}
+@keyframes stand-forward-next {
+  from { opacity: .15; transform: translate3d(5%, 0, -120px) scale(.82); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes stand-back-previous {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: .15; transform: translate3d(5%, 0, -120px) scale(.82); }
+}
+@keyframes stand-forward-previous {
+  from { opacity: .15; transform: translate3d(-5%, 0, -120px) scale(.82); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.rack-stage .outgoing { z-index: 1; pointer-events: none; }
+.rack-stage .incoming { z-index: 2; }
+.background-shelves {
+  position: absolute;
+  z-index: 2;
+  left: 6%;
+  top: 28%;
+  width: 88%;
+  height: 18%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2%;
+}
+.background-shelves button {
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  transition: background-color .25s, border-color .25s, box-shadow .25s;
+}
+.opened .background-shelves button:enabled { cursor: pointer; }
+.opened .background-shelves button:is(:hover, :focus-visible, .selected) {
+  border-color: #4de8f2aa;
+  background: #18d9f218;
+  box-shadow: inset 0 0 14px #18d9f222, 0 0 8px #18d9f222;
+}
 .rack-frame {
   display: block;
   width: 100%;
+}
+.page-stage { animation: cabinet-page-in .3s ease-in-out both; }
+.page-stage.previous { animation-name: cabinet-page-in-previous; }
+@keyframes cabinet-page-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes cabinet-page-in-previous {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
 }
 .rack .stored {
   position: absolute;
@@ -484,6 +560,37 @@ main:has(.benchlab) > .heading {
   width: 100%;
   height: auto;
 }
+.sample-label {
+  position: absolute;
+  z-index: 1;
+  left: 14%;
+  top: 40%;
+  width: 72%;
+  min-height: 19%;
+  box-sizing: border-box;
+  display: grid;
+  gap: 1px;
+  padding: 2px 3px;
+  overflow: hidden;
+  color: #172536;
+  background: linear-gradient(110deg, #fffdf0, #d8e6e1 82%, #b9d4d4);
+  border: 1px solid #8ea9a7;
+  border-radius: 1px;
+  box-shadow: 0 1px 2px #001a2caa;
+  font: 700 clamp(3px, .38cqw, 6px)/1.05 Arial, sans-serif;
+  text-align: left;
+  pointer-events: none;
+  transform: rotate(-1deg);
+}
+.sample-label b,
+.sample-label span,
+.sample-label small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sample-label small { font-size: .8em; font-weight: 600; }
 /* The top shelf crosses the tube, which is visible again between shelves. */
 .rack::after {
   content: "";
@@ -494,41 +601,28 @@ main:has(.benchlab) > .heading {
   pointer-events: none;
 }
 .cab { perspective: 1200px; }
-.cab-leaf {
-  /* Crop each pane from the existing 453 x 500 closed-cabinet illustration. */
-  position: absolute;
-  top: 13.6%;
-  height: 75.2%;
-  width: 45.7%;
-  --art-x: 7.7%;
-  --handle-x: 92%;
-  --angle: -79deg;
-  left: 4.2%;
-  transform-origin: left center;
-  transition: transform 600ms ease-in-out;
-  background: linear-gradient(125deg, #67bef51a 18%, #c6edff42 18.5%, #c6edff28 27%, #79bded20 27.5%);
-  pointer-events: none;
-}
-.cab-leaf.right {
-  left: 50%;
-  --art-x: 92.1%;
-  --handle-x: 8%;
-  --angle: 79deg;
-  transform-origin: right center;
-}
-.cab-leaf::before {
-  content: "";
+.cab-door {
   position: absolute;
   inset: 0;
-  background: url(/focus/door.webp) var(--art-x) 54.84% / 218.84% 132.98%;
-  mask-image: linear-gradient(to right, black 1%, transparent 2%, transparent 98%, black 99%),
-    linear-gradient(to bottom, black 1%, transparent 2%, transparent 98%, black 99%),
-    radial-gradient(ellipse 5.7% 12% at var(--handle-x) 53.2%, black 88%, transparent);
+  z-index: 3;
+  transform-origin: 2.5% 50%;
+  transform-style: preserve-3d;
+  transition: transform 600ms ease-in-out;
+  pointer-events: none;
 }
-.opened .cab-leaf { transform: rotateY(var(--angle)); }
+.cab-door > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  opacity: .82;
+  filter: saturate(.92) brightness(1.03);
+  cursor: pointer;
+}
+.opened .cab-door { transform: perspective(1200px) translateX(-4%) rotateY(-78deg) scaleX(.62); }
 .cab .cab-handle {
   position: absolute;
-  left: var(--handle-x);
+  left: 50%;
   top: 53.2%;
   width: max(16%, 24px);
   height: max(24%, 44px);
@@ -540,10 +634,10 @@ main:has(.benchlab) > .heading {
   cursor: pointer;
   touch-action: manipulation;
 }
-.opened .cab-handle { transform: translate(-50%, -50%) rotateY(calc(-1 * var(--angle))); }
+.cab-handle.left { margin-left: -5.7%; }
+.cab-handle.right { margin-left: 5.7%; }
 .cab-handle:is(:hover, :focus-visible) { box-shadow: inset 0 0 8px #8ae4ff99; }
 .cab-handle:active { background: #8ae4ff33; }
-.cab-leaf { transform-style: preserve-3d; }
 .detail {
   flex-wrap: wrap;
   overflow-wrap: anywhere;
@@ -695,6 +789,67 @@ main:has(.benchlab) > .heading {
 .sample-details button { padding: .5rem .8rem; border: 1px solid #508ba6; border-radius: 6px; }
 
 .sample-flight { position: absolute; pointer-events: none; max-width: none; }
+.cab-pagination {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: fit-content;
+  margin: 10px auto 4px;
+  padding: 4px 8px;
+  border: 1px solid #316177;
+  border-radius: 999px;
+  background: #07182bd9;
+  box-shadow: 0 0 16px #00d9ff18;
+  overflow: hidden;
+}
+.pagination-orbit {
+  position: absolute;
+  z-index: -1;
+  color: #1dd8e8;
+  opacity: .2;
+  font-size: 27px;
+  line-height: 1;
+  animation: pagination-orbit 3.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.cab-pagination button {
+  position: relative;
+  z-index: 1;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: #9ab8c9;
+  background: transparent;
+  font-weight: 700;
+  transition: color .28s, border-color .28s, box-shadow .28s, transform .28s;
+}
+.cab-page-item { display: flex; align-items: center; gap: 5px; }
+.cab-page-gap { color: #6f97aa; font-size: 12px; }
+.cab-pagination button:hover:enabled,
+.cab-pagination button:focus-visible {
+  color: #e9fcff;
+  border-color: #42e7f2;
+  box-shadow: 0 0 10px #00d9ff88;
+  transform: translateY(-1px);
+}
+.cab-pagination button.active {
+  color: #061521;
+  background: var(--cyan);
+  border-color: #b2fbff;
+  box-shadow: 0 0 12px #00d9ff, 0 0 22px #00d9ff66;
+}
+@keyframes pagination-orbit {
+  0%, 100% { transform: translateX(-34px) rotate(0deg); }
+  50% { transform: translateX(34px) rotate(180deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-stage, .pagination-orbit { animation: none; }
+}
 
 .rack .empty-slot {
   position: absolute;
@@ -706,6 +861,10 @@ main:has(.benchlab) > .heading {
   padding: 0;
   border: 0;
   background: transparent;
+}
+.rack .empty-slot[aria-pressed="true"]::after {
+  border-color: #b7fbff;
+  box-shadow: 0 0 10px var(--cyan);
 }
 .empty-slot:is(:focus-visible, :enabled:hover, [aria-pressed="true"])::after {
   content: "";
