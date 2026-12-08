@@ -185,18 +185,18 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
-    const src = target.querySelector(".bl-ellipse"),
-      dest = target.querySelector(".stored"),
-      img = new Image();
+    const src = target.querySelector<HTMLElement>(".specimen .rotor-vial"),
+      dest = target.querySelector(".stored");
     if (!src || !dest) return;
     const a = src.getBoundingClientRect(),
       b = dest.getBoundingClientRect();
-    img.src = art("full");
+    const img = src.cloneNode(true) as HTMLElement;
     Object.assign(img.style, {
       position: "fixed",
       left: a.left + a.width / 2 + "px",
       top: a.top + "px",
-      height: "44px",
+      height: a.height + "px",
+      width: a.width + "px",
       pointerEvents: "none",
       zIndex: "10",
     });
@@ -333,9 +333,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <img src={art("rotor")} alt="" />
                     </div>
                   </div>
-                  {(active || ["braking", "opening", "reveal"].includes(stage)) &&
+                  {(active || ["braking", "opening", "reveal", "transfer"].includes(stage)) &&
                     [1, -1].map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance")} style={{ "--side": side } as React.CSSProperties}>
-                      <img src={art(side === -1 ? "tube" : stages[Math.round(level)])} alt={side === -1 ? "Balancing tube" : "Study sample"} />
+                      <span className="rotor-vial">
+                        <img src={side === -1 ? art("tube") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
+                        {side === 1 && progress > 0 && <img className="plasma-layer" src="/focus/tube_whole_blood_v2.png" alt="" style={{clipPath: `inset(36% 0 ${64 - 33 * progress}% 0)`}} />}
+                      </span>
                     </div>)}
                   <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
                   <div className="screen" style={machineLayers.clock} title={status}><b>{time}</b></div>

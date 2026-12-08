@@ -9,9 +9,10 @@ function layer(x: number, y: number, w: number, h: number, zIndex: number,
 }
 export const machineLayers = {
   rotor: layer(56, 78, 248, 248, 1),
-  lid: layer(44, -114, 272, 132, 2, "50% 93%"),
+  lid: layer(44, -114, 272, 132, 3, "50% 93%"),
   mode: layer(137, 184, 63, 14, 3),
   clock: layer(114, 154, 110, 32, 3),
   rpm: layer(236, 173, 62, 24, 3),
   controls: layer(96, 212, 168, 42, 4)
 };
+
