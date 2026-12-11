@@ -15,6 +15,8 @@ Turn a focus session into a visual laboratory simulation. Replace the traditiona
 
 Persist a completed record keyed by session ID. Build its visible label from the saved subject, topic, study duration, completion date and unique ID. For example: **Cardiology · Cardiac Cycle · 90 min · 7 Dec 2026 · FL-0142**. Labels must remain stable when the next session's selections change.
 
+Phase 4 renders this data as a paper label on every stored tube and in Sample details. A label shows the sample ID, the optional sample name or type ("Unnamed Sample" when absent), subject, topic and duration, the original creation timestamp in a fixed `7 Dec 2026, 14:32` format, status (Stored or In transfer) and the page/shelf/slot location. Edit label may change the name, subject and topic only; ID, duration and creation time are fixed, and location changes only through Move.
+
 Count distinct completed samples toward achievements at **1, 100 and 500**. Each milestone unlocks once. When XP, Coins and Focused Care integrations become available, use the session ID as the idempotency key for each integration. Record successful credit separately so retrying a failed integration cannot duplicate another reward. Completion and sample storage must work independently of those services. Reward amounts remain undecided.
 
 ## Presentation and scope
