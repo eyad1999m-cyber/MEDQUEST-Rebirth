@@ -1,5 +1,6 @@
 import Tutor from "./tutor/Tutor";
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
   PanelLeft,
@@ -16,14 +17,20 @@ import { groups, pages, href } from "./navigation";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
+import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
 import "./tokens.css";
 import "./style.css";
 
 // Desk Rush and Focus Lab load as separate chunks so the dashboard paints first.
-const Arena = lazy(() => import("./rush/Game"));
-const FocusLaboratory = lazy(() =>
-  import("./focus/FocusLaboratory").then((m) => ({ default: m.FocusLaboratory })),
+// LazyBoundary retries failed downloads and keeps the rest of the app usable.
+const arena = lazyFeature(
+  () => import("./rush/Game"),
+  (m) => m.default,
+);
+const focusLab = lazyFeature(
+  () => import("./focus/FocusLaboratory"),
+  (m) => m.FocusLaboratory,
 );
 
 function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
@@ -129,7 +136,22 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
               2× XP
             </button>
           </div>
-          <Suspense fallback={null}><FocusLaboratory target={labTarget}/></Suspense>
+          <LazyBoundary
+            label="Focus Laboratory"
+            feature={focusLab}
+            render={() => <focusLab.current target={labTarget} />}
+            failure={(retry) => (
+              <span className="row lazy-error" role="alert">
+                Timer unavailable
+                <button onClick={retry}>Retry</button>
+                {labTarget &&
+                  createPortal(
+                    <LoadFailure label="Focus Laboratory" retry={retry} />,
+                    labTarget,
+                  )}
+              </span>
+            )}
+          />
           <button
             className="bell"
             title="Notifications"
@@ -160,7 +182,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<Suspense fallback={<Empty>Loading Desk Rush…</Empty>}><Arena/></Suspense>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
