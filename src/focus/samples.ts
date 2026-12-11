@@ -4,7 +4,7 @@ export type StudySession = {
   topic: string;
   minutes: number;
 };
-export type Sample = StudySession & { completedAt: number };
+export type Sample = StudySession & { completedAt: number; name?: string };
 export type StoredSample = Sample & { page: number; shelf: number; slot: number };
 const prefix = "medquest.focus.sample.v1.";
 export const milestones = [1, 100, 500] as const;
@@ -12,6 +12,17 @@ export function storeSample(storage: Storage, sample: Sample) {
   const key = prefix + sample.id;
   if (storage.getItem(key) === null)
     storage.setItem(key, JSON.stringify(sample));
+}
+export type LabelEdit = { name: string; subject: string; topic: string };
+/** Rewrites only the editable label fields; ID, duration and completion time are kept. */
+export function updateSample(storage: Storage, id: string, edit: LabelEdit) {
+  const subject = edit.subject.trim(), topic = edit.topic.trim(), name = edit.name.trim();
+  const current = readSamples(storage).find(s => s.id === id);
+  if (!current || !subject || !topic) return false;
+  const next: Sample = { id: current.id, subject, topic, minutes: current.minutes, completedAt: current.completedAt };
+  if (name) next.name = name;
+  storage.setItem(prefix + id, JSON.stringify(next));
+  return true;
 }
 export function readSamples(storage: Storage): Sample[] {
   const samples: Sample[] = [];
@@ -26,7 +37,8 @@ export function readSamples(storage: Storage): Sample[] {
         typeof s.subject === "string" &&
         typeof s.topic === "string" &&
         Number.isFinite(s.minutes) &&
-        Number.isFinite(s.completedAt)
+        Number.isFinite(s.completedAt) &&
+        (s.name === undefined || typeof s.name === "string")
       )
         samples.push(s);
     } catch {
@@ -105,3 +117,60 @@ function validLocation(page: number, shelf: number, slot: number) {
 }
 const locationKey = (location: CabinetLocation) => `${location.page}:${location.shelf}:${location.slot}`;
 const encodeLocation = (location: CabinetLocation) => `v2:${locationKey(location)}`;
+
+export type SampleLabel = { id: string; shortId: string; name: string; subject: string; topic: string; minutes: string; dateTime: string; status: string; location: string };
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Fixed, locale-independent completion timestamp, e.g. "7 Dec 2026, 14:32". */
+export function formatLabelDate(time: number) {
+  const date = new Date(time);
+  if (!Number.isFinite(date.getTime())) return "Not recorded";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+export function sampleLabel(sample: StoredSample, inTransfer = false): SampleLabel {
+  return {
+    id: sample.id,
+    shortId: sample.id.length > 9 ? "…" + sample.id.slice(-6) : sample.id,
+    name: sample.name?.trim() || "Unnamed Sample",
+    subject: sample.subject,
+    topic: sample.topic,
+    minutes: sample.minutes + " min",
+    dateTime: formatLabelDate(sample.completedAt),
+    status: inTransfer ? "In transfer" : "Stored",
+    location: sample.slot < 0 ? "Unassigned" : `P${sample.page + 1} · S${sample.shelf + 1} · Slot ${sample.slot + 1}`,
+  };
+}
+
+/* Code 39 (ISO/IEC 16388) element widths: bar, space, bar ... bar; "w" = wide. */
+const code39Table: Record<string, string> = {
+  "0": "nnnwwnwnn", "1": "wnnwnnnnw", "2": "nnwwnnnnw", "3": "wnwwnnnnn", "4": "nnnwwnnnw",
+  "5": "wnnwwnnnn", "6": "nnwwwnnnn", "7": "nnnwnnwnw", "8": "wnnwnnwnn", "9": "nnwwnnwnn",
+  A: "wnnnnwnnw", B: "nnwnnwnnw", C: "wnwnnwnnn", D: "nnnnwwnnw", E: "wnnnwwnnn",
+  F: "nnwnwwnnn", G: "nnnnnwwnw", H: "wnnnnwwnn", I: "nnwnnwwnn", J: "nnnnwwwnn",
+  K: "wnnnnnnww", L: "nnwnnnnww", M: "wnwnnnnwn", N: "nnnnwnnww", O: "wnnnwnnwn",
+  P: "nnwnwnnwn", Q: "nnnnnnwww", R: "wnnnnnwwn", S: "nnwnnnwwn", T: "nnnnwnwwn",
+  U: "wwnnnnnnw", V: "nwwnnnnnw", W: "wwwnnnnnn", X: "nwnnwnnnw", Y: "wwnnwnnnn",
+  Z: "nwwnwnnnn", "-": "nwnnnnwnw", ".": "wwnnnnwnn", " ": "nwwnnnwnn", "*": "nwnnwnwnn",
+  $: "nwnwnwnnn", "/": "nwnwnnnwn", "+": "nwnnnwnwn", "%": "nnnwnwnwn",
+};
+export const code39Patterns: Readonly<Record<string, string>> = code39Table;
+/**
+ * Encodes text as Code 39 with start/stop "*" and a narrow gap between characters.
+ * Returns bars as [x, width] in narrow-module units (wide = 3) plus the total width,
+ * or null when the text has characters Code 39 cannot carry.
+ */
+export function code39(text: string) {
+  const value = text.toUpperCase();
+  if (!value || [...value].some(c => c === "*" || !(c in code39Table))) return null;
+  const bars: [number, number][] = [];
+  let x = 0;
+  for (const char of "*" + value + "*") {
+    [...code39Table[char]].forEach((element, i) => {
+      const width = element === "w" ? 3 : 1;
+      if (i % 2 === 0) bars.push([x, width]);
+      x += width;
+    });
+    x += 1;
+  }
+  return { bars, width: x - 1 };
+}

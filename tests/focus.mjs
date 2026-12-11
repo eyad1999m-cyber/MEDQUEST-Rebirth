@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { storeSample, readSamples, milestones, cabinetSamples, moveCabinetSample } from "../src/focus/samples.ts";
+import { storeSample, readSamples, milestones, cabinetSamples, moveCabinetSample, updateSample, sampleLabel, formatLabelDate, code39, code39Patterns } from "../src/focus/samples.ts";
 const m = new Map();
 const store = {
   get length() {
@@ -96,3 +96,72 @@ assert.equal(new Set(overflowSamples.map(sample => `${sample.page}:${sample.shel
 assert(overflowSamples.some(sample => sample.page === 4));
 assert.equal(moveCabinetSample(overflowStore, "overflow-0", { page: 4, shelf: 0, slot: 1 }), true);
 console.log("Three-shelf placement, four-page persistence, moves and legacy migration passed");
+
+// Phase 4: dynamic sample labels.
+const labelMap = new Map();
+const labelStore = {
+  get length() { return labelMap.size; },
+  key: i => [...labelMap.keys()][i],
+  getItem: key => labelMap.get(key) ?? null,
+  setItem: (key, value) => labelMap.set(key, value),
+};
+const created = new Date(2026, 11, 7, 14, 32).getTime();
+storeSample(labelStore, { id: "FL-ABCDEF0123456789", subject: "Cardiology", topic: "Cardiac Cycle", minutes: 90, completedAt: created });
+storeSample(labelStore, { id: "FL-SECOND", subject: "Renal", topic: "Nephron", minutes: 25, completedAt: created + 1 });
+let [first] = cabinetSamples(labelStore);
+let label = sampleLabel(first);
+assert.equal(label.id, "FL-ABCDEF0123456789");
+assert.equal(label.shortId, "…456789");
+assert.equal(label.name, "Unnamed Sample", "legacy records without a name show the fallback");
+assert.equal(label.subject, "Cardiology");
+assert.equal(label.topic, "Cardiac Cycle");
+assert.equal(label.dateTime, "7 Dec 2026, 14:32");
+assert.equal(label.status, "Stored");
+assert.equal(sampleLabel(first, true).status, "In transfer");
+assert.equal(label.location, "P1 · S1 · Slot 1");
+assert.equal(formatLabelDate(Number.NaN), "Not recorded");
+
+// Editing rewrites the record and keeps ID, duration, creation time and location.
+assert.equal(updateSample(labelStore, "FL-ABCDEF0123456789", { name: "  EDTA whole blood ", subject: "Physiology", topic: "Pressure-volume loop" }), true);
+assert.equal(updateSample(labelStore, "FL-ABCDEF0123456789", { name: "x", subject: " ", topic: "y" }), false);
+assert.equal(updateSample(labelStore, "missing", { name: "x", subject: "y", topic: "z" }), false);
+first = cabinetSamples(labelStore).find(s => s.id === "FL-ABCDEF0123456789");
+label = sampleLabel(first);
+assert.deepEqual([label.name, label.subject, label.topic, label.minutes, label.dateTime, label.location],
+  ["EDTA whole blood", "Physiology", "Pressure-volume loop", "90 min", "7 Dec 2026, 14:32", "P1 · S1 · Slot 1"]);
+assert.equal(readSamples(labelStore).length, 2, "editing never duplicates a record");
+assert.equal(sampleLabel(cabinetSamples(labelStore).find(s => s.id === "FL-SECOND")).subject, "Renal", "other labels stay linked to their own records");
+
+// Clearing the name returns to the fallback; storeSample replay cannot revert an edit.
+updateSample(labelStore, "FL-ABCDEF0123456789", { name: "", subject: "Physiology", topic: "Pressure-volume loop" });
+storeSample(labelStore, { id: "FL-ABCDEF0123456789", subject: "Cardiology", topic: "Cardiac Cycle", minutes: 90, completedAt: created });
+assert.equal(JSON.parse(labelMap.get("medquest.focus.sample.v1.FL-ABCDEF0123456789")).name, undefined);
+assert.equal(sampleLabel(cabinetSamples(labelStore)[0]).subject, "Physiology");
+
+// Moving updates the location shown on the label; a fresh read (refresh) keeps everything.
+assert.equal(moveCabinetSample(labelStore, "FL-ABCDEF0123456789", { page: 2, shelf: 1, slot: 4 }), true);
+const reopened = cabinetSamples(labelStore).find(s => s.id === "FL-ABCDEF0123456789");
+assert.equal(sampleLabel(reopened).location, "P3 · S2 · Slot 5");
+assert.equal(sampleLabel(reopened).name, "Unnamed Sample");
+assert.equal(sampleLabel(reopened).dateTime, "7 Dec 2026, 14:32");
+console.log("Dynamic sample labels: fields, edits, moves and persistence passed");
+
+// Code 39 table structure (ISO/IEC 16388): 0-9, A-J, K-T and U-*.
+const barGroups = ["wnnnw", "nwnnw", "wwnnn", "nnwnw", "wnwnn", "nwwnn", "nnnww", "wnnwn", "nwnwn", "nnwwn"];
+const groups = [["1234567890", 3], ["ABCDEFGHIJ", 5], ["KLMNOPQRST", 7], ["UVWXYZ-. *", 1]];
+for (const [chars, wideSpace] of groups)
+  [...chars].forEach((char, i) => {
+    const p = code39Patterns[char];
+    assert.equal([...p].filter((_, j) => j % 2 === 0).join(""), barGroups[i], `bars of ${char}`);
+    assert.equal([...p].filter((_, j) => j % 2 === 1).map((e, j) => e === "w" ? j * 2 + 1 : "").join(""), String(wideSpace), `space of ${char}`);
+  });
+for (const char of "$/+%") assert.equal([...code39Patterns[char]].filter((e, j) => j % 2 === 0 && e === "w").length, 0);
+assert.equal(new Set(Object.values(code39Patterns)).size, 44);
+assert(Object.values(code39Patterns).every(p => p.length === 9 && [...p].filter(e => e === "w").length === 3));
+const encoded = code39("fl-0a");
+assert.equal(encoded.bars.length, 5 * 7, "start, 5 characters and stop each have five bars");
+assert.equal(encoded.width, 7 * 15 + 6, "each character is 15 modules plus a 1-module gap");
+assert.deepEqual(encoded.bars.slice(0, 5), [[0, 1], [4, 1], [6, 3], [10, 3], [14, 1]], "start character *");
+assert.equal(code39("FL*1"), null);
+assert.equal(code39("é"), null);
+console.log("Code 39 sample ID barcode passed");
