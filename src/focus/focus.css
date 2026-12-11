@@ -563,21 +563,26 @@ main:has(.benchlab) > .heading {
 .sample-label {
   position: absolute;
   z-index: 1;
-  left: 14%;
-  top: 40%;
-  width: 72%;
-  min-height: 19%;
+  left: 12%;
+  top: 24%;
+  width: 76%;
+  min-height: 47%;
   box-sizing: border-box;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 1px;
-  padding: 2px 3px;
+  padding: 2px 2px 1px 3px;
   overflow: hidden;
-  color: #172536;
-  background: linear-gradient(110deg, #fffdf0, #d8e6e1 82%, #b9d4d4);
-  border: 1px solid #8ea9a7;
+  color: #1b2430;
+  /* Matte paper wrapped round a cylinder: lit centre, shaded edges, faint fibre. */
+  background:
+    linear-gradient(90deg, #0000001f, #0000 18%, #fff6 46%, #0000 70%, #0000002e),
+    repeating-linear-gradient(0deg, #0000 0 2px, #8a7a5a0a 2px 3px),
+    #f6f1e3;
+  border-top: 1.5px solid #2f8fa3;
   border-radius: 1px;
-  box-shadow: 0 1px 2px #001a2caa;
-  font: 700 clamp(3px, .38cqw, 6px)/1.05 Arial, sans-serif;
+  box-shadow: 0 0 0 .5px #6b6a5c66, 0 1px 2px #001a2c88;
+  font: 700 clamp(3px, .36cqw, 6px)/1.08 "Arial Narrow", Arial, sans-serif;
   text-align: left;
   pointer-events: none;
   transform: rotate(-1deg);
@@ -590,7 +595,56 @@ main:has(.benchlab) > .heading {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sample-label small { font-size: .8em; font-weight: 600; }
+.sample-label b { font-family: "Courier New", monospace; letter-spacing: -.02em; }
+.sample-label .label-name { color: #0c5566; text-transform: uppercase; }
+.sample-label small { color: #3a4552; font-size: .8em; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.sample-label .label-barcode { flex: 1 0 auto; min-height: 3px; margin-top: auto; }
+/* Hover or keyboard focus lifts the tube label so it can be read in place. */
+.stored:enabled:is(:hover, :focus-visible) { z-index: 4; }
+.stored:enabled:is(:hover, :focus-visible) .sample-label {
+  left: 50%;
+  top: 18%;
+  width: max-content;
+  min-width: 7.5rem;
+  max-width: 11rem;
+  min-height: 0;
+  padding: 4px 6px 3px;
+  font-size: 10px;
+  line-height: 1.2;
+  border-top-width: 3px;
+  box-shadow: 0 0 0 .5px #6b6a5c66, 0 3px 10px #001a2ccc;
+  transform: translateX(-50%) rotate(-.5deg);
+}
+.stored:enabled:is(:hover, :focus-visible) .sample-label .label-barcode { flex: none; height: 10px; margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .stored .sample-label { transition: none !important; } }
+.label-barcode { display: block; width: 100%; height: 100%; fill: #1b2430; }
+.paper-label {
+  position: relative;
+  margin: 1rem 0 0;
+  padding: .7rem .85rem .6rem;
+  color: #1b2430;
+  background:
+    linear-gradient(90deg, #00000012, #0000 12%, #fff5 48%, #0000 82%, #0000001a),
+    repeating-linear-gradient(0deg, #0000 0 3px, #8a7a5a0d 3px 4px),
+    #f6f1e3;
+  border-top: 4px solid #2f8fa3;
+  border-radius: 3px;
+  box-shadow: 0 2px 6px #00000066, inset 0 0 0 1px #6b6a5c33;
+  font: 600 .82rem/1.25 Arial, sans-serif;
+  transform: rotate(-.6deg);
+}
+.paper-label .label-head { display: flex; justify-content: space-between; gap: .5rem; font-size: .62rem; letter-spacing: .06em; }
+.paper-label .label-head span { padding: 0 .35rem; border: 1px solid currentColor; border-radius: 2px; text-transform: uppercase; }
+.paper-label .label-name { display: block; margin: .35rem 0 .3rem; color: #0c5566; font-size: 1.02rem; text-transform: uppercase; overflow-wrap: anywhere; }
+.paper-label dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .1rem .6rem; margin: 0; }
+.paper-label dt { color: #5d6670; font-size: .66rem; text-transform: uppercase; align-self: center; }
+.paper-label dd { margin: 0; overflow-wrap: anywhere; }
+.paper-label dd:first-of-type { font-family: "Courier New", monospace; font-weight: 700; }
+.paper-label .label-barcode { height: 1.4rem; margin-top: .5rem; }
+.label-editor { display: grid; gap: .55rem; margin: 1rem 0 0; }
+.label-editor label { display: grid; gap: .2rem; color: #a6c7d9; font-size: .76rem; }
+.label-editor input { padding: .45rem .55rem; color: #eff8ff; background: #0a1a30; border: 1px solid #508ba6; border-radius: 6px; font: inherit; font-size: .9rem; }
+.label-editor div { display: flex; gap: .5rem; }
 /* The top shelf crosses the tube, which is visible again between shelves. */
 .rack::after {
   content: "";

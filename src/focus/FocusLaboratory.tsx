@@ -7,7 +7,11 @@ import {
   cabinetSamples,
   moveCabinetSample,
   storeSample,
+  sampleLabel,
+  updateSample,
+  code39,
   type Sample,
+  type StoredSample,
   type StudySession,
 } from "./samples";
 import { machineLayers } from "./calibration";
@@ -26,7 +30,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [stage, stageSet] = useState("idle"),
     [page, pageSet] = useState(0),
     [pageDirection, setPageDirection] = useState<"next" | "previous">("next"),
-    [selected, select] = useState<Sample | null>(null),
+    [selectedId, select] = useState<string | null>(null),
     [door, doorSet] = useState(false);
   const transition = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -40,6 +44,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [preferred, reserve] = useState<{ page: number; shelf: number; slot: number } | null>(null);
   const [activeShelf, setActiveShelf] = useState(0);
   const [moving, move] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ name: string; subject: string; topic: string } | null>(null);
   const [pageMotion, setPageMotion] = useState<{ from: number; to: number; direction: "next" | "previous" } | null>(null);
   const pageTransition = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const doorTouched = useRef(false);
@@ -260,6 +265,18 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     </span>
   );
   const arriving = last && ["braking", "opening", "reveal", "transfer"].includes(stage) ? last.id : null;
+  const selected = samples.find(s => s.id === selectedId) ?? null;
+  function saveLabel(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selected || !draft) return;
+    if (!draft.subject.trim() || !draft.topic.trim()) { notify("Subject and topic are required."); return; }
+    try {
+      if (!updateSample(localStorage, selected.id, draft)) { notify("Could not find this sample."); return; }
+      refresh();
+      setDraft(null);
+      notify("Label updated.");
+    } catch { notify("Could not save this label. Try again."); }
+  }
   const count = samples.filter(s => s.id !== arriving).length;
   const pageCount = Math.max(4, samples.reduce((max, s) => Math.max(max, s.page + 1), 0));
   const pageNumbers = pageCount <= 7
@@ -334,19 +351,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
             ref={s.id === arriving && pageNumber === page ? landing : undefined}
             className={"stored" + (s.id === arriving ? " arriving" : "")}
             disabled={!door || !!moving || s.id === arriving || !!pageMotion}
-            title={s.topic}
-            aria-label={"Inspect " + s.id}
+            title={`${s.name?.trim() || "Unnamed Sample"} · ${s.subject} · ${s.topic}`}
+            aria-label={labelText(sampleLabel(s, s.id === arriving))}
             style={{ "--slot": i } as React.CSSProperties}
-            onClick={() => { select(s); detailDialog.current?.showModal(); }}
+            onClick={() => { select(s.id); setDraft(null); detailDialog.current?.showModal(); }}
           >
             <img src={art("sample")} alt="" />
-            <span className="sample-label" aria-hidden="true">
-              <b>{s.id.slice(-6)}</b>
-              <span>{s.subject}</span>
-              <span>{s.topic}</span>
-              <small>WB · {new Date(s.completedAt).toLocaleDateString()}</small>
-              <small>Completed · P{pageNumber + 1}/H{shelfNumber + 1}/{s.slot + 1}</small>
-            </span>
+            <PaperLabel sample={s} inTransfer={s.id === arriving} compact />
           </button>
         ) : (
           <button key={i} type="button" className="empty-slot" style={{ "--slot": i } as React.CSSProperties}
@@ -551,18 +562,28 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 <small>Page {page + 1} · {pageCount} storage pages</small>
                 <button type="button" onClick={addSample} disabled={!door || !!arriving || !!moving || !!pageMotion || !valid}>Add Sample</button>
                 {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
-                <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title">
+                <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title" onClose={() => setDraft(null)}>
                   <h2 id="sample-detail-title">Sample details</h2>
+                  {selected && <PaperLabel sample={selected} inTransfer={selected.id === arriving} />}
+                  {selected && draft && <form className="label-editor" onSubmit={saveLabel}>
+                    <label>Sample name / type<input value={draft.name} maxLength={60} placeholder="Unnamed Sample" onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
+                    <label>Subject<input value={draft.subject} maxLength={60} required onChange={e => setDraft({ ...draft, subject: e.target.value })} /></label>
+                    <label>Topic<input value={draft.topic} maxLength={80} required onChange={e => setDraft({ ...draft, topic: e.target.value })} /></label>
+                    <div><button type="submit" disabled={!draft.subject.trim() || !draft.topic.trim()}>Save label</button>
+                      <button type="button" onClick={() => setDraft(null)}>Cancel</button></div>
+                  </form>}
                   {selected && <div className="sample-record">
                     <img src="/focus/tube_whole_blood_v2.png" alt="Blood sample tube" />
                     <dl>
                       <dt>Sample ID</dt><dd>{selected.id}</dd>
+                      <dt>Sample name / type</dt><dd>{selected.name?.trim() || "Unnamed Sample"}</dd>
                       <dt>Subject</dt><dd>{selected.subject}</dd>
                       <dt>Topic</dt><dd>{selected.topic}</dd>
                       <dt>Completed focus duration</dt><dd>{selected.minutes} min</dd>
                       <dt>Completed on</dt><dd>{selected.completedAt != null && Number.isFinite(new Date(selected.completedAt).getTime())
                         ? new Date(selected.completedAt).toLocaleString() : "Not recorded"}</dd>
-                      <dt>Status</dt><dd>Completed</dd>
+                      <dt>Status</dt><dd>Completed · {sampleLabel(selected, selected.id === arriving).status}</dd>
+                      <dt>Storage location</dt><dd>{sampleLabel(selected).location}</dd>
                       <dt>Separation progress</dt><dd>100%</dd>
                     </dl>
                   </div>}
@@ -570,6 +591,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     if (selected) move(selected.id);
                     detailDialog.current?.close();
                   }}>Move Sample</button>
+                  <button type="button" disabled={!selected || !!draft || selected.id === arriving} onClick={() => {
+                    if (selected) setDraft({ name: selected.name ?? "", subject: selected.subject, topic: selected.topic });
+                  }}>Edit label</button>
                   <button type="button" onClick={() => detailDialog.current?.close()}>Close details</button>
                 </dialog>
               </section>
@@ -592,3 +616,47 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   );
 }
 
+
+function labelText(label: ReturnType<typeof sampleLabel>) {
+  return `Inspect sample ${label.id}: ${label.name}, ${label.subject}, ${label.topic}, ${label.minutes}, ${label.dateTime}, ${label.status}, ${label.location}`;
+}
+/** Scannable Code 39 barcode of the sample ID, with 10-module quiet zones. */
+function Barcode({ id }: { id: string }) {
+  const code = code39(id);
+  if (!code) return null;
+  const quiet = 10;
+  return (
+    <svg className="label-barcode" viewBox={`0 0 ${code.width + quiet * 2} 10`} preserveAspectRatio="none" shapeRendering="crispEdges" role="img" aria-label={`Code 39 barcode ${id.toUpperCase()}`}>
+      {code.bars.map(([x, w]) => <rect key={x} x={x + quiet} width={w} height="10" />)}
+    </svg>
+  );
+}
+function PaperLabel({ sample, inTransfer = false, compact = false }: { sample: StoredSample; inTransfer?: boolean; compact?: boolean }) {
+  const label = sampleLabel(sample, inTransfer);
+  if (compact)
+    return (
+      <span className="sample-label" aria-hidden="true">
+        <b>{label.shortId}</b>
+        <span className="label-name">{label.name}</span>
+        <span>{label.subject}</span>
+        <span>{label.topic}</span>
+        <small>{label.dateTime}</small>
+        <small>{label.status} · {label.location}</small>
+        <Barcode id={label.id} />
+      </span>
+    );
+  return (
+    <figure className="paper-label" aria-label="Sample label">
+      <div className="label-head"><b>MEDQUEST FOCUS LAB</b><span>{label.status}</span></div>
+      <strong className="label-name">{label.name}</strong>
+      <dl>
+        <dt>ID</dt><dd>{label.id}</dd>
+        <dt>Subject</dt><dd>{label.subject}</dd>
+        <dt>Topic</dt><dd>{label.topic} · {label.minutes}</dd>
+        <dt>Created</dt><dd>{label.dateTime}</dd>
+        <dt>Location</dt><dd>{label.location}</dd>
+      </dl>
+      <Barcode id={label.id} />
+    </figure>
+  );
+}

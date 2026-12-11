@@ -5,5 +5,8 @@ Added Game Arena entry, session setup, lecture question gates, rear-view runner,
 ## Desk Rush V0.2
 Corrected pickup and HUD artwork. Added two avoidable normal obstacles per segment, randomized safe lanes, collectible trails and three-lane question gates. Added layout-independent keyboard controls and pointer swipes. Tested normal hits, shield consumption, gate answers, reward idempotence, heart cap, 1,000 generated layouts and browser play at 1366×768, 390×844 and 844×390.
 
+## Focus Laboratory Phase 4 · Dynamic sample labels
+Every stored tube carries a paper label built from its own record: sample ID, sample name or type (optional, "Unnamed Sample" when absent), subject, topic and duration, original creation time, status (Stored or In transfer) and page/shelf/slot location. The barcode is a valid Code 39 encoding of the sample ID. Hovering or focusing a tube enlarges its label in place; Sample details shows a full-size copy. Edit label changes the name, subject and topic and persists under the existing sample key. Moves update the location automatically. ID, duration and creation time are never edited. No storage keys, timer, centrifuge, cabinet logic or assets changed.
+
 ## Code splitting
 Desk Rush and the Focus Laboratory now load as separate chunks, reducing the main bundle from 501 kB to 431 kB. Bundled Desk Rush sheets moved to src/rush/bundled.ts so the sprite registry imports them statically, removing the ineffective dynamic import warning.
