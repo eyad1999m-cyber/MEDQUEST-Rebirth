@@ -1,5 +1,5 @@
-import {FocusLaboratory} from "./focus/FocusLaboratory";import Arena from "./rush/Game"; import Tutor from "./tutor/Tutor";
-import { useState, useEffect } from "react";
+import Tutor from "./tutor/Tutor";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
   PanelLeft,
@@ -19,6 +19,12 @@ import Dashboard from "./Dashboard";
 import "@fontsource-variable/manrope";
 import "./tokens.css";
 import "./style.css";
+
+// Desk Rush and Focus Lab load as separate chunks so the dashboard paints first.
+const Arena = lazy(() => import("./rush/Game"));
+const FocusLaboratory = lazy(() =>
+  import("./focus/FocusLaboratory").then((m) => ({ default: m.FocusLaboratory })),
+);
 
 function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
@@ -123,7 +129,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
               2× XP
             </button>
           </div>
-          <FocusLaboratory target={labTarget}/>
+          <Suspense fallback={null}><FocusLaboratory target={labTarget}/></Suspense>
           <button
             className="bell"
             title="Notifications"
@@ -154,7 +160,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<Arena/>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<Suspense fallback={<Empty>Loading Desk Rush…</Empty>}><Arena/></Suspense>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
