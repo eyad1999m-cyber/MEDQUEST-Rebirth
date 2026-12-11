@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { storeSample, readSamples, milestones, cabinetSamples, moveCabinetSample, updateSample, sampleLabel, formatLabelDate } from "../src/focus/samples.ts";
+import { storeSample, readSamples, milestones, cabinetSamples, moveCabinetSample, updateSample, sampleLabel, formatLabelDate, code39, code39Patterns } from "../src/focus/samples.ts";
 const m = new Map();
 const store = {
   get length() {
@@ -145,3 +145,23 @@ assert.equal(sampleLabel(reopened).location, "P3 · S2 · Slot 5");
 assert.equal(sampleLabel(reopened).name, "Unnamed Sample");
 assert.equal(sampleLabel(reopened).dateTime, "7 Dec 2026, 14:32");
 console.log("Dynamic sample labels: fields, edits, moves and persistence passed");
+
+// Code 39 table structure (ISO/IEC 16388): 0-9, A-J, K-T and U-*.
+const barGroups = ["wnnnw", "nwnnw", "wwnnn", "nnwnw", "wnwnn", "nwwnn", "nnnww", "wnnwn", "nwnwn", "nnwwn"];
+const groups = [["1234567890", 3], ["ABCDEFGHIJ", 5], ["KLMNOPQRST", 7], ["UVWXYZ-. *", 1]];
+for (const [chars, wideSpace] of groups)
+  [...chars].forEach((char, i) => {
+    const p = code39Patterns[char];
+    assert.equal([...p].filter((_, j) => j % 2 === 0).join(""), barGroups[i], `bars of ${char}`);
+    assert.equal([...p].filter((_, j) => j % 2 === 1).map((e, j) => e === "w" ? j * 2 + 1 : "").join(""), String(wideSpace), `space of ${char}`);
+  });
+for (const char of "$/+%") assert.equal([...code39Patterns[char]].filter((e, j) => j % 2 === 0 && e === "w").length, 0);
+assert.equal(new Set(Object.values(code39Patterns)).size, 44);
+assert(Object.values(code39Patterns).every(p => p.length === 9 && [...p].filter(e => e === "w").length === 3));
+const encoded = code39("fl-0a");
+assert.equal(encoded.bars.length, 5 * 7, "start, 5 characters and stop each have five bars");
+assert.equal(encoded.width, 7 * 15 + 6, "each character is 15 modules plus a 1-module gap");
+assert.deepEqual(encoded.bars.slice(0, 5), [[0, 1], [4, 1], [6, 3], [10, 3], [14, 1]], "start character *");
+assert.equal(code39("FL*1"), null);
+assert.equal(code39("é"), null);
+console.log("Code 39 sample ID barcode passed");

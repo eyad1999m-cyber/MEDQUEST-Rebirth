@@ -9,6 +9,7 @@ import {
   storeSample,
   sampleLabel,
   updateSample,
+  code39,
   type Sample,
   type StoredSample,
   type StudySession,
@@ -619,21 +620,14 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
 function labelText(label: ReturnType<typeof sampleLabel>) {
   return `Inspect sample ${label.id}: ${label.name}, ${label.subject}, ${label.topic}, ${label.minutes}, ${label.dateTime}, ${label.status}, ${label.location}`;
 }
-/** Deterministic Code-39-style bar pattern drawn from the sample ID. */
+/** Scannable Code 39 barcode of the sample ID, with 10-module quiet zones. */
 function Barcode({ id }: { id: string }) {
-  const bars: { x: number; w: number }[] = [];
-  let x = 0;
-  for (const char of id.replace(/[^A-Z0-9]/gi, "")) {
-    const code = char.charCodeAt(0);
-    for (let bit = 0; bit < 4; bit++) {
-      const w = (code >> bit) & 1 ? 2 : 1;
-      if (bit % 2 === 0) bars.push({ x, w });
-      x += w + 1;
-    }
-  }
+  const code = code39(id);
+  if (!code) return null;
+  const quiet = 10;
   return (
-    <svg className="label-barcode" viewBox={`0 0 ${Math.max(x, 1)} 10`} preserveAspectRatio="none" aria-hidden="true">
-      {bars.map(b => <rect key={b.x} x={b.x} width={b.w} height="10" />)}
+    <svg className="label-barcode" viewBox={`0 0 ${code.width + quiet * 2} 10`} preserveAspectRatio="none" shapeRendering="crispEdges" role="img" aria-label={`Code 39 barcode ${id.toUpperCase()}`}>
+      {code.bars.map(([x, w]) => <rect key={x} x={x + quiet} width={w} height="10" />)}
     </svg>
   );
 }

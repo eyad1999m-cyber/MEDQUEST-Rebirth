@@ -140,3 +140,37 @@ export function sampleLabel(sample: StoredSample, inTransfer = false): SampleLab
     location: sample.slot < 0 ? "Unassigned" : `P${sample.page + 1} · S${sample.shelf + 1} · Slot ${sample.slot + 1}`,
   };
 }
+
+/* Code 39 (ISO/IEC 16388) element widths: bar, space, bar ... bar; "w" = wide. */
+const code39Table: Record<string, string> = {
+  "0": "nnnwwnwnn", "1": "wnnwnnnnw", "2": "nnwwnnnnw", "3": "wnwwnnnnn", "4": "nnnwwnnnw",
+  "5": "wnnwwnnnn", "6": "nnwwwnnnn", "7": "nnnwnnwnw", "8": "wnnwnnwnn", "9": "nnwwnnwnn",
+  A: "wnnnnwnnw", B: "nnwnnwnnw", C: "wnwnnwnnn", D: "nnnnwwnnw", E: "wnnnwwnnn",
+  F: "nnwnwwnnn", G: "nnnnnwwnw", H: "wnnnnwwnn", I: "nnwnnwwnn", J: "nnnnwwwnn",
+  K: "wnnnnnnww", L: "nnwnnnnww", M: "wnwnnnnwn", N: "nnnnwnnww", O: "wnnnwnnwn",
+  P: "nnwnwnnwn", Q: "nnnnnnwww", R: "wnnnnnwwn", S: "nnwnnnwwn", T: "nnnnwnwwn",
+  U: "wwnnnnnnw", V: "nwwnnnnnw", W: "wwwnnnnnn", X: "nwnnwnnnw", Y: "wwnnwnnnn",
+  Z: "nwwnwnnnn", "-": "nwnnnnwnw", ".": "wwnnnnwnn", " ": "nwwnnnwnn", "*": "nwnnwnwnn",
+  $: "nwnwnwnnn", "/": "nwnwnnnwn", "+": "nwnnnwnwn", "%": "nnnwnwnwn",
+};
+export const code39Patterns: Readonly<Record<string, string>> = code39Table;
+/**
+ * Encodes text as Code 39 with start/stop "*" and a narrow gap between characters.
+ * Returns bars as [x, width] in narrow-module units (wide = 3) plus the total width,
+ * or null when the text has characters Code 39 cannot carry.
+ */
+export function code39(text: string) {
+  const value = text.toUpperCase();
+  if (!value || [...value].some(c => c === "*" || !(c in code39Table))) return null;
+  const bars: [number, number][] = [];
+  let x = 0;
+  for (const char of "*" + value + "*") {
+    [...code39Table[char]].forEach((element, i) => {
+      const width = element === "w" ? 3 : 1;
+      if (i % 2 === 0) bars.push([x, width]);
+      x += width;
+    });
+    x += 1;
+  }
+  return { bars, width: x - 1 };
+}
