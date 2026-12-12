@@ -21,7 +21,9 @@ const art = (name: string) => "/focus/" + name + ".webp";
 export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [subject, subjectSet] = useState("Cardiology"),
     [topic, topicSet] = useState("Cardiac Cycle"),
-    [minutes, duration] = useState("90");
+    [minutes, duration] = useState("90"),
+    [breakMinutes, breakSet] = useState("20"),
+    [autoBreak, autoBreakSet] = useState(false);
   const [session, setSession] = useState<StudySession | null>(null),
     [samples, list] = useState<ReturnType<typeof cabinetSamples>>([]),
     [last, completed] = useState<Sample | null>(null),
@@ -72,6 +74,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       notify("Local storage unavailable. Retry before closing this tab.");
     }
   }
+  const breakValid = Number.isInteger(+breakMinutes) && +breakMinutes >= 1 && +breakMinutes <= 120;
   const timer = useTimer((phase, date) => {
     if (!phase && session) {
       const sample = { ...session, completedAt: date };
@@ -79,10 +82,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       save(sample);
       doorTouched.current = false;
       stageSet("braking");
+      // Runs after useTimer has switched to the break phase.
+      if (autoBreak) setTimeout(() => timer.start((breakValid ? +breakMinutes : 20) * 60000, 1));
 
     }
     setSession(null);
-  });
+  }, breakValid ? +breakMinutes * 60000 : 1200000);
   useEffect(() => {
     refresh();
     window.addEventListener("storage", refresh);
@@ -160,7 +165,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const time =
     (!active || stage === "loading" || (stage === "closing" && !timer.running && timer.remaining === timer.total)) && timer.phase === 0 && valid
       ? String(+minutes).padStart(2, "0") + ":00"
-      : timer.time;
+      : timer.phase === 1 && !timer.running && timer.remaining === timer.total && breakValid
+        ? String(+breakMinutes).padStart(2, "0") + ":00"
+        : timer.time;
   useEffect(() => {
 
     let id = 0,
@@ -336,7 +343,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   function toggle() {
     if (active) pauseOrResume();
     else if (!locked && timer.phase === 1)
-      timer.toggle();
+      // A fresh break picks up the latest Break (minutes) value.
+      !timer.running && timer.remaining === timer.total && breakValid ? timer.start(+breakMinutes * 60000, 1) : timer.toggle();
     else if (!locked && !active) start();
   }
   function renderStand(pageNumber: number, shelfNumber: number, className: string) {
@@ -446,6 +454,22 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     value={minutes}
                     onChange={(e) => duration(e.target.value)}
                   />
+                </label>
+                <label>
+                  Break (minutes)
+                  <input
+                    type="number"
+                    min="1"
+                    max="120"
+                    step="1"
+                    disabled={timer.phase === 1 && timer.running}
+                    value={breakMinutes}
+                    onChange={(e) => breakSet(e.target.value)}
+                  />
+                </label>
+                <label className="fl-check">
+                  <input type="checkbox" checked={autoBreak} onChange={(e) => autoBreakSet(e.target.checked)} />
+                  Start break automatically
                 </label>
               </section>
               <div
