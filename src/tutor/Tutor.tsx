@@ -31,6 +31,7 @@ import {
 import Reader from "./Reader";
 import { contextPrompt, levels, tools, type Level, type ReaderContext, type Tool } from "./annotations";
 import { readLayout, writeLayout, type Layout } from "./readerStore";
+import { OPEN_BOOK } from "../library/shelf";
 import { LIMIT_MESSAGE, openIn, sites } from "./aiAccount";
 import { sitePrompt } from "./service";
 
@@ -82,6 +83,12 @@ export default function Tutor({
       return merged;
     });
   }
+  // A book opened from the Library: show the reader with that file.
+  useEffect(() => {
+    const open = (e: Event) => { arrange({ open: true, lastFile: (e as CustomEvent<string>).detail }); setTab("book"); };
+    window.addEventListener(OPEN_BOOK, open);
+    return () => window.removeEventListener(OPEN_BOOK, open);
+  }, []);
   function ask(ctx: ReaderContext) {
     send(contextPrompt(ctx), undefined, ctx);
     if (layout.chat) setTab("chat");

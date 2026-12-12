@@ -18,6 +18,7 @@ import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
 import Achievements from "./Achievements";
+import Library from "./library/Library";
 import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
 import "./tokens.css";
@@ -183,7 +184,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>

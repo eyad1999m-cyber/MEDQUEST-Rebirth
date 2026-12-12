@@ -1,3 +1,4 @@
+import { OPEN_BOOK } from "../library/shelf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
@@ -167,6 +168,11 @@ export default function Reader({
     if (initialFile) openStored(initialFile); else openSample();
     return () => { current.current?.loadingTask.destroy(); };
   }, []);
+  useEffect(() => {
+    const open = (e: Event) => { openStored((e as CustomEvent<string>).detail); refreshFiles(); };
+    window.addEventListener(OPEN_BOOK, open);
+    return () => window.removeEventListener(OPEN_BOOK, open);
+  });
 
   // ---- rendering ----
   useEffect(() => {
