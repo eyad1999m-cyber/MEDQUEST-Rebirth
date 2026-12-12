@@ -65,7 +65,7 @@ export function writeState(id: string, s: ReadingState) {
   try { localStorage.setItem(stateKey(id), JSON.stringify(s)); } catch { /* storage full or blocked: keep reading */ }
 }
 
-export type Layout = { side: "left" | "right"; width: number; open: boolean; lastFile?: string };
+export type Layout = { side: "left" | "right"; width: number; open: boolean; chat?: boolean; lastFile?: string };
 const layoutKey = "medquest.reader.layout.v1";
 export function readLayout(): Layout {
   try {

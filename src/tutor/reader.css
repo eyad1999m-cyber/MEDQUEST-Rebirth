@@ -24,7 +24,7 @@
 .tutor .composer .tool-pick { max-width: 92px; }
 
 /* Reader */
-.reader { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #0a1324; }
+.reader { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #0a1324; }
 .reader-bar {
   display: flex;
   align-items: center;
@@ -214,3 +214,32 @@
   .sel-pop { width: min(280px, 90vw); }
 }
 .study-split > .conversation { container: chat / inline-size; }
+
+/* Book only: the chat hides and Professor AI answers in a card over the page. */
+.study-split.book-only > .reader { flex: 1 1 auto; }
+.study-split.book-only > .conversation,
+.study-split.book-only > .study-divider,
+.study-split.book-only > .study-tabs { display: none !important; }
+.ai-card {
+  position: absolute;
+  z-index: 6;
+  right: 16px;
+  bottom: 16px;
+  width: min(440px, calc(100% - 32px));
+  max-height: min(60%, 520px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #7047cf;
+  border-radius: 14px;
+  background: #0f1a30f2;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 18px 40px #0009;
+}
+.ai-card-bar { gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.ai-card-bar .tutor-avatar { width: 26px; height: 26px; }
+.ai-card-bar button { padding: 4px 8px; gap: 4px; font-size: 12px; white-space: nowrap; }
+.ai-card-body { overflow: auto; padding: 4px 14px 10px; }
+.ai-card-body .response { padding-bottom: 6px; font-size: 14px; }
+.ai-card-body .response > .row { display: none; }
+.ai-card-body .response h3 { font-size: 16px; margin-top: 6px; }
+.ai-card-body .response p:dir(rtl) { font-size: 15px; }

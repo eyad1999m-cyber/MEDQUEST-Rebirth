@@ -12,6 +12,7 @@ import {
   GraduationCap,
   BookOpen,
   MessageSquare,
+  X,
 } from "lucide-react";
 import { Modal } from "../ui";
 import { HistoryPanel, PreferencePanel, Sources } from "./Panels";
@@ -57,6 +58,7 @@ export default function Tutor({
     [jump, setJump] = useState<{ page: number; n: number }>(),
     [book, setBook] = useState("Cardiac Cycle (sample).pdf"),
     [tab, setTab] = useState<"book" | "chat">("book"),
+    [card, setCard] = useState(false),
     study = useRef<HTMLDivElement>(null);
   function arrange(next: Partial<Layout>) {
     setLayout(l => {
@@ -67,8 +69,11 @@ export default function Tutor({
   }
   function ask(ctx: ReaderContext) {
     send(contextPrompt(ctx), undefined, ctx);
-    setTab("chat");
+    if (layout.chat) setTab("chat");
+    else setCard(true);
   }
+  const focusBook = layout.open && !layout.chat,
+    last = c.turns.at(-1);
   function resize(clientX: number) {
     const r = study.current?.getBoundingClientRect();
     if (!r) return;
@@ -160,7 +165,7 @@ export default function Tutor({
               close={() => pane("")}
             />
           )}
-          <div ref={study} className={`study-split book-${layout.side} show-${tab}` + (layout.open ? " with-book" : "")}
+          <div ref={study} className={`study-split book-${layout.side} show-${tab}` + (layout.open ? " with-book" : "") + (focusBook ? " book-only" : "")}
             style={{ "--book": layout.width + "%" } as React.CSSProperties}>
           {layout.open && (
             <>
@@ -176,7 +181,37 @@ export default function Tutor({
                 jump={jump}
                 initialFile={layout.lastFile}
                 remember={(id, name) => { setBook(name); if (id !== layout.lastFile) arrange({ lastFile: id }); }}
-              />
+                chat={!!layout.chat}
+                toggleChat={() => { arrange({ chat: !layout.chat }); setCard(false); setTab(layout.chat ? "book" : "chat"); }}
+              >
+                {focusBook && card && last?.context && (
+                  <section className="ai-card" aria-label="Professor AI explanation">
+                    <div className="row ai-card-bar">
+                      <TutorAvatar />
+                      <b>Professor AI</b>
+                      <span className="reader-spacer" />
+                      <button onClick={() => { arrange({ chat: true }); setCard(false); setTab("chat"); }}><MessageSquare /> Open in chat</button>
+                      <button title="Close" onClick={() => setCard(false)}><X /></button>
+                    </div>
+                    <div className="ai-card-body">
+                      {pending?.turn === last.id ? (
+                        <p role="status">Preparing scripted response…</p>
+                      ) : last.status ? (
+                        <div role="alert">{last.status}</div>
+                      ) : last.reply && (
+                        <Response
+                          reply={last.reply}
+                          answer={(answer) => update(last.id, { reply: { ...last.reply!, answer } })}
+                          inspect={inspect}
+                          busy={busy}
+                          retry={() => send(last.prompt, last, last.context)}
+                          act={(s) => show(s)}
+                        />
+                      )}
+                    </div>
+                  </section>
+                )}
+              </Reader>
               <div
                 className="study-divider"
                 role="separator"

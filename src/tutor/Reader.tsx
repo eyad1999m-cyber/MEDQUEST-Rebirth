@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Eye, EyeOff, FolderOpen,
-  Layers, MessageSquarePlus, PenLine, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Layers, MessageSquare, MessageSquarePlus, PenLine, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, pageTexts, pdfjs } from "./pdf";
 import "./reader.css";
@@ -24,7 +24,7 @@ type Open = { id: string; name: string; doc: PDFDocumentProxy };
 type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number };
 
 export default function Reader({
-  side, swap, ask, level, jump, initialFile, remember,
+  side, swap, ask, level, jump, initialFile, remember, chat, toggleChat, children,
 }: {
   side: "left" | "right";
   swap: () => void;
@@ -33,6 +33,11 @@ export default function Reader({
   jump?: { page: number; n: number };
   initialFile?: string;
   remember: (fileId: string, name: string) => void;
+  /** Whether the chat column is shown beside the book. */
+  chat: boolean;
+  toggleChat: () => void;
+  /** Floating Professor AI card drawn over the page. */
+  children?: React.ReactNode;
 }) {
   const [file, setFile] = useState<Open | null>(null),
     [files, setFiles] = useState<FileInfo[]>([]),
@@ -184,6 +189,13 @@ export default function Reader({
     setZoom(Math.max(0.4, Math.min(4, Math.floor(((scroller.current.clientWidth - 32) / w) * 100) / 100)));
   }
 
+  // The panel width changes when the chat opens or closes: fit the page again.
+  const firstChat = useRef(true);
+  useEffect(() => {
+    if (firstChat.current) { firstChat.current = false; return; }
+    fit();
+  }, [chat]);
+
   // ---- search ----
   const matches = useMemo(() => searchPages(texts, query), [texts, query]);
   function markHits() {
@@ -322,7 +334,8 @@ export default function Reader({
         <button title="Draw on the page" aria-pressed={draw} onClick={() => { setDraw(!draw); clearSelection(); }}><PenLine /></button>
         <button title="Annotations" aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
         <button title="Ask Professor AI about this page" onClick={() => send("Explain", "page", [])}><Sparkles /></button>
-        <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>
+        {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
+        <button title={chat ? "Hide chat" : "Show chat beside the book"} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
       </div>
 
       {draw && (
@@ -478,6 +491,7 @@ export default function Reader({
         )}
       </div>
       {notice && <p className="reader-notice" role="status" onClick={() => setNotice("")}>{notice}</p>}
+      {children}
     </section>
   );
 }
