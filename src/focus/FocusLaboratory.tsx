@@ -51,21 +51,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const landing = useRef<HTMLButtonElement>(null);
   function toggleDoor() {
     doorTouched.current = true;
-    doorSet(!door);
-    // Opening onto a full front rack sends it back and brings the next rack with space forward.
-    if (!door && !arriving && !pageMotion && shelfCount(page, activeShelf) >= 6) {
-      let to = { page, shelf: 0 };
-      while (shelfCount(to.page, to.shelf) >= 6) to = to.shelf < 2 ? { ...to, shelf: to.shelf + 1 } : { page: to.page + 1, shelf: 0 };
-      const from = { page, shelf: activeShelf };
-      pageTransition.current = setTimeout(() => {
-        setPageMotion({ from: from.page, to: to.page, fromShelf: from.shelf, toShelf: to.shelf, direction: "swap" });
-        pageTransition.current = setTimeout(() => {
-          pageSet(to.page);
-          setActiveShelf(to.shelf);
-          setPageMotion(null);
-        }, 820);
-      }, 650);
-    }
+    doorSet(open => !open);
   }
   function shelfCount(pageNumber: number, shelf: number) {
     return samples.filter(s => s.page === pageNumber && s.shelf === shelf).length;
@@ -294,6 +280,26 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       notify("Label updated.");
     } catch { notify("Could not save this label. Try again."); }
   }
+  // Once the front rack fills, it returns to the rear row and the next rack with space comes forward.
+  const seenWithSpace = useRef("");
+  useEffect(() => {
+    const key = page + ":" + activeShelf;
+    if (shelfCount(page, activeShelf) < 6) { seenWithSpace.current = key; return; }
+    if (seenWithSpace.current !== key || !door || arriving || moving || pageMotion) return;
+    seenWithSpace.current = "";
+    let to = { page, shelf: 0 };
+    while (shelfCount(to.page, to.shelf) >= 6) to = to.shelf < 2 ? { ...to, shelf: to.shelf + 1 } : { page: to.page + 1, shelf: 0 };
+    const from = { page, shelf: activeShelf };
+    pageTransition.current = setTimeout(() => swapRack(from, to), 500);
+  }, [samples, page, activeShelf, door, arriving, moving, pageMotion]);
+  function swapRack(from: { page: number; shelf: number }, to: { page: number; shelf: number }) {
+    setPageMotion({ from: from.page, to: to.page, fromShelf: from.shelf, toShelf: to.shelf, direction: "swap" });
+    pageTransition.current = setTimeout(() => {
+      pageSet(to.page);
+      setActiveShelf(to.shelf);
+      setPageMotion(null);
+    }, 820);
+  }
   const count = samples.filter(s => s.id !== arriving).length;
   const pageCount = Math.max(4, samples.reduce((max, s) => Math.max(max, s.page + 1), page + 1));
   const pageNumbers = pageCount <= 7
@@ -301,13 +307,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     : [...new Set([0, Math.max(1, page - 1), page, Math.min(pageCount - 2, page + 1), pageCount - 1])].sort((a, b) => a - b);
   function goToPage(nextPage: number) {
     if (nextPage < 0 || nextPage >= pageCount || nextPage === page || arriving || pageMotion) return;
-    const direction = nextPage > page ? "next" : "previous";
-    setPageDirection(direction);
-    setPageMotion({ from: page, to: nextPage, fromShelf: activeShelf, toShelf: activeShelf, direction });
-    pageTransition.current = setTimeout(() => {
-      pageSet(nextPage);
-      setPageMotion(null);
-    }, 620);
+    setPageDirection(nextPage > page ? "next" : "previous");
+    swapRack({ page, shelf: activeShelf }, { page: nextPage, shelf: activeShelf });
   }
   async function chooseSlot(shelf: number, slot: number, pageNumber = page) {
     const destination = { page: pageNumber, shelf, slot };

@@ -476,34 +476,6 @@ main:has(.benchlab) > .heading {
   transform-style: preserve-3d;
   backface-visibility: hidden;
 }
-.rack-stage .stand.outgoing.next {
-  animation: stand-back-next 620ms cubic-bezier(.22,.7,.25,1) both;
-}
-.rack-stage .stand.incoming.next {
-  animation: stand-forward-next 620ms cubic-bezier(.22,.7,.25,1) both;
-}
-.rack-stage .stand.outgoing.previous {
-  animation: stand-back-previous 620ms cubic-bezier(.22,.7,.25,1) both;
-}
-.rack-stage .stand.incoming.previous {
-  animation: stand-forward-previous 620ms cubic-bezier(.22,.7,.25,1) both;
-}
-@keyframes stand-back-next {
-  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  to { opacity: .15; transform: translate3d(-5%, 0, -120px) scale(.82); }
-}
-@keyframes stand-forward-next {
-  from { opacity: .15; transform: translate3d(5%, 0, -120px) scale(.82); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-@keyframes stand-back-previous {
-  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  to { opacity: .15; transform: translate3d(5%, 0, -120px) scale(.82); }
-}
-@keyframes stand-forward-previous {
-  from { opacity: .15; transform: translate3d(-5%, 0, -120px) scale(.82); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
 /* A full rack slides back up into the rear row while the next rack comes forward from it. */
 .rack-stage .stand.outgoing.swap {
   animation: stand-to-rear 820ms cubic-bezier(.45,0,.2,1) both;
