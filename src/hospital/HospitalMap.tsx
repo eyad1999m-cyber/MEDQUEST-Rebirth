@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { addTestCoins, spend } from "../economy/wallet";
+import { AudioBus } from "../rush/audio";
 import { departments, MAX_LEVEL, nameOf, nextLevel, readLevels, writeLevels, type DepartmentId } from "./departments";
 
 // Department art per level: the owner's level 1-3 walls, floors and beds from Figma, with each
 // department's own furniture; every upgrade adds equipment (locked departments show level 1 greyed).
-const tileArt = (id: DepartmentId, level: number) => `/hospital/dept/${id}-${Math.max(1, level)}.webp`;
+// The owner's painted rooms also have an empty level 0, shown (greyed) while locked.
+const PAINTED = new Set<DepartmentId>(["reception", "lab", "pharmacy"]);
+const tileArt = (id: DepartmentId, level: number) => `/hospital/dept/${id}-${PAINTED.has(id) ? level : Math.max(1, level)}.webp`;
+const sound = new AudioBus();
 const SPARKS = 8;
 
 export default function HospitalMap({ coins, sessions, openRoom }: { coins: number; sessions: () => { minutes: number }[]; openRoom: () => void }) {
@@ -17,6 +21,7 @@ export default function HospitalMap({ coins, sessions, openRoom }: { coins: numb
     const updated = { ...levels, [id]: next.level };
     writeLevels(localStorage, updated); setLevels(updated);
     setBuilt({ id, from: levels[id], key: Date.now() });
+    sound.unlock(); sound.play("coin"); setTimeout(() => sound.play(next.level === 1 ? "correct" : "victory"), 220);
   };
   return (
     <section className="hs-map" aria-label="Hospital departments">
