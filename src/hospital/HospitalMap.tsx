@@ -1,28 +1,44 @@
 import { useState } from "react";
-import { spend } from "../economy/wallet";
+import { addTestCoins, spend } from "../economy/wallet";
 import { departments, MAX_LEVEL, nameOf, nextLevel, readLevels, writeLevels, type DepartmentId } from "./departments";
 
-// Department art: built in Figma from the patient-room walls and floor (frame "MEDQUEST / المستشفى / الأقسام").
-const tileArt = (id: DepartmentId) => `/hospital/dept/${id}.webp`;
+// Department art per level: the owner's level 1-3 walls, floors and beds from Figma, with each
+// department's own furniture; every upgrade adds equipment (locked departments show level 1 greyed).
+const tileArt = (id: DepartmentId, level: number) => `/hospital/dept/${id}-${Math.max(1, level)}.webp`;
+const SPARKS = 8;
 
 export default function HospitalMap({ coins, sessions, openRoom }: { coins: number; sessions: () => { minutes: number }[]; openRoom: () => void }) {
   const [levels, setLevels] = useState(() => readLevels(localStorage));
+  // The department just opened or upgraded, so its tile can play the build animation once.
+  const [built, setBuilt] = useState<{ id: DepartmentId; from: number; key: number } | null>(null);
   const build = (id: DepartmentId) => {
     const next = nextLevel(levels, id);
     if (!next || next.missing.length || !spend(localStorage, sessions(), next.cost)) return;
     const updated = { ...levels, [id]: next.level };
     writeLevels(localStorage, updated); setLevels(updated);
+    setBuilt({ id, from: levels[id], key: Date.now() });
   };
   return (
     <section className="hs-map" aria-label="Hospital departments">
-      <p className="hs-map-intro">Open departments and upgrade them with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.</p>
+      <p className="hs-map-intro">Open departments and upgrade them with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.
+        {import.meta.env.DEV && <button type="button" className="hs-test-coins" onClick={() => addTestCoins(localStorage, 5000)}>+5,000 test coins (dev only)</button>}
+      </p>
       <ul className="hs-depts">
         {departments.map(d => {
           const level = levels[d.id], next = nextLevel(levels, d.id), locked = level === 0;
           const blocked = !!next?.missing.length, poor = !!next && coins < next.cost;
+          const fresh = built?.id === d.id ? built : null;
           return (
             <li key={d.id} className={`hs-dept lvl-${level}` + (locked ? " locked" : "")}>
-              <div className="hs-dept-art"><img src={tileArt(d.id)} alt="" /></div>
+              <div className={"hs-dept-art" + (fresh ? " built" : "")} key={fresh?.key}>
+                <img src={tileArt(d.id, level)} alt={`${d.name}, ${locked ? "locked" : `level ${level}`}`} />
+                {fresh && <>
+                  <img className={"hs-old" + (fresh.from === 0 ? " was-locked" : "")} src={tileArt(d.id, fresh.from)} alt="" />
+                  <i className="hs-shine" />
+                  {Array.from({ length: SPARKS }, (_, i) => <i key={i} className="hs-spark" style={{ ["--a" as string]: `${i * 360 / SPARKS}deg` }} />)}
+                  <b className="hs-burst">{fresh.from === 0 ? "Opened!" : `Level ${level}!`}</b>
+                </>}
+              </div>
               <h4>{d.name}</h4>
               <p className="hs-pips" aria-label={`Level ${level} of ${MAX_LEVEL}`}>
                 {Array.from({ length: MAX_LEVEL }, (_, i) => <i key={i} className={i < level ? "on" : ""} />)}
