@@ -144,6 +144,10 @@ const reopened = cabinetSamples(labelStore).find(s => s.id === "FL-ABCDEF0123456
 assert.equal(sampleLabel(reopened).location, "P3 · S2 · Slot 5");
 assert.equal(sampleLabel(reopened).name, "Unnamed Sample");
 assert.equal(sampleLabel(reopened).dateTime, "7 Dec 2026, 14:32");
+// Pages studied: set at the end of a session, kept by later label edits.
+assert.equal(updateSample(labelStore, "FL-ABCDEF0123456789", { name: "", subject: "Physiology", topic: "Pressure-volume loop", pages: 7 }), true);
+assert.equal(updateSample(labelStore, "FL-ABCDEF0123456789", { name: "Renamed", subject: "Physiology", topic: "Pressure-volume loop" }), true);
+assert.equal(readSamples(labelStore).find(s => s.id === "FL-ABCDEF0123456789").pages, 7);
 console.log("Dynamic sample labels: fields, edits, moves and persistence passed");
 
 // Code 39 table structure (ISO/IEC 16388): 0-9, A-J, K-T and U-*.

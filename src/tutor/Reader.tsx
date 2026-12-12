@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Eye, EyeOff, FolderOpen,
-  Layers, MessageSquare, MessageSquarePlus, PenLine, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Layers, ListTree, MessageSquare, MessageSquarePlus, PenLine, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, pageTexts, pdfjs } from "./pdf";
 import "./reader.css";
@@ -15,6 +15,7 @@ import {
   deleteAnnotation, deleteFile, listAnnotations, listFiles, loadFile, putAnnotation, readState, saveFile,
   writeState, type FileInfo,
 } from "./readerStore";
+import { markRead, pagesRead, readBook, READ_AFTER_MS, topicId, topicPages, topicsFromOutline, writeBook, type Book } from "../bookTopics";
 
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
 const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0"];
@@ -22,6 +23,27 @@ const kinds: [Kind, string][] = [["highlight", "Highlights"], ["note", "Notes"],
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
 type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number };
+type TopicDraft = { title: string; from: string; to: string };
+const noDraft: TopicDraft = { title: "", from: "", to: "" };
+
+/** First page of each entry in the PDF's own contents (bookmarks), when it has them. */
+async function outlineEntries(doc: PDFDocumentProxy) {
+  const items = await doc.getOutline().catch(() => null);
+  if (!items?.length) return [];
+  // A single top entry is usually the book title: use its chapters.
+  const list = items.length === 1 && items[0].items?.length ? items[0].items : items;
+  const out: { title: string; page: number }[] = [];
+  for (const it of list) {
+    try {
+      const dest = typeof it.dest === "string" ? await doc.getDestination(it.dest) : it.dest;
+      const ref = dest?.[0];
+      if (ref == null) continue;
+      const index = typeof ref === "number" ? ref : await doc.getPageIndex(ref);
+      out.push({ title: it.title, page: index + 1 });
+    } catch { /* skip an entry that points nowhere */ }
+  }
+  return out;
+}
 
 export default function Reader({
   side, swap, ask, level, jump, initialFile, remember, chat, toggleChat, children,
@@ -46,7 +68,7 @@ export default function Reader({
     [error, setError] = useState(""),
     [notes, setNotes] = useState<Annotation[]>([]),
     [shown, setShown] = useState<Set<Kind>>(() => new Set(kinds.map(k => k[0]))),
-    [panel, setPanel] = useState<"" | "files" | "search" | "list">(""),
+    [panel, setPanel] = useState<"" | "files" | "search" | "list" | "topics">(""),
     [query, setQuery] = useState(""),
     [texts, setTexts] = useState<string[]>([]),
     [hit, setHit] = useState(0),
@@ -57,7 +79,10 @@ export default function Reader({
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Kind | "all">("all"),
     [size, setSize] = useState({ w: 0, h: 0 }),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    [book, setBook] = useState<Book | null>(null),
+    [outline, setOutline] = useState<{ title: string; page: number }[]>([]),
+    [topicDraft, setTopicDraft] = useState<TopicDraft>(noDraft);
   const scroller = useRef<HTMLDivElement>(null),
     sheet = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
@@ -89,6 +114,14 @@ export default function Reader({
       setPanel("");
       remember(id, name);
       pageTexts(doc).then(setTexts, () => setTexts([]));
+      const saved = readBook(id);
+      setBook(saved);
+      setTopicDraft(noDraft);
+      outlineEntries(doc).then(entries => {
+        setOutline(entries);
+        // First open of a book with its own contents: list them as topics straight away.
+        if (!saved?.topics.length && entries.length) saveBook({ fileId: id, fileName: name, read: saved?.read ?? [], topics: topicsFromOutline(entries, doc.numPages) });
+      }, () => setOutline([]));
       setNotes(await listAnnotations(id).catch(() => []));
     } catch {
       setError("This file could not be opened as a PDF.");
@@ -187,6 +220,32 @@ export default function Reader({
     const p = await file.doc.getPage(page);
     const w = p.getViewport({ scale: 1 }).width;
     setZoom(Math.max(0.4, Math.min(4, Math.floor(((scroller.current.clientWidth - 32) / w) * 100) / 100)));
+  }
+
+  // ---- topics ----
+  function saveBook(b: Book) { setBook(b); writeBook(b); }
+  // A page that stays open READ_AFTER_MS counts as read (Focus Laboratory counts it for the session).
+  useEffect(() => {
+    if (!file) return;
+    const t = setTimeout(() => {
+      if (document.visibilityState !== "visible") return;
+      markRead(file.id, file.name, page);
+      setBook(readBook(file.id));
+    }, READ_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [file, page]);
+  const topics = book?.topics ?? [];
+  function addTopic(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    const title = topicDraft.title.trim(), from = Math.min(pages, Math.max(1, +topicDraft.from || 0));
+    if (!title || !from) return;
+    // No end page given: run until the next topic starts, or to the end of the book.
+    const next = topics.map(t => t.from).filter(p => p > from).sort((a, b) => a - b)[0];
+    const to = Math.min(pages, Math.max(from, +topicDraft.to || (next ? next - 1 : pages)));
+    const b = book ?? { fileId: file.id, fileName: file.name, topics: [], read: [] };
+    saveBook({ ...b, topics: [...b.topics, { id: topicId(), title, from, to }].sort((x, y) => x.from - y.from) });
+    setTopicDraft(noDraft);
   }
 
   // The panel width changes when the chat opens or closes: fit the page again.
@@ -332,6 +391,7 @@ export default function Reader({
         <button title="Bookmark this page" onClick={addBookmark}><BookmarkPlus /></button>
         <button title="Add a page note" onClick={() => addNote()}><StickyNote /></button>
         <button title="Draw on the page" aria-pressed={draw} onClick={() => { setDraw(!draw); clearSelection(); }}><PenLine /></button>
+        <button title="Book topics" aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
         <button title="Annotations" aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
         <button title="Ask Professor AI about this page" onClick={() => send("Explain", "page", [])}><Sparkles /></button>
         {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
@@ -396,6 +456,7 @@ export default function Reader({
                     <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{c}</button>
                   ))}
                   <button className="cat" onClick={() => addNote(selection)}><StickyNote /> Note</button>
+                  <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> Topic</button>
                 </div>
               </div>
             )}
@@ -435,6 +496,41 @@ export default function Reader({
                 <li key={i}><button className={i === hit ? "chosen" : ""} onClick={() => { setHit(i); go(m.page); }}><b>p. {m.page}</b> {m.snippet}</button></li>
               ))}
             </ol>
+          </aside>
+        )}
+        {panel === "topics" && (
+          <aside className="reader-panel">
+            <div className="split"><h3>Book topics</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            {outline.length > 0 && (
+              <button onClick={() => file && saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], topics: topicsFromOutline(outline, pages) })}>
+                Use this PDF's contents ({outline.length})
+              </button>
+            )}
+            <form className="topic-form" onSubmit={addTopic}>
+              <input aria-label="Topic name" placeholder="Topic name (or select it on the page)" maxLength={120} value={topicDraft.title}
+                onChange={e => setTopicDraft({ ...topicDraft, title: e.target.value })} />
+              <div className="row">
+                <label>From p.<input inputMode="numeric" required value={topicDraft.from} placeholder={String(page)} onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, from: e.target.value })} /></label>
+                <label>To p.<input inputMode="numeric" value={topicDraft.to} placeholder="auto" onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, to: e.target.value })} /></label>
+                <button className="primary" disabled={!topicDraft.title.trim() || !topicDraft.from}>Add</button>
+              </div>
+            </form>
+            <small>{topics.length ? `Pages count as read after ${READ_AFTER_MS / 1000} seconds open.` : "No topics yet. On the contents page, select a topic name and press Topic, then type its first page."}</small>
+            <ul className="topics">
+              {topics.map(t => {
+                const done = pagesRead(t, book?.read ?? []), total = topicPages(t);
+                return (
+                  <li key={t.id} className={page >= t.from && page <= t.to ? "chosen" : ""}>
+                    <button className="go" onClick={() => go(t.from)}>
+                      <b dir="auto">{t.title}</b>
+                      <small>p. {t.from}–{t.to} · {done}/{total} pages read</small>
+                      <progress value={done} max={total} />
+                    </button>
+                    <button title={"Remove " + t.title} onClick={() => book && saveBook({ ...book, topics: book.topics.filter(x => x.id !== t.id) })}><Trash2 /></button>
+                  </li>
+                );
+              })}
+            </ul>
           </aside>
         )}
         {panel === "list" && (

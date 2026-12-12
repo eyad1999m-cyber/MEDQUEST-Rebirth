@@ -14,6 +14,7 @@ import {
   type StudySession,
 } from "./samples";
 import { machineLayers } from "./calibration";
+import { listBooks, PAGE_READ, type Book } from "../bookTopics";
 import "./focus.css";
 
 const art = (name: string) => "/focus/" + name + ".webp";
@@ -50,6 +51,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     [picked, pick] = useState(false),
     [progressOpen, progressOpenSet] = useState(true);
   const [draft, setDraft] = useState<{ name: string; subject: string; topic: string } | null>(null);
+  // Book topic studied in this session ("fileId|topicId"), and the pages read while it runs.
+  const [books, setBooks] = useState<Book[]>([]),
+    [bookTopic, setBookTopic] = useState(""),
+    [pagesDraft, setPagesDraft] = useState("");
+  const sessionPages = useRef(new Set<string>()), linked = useRef<{ fileId: string; from: number; to: number } | null>(null),
+    counting = useRef(false); // only during a focus period, not breaks
   const [pageMotion, setPageMotion] = useState<{ from: number; to: number; fromShelf: number; toShelf: number; direction: "next" | "previous" | "swap" } | null>(null);
   const pageTransition = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const doorTouched = useRef(false);
@@ -62,6 +69,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     return samples.filter(s => s.page === pageNumber && s.shelf === shelf).length;
   }
   function refresh() {
+    setBooks(listBooks());
     try {
       list(cabinetSamples(localStorage));
     } catch {
@@ -89,7 +97,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const breakValid = Number.isInteger(+breakMinutes) && +breakMinutes >= 1 && +breakMinutes <= 120;
   const timer = useTimer((phase, date) => {
     if (!phase && session) {
-      const sample = { ...session, completedAt: date };
+      counting.current = false;
+      const read = sessionPages.current.size;
+      const sample: Sample = { ...session, completedAt: date, ...(linked.current || read ? { pages: read } : {}) };
+      setPagesDraft(sample.pages === undefined ? "" : String(sample.pages));
       completed(sample);
       save(sample);
       doorTouched.current = false;
@@ -100,6 +111,19 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     }
     setSession(null);
   }, breakValid ? +breakMinutes * 60000 : 1200000);
+  // Topics are added in Professor AI while this stays mounted: reload them whenever the lab page shows.
+  useEffect(() => { if (target) setBooks(listBooks()); }, [target]);
+  useEffect(() => {
+    const onRead = (e: Event) => {
+      const { fileId, page: n } = (e as CustomEvent<{ fileId: string; page: number }>).detail;
+      const l = linked.current;
+      if (!counting.current) return;
+      if (l && (fileId !== l.fileId || n < l.from || n > l.to)) return;
+      sessionPages.current.add(fileId + ":" + n);
+    };
+    window.addEventListener(PAGE_READ, onRead);
+    return () => window.removeEventListener(PAGE_READ, onRead);
+  }, []);
   useEffect(() => {
     refresh();
     window.addEventListener("storage", refresh);
@@ -156,6 +180,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       )
         .join("")
         .toUpperCase();
+    const [fileId, tid] = bookTopic.split("|"), t = books.find(b => b.fileId === fileId)?.topics.find(x => x.id === tid);
+    linked.current = t ? { fileId, from: t.from, to: t.to } : null;
+    sessionPages.current = new Set();
+    counting.current = true;
     setSession({
       id,
       subject: subject.trim(),
@@ -187,6 +215,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     stageSet("braking");
 
     timer.reset(0);
+    counting.current = false;
     setSession(null);
     completed(null);
     notify("Session stopped.");
@@ -507,6 +536,22 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   )}
                 </datalist>
                 <label>
+                  Book topic
+                  <select disabled={active} value={bookTopic} onChange={(e) => {
+                    setBookTopic(e.target.value);
+                    const [fileId, tid] = e.target.value.split("|");
+                    const t = books.find(b => b.fileId === fileId)?.topics.find(x => x.id === tid);
+                    if (t) topicSet(t.title.slice(0, 120));
+                  }}>
+                    <option value="">{books.some(b => b.topics.length) ? "None (count any book page)" : "None · add topics in Professor AI"}</option>
+                    {books.filter(b => b.topics.length).map(b => (
+                      <optgroup key={b.fileId} label={b.fileName}>
+                        {b.topics.map(t => <option key={t.id} value={b.fileId + "|" + t.id}>{t.title} · p. {t.from}–{t.to}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                <label>
                   Topic
                   <input
                     maxLength={120}
@@ -539,6 +584,26 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     onChange={(e) => breakSet(e.target.value)}
                   />
                 </label>
+                {last && last.pages !== undefined && !active && (
+                  <form className="fl-pages" onSubmit={(e) => {
+                    e.preventDefault();
+                    const n = +pagesDraft;
+                    if (!Number.isSafeInteger(n) || n < 0) return;
+                    try {
+                      if (updateSample(localStorage, last.id, { name: last.name ?? "", subject: last.subject, topic: last.topic, pages: n })) {
+                        completed({ ...last, pages: n });
+                        refresh();
+                        notify("Pages saved.");
+                      }
+                    } catch { notify("Could not save pages. Try again."); }
+                  }}>
+                    <label>
+                      Pages studied this session
+                      <input type="number" min="0" max="2000" step="1" value={pagesDraft} onChange={(e) => setPagesDraft(e.target.value)} />
+                    </label>
+                    <button type="submit" disabled={pagesDraft === String(last.pages)}>Save</button>
+                  </form>
+                )}
                 <label className="fl-check">
                   <input type="checkbox" checked={autoBreak} onChange={(e) => autoBreakSet(e.target.checked)} />
                   Start break automatically
@@ -705,6 +770,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <dt>Subject</dt><dd>{selected.subject}</dd>
                       <dt>Topic</dt><dd>{selected.topic}</dd>
                       <dt>Completed focus duration</dt><dd>{selected.minutes} min</dd>
+                      {selected.pages !== undefined && <><dt>Pages studied</dt><dd>{selected.pages}</dd></>}
                       <dt>Completed on</dt><dd>{selected.completedAt != null && Number.isFinite(new Date(selected.completedAt).getTime())
                         ? new Date(selected.completedAt).toLocaleString() : "Not recorded"}</dd>
                       <dt>Status</dt><dd>Completed · {sampleLabel(selected, selected.id === arriving).status}</dd>

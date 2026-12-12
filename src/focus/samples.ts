@@ -4,7 +4,8 @@ export type StudySession = {
   topic: string;
   minutes: number;
 };
-export type Sample = StudySession & { completedAt: number; name?: string };
+/** pages: book pages read during the session (counted in the reader, editable by the student). */
+export type Sample = StudySession & { completedAt: number; name?: string; pages?: number };
 export type StoredSample = Sample & { page: number; shelf: number; slot: number };
 const prefix = "medquest.focus.sample.v1.";
 export const milestones = [1, 100, 500] as const;
@@ -13,7 +14,7 @@ export function storeSample(storage: Storage, sample: Sample) {
   if (storage.getItem(key) === null)
     storage.setItem(key, JSON.stringify(sample));
 }
-export type LabelEdit = { name: string; subject: string; topic: string };
+export type LabelEdit = { name: string; subject: string; topic: string; pages?: number };
 /** Rewrites only the editable label fields; ID, duration and completion time are kept. */
 export function updateSample(storage: Storage, id: string, edit: LabelEdit) {
   const subject = edit.subject.trim(), topic = edit.topic.trim(), name = edit.name.trim();
@@ -21,6 +22,8 @@ export function updateSample(storage: Storage, id: string, edit: LabelEdit) {
   if (!current || !subject || !topic) return false;
   const next: Sample = { id: current.id, subject, topic, minutes: current.minutes, completedAt: current.completedAt };
   if (name) next.name = name;
+  const pages = edit.pages ?? current.pages;
+  if (Number.isSafeInteger(pages) && pages! >= 0) next.pages = pages;
   storage.setItem(prefix + id, JSON.stringify(next));
   return true;
 }
@@ -38,7 +41,8 @@ export function readSamples(storage: Storage): Sample[] {
         typeof s.topic === "string" &&
         Number.isFinite(s.minutes) &&
         Number.isFinite(s.completedAt) &&
-        (s.name === undefined || typeof s.name === "string")
+        (s.name === undefined || typeof s.name === "string") &&
+        (s.pages === undefined || (Number.isSafeInteger(s.pages) && s.pages >= 0))
       )
         samples.push(s);
     } catch {
