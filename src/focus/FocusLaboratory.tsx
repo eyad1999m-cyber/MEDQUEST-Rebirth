@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { FlaskConical, Pause, Play, Square } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleHelp, DoorClosed, DoorOpen, FlaskConical, Pause, Play, Square } from "lucide-react";
 import { useTimer } from "../demo";
 import {
   milestones,
@@ -301,10 +301,14 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     }, 820);
   }
   const count = samples.filter(s => s.id !== arriving).length;
-  const pageCount = Math.max(4, samples.reduce((max, s) => Math.max(max, s.page + 1), page + 1));
+  const rackFill: Record<string, number> = {};
+  for (const s of samples) rackFill[s.page + ":" + s.shelf] = (rackFill[s.page + ":" + s.shelf] ?? 0) + 1;
+  const fullRacks = Object.values(rackFill).filter(n => n >= 6).length;
+  const studyHours = samples.reduce((sum, s) => sum + s.minutes, 0) / 60;
+  const pageCount = Math.max(10, samples.reduce((max, s) => Math.max(max, s.page + 1), page + 1));
   const pageNumbers = pageCount <= 7
     ? Array.from({ length: pageCount }, (_, index) => index)
-    : [...new Set([0, Math.max(1, page - 1), page, Math.min(pageCount - 2, page + 1), pageCount - 1])].sort((a, b) => a - b);
+    : [...new Set([0, ...[-2, -1, 0, 1, 2].map(d => Math.min(pageCount - 1, Math.max(0, Math.min(Math.max(page, 2), pageCount - 3) + d))), pageCount - 1])].sort((a, b) => a - b);
   function goToPage(nextPage: number) {
     if (nextPage < 0 || nextPage >= pageCount || nextPage === page || arriving || pageMotion) return;
     setPageDirection(nextPage > page ? "next" : "previous");
@@ -527,7 +531,17 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 <strong>{Math.floor(progress * 100)}%</strong>
               </section>
               <section className="bl-store">
-                <h3>Sample cabinet · {count}</h3>
+                <div className="cab-head">
+                  <h3>Sample cabinet · {count}</h3>
+                  <details className="cab-stats">
+                    <summary aria-label="Cabinet stats"><CircleHelp /></summary>
+                    <dl>
+                      <dt>Samples stored</dt><dd>{count}</dd>
+                      <dt>Full racks</dt><dd>{fullRacks}</dd>
+                      <dt>Total study time</dt><dd>{studyHours.toFixed(1)} h</dd>
+                    </dl>
+                  </details>
+                </div>
                 <div className={`cab ${door ? "opened" : ""} shelf-${activeShelf}`}>
                   <div className="background-shelves" aria-label="Storage shelves">
                     {[0, 1, 2].map(shelf => (
@@ -560,33 +574,35 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     ))}
                   </div>
                 </div>
-                <div className="split">
+                <div className="split cab-controls">
                   <button disabled={!!arriving || !!pageMotion || !page} onClick={() => goToPage(page - 1)}>
-                    Previous
+                    <ChevronLeft /> Previous
                   </button>
-                  <button type="button" onClick={toggleDoor} aria-expanded={door}>
-                    {door ? "Close cabinet" : "Open cabinet"}
+                  <button type="button" className="cab-door-toggle" onClick={toggleDoor} aria-expanded={door}>
+                    {door ? <DoorClosed /> : <DoorOpen />} {door ? "Close cabinet" : "Open cabinet"}
                   </button>
                   <button
                     disabled={!!arriving || !!pageMotion || page >= pageCount - 1}
                     onClick={() => goToPage(page + 1)}
                   >
-                    Next
+                    Next <ChevronRight />
                   </button>
                 </div>
                 <nav className="cab-pagination" aria-label="Cabinet pages">
-                  <span className="pagination-orbit" aria-hidden="true">✦</span>
                   {pageNumbers.map((number, index) => (
                     <span className="cab-page-item" key={number}>
                       {index > 0 && number - pageNumbers[index - 1] > 1 && <span className="cab-page-gap" aria-hidden="true">…</span>}
                       <button type="button" className={page === number ? "active" : ""}
                         aria-current={page === number ? "page" : undefined}
                         aria-label={`Page ${number + 1}`} disabled={!!arriving || !!pageMotion}
-                        onClick={() => goToPage(number)}>{number + 1}</button>
+                        onClick={() => goToPage(number)}>
+                        {number + 1}
+                        <i style={{ "--fill": samples.filter(s => s.page === number).length / 18 } as React.CSSProperties} />
+                      </button>
                     </span>
                   ))}
                 </nav>
-                <small>Page {page + 1} · {pageCount} storage pages</small>
+                <small className="cab-page-caption">Page {page + 1} of {pageCount}</small>
                 <button type="button" onClick={addSample} disabled={!door || !!arriving || !!moving || !!pageMotion || !valid}>Add Sample</button>
                 {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
                 <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title" onClose={() => setDraft(null)}>
