@@ -9,8 +9,9 @@ views=importlib.util.module_from_spec(spec);spec.loader.exec_module(views)
 def magenta_fg(a):
   R,G,B=a[...,0],a[...,1],a[...,2]
   mag=(R-G>90)&(B-G>90)&(np.abs(R-B)<90)
-  lab,n=nd.label(mag);edge=set(np.unique(np.r_[lab[0],lab[-1],lab[:,0],lab[:,-1]]))-{0}
-  fg=~np.isin(lab,list(edge))
+  # Background = every magenta patch, including gaps enclosed by the figure (between arm and coat, between legs).
+  lab,n=nd.label(mag);sz=nd.sum(mag,lab,range(1,n+1))
+  fg=~np.isin(lab,[i+1 for i,v in enumerate(sz) if v>=12])
   for _ in range(3):  # peel JPEG fringe pixels tinted toward magenta
     fg&=~(fg&nd.binary_dilation(~fg)&(np.minimum(R,B)-G>45))
   fg=nd.binary_opening(fg,iterations=1)
