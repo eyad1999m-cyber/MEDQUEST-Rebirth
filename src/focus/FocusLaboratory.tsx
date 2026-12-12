@@ -22,7 +22,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [subject, subjectSet] = useState("Cardiology"),
     [topic, topicSet] = useState("Cardiac Cycle"),
     [minutes, duration] = useState("90"),
-    [breakMinutes, breakSet] = useState("20");
+    [breakMinutes, breakSet] = useState("20"),
+    [autoBreak, autoBreakSet] = useState(false);
   const [session, setSession] = useState<StudySession | null>(null),
     [samples, list] = useState<ReturnType<typeof cabinetSamples>>([]),
     [last, completed] = useState<Sample | null>(null),
@@ -81,6 +82,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       save(sample);
       doorTouched.current = false;
       stageSet("braking");
+      // Runs after useTimer has switched to the break phase.
+      if (autoBreak) setTimeout(() => timer.start((breakValid ? +breakMinutes : 20) * 60000, 1));
 
     }
     setSession(null);
@@ -463,6 +466,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     value={breakMinutes}
                     onChange={(e) => breakSet(e.target.value)}
                   />
+                </label>
+                <label className="fl-check">
+                  <input type="checkbox" checked={autoBreak} onChange={(e) => autoBreakSet(e.target.checked)} />
+                  Start break automatically
                 </label>
               </section>
               <div

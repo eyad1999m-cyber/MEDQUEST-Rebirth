@@ -205,6 +205,8 @@ dialog.focus-lab {
   padding: 8px;
   font: inherit;
 }
+.fl-panel .fl-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.fl-panel .fl-check input { width: 16px; height: 16px; accent-color: var(--cyan); }
 .fl-panel button:disabled {
   opacity: 0.5;
 }
