@@ -40,3 +40,16 @@ assert.deepEqual(topics.map(t => [t.from, t.to]), [[6, 6], [7, 10], [11, 14]]);
 assert.equal(topicAt(topics, 8).title, "Maternal Physiologic changes during Pregnancy");
 assert.equal(topicAt(topics, 2), undefined);
 console.log("index parsing ok");
+
+// A book with two indexes (Obstetrics on page 1, Gynecology on page 6): each topic keeps its index,
+// and the last topic of the first index stops before the second index page.
+const { topicsFromIndexes, findIndexPages } = await import("../src/bookTopics.ts");
+const two = Array.from({ length: 9 }, (_, i) => "page " + (i + 1));
+two[0] = "Index\nLabor ...... 2\nBreech ...... 3\nPPH ...... 4\n";
+two[5] = "Index\nPuberty ...... 7\nMenopause ...... 8\nPCOs ...... 9\n";
+assert.deepEqual(findIndexPages(two), [1, 6]);
+const both = topicsFromIndexes([1, 6], two);
+assert.deepEqual(both.map(t => [t.title, t.from, t.to, t.index]), [
+  ["Labor", 2, 2, 1], ["Breech", 3, 3, 1], ["PPH", 4, 5, 1], ["Puberty", 7, 7, 6], ["Menopause", 8, 8, 6], ["PCOs", 9, 9, 6],
+]);
+console.log("several indexes ok");

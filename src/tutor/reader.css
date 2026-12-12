@@ -264,3 +264,6 @@
 .sel-lecture svg { width: 12px; height: 12px; flex: none; }
 .notes .go small { color: var(--muted); font-weight: normal; }
 .notes .go { max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.index-pick { gap: 4px; flex-wrap: wrap; }
+.index-pick select { flex: 1 1 120px; min-width: 0; }
+.index-pick input { flex: 1 1 100px; min-width: 0; }

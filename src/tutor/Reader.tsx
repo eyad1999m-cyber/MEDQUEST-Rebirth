@@ -16,7 +16,8 @@ import {
   writeState, type FileInfo,
 } from "./readerStore";
 import {
-  indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndex, topicsFromOutline, writeBook, type Book,
+  findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
+  writeBook, type Book, type BookIndex,
 } from "../bookTopics";
 
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
@@ -84,7 +85,8 @@ export default function Reader({
     [notice, setNotice] = useState(""),
     [book, setBook] = useState<Book | null>(null),
     [outline, setOutline] = useState<{ title: string; page: number }[]>([]),
-    [topicDraft, setTopicDraft] = useState<TopicDraft>(noDraft);
+    [topicDraft, setTopicDraft] = useState<TopicDraft>(noDraft),
+    [shownIndex, setShownIndex] = useState(0); // 0: all topics, otherwise an index page
   const scroller = useRef<HTMLDivElement>(null),
     sheet = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
@@ -117,13 +119,15 @@ export default function Reader({
       remember(id, name);
       pageTexts(doc).then(t => {
         setTexts(t);
-        // No topics yet: look for an index page ("Title ..... 12") near the start of the book.
-        const index = t.slice(0, 15).find(p => indexEntries(p).length >= 3);
-        if (index && !readBook(id)?.topics.length) saveBook({ fileId: id, fileName: name, read: readBook(id)?.read ?? [], topics: topicsFromIndex(index, t) });
+        // No topics yet (or only ones read automatically before indexes were named): use every index page in the book.
+        const b = readBook(id), found = findIndexPages(t);
+        if (found.length && !b?.indexes && (b?.topics ?? []).every(x => x.id.startsWith("T-outline-")))
+          saveBook({ fileId: id, fileName: name, read: b?.read ?? [], indexes: found.map((p, n) => ({ page: p, name: `Index ${n + 1}` })), topics: topicsFromIndexes(found, t) });
       }, () => setTexts([]));
       const saved = readBook(id);
       setBook(saved);
       setTopicDraft(noDraft);
+      setShownIndex(0);
       outlineEntries(doc).then(entries => {
         setOutline(entries);
         // First open of a book with its own contents: list them as topics straight away.
@@ -244,14 +248,22 @@ export default function Reader({
   const topics = book?.topics ?? [];
   const lecture = (n: number) => topicAt(topics, n)?.title;
   const pageIndex = indexEntries(texts[page - 1] ?? "");
-  /** Adds the topics listed on this index page to the book's topics. */
-  function readIndexPage() {
+  const indexes = book?.indexes ?? [];
+  /** Saves the book's indexes and rebuilds their topics; topics added by hand stay. */
+  function saveIndexes(list: BookIndex[]) {
     if (!file) return;
-    const found = topicsFromIndex(texts[page - 1] ?? "", texts);
-    const seen = new Set(found.map(t => t.title.toLowerCase()));
-    const entries = [...topics.filter(t => !seen.has(t.title.toLowerCase())), ...found].map(t => ({ title: t.title, page: t.from }));
-    saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], topics: topicsFromOutline(entries, pages) });
+    list = [...list].sort((a, b) => a.page - b.page);
+    const own = topics.filter(t => !t.index && !t.id.startsWith("T-outline-"));
+    saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], indexes: list,
+      topics: [...own, ...topicsFromIndexes(list.map(i => i.page), texts)].sort((a, b) => a.from - b.from) });
   }
+  /** Adds this page as one more index of the book, and shows its topics. */
+  function readIndexPage() {
+    if (!indexes.some(i => i.page === page)) saveIndexes([...indexes, { page, name: `Index ${indexes.length + 1}` }]);
+    setShownIndex(page);
+  }
+  const shownTopics = shownIndex ? topics.filter(t => t.index === shownIndex) : topics;
+  const chosenIndex = indexes.find(i => i.page === shownIndex);
   function addTopic(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
@@ -519,8 +531,22 @@ export default function Reader({
         {panel === "topics" && (
           <aside className="reader-panel">
             <div className="split"><h3>Book topics</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
-            {pageIndex.length >= 2 && (
-              <button className="primary" onClick={readIndexPage}>Read {pageIndex.length} topics from this index page</button>
+            {pageIndex.length >= 2 && !indexes.some(i => i.page === page) && (
+              <button className="primary" onClick={readIndexPage}>Add this index page ({pageIndex.length} topics)</button>
+            )}
+            {indexes.length > 0 && (
+              <div className="row index-pick">
+                <select aria-label="Index" value={shownIndex} onChange={e => setShownIndex(+e.target.value)}>
+                  <option value={0}>All indexes ({topics.length})</option>
+                  {indexes.map(i => <option key={i.page} value={i.page}>{i.name} ({topics.filter(t => t.index === i.page).length})</option>)}
+                </select>
+                {chosenIndex && <>
+                  <input aria-label="Index name" maxLength={40} value={chosenIndex.name}
+                    onChange={e => book && saveBook({ ...book, indexes: indexes.map(i => i.page === chosenIndex.page ? { ...i, name: e.target.value } : i) })} />
+                  <button title="Go to this index page" onClick={() => go(chosenIndex.page)}><ListTree /></button>
+                  <button title={"Remove " + chosenIndex.name} onClick={() => { saveIndexes(indexes.filter(i => i.page !== chosenIndex.page)); setShownIndex(0); }}><Trash2 /></button>
+                </>}
+              </div>
             )}
             {outline.length > 0 && (
               <button onClick={() => file && saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], topics: topicsFromOutline(outline, pages) })}>
@@ -538,7 +564,7 @@ export default function Reader({
             </form>
             <small>{topics.length ? `Pages count as read after ${READ_AFTER_MS / 1000} seconds open.` : "No topics yet. On the contents page, select a topic name and press Topic, then type its first page."}</small>
             <ul className="topics">
-              {topics.map(t => {
+              {shownTopics.map(t => {
                 const done = pagesRead(t, book?.read ?? []), total = topicPages(t);
                 return (
                   <li key={t.id} className={page >= t.from && page <= t.to ? "chosen" : ""}>

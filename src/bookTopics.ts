@@ -1,8 +1,11 @@
 // Topics of a book (from its PDF contents or added by hand) and which pages were read.
 // Shared by the reader (Professor AI) and Focus Laboratory. Stored in this browser only.
 
-export type BookTopic = { id: string; title: string; from: number; to: number };
-export type Book = { fileId: string; fileName: string; topics: BookTopic[]; read: number[] };
+/** index: the book page of the index (contents page) the topic was read from. */
+export type BookTopic = { id: string; title: string; from: number; to: number; index?: number };
+/** indexes: the book's index pages, each with a name the student can change (e.g. "Obstetrics"). */
+export type Book = { fileId: string; fileName: string; topics: BookTopic[]; read: number[]; indexes?: BookIndex[] };
+export type BookIndex = { page: number; name: string };
 
 const prefix = "medquest.book.v1.";
 /** Fired on window when a page counts as read: detail is { fileId, page }. */
@@ -13,7 +16,8 @@ export const READ_AFTER_MS = 30_000;
 const page = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
 function valid(b: any): b is Book {
   return b && typeof b.fileId === "string" && typeof b.fileName === "string" && Array.isArray(b.read) && b.read.every(page) &&
-    Array.isArray(b.topics) && b.topics.every((t: any) => t && typeof t.id === "string" && typeof t.title === "string" && page(t.from) && page(t.to) && t.to >= t.from);
+    Array.isArray(b.topics) && b.topics.every((t: any) => t && typeof t.id === "string" && typeof t.title === "string" && page(t.from) && page(t.to) && t.to >= t.from && (t.index === undefined || page(t.index))) &&
+    (b.indexes === undefined || (Array.isArray(b.indexes) && b.indexes.every((i: any) => i && page(i.page) && typeof i.name === "string")));
 }
 export function readBook(fileId: string, storage: Pick<Storage, "getItem"> = localStorage): Book | null {
   try {
@@ -46,15 +50,17 @@ export function markRead(fileId: string, fileName: string, n: number, storage: S
 
 export const topicId = () => "T-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-/** Turns contents entries (title + first page) into topics that run until the next entry starts. */
-export function topicsFromOutline(entries: { title: string; page: number }[], numPages: number): BookTopic[] {
+type Entry = { title: string; page: number; index?: number };
+/** Turns contents entries (title + first page) into topics that run until the next entry starts,
+ *  or until the next stop page (another index page), whichever comes first. */
+export function topicsFromOutline(entries: Entry[], numPages: number, stops: number[] = []): BookTopic[] {
   const sorted = entries.filter(e => e.title.trim() && page(e.page) && e.page <= numPages).sort((a, b) => a.page - b.page);
-  return sorted.map((e, i) => ({
-    id: "T-outline-" + i,
-    title: e.title.trim(),
-    from: e.page,
-    to: Math.max(e.page, (sorted[i + 1]?.page ?? numPages + 1) - 1),
-  }));
+  return sorted.map((e, i) => {
+    const end = Math.min(sorted[i + 1]?.page ?? numPages + 1, ...stops.filter(s => s > e.page), numPages + 1) - 1;
+    const t: BookTopic = { id: "T-outline-" + i, title: e.title.trim(), from: e.page, to: Math.max(e.page, end) };
+    if (e.index) t.index = e.index;
+    return t;
+  });
 }
 
 /** Contents lines such as "Ectopic Pregnancy ........ 9" on a book's index page. */
@@ -71,9 +77,11 @@ const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
 /** Printed page numbers often differ from PDF pages: the shift under which most titles appear on their page. */
 export function pageShift(entries: { title: string; page: number }[], texts: string[]) {
   let best = 0, score = 0;
+  // An index page lists every title, so it never counts as a match.
+  const body = texts.map(t => (indexEntries(t).length >= 3 ? "" : norm(t)));
   for (let i = 0; i <= 80; i++) {
     const k = i % 2 ? (i + 1) / 2 : -i / 2; // 0, 1, -1, 2, -2 … prefers the smallest shift
-    const hits = entries.filter(e => norm(texts[e.page + k - 1] ?? "").includes(norm(e.title).slice(0, 24))).length;
+    const hits = entries.filter(e => (body[e.page + k - 1] ?? "").includes(norm(e.title).slice(0, 24))).length;
     if (hits > score) { score = hits; best = k; }
   }
   return best;
@@ -81,10 +89,19 @@ export function pageShift(entries: { title: string; page: number }[], texts: str
 
 /** Topics read from an index page's text, moved onto PDF page numbers. */
 export function topicsFromIndex(text: string, texts: string[]) {
-  const entries = indexEntries(text);
-  const shift = pageShift(entries, texts);
-  return topicsFromOutline(entries.map(e => ({ title: e.title, page: e.page + shift })), texts.length);
+  return topicsFromIndexes([texts.indexOf(text) + 1 || 0], texts, text);
 }
+/** Topics from every given index page (book page numbers), each topic tagged with its index page. */
+export function topicsFromIndexes(pages: number[], texts: string[], only?: string) {
+  const entries = pages.flatMap(p => {
+    const found = indexEntries(only ?? texts[p - 1] ?? "");
+    const shift = pageShift(found, texts);
+    return found.map(e => ({ title: e.title, page: e.page + shift, index: p || undefined }));
+  });
+  return topicsFromOutline(entries, texts.length, pages.filter(page));
+}
+/** Book pages that look like an index (three or more "Title ..... 12" lines). */
+export const findIndexPages = (texts: string[]) => texts.flatMap((t, i) => (indexEntries(t).length >= 3 ? [i + 1] : []));
 
 /** The topic (lecture) a page belongs to. */
 export const topicAt = (topics: BookTopic[], n: number) => topics.find(t => n >= t.from && n <= t.to);

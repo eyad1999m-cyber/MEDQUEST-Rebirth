@@ -544,9 +544,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     if (t) topicSet(t.title.slice(0, 120));
                   }}>
                     <option value="">{books.some(b => b.topics.length) ? "None (count any book page)" : "None · add topics in Professor AI"}</option>
-                    {books.filter(b => b.topics.length).map(b => (
-                      <optgroup key={b.fileId} label={b.fileName}>
-                        {b.topics.map(t => <option key={t.id} value={b.fileId + "|" + t.id}>{t.title} · p. {t.from}–{t.to}</option>)}
+                    {books.flatMap(b => [
+                      // One group per index of the book (e.g. Obstetrics, Gynecology), then topics added by hand.
+                      ...(b.indexes ?? []).map(i => ({ key: b.fileId + i.page, fileId: b.fileId, label: `${b.fileName} · ${i.name}`, topics: b.topics.filter(t => t.index === i.page) })),
+                      { key: b.fileId, fileId: b.fileId, label: b.fileName, topics: b.topics.filter(t => !b.indexes?.some(i => i.page === t.index)) },
+                    ]).filter(g => g.topics.length).map(g => (
+                      <optgroup key={g.key} label={g.label}>
+                        {g.topics.map(t => <option key={t.id} value={g.fileId + "|" + t.id}>{t.title} · p. {t.from}–{t.to}</option>)}
                       </optgroup>
                     ))}
                   </select>
