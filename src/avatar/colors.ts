@@ -1,10 +1,12 @@
 // Gradient-map recoloring for the avatar's skin, iris and hair layers.
 // Each pixel keeps its original lightness, so the artist's shading survives.
 export type Ramp = readonly [string, string, string]; // shadow, mid, highlight
+const hairRamps = { Brown: null, Black: ["#141219", "#2e2a38", "#5d5870"], Blonde: ["#8c5a1e", "#d9ac55", "#fff0a8"], White: ["#8d8fa3", "#d4d6e0", "#ffffff"], Red: ["#5c140e", "#b23a1e", "#f08a4a"] } satisfies Record<string, Ramp | null>;
 export const parts = {
   skin: { label: "Skin tone", options: { Original: null, Light: ["#c98f6f", "#ffd9bf", "#fff1e6"], Tan: ["#a8673f", "#dfa06e", "#f5c99b"], Brown: ["#6e3d24", "#a96c43", "#d39a6a"], Deep: ["#3b2018", "#6b3f2a", "#9c6648"] } },
   iris: { label: "Eye color", options: { Brown: null, Blue: ["#0f1f4d", "#2f6fd0", "#8fd0ff"], Green: ["#0f3320", "#2f8f4a", "#9be08a"], Gray: ["#2a2f38", "#7a8594", "#c9d2dc"], Hazel: ["#3a2410", "#8a6a2a", "#c9b060"] } },
-  hair: { label: "Hair color", options: { Brown: null, Black: ["#141219", "#2e2a38", "#5d5870"], Blonde: ["#8c5a1e", "#d9ac55", "#fff0a8"], White: ["#8d8fa3", "#d4d6e0", "#ffffff"], Red: ["#5c140e", "#b23a1e", "#f08a4a"] } },
+  hair: { label: "Hair color", options: hairRamps },
+  facial: { label: "Facial hair color", options: hairRamps },
 } satisfies Record<string, { label: string; options: Record<string, Ramp | null> }>;
 export type Part = keyof typeof parts;
 // Each style-view image is one row of five equal cells: base, skin, eyes, iris, hair.
@@ -15,12 +17,14 @@ export const frontOnly: readonly Style[] = ["taper"];
 // Facial hair is one 3-cell overlay (kept as drawn, skin, hair) placed at [x, y] on the 1024 front frame.
 // Front view only: the side and back art has no facial hair yet.
 // shaved: offset of beard-<id>-shaved.png, the same beard without its own mustache, drawn when a mustache is picked.
-type FacialArt = { label: string; at: readonly [number, number]; shaved?: readonly [number, number] };
+// alpha: drawn see-through (stubble); ownMustache: already has one, so the Mustache row is cleared and disabled;
+// brown: ramp used for the unchanged "Brown" pick, when the art's own colors are skin-toned specks.
+type FacialArt = { label: string; at: readonly [number, number]; shaved?: readonly [number, number]; alpha?: number; ownMustache?: boolean; brown?: Ramp };
 export const beards = {
-  none: { label: "None", at: [0, 0] }, stubble: { label: "Light stubble", at: [413, 335], shaved: [413, 335] },
+  none: { label: "None", at: [0, 0] }, stubble: { label: "Light stubble", at: [400, 330], shaved: [400, 330], alpha: 0.7, brown: ["#2e1810", "#4e2c1e", "#7a4e38"] },
   goatee: { label: "Goatee", at: [464, 340], shaved: [464, 340] }, chinstrap: { label: "Chin strap", at: [413, 330] },
   boxed: { label: "Short boxed", at: [411, 329], shaved: [411, 329] }, full: { label: "Full beard", at: [401, 329], shaved: [401, 329] },
-  wizard: { label: "Wizard beard", at: [382, 329], shaved: [382, 329] },
+  wizard: { label: "Wizard beard", at: [382, 329], ownMustache: true },
 } satisfies Record<string, FacialArt>;
 // Mustaches use the same art format (beard-<id>.png) and draw over any beard.
 export const mustaches = {
@@ -53,9 +57,9 @@ export const unlockedOutfits: readonly Outfit[] = ["student"];
 export const views = { front: "Front", left: "Left", right: "Right", back: "Back" } as const;
 export type View = keyof typeof views;
 export type Look = Record<Part, string> & { style: Style; beard: Beard; mustache: Mustache; outfit: Outfit };
-export const original: Look = { outfit: "student", style: "classic", beard: "none", mustache: "none", skin: "Original", iris: "Brown", hair: "Brown" };
+export const original: Look = { outfit: "student", style: "classic", beard: "none", mustache: "none", skin: "Original", iris: "Brown", hair: "Brown", facial: "Brown" };
 // Swatch colors for the unchanged options, sampled from the master art.
-export const originalSwatch: Record<Part, string> = { skin: "#ffcca2", iris: "#8a4a44", hair: "#6e3540" };
+export const originalSwatch: Record<Part, string> = { skin: "#ffcca2", iris: "#8a4a44", hair: "#6e3540", facial: "#6e3540" };
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 export function gradientMap(data: Uint8ClampedArray, ramp: Ramp) {
@@ -83,6 +87,7 @@ export function loadLook(storage: Pick<Storage, "getItem">): Look {
       if (typeof saved[p] === "string" && saved[p] in parts[p].options) look[p] = saved[p];
     if (typeof saved.style === "string" && saved.style in styles) look.style = saved.style;
     if (typeof saved.beard === "string" && saved.beard in beards) look.beard = saved.beard;
+    if (!(typeof saved.facial === "string" && saved.facial in hairRamps)) look.facial = look.hair; // saved when beards followed the hair
     if (typeof saved.mustache === "string" && saved.mustache in mustaches) look.mustache = saved.mustache;
     else if (typeof saved.beard === "string" && saved.beard in mustaches) look.mustache = saved.beard; // saved before the split
     if (unlockedOutfits.includes(saved.outfit)) look.outfit = saved.outfit;

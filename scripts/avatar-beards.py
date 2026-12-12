@@ -14,6 +14,12 @@ B={'stubble':'light stubble front','pencil':'Thin pencil mustache front','chevro
    'goatee':'goatee','chinstrap':'chin strap beard front','boxed':'Short boxed beard','full':'Full beard','wizard':'long wizard beard'}
 d=np.array(Image.open(U+'defult front.jpeg').convert('RGB')).astype(int)
 yy=np.arange(1024)[:,None]
+def cut_stubble(a):
+  # Stubble is fine specks on skin: keep only the changed specks (no hole filling), all as hair, drawn half see-through.
+  df=np.abs(a-d).sum(2);m=(df>45)&(yy>328)&magenta_fg(a)
+  l,n=nd.label(nd.binary_dilation(m,iterations=6));sz=nd.sum(m,l,range(1,n+1))
+  m&=np.isin(l,[i+1 for i,v in enumerate(sz) if v>150])
+  return m,np.zeros_like(m),m
 def cut(a):
   df=np.abs(a-d).sum(2)
   m=(df>70)&(yy>328)
@@ -42,11 +48,11 @@ def save(a,parts,name,out):
   row.save(f'{out}/{name}.png',optimize=True);return [int(x0),int(y0)]
 if __name__=='__main__':
   out=sys.argv[2];cuts={k:(np.array(Image.open(U+f+'.jpeg').convert('RGB')).astype(int),) for k,f in B.items()}
-  cuts={k:(a,*cut(a)) for k,(a,) in cuts.items()}
+  cuts={k:(a,*(cut_stubble(a) if k=='stubble' else cut(a))) for k,(a,) in cuts.items()}
   # Upper-lip zone: where any mustache sits. A beard drawn with a picked mustache loses its own mustache there.
   lip=nd.binary_dilation(np.logical_or.reduce([cuts[k][1] for k in MUSTACHES]),iterations=2)
   for k,(a,m,skin,hair) in cuts.items():
     other=m&~skin&~hair
     print(k,save(a,[other,skin,hair],f'beard-{k}',out))
-    if k not in MUSTACHES and (m&lip).sum()>500:
+    if k not in MUSTACHES+['wizard'] and (m&lip).sum()>500:  # wizard keeps its own mustache
       print(k,'shaved',save(a,[other&~lip,skin&~lip,hair&~lip],f'beard-{k}-shaved',out))

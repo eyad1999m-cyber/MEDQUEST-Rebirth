@@ -45,11 +45,12 @@ export function Profile() {
   const shown: View = outfit !== "resident" || frontOnly.includes(look.style) ? "front" : view;
   // Facial hair is front art only: beard first, then the mustache over it.
   // Beard first, then the mustache over it; a picked mustache replaces the beard's own (its shaved art).
-  const facial: [string, readonly [number, number]][] = [];
+  const facial: { name: string; at: readonly [number, number]; alpha: number; brown?: Ramp }[] = [];
   if (shown === "front" && !art.noBeard) {
-    const b = facialArt[look.beard], m = facialArt[look.mustache], shave = look.mustache !== "none" && b.shaved;
-    if (look.beard !== "none") facial.push(shave ? [`beard-${look.beard}-shaved`, shave] : [`beard-${look.beard}`, b.at]);
-    if (look.mustache !== "none") facial.push([`beard-${look.mustache}`, m.at]);
+    const b = facialArt[look.beard], m = facialArt[look.mustache];
+    const mustache = look.mustache !== "none" && !b.ownMustache, shave = mustache && b.shaved;
+    if (look.beard !== "none") facial.push({ ...b, name: shave ? `beard-${look.beard}-shaved` : `beard-${look.beard}`, at: shave || b.at, alpha: b.alpha ?? 1 });
+    if (mustache) facial.push({ ...m, name: `beard-${look.mustache}`, alpha: 1 });
   }
   useEffect(() => {
     let live = true;
@@ -57,7 +58,7 @@ export function Profile() {
     Promise.all([
       sheet(art.ownHead ? `outfit-${outfit}-head` : `${look.style}-${shown}`),
       opt(art.body, "body-mask"), opt(art.body, `outfit-${outfit}`), opt(art.gear, `outfit-${outfit}-gear`),
-      Promise.all(facial.map(([name]) => sheet(name))),
+      Promise.all(facial.map((f) => sheet(f.name))),
     ]).then(([im, mask, body, gear, faces]) => {
       const c = canvas.current;
       if (!live || !c) return;
@@ -80,7 +81,14 @@ export function Profile() {
         ctx.globalCompositeOperation = "source-over";
         cells(body, ["base", "skin"], art.body);
       }
-      faces.forEach((f, i) => cells(f, ["base", "skin", "hair"], facial[i][1]));
+      faces.forEach((src, i) => {
+        const f = facial[i], w3 = src.naturalWidth / 3;
+        ctx.globalAlpha = f.alpha;
+        draw(src, 0, w3, null, ...f.at);
+        draw(src, 1, w3, ramp("skin"), ...f.at);
+        draw(src, 2, w3, ramp("facial") ?? f.brown, ...f.at);
+        ctx.globalAlpha = 1;
+      });
       if (gear && art.gear) cells(gear, ["base", "skin", "hair"], art.gear);
     }, () => live && setFailed(true));
     return () => { live = false; };
@@ -97,18 +105,28 @@ export function Profile() {
   const pickOutfit = (id: Outfit) => {
     if (unlockedOutfits.includes(id)) { setTrying(null); update({ ...look, outfit: id }); } else setTrying(id);
   };
+  const buttons = (entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, disabled?: boolean) =>
+    entries.map(([id, label, color, locked]) => (
+      <button key={id} className={current === id ? "swatch on" : "swatch"} aria-pressed={current === id} disabled={disabled} onClick={() => pick(id)}>
+        {color && <i style={{ background: color }} />}
+        {label}
+        {locked && <span className="lock" aria-label="locked"> 🔒</span>}
+      </button>
+    ));
   const row = (legend: string, entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, note?: string) => (
     <fieldset>
       <legend>{legend}</legend>
-      {entries.map(([id, label, color, locked]) => (
-        <button key={id} className={current === id ? "swatch on" : "swatch"} aria-pressed={current === id} onClick={() => pick(id)}>
-          {color && <i style={{ background: color }} />}
-          {label}
-          {locked && <span className="lock" aria-label="locked"> 🔒</span>}
-        </button>
-      ))}
+      {buttons(entries, current, pick)}
       {note && <p className="avatar-note">{note}</p>}
     </fieldset>
+  );
+  // A collapsed section: the summary shows the current pick, so the page stays short.
+  const group = (legend: string, entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, note?: string, disabled?: boolean) => (
+    <details className="avatar-group">
+      <summary>{legend}<span>{entries.find(([id]) => id === current)?.[1]}</span></summary>
+      <div className="avatar-swatches">{buttons(entries, current, pick, disabled)}</div>
+      {note && <p className="avatar-note">{note}</p>}
+    </details>
   );
   return (
     <section className="profile-editor">
@@ -121,13 +139,16 @@ export function Profile() {
       </div>
       <div className="avatar-options">
         <h2>Customize your doctor</h2>
-        {row("Outfit", Object.entries(outfits).map(([id, o]) => [id, o.label, undefined, !unlockedOutfits.includes(id as Outfit)]), outfit, (o) => pickOutfit(o as Outfit),
+        {group("Outfit", Object.entries(outfits).map(([id, o]) => [id, o.label, undefined, !unlockedOutfits.includes(id as Outfit)]), outfit, (o) => pickOutfit(o as Outfit),
           trying ? "Preview only: this outfit unlocks with XP. XP goals come later." : undefined)}
-        {row("Hairstyle", Object.entries(styles), look.style, (s) => update({ ...look, style: s as Style }), art.ownHead ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)}
-        {row("Beard", Object.entries(beards).map(([id, b]) => [id, b.label]), look.beard, (b) => update({ ...look, beard: b as Beard }), art.noBeard ? "This outfit's face has no facial hair art yet." : undefined)}
-        {row("Mustache", Object.entries(mustaches).map(([id, m]) => [id, m.label]), look.mustache, (m) => update({ ...look, mustache: m as Mustache }))}
+        {group("Hairstyle", Object.entries(styles), look.style, (s) => update({ ...look, style: s as Style }), art.ownHead ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)}
+        {group("Beard", Object.entries(beards).map(([id, b]) => [id, b.label]), look.beard,
+          (b) => update({ ...look, beard: b as Beard, mustache: facialArt[b as Beard].ownMustache ? "none" : look.mustache }),
+          art.noBeard ? "This outfit's face has no facial hair art yet." : undefined)}
+        {group("Mustache", Object.entries(mustaches).map(([id, m]) => [id, m.label]), look.mustache, (m) => update({ ...look, mustache: m as Mustache }),
+          facialArt[look.beard].ownMustache ? `${facialArt[look.beard].label} has its own mustache.` : undefined, facialArt[look.beard].ownMustache)}
         {(Object.keys(parts) as Part[]).map((p) =>
-          <div key={p}>{row(parts[p].label, Object.entries(parts[p].options).map(([name, ramp]) => [name, name, ramp ? ramp[1] : originalSwatch[p]]), look[p], (name) => update({ ...look, [p]: name }))}</div>,
+          <div key={p}>{group(parts[p].label, Object.entries(parts[p].options).map(([name, ramp]) => [name, name, ramp ? ramp[1] : originalSwatch[p]]), look[p], (name) => update({ ...look, [p]: name }))}</div>,
         )}
         <button className="swatch reset" onClick={() => { setTrying(null); update(original); }}>Reset to original</button>
         <p className="avatar-note">{saved ? "Saved in this browser. Account sync comes with sign-in." : "This browser blocks storage, so changes last until you reload."}</p>

@@ -12,3 +12,12 @@
 @media (max-width:900px){.profile-editor{grid-template-columns:1fr}}
 .avatar-views{margin-top:14px}
 .profile-editor fieldset .avatar-note{flex-basis:100%;margin:2px 0 0}
+.avatar-group{border:1px solid rgba(255,255,255,.08);border-radius:12px;margin:0 0 10px;background:rgba(255,255,255,.02)}
+.avatar-group summary{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;font-weight:700;cursor:pointer;list-style:none}
+.avatar-group summary::-webkit-details-marker{display:none}
+.avatar-group summary::after{content:"▾";opacity:.6;transition:transform .15s}
+.avatar-group[open] summary::after{transform:rotate(180deg)}
+.avatar-group summary span{margin-left:auto;font-weight:400;opacity:.7}
+.avatar-swatches{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 12px}
+.avatar-group>.avatar-note{margin:-4px 14px 12px}
+.swatch:disabled{opacity:.4;cursor:not-allowed}
