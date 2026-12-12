@@ -9,12 +9,14 @@ assert.ok(px[6]>px[4],'mid pixel takes the ramp tint')
 assert.deepEqual([...px.slice(12)],[9,9,9,0],'transparent pixels untouched')
 const mem=new Map();const st={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)}
 assert.deepEqual(loadLook(st),original)
-saveLook(st,{style:'bun',skin:'Deep',iris:'Blue',hair:'Nope'})
-assert.deepEqual(loadLook(st),{style:'bun',skin:'Deep',iris:'Blue',hair:'Brown'},'unknown names fall back')
+saveLook(st,{style:'bun',beard:'goatee',skin:'Deep',iris:'Blue',hair:'Nope'})
+assert.deepEqual(loadLook(st),{style:'bun',beard:'goatee',skin:'Deep',iris:'Blue',hair:'Brown'},'unknown names fall back')
+saveLook(st,{beard:'mutton'});assert.equal(loadLook(st).beard,'none')
 saveLook(st,{style:'mohawk'});assert.equal(loadLook(st).style,'classic')
 mem.set('medquest.avatar.v1','{bad');assert.deepEqual(loadLook(st),original)
 console.log('avatar ok')
 import {existsSync} from 'node:fs'
-import {styles,views} from '../src/avatar/colors.ts'
-for(const s in styles)for(const v in views)assert.ok(existsSync(new URL(`../public/avatar/${s}-${v}.png`,import.meta.url)),`${s}-${v} art`)
+import {styles,views,frontOnly,beards} from '../src/avatar/colors.ts'
+for(const b in beards)if(b!=='none')assert.ok(existsSync(new URL(`../public/avatar/beard-${b}.png`,import.meta.url)),`${b} art`)
+for(const s in styles)for(const v in views)if(v==='front'||!frontOnly.includes(s))assert.ok(existsSync(new URL(`../public/avatar/${s}-${v}.png`,import.meta.url)),`${s}-${v} art`)
 console.log('avatar art ok')

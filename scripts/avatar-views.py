@@ -32,7 +32,7 @@ def layers(a,fg,view,k,bald=False):
   core=nd.binary_opening(cand,iterations=3)
   cl,cn=nd.label(core);sz=nd.sum(core,cl,range(1,cn+1))
   mR=nd.mean(R,cl,range(1,cn+1))
-  core=np.isin(cl,[i+1 for i,v in enumerate(sz) if v>250*k*k and mR[i]<175])
+  core=np.isin(cl,[i+1 for i,v in enumerate(sz) if v>max(400,60*k*k) and mR[i]<175])
   hairzone=nd.binary_dilation(core,iterations=2*k+1)
   near=nd.distance_transform_edt(~skin)<=5*k
   skin|=warm&near&(R>140)&~eye&~(hairzone&(G-B<12))
@@ -49,9 +49,12 @@ def layers(a,fg,view,k,bald=False):
   dl,dn=nd.label(dk);dsz=nd.sum(dk,dl,range(1,dn+1))
   touch=set(np.unique(dl[nd.binary_dilation(hair,iterations=2*k)]))-{0}
   hair|=np.isin(dl,[i for i in touch if dsz[i-1]>200*k*k])&~skin
-  ey=np.where(eye.any(1))[0];eyeline=ey.mean() if len(ey) else top+0.25*(bot-top)
+  ey=np.where(eye.any(1))[0];eyeline=ey.min() if len(ey) else top+0.25*(bot-top)
   low=hair&(yy>eyeline)&(R>150)&((G-B>=15)|(R-G>80))
   hair&=~low;skin|=low
+  frac=nd.uniform_filter(skin.astype(float),size=6*k+1)
+  ear=hair&(yy>eyeline)&(frac>0.45)  # ear detail surrounded by skin, not hair
+  hair&=~ear;skin|=ear
   wl,wn=nd.label(fg&~hair&~eye&(R>G)&(R-B>30)&(R>110))
   skin|=np.isin(wl,list(set(np.unique(wl[skin]))-{0}))
   eye&=~skin

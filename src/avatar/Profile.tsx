@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parts, styles, views, original, originalSwatch, gradientMap, loadLook, saveLook, type Part, type Look, type Ramp, type Style, type View } from "./colors";
+import { parts, styles, views, beards, frontOnly, original, originalSwatch, gradientMap, loadLook, saveLook, type Part, type Look, type Ramp, type Style, type View, type Beard } from "./colors";
 import "./profile.css";
 
 const order = ["base", "skin", "eyes", "iris", "hair"] as const;
@@ -19,9 +19,12 @@ export function Profile() {
     [saved, setSaved] = useState(true),
     [failed, setFailed] = useState(false),
     canvas = useRef<HTMLCanvasElement>(null);
+  // Views the chosen hairstyle has no art for fall back to the front.
+  const shown: View = frontOnly.includes(look.style) ? "front" : view;
+  const beard = shown === "front" && look.beard !== "none" ? look.beard : null;
   useEffect(() => {
     let live = true;
-    sheet(`${look.style}-${view}`).then((im) => {
+    Promise.all([sheet(`${look.style}-${shown}`), beard && sheet(`beard-${beard}`)]).then(([im, bim]) => {
       const c = canvas.current;
       if (!live || !c) return;
       setFailed(false);
@@ -29,23 +32,29 @@ export function Profile() {
       c.width = w; c.height = h;
       const ctx = c.getContext("2d", { willReadFrequently: true })!;
       const layer = document.createElement("canvas");
-      layer.width = w; layer.height = h;
       const lctx = layer.getContext("2d", { willReadFrequently: true })!;
-      order.forEach((name, i) => {
-        const part = name as Part, ramp = (parts[part]?.options as Record<string, Ramp | null> | undefined)?.[look[part]];
-        if (!ramp) return ctx.drawImage(im, i * w, 0, w, h, 0, 0, w, h);
-        lctx.clearRect(0, 0, w, h);
-        lctx.drawImage(im, i * w, 0, w, h, 0, 0, w, h);
-        const px = lctx.getImageData(0, 0, w, h);
+      // Draw one cell of a layer sheet at (x, y), gradient-mapped when a ramp is picked.
+      const draw = (src: HTMLImageElement, i: number, cw: number, ramp: Ramp | null | undefined, x = 0, y = 0) => {
+        const ch = src.naturalHeight;
+        if (!ramp) return ctx.drawImage(src, i * cw, 0, cw, ch, x, y, cw, ch);
+        layer.width = cw; layer.height = ch;
+        lctx.drawImage(src, i * cw, 0, cw, ch, 0, 0, cw, ch);
+        const px = lctx.getImageData(0, 0, cw, ch);
         gradientMap(px.data, ramp);
         lctx.putImageData(px, 0, 0);
-        ctx.drawImage(layer, 0, 0);
-      });
+        ctx.drawImage(layer, x, y);
+      };
+      const ramp = (p: string) => (parts[p as Part]?.options as Record<string, Ramp | null> | undefined)?.[look[p as Part]];
+      order.forEach((name, i) => draw(im, i, w, ramp(name)));
+      if (bim && beard) {
+        const [x, y] = beards[beard].at, bw = bim.naturalWidth / 3;
+        ["base", "skin", "hair"].forEach((name, i) => draw(bim, i, bw, ramp(name), x, y));
+      }
     }, () => live && setFailed(true));
     return () => { live = false; };
-  }, [look, view]);
+  }, [look, shown, beard]);
   const update = (next: Look) => { setLook(next); setSaved(saveLook(localStorage, next)); };
-  const row = (legend: string, entries: [string, string, string?][], current: string, pick: (id: string) => void) => (
+  const row = (legend: string, entries: [string, string, string?][], current: string, pick: (id: string) => void, note?: string) => (
     <fieldset>
       <legend>{legend}</legend>
       {entries.map(([id, label, color]) => (
@@ -54,20 +63,22 @@ export function Profile() {
           {label}
         </button>
       ))}
+      {note && <p className="avatar-note">{note}</p>}
     </fieldset>
   );
   return (
     <section className="profile-editor">
       <div>
         <div className="avatar-stage">
-          <canvas ref={canvas} role="img" aria-label={`Your doctor, ${views[view].toLowerCase()} view`} />
+          <canvas ref={canvas} role="img" aria-label={`Your doctor, ${views[shown].toLowerCase()} view`} />
           {failed && <p className="avatar-note" style={{ position: "absolute", bottom: 8, left: 12 }}>Could not load this view. Check your connection and pick it again.</p>}
         </div>
-        <div className="avatar-views">{row("View", Object.entries(views), view, (v) => setView(v as View))}</div>
+        <div className="avatar-views">{row("View", Object.entries(views), shown, (v) => setView(v as View), frontOnly.includes(look.style) ? "Only the front view is drawn for this hairstyle so far." : look.beard !== "none" && shown !== "front" ? "Facial hair shows in the front view for now." : undefined)}</div>
       </div>
       <div className="avatar-options">
         <h2>Customize your doctor</h2>
         {row("Hairstyle", Object.entries(styles), look.style, (s) => update({ ...look, style: s as Style }))}
+        {row("Facial hair", Object.entries(beards).map(([id, b]) => [id, b.label]), look.beard, (b) => update({ ...look, beard: b as Beard }))}
         {(Object.keys(parts) as Part[]).map((p) =>
           <div key={p}>{row(parts[p].label, Object.entries(parts[p].options).map(([name, ramp]) => [name, name, ramp ? ramp[1] : originalSwatch[p]]), look[p], (name) => update({ ...look, [p]: name }))}</div>,
         )}

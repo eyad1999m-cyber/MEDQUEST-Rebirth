@@ -8,12 +8,23 @@ export const parts = {
 } satisfies Record<string, { label: string; options: Record<string, Ramp | null> }>;
 export type Part = keyof typeof parts;
 // Each style-view image is one row of five equal cells: base, skin, eyes, iris, hair.
-export const styles = { classic: "Classic", buzz: "Buzz cut", curly: "Curly", neat: "Neat", bun: "Man bun", receding: "Receding", bald: "Bald" } as const;
+export const styles = { classic: "Classic", buzz: "Buzz cut", curly: "Curly", neat: "Neat", taper: "Taper fade", bun: "Man bun", receding: "Receding", bald: "Bald" } as const;
 export type Style = keyof typeof styles;
+// shortcut: these styles only have front art so far; add their side/back turnarounds to unlock the other views.
+export const frontOnly: readonly Style[] = ["taper"];
+// Facial hair is one 3-cell overlay (kept as drawn, skin, hair) placed at [x, y] on the 1024 front frame.
+// Front view only: the side and back art has no facial hair yet.
+export const beards = {
+  none: { label: "None", at: [0, 0] }, stubble: { label: "Light stubble", at: [416, 336] }, pencil: { label: "Pencil mustache", at: [472, 352] },
+  chevron: { label: "Chevron mustache", at: [456, 344] }, handlebar: { label: "Handlebar mustache", at: [448, 344] }, goatee: { label: "Goatee", at: [466, 340] },
+  chinstrap: { label: "Chin strap", at: [416, 332] }, boxed: { label: "Short boxed beard", at: [414, 331] }, full: { label: "Full beard", at: [403, 329] },
+  wizard: { label: "Wizard beard", at: [382, 329] },
+} as const;
+export type Beard = keyof typeof beards;
 export const views = { front: "Front", left: "Left", right: "Right", back: "Back" } as const;
 export type View = keyof typeof views;
-export type Look = Record<Part, string> & { style: Style };
-export const original: Look = { style: "classic", skin: "Original", iris: "Brown", hair: "Brown" };
+export type Look = Record<Part, string> & { style: Style; beard: Beard };
+export const original: Look = { style: "classic", beard: "none", skin: "Original", iris: "Brown", hair: "Brown" };
 // Swatch colors for the unchanged options, sampled from the master art.
 export const originalSwatch: Record<Part, string> = { skin: "#ffcca2", iris: "#8a4a44", hair: "#6e3540" };
 
@@ -42,6 +53,7 @@ export function loadLook(storage: Pick<Storage, "getItem">): Look {
     for (const p of Object.keys(parts) as Part[])
       if (typeof saved[p] === "string" && saved[p] in parts[p].options) look[p] = saved[p];
     if (typeof saved.style === "string" && saved.style in styles) look.style = saved.style;
+    if (typeof saved.beard === "string" && saved.beard in beards) look.beard = saved.beard;
     return look;
   } catch {
     return { ...original };
