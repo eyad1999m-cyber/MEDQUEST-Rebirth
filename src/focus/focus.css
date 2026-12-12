@@ -851,51 +851,6 @@ main:has(.benchlab) > .heading {
 .sample-details button { padding: .5rem .8rem; border: 1px solid #508ba6; border-radius: 6px; }
 
 .sample-flight { position: absolute; pointer-events: none; max-width: none; }
-.cab-pagination {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  width: fit-content;
-  margin: 10px auto 4px;
-  padding: 4px 8px;
-  border: 1px solid #316177;
-  border-radius: 999px;
-  background: #07182bd9;
-  box-shadow: 0 0 16px #00d9ff18;
-  overflow: hidden;
-}
-.cab-pagination button {
-  position: relative;
-  z-index: 1;
-  width: 25px;
-  height: 25px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  color: #9ab8c9;
-  background: transparent;
-  font-weight: 700;
-  transition: color .28s, border-color .28s, box-shadow .28s, transform .28s;
-}
-.cab-page-item { display: flex; align-items: center; gap: 5px; }
-.cab-page-gap { color: #6f97aa; font-size: 12px; }
-.cab-pagination button:hover:enabled,
-.cab-pagination button:focus-visible {
-  color: #e9fcff;
-  border-color: #42e7f2;
-  box-shadow: 0 0 10px #00d9ff88;
-  transform: translateY(-1px);
-}
-.cab-pagination button.active {
-  color: #061521;
-  background: var(--cyan);
-  border-color: #b2fbff;
-  box-shadow: 0 0 12px #00d9ff, 0 0 22px #00d9ff66;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .page-stage { animation: none; }
 }
@@ -961,43 +916,55 @@ main:has(.benchlab) > .heading {
 .cab-stats dt { color: var(--muted); }
 .cab-stats dd { margin: 0; text-align: right; color: #e9fcff; font-weight: 800; }
 
-/* Previous / door / Next controls. */
-.cab-controls { gap: 8px; margin-top: 10px; }
-.cab-controls button {
-  flex: 1;
+/* Door toggle and open-ended page bar. */
+.cab-door-toggle {
+  width: 100%;
   justify-content: center;
-  gap: 4px;
-  padding: 8px 10px;
-  border: 1px solid #316177;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px solid #8ef3ff;
   border-radius: 999px;
-  background: #07182bd9;
-  color: #cfe9f5;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.cab-controls button svg { width: 16px; height: 16px; }
-.cab-controls button:hover:not(:disabled) { border-color: #42e7f2; background: #0d2a40; box-shadow: 0 0 10px #00d9ff44; }
-.cab-controls button:disabled { opacity: .4; }
-.cab-controls .cab-door-toggle {
-  flex: 1.4;
-  border-color: #8ef3ff;
   background: linear-gradient(180deg, #4be6f4, #1bb7d0);
   color: #061521;
   font-weight: 800;
   box-shadow: 0 0 14px #00d9ff55;
 }
-.cab-controls .cab-door-toggle:hover:not(:disabled) { background: linear-gradient(180deg, #6ff0fa, #2cc6dd); }
-
-/* Page chips with a fill bar showing how many of the page's 18 slots are used. */
-.cab-pagination { gap: 4px; padding: 5px 8px; }
+.cab-door-toggle svg { width: 17px; height: 17px; }
+.cab-door-toggle:hover:not(:disabled) { background: linear-gradient(180deg, #6ff0fa, #2cc6dd); }
+.cab-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 10px 0 4px;
+  padding: 5px;
+  border: 1px solid #316177;
+  border-radius: 14px;
+  background: #07182bd9;
+  box-shadow: inset 0 0 12px #00d9ff10;
+}
 .cab-pagination button {
+  flex: 1;
   flex-direction: column;
-  gap: 2px;
-  width: 30px;
-  height: 32px;
-  border-radius: 8px;
-  font-size: 12px;
+  justify-content: center;
+  gap: 3px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #9ab8c9;
+  font-size: 13px;
+  font-weight: 800;
   line-height: 1;
+  transition: color .2s, background-color .2s, border-color .2s, box-shadow .2s;
+}
+.cab-pagination button:hover:not(:disabled) { color: #e9fcff; border-color: #42e7f2; background: #0d2a40; }
+.cab-pagination button.active {
+  color: #061521;
+  background: var(--cyan);
+  border-color: #b2fbff;
+  box-shadow: 0 0 12px #00d9ff88;
 }
 .cab-pagination button i {
   display: block;
@@ -1006,4 +973,7 @@ main:has(.benchlab) > .heading {
   border-radius: 2px;
   background: linear-gradient(90deg, currentColor calc(var(--fill) * 100%), #ffffff22 0);
 }
+.cab-pagination .cab-arrow { flex: 0 0 36px; flex-direction: row; color: var(--cyan); background: #0d2236; border-color: #24485c; }
+.cab-pagination .cab-arrow svg { width: 18px; height: 18px; }
+.cab-pagination .cab-arrow:disabled { opacity: .35; }
 .cab-page-caption { display: block; text-align: center; color: var(--muted); }

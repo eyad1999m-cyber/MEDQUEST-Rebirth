@@ -305,12 +305,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   for (const s of samples) rackFill[s.page + ":" + s.shelf] = (rackFill[s.page + ":" + s.shelf] ?? 0) + 1;
   const fullRacks = Object.values(rackFill).filter(n => n >= 6).length;
   const studyHours = samples.reduce((sum, s) => sum + s.minutes, 0) / 60;
-  const pageCount = Math.max(10, samples.reduce((max, s) => Math.max(max, s.page + 1), page + 1));
-  const pageNumbers = pageCount <= 7
-    ? Array.from({ length: pageCount }, (_, index) => index)
-    : [...new Set([0, ...[-2, -1, 0, 1, 2].map(d => Math.min(pageCount - 1, Math.max(0, Math.min(Math.max(page, 2), pageCount - 3) + d))), pageCount - 1])].sort((a, b) => a - b);
+  // Pages are open-ended: the bar shows five page numbers around the current one.
+  const pageNumbers = Array.from({ length: 5 }, (_, i) => Math.max(0, page - 2) + i);
   function goToPage(nextPage: number) {
-    if (nextPage < 0 || nextPage >= pageCount || nextPage === page || arriving || pageMotion) return;
+    if (nextPage < 0 || nextPage === page || arriving || pageMotion) return;
     setPageDirection(nextPage > page ? "next" : "previous");
     swapRack({ page, shelf: activeShelf }, { page: nextPage, shelf: activeShelf });
   }
@@ -574,35 +572,25 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     ))}
                   </div>
                 </div>
-                <div className="split cab-controls">
-                  <button disabled={!!arriving || !!pageMotion || !page} onClick={() => goToPage(page - 1)}>
-                    <ChevronLeft /> Previous
-                  </button>
-                  <button type="button" className="cab-door-toggle" onClick={toggleDoor} aria-expanded={door}>
-                    {door ? <DoorClosed /> : <DoorOpen />} {door ? "Close cabinet" : "Open cabinet"}
-                  </button>
-                  <button
-                    disabled={!!arriving || !!pageMotion || page >= pageCount - 1}
-                    onClick={() => goToPage(page + 1)}
-                  >
-                    Next <ChevronRight />
-                  </button>
-                </div>
+                <button type="button" className="cab-door-toggle" onClick={toggleDoor} aria-expanded={door}>
+                  {door ? <DoorClosed /> : <DoorOpen />} {door ? "Close cabinet" : "Open cabinet"}
+                </button>
                 <nav className="cab-pagination" aria-label="Cabinet pages">
-                  {pageNumbers.map((number, index) => (
-                    <span className="cab-page-item" key={number}>
-                      {index > 0 && number - pageNumbers[index - 1] > 1 && <span className="cab-page-gap" aria-hidden="true">…</span>}
-                      <button type="button" className={page === number ? "active" : ""}
-                        aria-current={page === number ? "page" : undefined}
-                        aria-label={`Page ${number + 1}`} disabled={!!arriving || !!pageMotion}
-                        onClick={() => goToPage(number)}>
-                        {number + 1}
-                        <i style={{ "--fill": samples.filter(s => s.page === number).length / 18 } as React.CSSProperties} />
-                      </button>
-                    </span>
+                  <button type="button" className="cab-arrow" aria-label="Previous page"
+                    disabled={!!arriving || !!pageMotion || !page} onClick={() => goToPage(page - 1)}><ChevronLeft /></button>
+                  {pageNumbers.map(number => (
+                    <button key={number} type="button" className={page === number ? "active" : ""}
+                      aria-current={page === number ? "page" : undefined}
+                      aria-label={`Page ${number + 1}`} disabled={!!arriving || !!pageMotion}
+                      onClick={() => goToPage(number)}>
+                      {number + 1}
+                      <i style={{ "--fill": samples.filter(s => s.page === number).length / 18 } as React.CSSProperties} />
+                    </button>
                   ))}
+                  <button type="button" className="cab-arrow" aria-label="Next page"
+                    disabled={!!arriving || !!pageMotion} onClick={() => goToPage(page + 1)}><ChevronRight /></button>
                 </nav>
-                <small className="cab-page-caption">Page {page + 1} of {pageCount}</small>
+                <small className="cab-page-caption">Page {page + 1}</small>
                 <button type="button" onClick={addSample} disabled={!door || !!arriving || !!moving || !!pageMotion || !valid}>Add Sample</button>
                 {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
                 <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title" onClose={() => setDraft(null)}>
