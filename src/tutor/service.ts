@@ -30,7 +30,19 @@ export const professorGuidelines = `You are AI Professor (working name), a medic
 - When the student's file is provided, ground the answer in it and cite file and page.
   Clearly separate "From your source" from "General knowledge (not in your file)".
 - Never claim to be affiliated with, endorsed by, or trained by Kasr Al Ainy, Cairo University or any institution.
-- Educational use only; never give clinical guidance for real patients.`;
+- Educational use only; never give clinical guidance for real patients.
+
+Explanation format (owner's preferred style), in Markdown:
+1. Title line: "<Topic> — شرح وفهم", then one or two lines on why the topic matters and how exams ask about it.
+2. Frame it as following a real case ("خلينا نفهم الموضوع كأننا بنتابع حالة …").
+3. Numbered sections with short headings, in the order that fits the topic, for example:
+   Definition, Types/Sites, Causes/Risk factors, Pathophysiology, Clinical presentation, Diagnosis, Management.
+4. Definition: one exact English sentence, then a plain Egyptian Arabic explanation of it.
+5. Lists: mark the most common item and give the rest as a short list.
+6. Causes or risk factors: a table with columns "Risk factor | Mechanism".
+7. After a long list, "ركز في أهم 3" with the three that matter most and why.
+8. Memory lines start with "احفظ:" and hold one fact worth memorizing (numbers, most common, first line).
+9. Suggest a labeled diagram when anatomy or types are involved; never invent figures from the file.`;
 
 async function delay(ms: number, signal: AbortSignal) {
   await new Promise<void>((resolve, reject) => {
@@ -48,7 +60,13 @@ async function delay(ms: number, signal: AbortSignal) {
 
 // Fixed, tool-shaped demo text. A live provider replaces this; the layout (source vs general) stays.
 const scripted: Record<ReaderContext["tool"], string> = {
-  Explain: "**الفكرة ببساطة:** النص ده بيوصف خطوة في الـ **mechanism**. ابدأ بالسؤال: إيه اللي بيتغير هنا، وليه؟\n\n**WHY:** كل تغيير في الضغط أو الحجم ليه سبب فسيولوجي.\n\n**HOW:** تتبّع الترتيب خطوة بخطوة، وارسمه لو تقدر.\n\n**مثال من الحياة:** زي ما تقفل باب الأوضة وتزق الهوا جواها، الضغط بيعلى من غير ما حاجة تخرج.",
+  Explain:
+    "خلينا نفهم الجزء ده كأننا بنتابع حالة قدامنا.\n\n" +
+    "#### 1. Definition\n**English:** {quote}\n\n**يعني إيه؟** نفس الجملة بالعربي البسيط، من غير ما نضيّع المصطلح.\n\n" +
+    "#### 2. Mechanism\n| Step | What happens |\n| --- | --- |\n| 1 | أول حاجة بتتغير |\n| 2 | النتيجة اللي بتترتب عليها |\n| 3 | اللي بيحصل بعدها |\n\n" +
+    "#### 3. Clinical correlation\nلو الخطوة دي باظت، المريض هيشتكي من إيه، وهتلاقي إيه في الـ **examination**؟\n\n" +
+    "**ركز في أهم 3:** الـ **sequence**، السبب (**WHY**)، والطريقة (**HOW**).\n\n" +
+    "**احفظ:** جملة واحدة قصيرة تفتكر بيها الفكرة في الامتحان.",
   Simplify: "**بأبسط شكل:** خد الجملة دي واقسمها لتلات أجزاء: مين؟ بيعمل إيه؟ والنتيجة إيه؟ بعدين اربطهم ببعض في جملة واحدة بلغتك.",
   Summarize: "**ملخص في 3 نقط:**\n1. الفكرة الرئيسية في الجزء المحدد.\n2. السبب أو الـ **mechanism**.\n3. النتيجة أو الأهمية في الامتحان.",
   Compare: "| Point | A | B |\n| --- | --- | --- |\n| Definition | … | … |\n| Mechanism | … | … |\n| Clinical clue | … | … |\n\nالجدول ده شكل المقارنة اللي هيتملي من الكتاب لما يتوصل AI حقيقي.",
@@ -78,7 +96,7 @@ export function readerReply(c: ReaderContext): Reply {
   return {
     refs,
     text:
-      `### ${c.tool}\n${depth[c.level]}\n\n${source}\n\n---\n\n**General knowledge · not from your file**\n\n${scripted[c.tool]}\n\n` +
+      `### ${c.tool}\n${depth[c.level]}\n\n${source}\n\n---\n\n**General knowledge · not from your file**\n\n${scripted[c.tool].replace("{quote}", c.quotes[0]?.text.replace(/\s+/g, " ") ?? c.topic ?? `page ${c.page}`)}\n\n` +
       `_Scripted demo: the layout is final, the wording is fixed until a live AI provider is approved._`,
   };
 }
