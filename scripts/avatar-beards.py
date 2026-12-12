@@ -1,6 +1,7 @@
 # Usage: python3 scripts/avatar-beards.py <folder with the beard fronts and 'defult front.jpeg'> <out-dir>
 # Each beard front is the default front plus facial hair, so the changed pixels are the beard.
-# Output per beard: one 3-cell PNG (kept as drawn, skin part, hair part) cropped to the beard; print its offset in the 1024 frame for colors.ts.
+# Output per beard: one 3-cell PNG (kept as drawn, skin part, hair part) cropped to the beard, plus beard-<id>-shaved.png without
+# its own mustache when it has one; prints each offset in the 1024 frame for colors.ts.
 import sys,numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -31,14 +32,21 @@ def cut(a):
   l,n=nd.label(skin);sz=nd.sum(skin,l,range(1,n+1))
   skin=np.isin(l,[i+1 for i,v in enumerate(sz) if v>=40])  # lone skin-toned specks inside the beard are beard highlights
   hair=m&~coat&~skin
-  return m,skin,hair
+  return m&~coat,skin,hair  # coat pixels are left out: the outfit below draws its own clothes
+MUSTACHES=['pencil','chevron','handlebar']
+def save(a,parts,name,out):
+  m=np.logical_or.reduce(parts);ys,xs=np.where(m);x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1
+  w,h=x1-x0,y1-y0;row=Image.new('RGBA',(3*w,h))
+  for i,p in enumerate(parts):
+    o=np.zeros((1024,1024,4),np.uint8);o[p,:3]=a[p];o[...,3]=p*255;row.paste(Image.fromarray(o[y0:y1,x0:x1]),(i*w,0))
+  row.save(f'{out}/{name}.png',optimize=True);return [int(x0),int(y0)]
 if __name__=='__main__':
-  out=sys.argv[2];man={}
-  for k,f in B.items():
-    a=np.array(Image.open(U+f+'.jpeg').convert('RGB')).astype(int)
-    m,skin,hair=cut(a);other=m&~skin&~hair;ys,xs=np.where(m);x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1
-    w,h=x1-x0,y1-y0;row=Image.new('RGBA',(3*w,h))
-    for i,p in enumerate([other,skin,hair]):
-      o=np.zeros((1024,1024,4),np.uint8);o[p,:3]=a[p];o[...,3]=p*255;row.paste(Image.fromarray(o[y0:y1,x0:x1]),(i*w,0))
-    row.save(f'{out}/beard-{k}.png',optimize=True)
-    man[k]=[int(x0),int(y0)];print(k,man[k],w,h,int(other.sum()),int(skin.sum()),int(hair.sum()))
+  out=sys.argv[2];cuts={k:(np.array(Image.open(U+f+'.jpeg').convert('RGB')).astype(int),) for k,f in B.items()}
+  cuts={k:(a,*cut(a)) for k,(a,) in cuts.items()}
+  # Upper-lip zone: where any mustache sits. A beard drawn with a picked mustache loses its own mustache there.
+  lip=nd.binary_dilation(np.logical_or.reduce([cuts[k][1] for k in MUSTACHES]),iterations=2)
+  for k,(a,m,skin,hair) in cuts.items():
+    other=m&~skin&~hair
+    print(k,save(a,[other,skin,hair],f'beard-{k}',out))
+    if k not in MUSTACHES and (m&lip).sum()>500:
+      print(k,'shaved',save(a,[other&~lip,skin&~lip,hair&~lip],f'beard-{k}-shaved',out))

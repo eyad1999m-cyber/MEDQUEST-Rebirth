@@ -14,17 +14,21 @@ export type Style = keyof typeof styles;
 export const frontOnly: readonly Style[] = ["taper"];
 // Facial hair is one 3-cell overlay (kept as drawn, skin, hair) placed at [x, y] on the 1024 front frame.
 // Front view only: the side and back art has no facial hair yet.
+// shaved: offset of beard-<id>-shaved.png, the same beard without its own mustache, drawn when a mustache is picked.
+type FacialArt = { label: string; at: readonly [number, number]; shaved?: readonly [number, number] };
 export const beards = {
-  none: { label: "None", at: [0, 0] }, stubble: { label: "Light stubble", at: [413, 335] }, goatee: { label: "Goatee", at: [464, 340] },
-  chinstrap: { label: "Chin strap", at: [413, 330] }, boxed: { label: "Short boxed", at: [411, 329] }, full: { label: "Full beard", at: [401, 329] },
-  wizard: { label: "Wizard beard", at: [382, 329] },
-} as const;
+  none: { label: "None", at: [0, 0] }, stubble: { label: "Light stubble", at: [413, 335], shaved: [413, 335] },
+  goatee: { label: "Goatee", at: [464, 340], shaved: [464, 340] }, chinstrap: { label: "Chin strap", at: [413, 330] },
+  boxed: { label: "Short boxed", at: [411, 329], shaved: [411, 329] }, full: { label: "Full beard", at: [401, 329], shaved: [401, 329] },
+  wizard: { label: "Wizard beard", at: [382, 329], shaved: [382, 329] },
+} satisfies Record<string, FacialArt>;
 // Mustaches use the same art format (beard-<id>.png) and draw over any beard.
 export const mustaches = {
   none: { label: "None", at: [0, 0] }, pencil: { label: "Pencil", at: [472, 352] }, chevron: { label: "Chevron", at: [456, 344] },
   handlebar: { label: "Handlebar", at: [448, 343] },
-} as const;
+} satisfies Record<string, FacialArt>;
 export type Mustache = keyof typeof mustaches;
+export const facialArt = { ...beards, ...mustaches } as Record<Beard | Mustache, FacialArt>;
 export type Beard = keyof typeof beards;
 // Outfits share the front frame too. A body outfit erases the hairstyle's coat (body-mask at bodyMaskAt) and draws
 // outfit-<id>.png (base, skin) at body, plus optional head gear (kept as drawn, skin, hair) at gear.
