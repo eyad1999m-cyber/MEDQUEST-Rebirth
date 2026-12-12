@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { LogOut, UserRound } from "lucide-react";
 import { Empty } from "../ui";
 import { supabase } from "./client";
+import { CardSetup } from "./CardSetup";
 import "./account.css";
 
 type Mode = "sign-in" | "sign-up" | "reset" | "new-password";
@@ -39,7 +40,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <Empty>Loading MEDQUEST…</Empty>
         </main>
       ) : session && mode !== "new-password" ? (
-        children
+        <CardSetup key={session.user.id} userId={session.user.id}>{children}</CardSetup>
       ) : (
         <main className="auth-gate">
           <h1>MEDQUEST</h1>

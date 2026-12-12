@@ -1,0 +1,98 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { IdCard } from "lucide-react";
+import { Empty } from "../ui";
+import { supabase } from "./client";
+
+// First sign-in: the student fills the ID card fields (migration 0002) before the app opens.
+export function CardSetup({ userId, children }: { userId: string; children: ReactNode }) {
+  const [state, setState] = useState<"loading" | "missing" | "done" | "error">("loading"),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+
+  function load() {
+    setState("loading");
+    supabase!
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .single()
+      .then(({ data, error }) => setState(error ? "error" : data.full_name ? "done" : "missing"));
+  }
+  useEffect(load, [userId]);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget),
+      text = (name: string) => String(form.get(name) ?? "").trim() || null;
+    setBusy(true);
+    setError("");
+    const { error } = await supabase!
+      .from("profiles")
+      .update({
+        full_name: text("full_name"),
+        gender: text("gender"),
+        academic_year: Number(form.get("academic_year")),
+        university: text("university"),
+        specialization: text("specialization"),
+      })
+      .eq("id", userId);
+    setBusy(false);
+    if (error) return setError("Could not save your card. Check your connection and try again.");
+    location.hash = "#profile";
+    setState("done");
+  }
+
+  if (state === "done") return children;
+  return (
+    <main className="auth-gate">
+      <h1>MEDQUEST</h1>
+      <article className="account">
+        {state === "loading" ? (
+          <Empty>Loading your student card…</Empty>
+        ) : state === "error" ? (
+          <>
+            <p role="alert" className="account-error">Your student card could not load.</p>
+            <button className="account-secondary" onClick={load}>Retry</button>
+          </>
+        ) : (
+          <>
+            <h2>
+              <IdCard />
+              Create your student card
+            </h2>
+            <form onSubmit={submit}>
+              <label>
+                Full name
+                <input name="full_name" autoComplete="name" maxLength={80} required />
+              </label>
+              <fieldset className="card-gender">
+                <legend>Doctor</legend>
+                <label><input type="radio" name="gender" value="male" required /> Male</label>
+                <label><input type="radio" name="gender" value="female" /> Female</label>
+              </fieldset>
+              <label>
+                Academic year
+                <select name="academic_year" required defaultValue="">
+                  <option value="" disabled>Choose your year</option>
+                  {[1, 2, 3, 4, 5, 6, 7].map((y) => <option key={y} value={y}>Year {y}</option>)}
+                </select>
+              </label>
+              <label>
+                University (optional)
+                <input name="university" maxLength={120} />
+              </label>
+              <label>
+                Specialization (optional)
+                <input name="specialization" maxLength={80} />
+              </label>
+              {error && <p role="alert" className="account-error">{error}</p>}
+              <button className="account-primary" disabled={busy}>
+                {busy ? "Saving…" : "Create card"}
+              </button>
+            </form>
+          </>
+        )}
+      </article>
+    </main>
+  );
+}

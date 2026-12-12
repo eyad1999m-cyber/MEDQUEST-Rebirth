@@ -38,7 +38,9 @@ Before students sign up, in Authentication > URL Configuration set Site URL to t
 
 `src/cloud/client.ts` creates the client only when both `VITE_` variables are set (PKCE flow, so email links return to `#profile`). `src/cloud/Account.tsx` is lazy-loaded on the Profile route: sign in, create account (email, password of 8+ characters, confirmation), forgot password and set a new password from the email link, signed-in view with sign out. Without the variables Profile says accounts are not configured. No progress is synced yet.
 
-P2 (required sign-in): `AuthGate` in `src/cloud/Account.tsx` wraps the whole app when both variables are set (`src/main.tsx` loads it before rendering). Signed out, or after a password-reset link, the student sees only the sign-in / create account / reset form; signed in, the app opens and Profile shows the account with Sign out. If the server sign-out fails (offline), the session is still ended on this device. `pnpm build` runs `scripts/check-secrets.mjs`, which fails if an `sb_secret_` key or a `service_role` JWT is in `dist/`.
+P2 (required sign-in): `AuthGate` in `src/cloud/Account.tsx` wraps the whole app when both variables are set (`src/main.tsx` loads it before rendering). Signed out, or after a password-reset link, the student sees only the sign-in / create account / reset form; signed in, the app opens and Profile shows the account with Sign out. If the server sign-out fails (offline), the session is still ended on this device.
+
+P3 (first card): after sign-in, `src/cloud/CardSetup.tsx` reads the student's `profiles` row. While `full_name` is empty it shows Create your student card (full name, male/female, academic year 1–7, optional university and specialization), saves them to the row and opens Profile. Needs migration 0002 on the project; if the row cannot load the student sees Retry instead of the app. `pnpm build` runs `scripts/check-secrets.mjs`, which fails if an `sb_secret_` key or a `service_role` JWT is in `dist/`.
 
 ## Applying the schema
 

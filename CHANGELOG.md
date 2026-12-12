@@ -22,3 +22,6 @@ Migration 0002 adds the student ID card fields to profiles: a registration-order
 
 ## Student card Phase P2 · Required sign-in
 When Supabase is configured, MEDQUEST shows only the sign-in, create account and reset password form until the student is signed in; signing out returns to it. The Profile account panel now reads the same session. Sign out also ends the session on the device when the server cannot be reached. Local development without Supabase variables is unchanged. Checked in a production build with test variables: signed-out gate, signed-in app with Profile, sign-out back to the gate, and the create-account form on a phone screen.
+
+## Student card Phase P3 · First card setup
+After the first sign-in the student fills in the card fields (full name, male/female, academic year, optional university and specialization) before the app opens; they are saved to their profile and Profile opens next. A load failure shows Retry. Checked in a production build with a mocked database: load failure and retry, saved values (trimmed, empty optional fields stored as empty), and the app opening on Profile afterwards. Requires migration 0002.
