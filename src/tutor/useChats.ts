@@ -2,6 +2,7 @@ import { sessionId } from "./model";
 import { useState } from "react";
 import { seed, fresh, defaults, type Chat, type Turn } from "./model";
 import { demoService } from "./service";
+import type { ReaderContext } from "./annotations";
 export function useChats() {
   const [list, set] = useState(() => [seed()]),
     [id, select] = useState(list[0].id),
@@ -44,9 +45,10 @@ export function useChats() {
       ),
     );
   }
-  async function send(prompt = c.draft.trim(), previous?: Turn) {
+  async function send(prompt = c.draft.trim(), previous?: Turn, context?: ReaderContext) {
     if (!prompt || pending) return;
-    const turn = previous ?? { prompt, id: sessionId() };
+    const turn: Turn = previous ?? { prompt, id: sessionId(), context };
+    context = turn.context;
     const controller = new AbortController();
     wait({ turn: turn.id, controller });
     if (!previous)
@@ -68,6 +70,7 @@ export function useChats() {
           selected: c.selected,
           preferences: prefs,
           prompt,
+          context,
           turns: previous
             ? c.turns.slice(0, c.turns.indexOf(previous))
             : c.turns,

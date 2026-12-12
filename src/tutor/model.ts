@@ -1,3 +1,4 @@
+import type { ReaderContext } from "./annotations";
 export const modes = {
   "Professor Mode": "Detailed, mechanism-based medical explanations.",
   "Simplified Mode": "Build difficult concepts in simple steps.",
@@ -50,6 +51,8 @@ export type Turn = {
   prompt: string;
   reply?: Reply;
   status?: string;
+  /** Set when the turn came from the book reader (highlight, page or topic). */
+  context?: ReaderContext;
 };
 export type Chat = {
   id: string;
