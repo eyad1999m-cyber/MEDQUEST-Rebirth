@@ -101,6 +101,7 @@ export function livePrompt(c: ReaderContext) {
   const quotes = c.quotes.map((q, i) => `[${i + 1}] (page ${q.page}${q.category ? ", marked " + q.category : ""}): ${q.text.replace(/\s+/g, " ")}`).join("\n");
   return [
     `Tool: ${c.tool}. Level: ${c.level}. File: ${c.fileName}.`,
+    c.lecture ? `Lecture (from the book's index): ${c.lecture}. Explain within this lecture.` : "",
     c.scope === "topic" ? `Topic: ${c.topic}. The file text is not attached; say so and answer from general knowledge.` : "",
     c.scope === "page" ? `Explain page ${c.page}. Its text is cited as [1]:\n${c.pageText ?? "(no text)"}` : "",
     quotes && `Selected passages:\n${quotes}`,

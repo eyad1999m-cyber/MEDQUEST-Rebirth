@@ -113,13 +113,15 @@ export type ReaderContext = {
   /** Surrounding page text, trimmed, for "context" around a selection. */
   pageText?: string;
   topic?: string;
+  /** Lecture (book topic) the request comes from, when the book's topics are set. */
+  lecture?: string;
   tool: Tool;
   level: Level;
 };
 
 /** The visible chat prompt for a reader request. */
 export function contextPrompt(c: ReaderContext) {
-  const where = `${c.fileName} · p. ${c.page}`;
+  const where = `${c.fileName} · p. ${c.page}${c.lecture ? " · " + c.lecture : ""}`;
   if (c.scope === "topic") return `${c.tool}: ${c.topic || "this topic"} (${c.fileName}) · ${c.level}`;
   if (c.scope === "page") return `${c.tool} page ${c.page} of ${c.fileName} · ${c.level}`;
   const quotes = c.quotes.map(q => `“${q.text.length > 160 ? q.text.slice(0, 157) + "…" : q.text}” (p. ${q.page})`).join("\n");

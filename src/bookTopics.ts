@@ -56,3 +56,35 @@ export function topicsFromOutline(entries: { title: string; page: number }[], nu
     to: Math.max(e.page, (sorted[i + 1]?.page ?? numPages + 1) - 1),
   }));
 }
+
+/** Contents lines such as "Ectopic Pregnancy ........ 9" on a book's index page. */
+export function indexEntries(text: string) {
+  const out: { title: string; page: number }[] = [];
+  for (const line of text.split("\n")) {
+    const m = line.match(/^\s*(.*?\S)\s*(?:\.{2,}|…+)[.…\s]*(\d{1,4})\s*$/);
+    if (m && /[A-Za-z\u0600-\u06FF]/.test(m[1])) out.push({ title: m[1].trim(), page: +m[2] });
+  }
+  return out;
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
+/** Printed page numbers often differ from PDF pages: the shift under which most titles appear on their page. */
+export function pageShift(entries: { title: string; page: number }[], texts: string[]) {
+  let best = 0, score = 0;
+  for (let i = 0; i <= 80; i++) {
+    const k = i % 2 ? (i + 1) / 2 : -i / 2; // 0, 1, -1, 2, -2 … prefers the smallest shift
+    const hits = entries.filter(e => norm(texts[e.page + k - 1] ?? "").includes(norm(e.title).slice(0, 24))).length;
+    if (hits > score) { score = hits; best = k; }
+  }
+  return best;
+}
+
+/** Topics read from an index page's text, moved onto PDF page numbers. */
+export function topicsFromIndex(text: string, texts: string[]) {
+  const entries = indexEntries(text);
+  const shift = pageShift(entries, texts);
+  return topicsFromOutline(entries.map(e => ({ title: e.title, page: e.page + shift })), texts.length);
+}
+
+/** The topic (lecture) a page belongs to. */
+export const topicAt = (topics: BookTopic[], n: number) => topics.find(t => n >= t.from && n <= t.to);

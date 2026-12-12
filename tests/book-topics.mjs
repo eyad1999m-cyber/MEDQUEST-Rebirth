@@ -23,3 +23,20 @@ m.set("medquest.book.v1.bad", "{");
 m.set("medquest.book.v1.f2", JSON.stringify({ fileId: "f2", fileName: "x", topics: [{ id: "a", title: "a", from: 5, to: 2 }], read: [] }));
 assert.deepEqual(listBooks(store).map(b => b.fileId), ["f1"]); // damaged records are skipped
 console.log("book-topics ok");
+
+const { indexEntries, pageShift, topicsFromIndex, topicAt } = await import("../src/bookTopics.ts");
+const index = "Index Page\nFertilization, Implantation, and the Umbilical Cord ........ 4\nMaternal Physiologic changes during Pregnancy ……… 5\nBleeding in early pregnancy (Ectopic Pregnancy) ..... 9\nnot a contents line 12\n";
+assert.deepEqual(indexEntries(index), [
+  { title: "Fertilization, Implantation, and the Umbilical Cord", page: 4 },
+  { title: "Maternal Physiologic changes during Pregnancy", page: 5 },
+  { title: "Bleeding in early pregnancy (Ectopic Pregnancy)", page: 9 },
+]);
+// Printed page 4 is PDF page 6 (two front pages): the shift is found from the page texts.
+const texts = Array.from({ length: 14 }, () => "");
+texts[0] = index; texts[5] = "Fertilization, Implantation ..."; texts[6] = "Maternal Physiologic changes during Pregnancy"; texts[10] = "Bleeding in early pregnancy (Ectopic)";
+assert.equal(pageShift(indexEntries(index), texts), 2);
+const topics = topicsFromIndex(index, texts);
+assert.deepEqual(topics.map(t => [t.from, t.to]), [[6, 6], [7, 10], [11, 14]]);
+assert.equal(topicAt(topics, 8).title, "Maternal Physiologic changes during Pregnancy");
+assert.equal(topicAt(topics, 2), undefined);
+console.log("index parsing ok");

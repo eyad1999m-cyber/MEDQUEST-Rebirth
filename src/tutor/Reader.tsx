@@ -15,7 +15,9 @@ import {
   deleteAnnotation, deleteFile, listAnnotations, listFiles, loadFile, putAnnotation, readState, saveFile,
   writeState, type FileInfo,
 } from "./readerStore";
-import { markRead, pagesRead, readBook, READ_AFTER_MS, topicId, topicPages, topicsFromOutline, writeBook, type Book } from "../bookTopics";
+import {
+  indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndex, topicsFromOutline, writeBook, type Book,
+} from "../bookTopics";
 
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
 const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0"];
@@ -113,14 +115,19 @@ export default function Reader({
       setQueue([]);
       setPanel("");
       remember(id, name);
-      pageTexts(doc).then(setTexts, () => setTexts([]));
+      pageTexts(doc).then(t => {
+        setTexts(t);
+        // No topics yet: look for an index page ("Title ..... 12") near the start of the book.
+        const index = t.slice(0, 15).find(p => indexEntries(p).length >= 3);
+        if (index && !readBook(id)?.topics.length) saveBook({ fileId: id, fileName: name, read: readBook(id)?.read ?? [], topics: topicsFromIndex(index, t) });
+      }, () => setTexts([]));
       const saved = readBook(id);
       setBook(saved);
       setTopicDraft(noDraft);
       outlineEntries(doc).then(entries => {
         setOutline(entries);
         // First open of a book with its own contents: list them as topics straight away.
-        if (!saved?.topics.length && entries.length) saveBook({ fileId: id, fileName: name, read: saved?.read ?? [], topics: topicsFromOutline(entries, doc.numPages) });
+        if (!readBook(id)?.topics.length && entries.length) saveBook({ fileId: id, fileName: name, read: saved?.read ?? [], topics: topicsFromOutline(entries, doc.numPages) });
       }, () => setOutline([]));
       setNotes(await listAnnotations(id).catch(() => []));
     } catch {
@@ -235,6 +242,16 @@ export default function Reader({
     return () => clearTimeout(t);
   }, [file, page]);
   const topics = book?.topics ?? [];
+  const lecture = (n: number) => topicAt(topics, n)?.title;
+  const pageIndex = indexEntries(texts[page - 1] ?? "");
+  /** Adds the topics listed on this index page to the book's topics. */
+  function readIndexPage() {
+    if (!file) return;
+    const found = topicsFromIndex(texts[page - 1] ?? "", texts);
+    const seen = new Set(found.map(t => t.title.toLowerCase()));
+    const entries = [...topics.filter(t => !seen.has(t.title.toLowerCase())), ...found].map(t => ({ title: t.title, page: t.from }));
+    saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], topics: topicsFromOutline(entries, pages) });
+  }
   function addTopic(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
@@ -363,7 +380,7 @@ export default function Reader({
     if (!file) return;
     const pageText = texts[page - 1] ?? "";
     ask({
-      fileName: file.name, scope, page: quotes[0]?.page ?? page, quotes, tool, level,
+      fileName: file.name, scope, page: quotes[0]?.page ?? page, quotes, tool, level, lecture: lecture(quotes[0]?.page ?? page),
       pageText: scope === "page" ? pageText.slice(0, 4000) : quotes[0] ? surrounding(texts[quotes[0].page - 1] ?? "", quotes[0].text) : undefined,
     });
     clearSelection();
@@ -443,6 +460,7 @@ export default function Reader({
             ) : null)}
             {selection && (
               <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label="Selected text">
+                {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
                 <div className="row">
                   <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page }])}><Sparkles /> Explain</button>
                   <select aria-label="Other AI tool" value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page }])}>
@@ -501,6 +519,9 @@ export default function Reader({
         {panel === "topics" && (
           <aside className="reader-panel">
             <div className="split"><h3>Book topics</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            {pageIndex.length >= 2 && (
+              <button className="primary" onClick={readIndexPage}>Read {pageIndex.length} topics from this index page</button>
+            )}
             {outline.length > 0 && (
               <button onClick={() => file && saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], topics: topicsFromOutline(outline, pages) })}>
                 Use this PDF's contents ({outline.length})
@@ -554,7 +575,7 @@ export default function Reader({
                 <li key={a.id} className={a.kind}>
                   <div className="row">
                     {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : <PenLine />}
-                    <button className="go" onClick={() => go(a.page)}>p. {a.page}</button>
+                    <button className="go" onClick={() => go(a.page)} title={lecture(a.page)}>p. {a.page}{lecture(a.page) && <small> · {lecture(a.page)}</small>}</button>
                     <span className="reader-spacer" />
                     {a.kind === "highlight" && (
                       <>
