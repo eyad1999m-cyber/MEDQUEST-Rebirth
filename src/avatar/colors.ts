@@ -15,9 +15,9 @@ export const frontOnly: readonly Style[] = ["taper"];
 // Facial hair is one 3-cell overlay (kept as drawn, skin, hair) placed at [x, y] on the 1024 front frame.
 // Front view only: the side and back art has no facial hair yet.
 export const beards = {
-  none: { label: "None", at: [0, 0] }, stubble: { label: "Light stubble", at: [416, 336] }, pencil: { label: "Pencil mustache", at: [472, 352] },
-  chevron: { label: "Chevron mustache", at: [456, 344] }, handlebar: { label: "Handlebar mustache", at: [448, 344] }, goatee: { label: "Goatee", at: [466, 340] },
-  chinstrap: { label: "Chin strap", at: [416, 332] }, boxed: { label: "Short boxed beard", at: [414, 331] }, full: { label: "Full beard", at: [403, 329] },
+  none: { label: "None", at: [0, 0] }, stubble: { label: "Light stubble", at: [413, 335] }, pencil: { label: "Pencil mustache", at: [472, 352] },
+  chevron: { label: "Chevron mustache", at: [456, 344] }, handlebar: { label: "Handlebar mustache", at: [448, 343] }, goatee: { label: "Goatee", at: [464, 340] },
+  chinstrap: { label: "Chin strap", at: [413, 330] }, boxed: { label: "Short boxed beard", at: [411, 329] }, full: { label: "Full beard", at: [401, 329] },
   wizard: { label: "Wizard beard", at: [382, 329] },
 } as const;
 export type Beard = keyof typeof beards;

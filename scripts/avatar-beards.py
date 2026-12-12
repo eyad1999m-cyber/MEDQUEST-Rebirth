@@ -21,6 +21,8 @@ def cut(a):
   sz=nd.sum(m,l,range(1,n+1));keep=np.isin(l,[i+1 for i,s in enumerate(sz) if s>150])
   m=nd.binary_closing(m,iterations=2)&keep
   m=nd.binary_fill_holes(m)&keep&magenta_fg(a)  # holes too: an unchanged pixel inside the beard must still cover the face below
+  # Add the beard's own dark outline where it matches the plain face, so the face's outline below can't peek through.
+  m|=nd.binary_dilation(m,iterations=3)&(a.max(2)<130)&(yy>328)&magenta_fg(a)
   R,G,Bc=a[...,0],a[...,1],a[...,2]
   # Changed pixels are beard unless they are coat (teal, or light and gray) or skin that only shifted a little.
   mx,mn=a.max(2),a.min(2)
