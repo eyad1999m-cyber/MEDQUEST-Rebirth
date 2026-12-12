@@ -527,7 +527,6 @@ main:has(.benchlab) > .heading {
   line-height: 1.3;
   pointer-events: none;
 }
-.background-shelves button.selected .rear-number { background: var(--cyan); color: #061521; }
 .rear-rack {
   position: absolute;
   inset: -21% -3% 0 -1%;
@@ -1003,3 +1002,20 @@ main:has(.benchlab) > .heading {
 
 .bl-store .fl-check { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 12px; cursor: pointer; }
 .bl-store .fl-check input { width: 16px; height: 16px; accent-color: var(--cyan); }
+.cab-options { margin-top: 6px; }
+.cab-options summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid #316177;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.cab-options summary::-webkit-details-marker { display: none; }
+.cab-options summary svg { width: 14px; height: 14px; transition: transform .2s; }
+.cab-options[open] summary svg { transform: rotate(180deg); }
+.cab-options[open] summary { color: var(--cyan); border-color: #42e7f2aa; }

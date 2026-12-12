@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, CircleHelp, DoorClosed, DoorOpen, FlaskConical, Pause, Play, Square } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, DoorClosed, DoorOpen, FlaskConical, Pause, Play, Square } from "lucide-react";
 import { useTimer } from "../demo";
 import {
   milestones,
@@ -333,8 +333,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const fullRacks = Object.values(rackFill).filter(n => n >= 6).length;
   const studyHours = samples.reduce((sum, s) => sum + s.minutes, 0) / 60;
   // Pages are open-ended: the bar shows five page numbers around the current one.
-  // Each visible page is one rack; storage keeps (page, shelf), so rack n is shelf n % 3 of storage page n / 3,
-  // and the rear row shows the three racks of the current storage page.
+  // Each visible page is one rack; storage keeps (page, shelf), so rack n is shelf n % 3 of storage page n / 3.
+  // The rear row previews the next three racks.
   const rack = page * 3 + activeShelf;
   const pageNumbers = Array.from({ length: 5 }, (_, i) => Math.max(0, rack - 2) + i);
   function goToPage(next: number) {
@@ -589,14 +589,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 </div>
                 <div className={`cab ${door ? "opened" : ""} shelf-${activeShelf}`}>
                   <div className="background-shelves" aria-label="Storage shelves">
-                    {[0, 1, 2].map(shelf => (
-                      <button key={shelf} type="button" className={activeShelf === shelf ? "selected" : ""}
-                        aria-label={`Page ${page * 3 + shelf + 1}`} aria-pressed={activeShelf === shelf}
-                        disabled={!door || !!arriving || !!pageMotion} onClick={() => goToPage(page * 3 + shelf)}>
-                        <b className="rear-number">{page * 3 + shelf + 1}</b>
+                    {[1, 2, 3].map(ahead => rack + ahead).map(next => (
+                      <button key={next} type="button" aria-label={`Page ${next + 1}`}
+                        disabled={!door || !!arriving || !!pageMotion} onClick={() => goToPage(next)}>
+                        <b className="rear-number">{next + 1}</b>
                         <span className="rear-rack">
                           <img src={art("rack")} alt="" />
-                          {shelf !== activeShelf && samples.filter(s => s.page === page && s.shelf === shelf).map(s => (
+                          {samples.filter(s => s.page * 3 + s.shelf === next && s.id !== held).map(s => (
                             <img key={s.id} className="rear-tube" src={art("sample")} alt="" style={{ "--slot": s.slot } as React.CSSProperties} />
                           ))}
                         </span>
@@ -640,10 +639,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 </nav>
                 <small className="cab-page-caption">Page {rack + 1}</small>
                 <button type="button" onClick={addSample} disabled={!door || !!arriving || !!held || !!moving || !!pageMotion || !valid}>Add Sample</button>
-                <label className="fl-check">
-                  <input type="checkbox" checked={autoTransfer} onChange={(e) => autoTransferSet(e.target.checked)} />
-                  Move finished samples automatically
-                </label>
+                <details className="cab-options">
+                  <summary>Options <ChevronDown /></summary>
+                  <label className="fl-check">
+                    <input type="checkbox" checked={autoTransfer} onChange={(e) => autoTransferSet(e.target.checked)} />
+                    Move finished samples automatically
+                  </label>
+                </details>
                 {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
                 <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title" onClose={() => setDraft(null)}>
                   <h2 id="sample-detail-title">Sample details</h2>
