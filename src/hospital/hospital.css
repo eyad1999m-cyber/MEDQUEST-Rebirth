@@ -11,9 +11,6 @@
 /* Breathing: the chest patch of the blanket rises and falls. */
 .hs-chest { transform-origin: 66% 24%; animation: hs-breathe 4.2s ease-in-out infinite; }
 @keyframes hs-breathe { 50% { transform: scale(1.06, 1.12); } }
-/* Blinking: the closed-eyes art shows for a moment every few seconds. */
-.hs-eyes { opacity: 0; animation: hs-blink 5s steps(1) infinite; }
-@keyframes hs-blink { 0%, 93% { opacity: 0; } 94%, 97% { opacity: 1; } }
 .hs-card { position: absolute; left: 24px; top: 24px; width: min(340px, calc(100% - 48px)); display: grid; gap: 8px; padding: 20px; border-radius: 14px; background: #10272fee; color: white; box-shadow: 0 10px 30px #0006; }
 .hs-card h3 { color: #8fe9d1; font-size: 14px; }
 .hs-card h2 { font-size: 22px; }
@@ -35,13 +32,13 @@
 .hs-days li { flex: 1; height: 6px; border-radius: 3px; background: #ffffff22; }
 .hs-days li.done { background: #8fe9d1; }
 .hs-days li.today { background: #8fe9d166; }
-.hs-action { display: block; margin-top: 4px; padding: 10px; border-radius: 10px; background: #a3eed9; color: #0d2a2a; font-weight: 700; text-align: center; text-decoration: none; }
+.hs-action { display: block; width: 100%; border: 0; font: inherit; cursor: pointer; margin-top: 4px; padding: 10px; border-radius: 10px; background: #a3eed9; color: #0d2a2a; font-weight: 700; text-align: center; text-decoration: none; }
 .hs-action:hover, .hs-action:focus-visible { background: #c4f7e8; }
 @media (max-width: 760px) {
   .hospital { align-items: start; }
   .hs-card { position: static; width: 100%; order: -1; }
 }
-@media (prefers-reduced-motion: reduce) { .hs-chest, .hs-eyes { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hs-chest, .hs-patient, .hs-bubble, .hs-blood-bar.blood-25 i { animation: none !important; } }
 .hs-medicine { display: grid; gap: 4px; margin: 0; }
 .hs-medicine b { font-size: 14px; color: #ffb3b3; }
 .hs-medicine progress { width: 100%; height: 6px; accent-color: #e05656; }
@@ -67,3 +64,34 @@
 .hs-tag .hs-condition.bad { background: #ffe1e1; color: #a12020; }
 .hs-tag .hs-condition.warn { background: #fff0c7; color: #7a5600; }
 .hs-tag .hs-condition.ok, .hs-tag .hs-condition.good { background: #d9f5ec; color: #135c49; }
+/* Blood bar: green at 100%, then yellow, orange and red as missed days add up. */
+.hs-blood-bar { position: relative; height: 18px; border-radius: 9px; background: #ffffff1a; overflow: hidden; }
+.hs-blood-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: #3ccf7a; transition: width .6s ease, background .6s ease; }
+.hs-blood-bar.blood-75 i { background: #c9d43b; }
+.hs-blood-bar.blood-50 i { background: #f29a2e; }
+.hs-blood-bar.blood-25 i { background: #e0413c; animation: hs-pulse 1.2s ease-in-out infinite; }
+.hs-blood-bar b { position: relative; display: block; text-align: center; font-size: 11px; line-height: 18px; color: white; text-shadow: 0 1px 2px #0008; }
+@keyframes hs-pulse { 50% { opacity: .6; } }
+/* The patient looks worse as the blood level falls, and breathes slower and shallower. */
+.hs-patient, .hs-blanket { transition: filter .8s ease; }
+.blood-75 .hs-patient { filter: saturate(.8); }
+.blood-50 .hs-patient { filter: saturate(.55) brightness(.97); }
+.blood-25 .hs-patient { filter: saturate(.3) sepia(.25) brightness(.95); }
+.blood-0 .hs-patient, .blood-0 .hs-blanket { filter: grayscale(1) brightness(.85); }
+.blood-75 .hs-chest { animation-duration: 5s; }
+.blood-50 .hs-chest { animation-duration: 6s; animation-name: hs-breathe-low; }
+.blood-25 .hs-chest { animation-duration: 2.6s; animation-name: hs-breathe-low; }
+.blood-0 .hs-chest { animation: none; }
+@keyframes hs-breathe-low { 50% { transform: scale(1.03, 1.05); } }
+/* Tapping the patient: a small lift as the eyes open. */
+.hs-scene.awake .hs-patient { animation: hs-wake .7s ease-out; }
+@keyframes hs-wake { 40% { transform: translateY(-1.2%) rotate(-1deg); } }
+.hs-patient-button { position: absolute; left: 50%; top: 40%; width: 18%; height: 16%; padding: 0; border: 0; border-radius: 40%; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
+.hs-patient-button:hover, .hs-patient-button:focus-visible { outline: 2px dashed #8fe9d1aa; outline-offset: 2px; }
+.hs-bubble { position: absolute; left: 38%; top: 22%; max-width: 30%; margin: 0; padding: 10px 14px; border-radius: 14px 14px 14px 2px; background: #fffdf8; color: #1d2a2a; font-size: 13px; line-height: 1.45; box-shadow: 0 8px 20px #0004; animation: hs-pop .35s ease-out; pointer-events: none; }
+.hs-bubble.bad { border-left: 4px solid #e0413c; }
+.hs-bubble.warn { border-left: 4px solid #f29a2e; }
+@keyframes hs-pop { from { opacity: 0; transform: translateY(8px) scale(.95); } }
+/* Blinking while the eyes are open: the closed-eyes art shows for a moment every few seconds. */
+.hs-eyes { opacity: 0; animation: hs-blink 5s steps(1) infinite !important; }
+@keyframes hs-blink { 0%, 93% { opacity: 0; } 94%, 97% { opacity: 1; } }
