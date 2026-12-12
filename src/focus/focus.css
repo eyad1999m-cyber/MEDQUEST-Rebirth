@@ -1047,3 +1047,8 @@ main:has(.benchlab) > .heading {
 
 .fl-pages { display: flex; gap: 8px; align-items: end; }
 .fl-pages label { flex: 1; }
+.fl-note summary { display: flex; align-items: center; gap: 4px; width: fit-content; cursor: pointer; list-style: none; color: var(--muted); font-size: 12px; }
+.fl-note summary::-webkit-details-marker { display: none; }
+.fl-note summary::after { content: "▾"; }
+.fl-note[open] summary::after { content: "▴"; }
+.fl-note textarea { box-sizing: border-box; width: 100%; margin-top: 6px; resize: vertical; font: inherit; font-size: 14px; color: white; background: #060f1e99; border: 1px solid var(--line); border-radius: 7px; padding: 8px; }

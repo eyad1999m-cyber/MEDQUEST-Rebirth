@@ -18,6 +18,7 @@ import { listBooks, PAGE_READ, type Book } from "../bookTopics";
 import "./focus.css";
 
 const art = (name: string) => "/focus/" + name + ".webp";
+const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [subject, subjectSet] = useState("Cardiology"),
     [topic, topicSet] = useState("Cardiac Cycle"),
@@ -53,7 +54,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [draft, setDraft] = useState<{ name: string; subject: string; topic: string } | null>(null);
   // Book topic studied in this session ("fileId|topicId"), and the pages read while it runs.
   const [books, setBooks] = useState<Book[]>([]),
-    [bookTopic, setBookTopic] = useState(""),
+    [bookId, setBookId] = useState(""), // "" means a subject typed by hand
+    [topicId, setTopicId] = useState(""), // "" means a topic typed by hand
+    [note, setNote] = useState(""),
     [pagesDraft, setPagesDraft] = useState("");
   const sessionPages = useRef(new Set<string>()), linked = useRef<{ fileId: string; from: number; to: number } | null>(null),
     counting = useRef(false); // only during a focus period, not breaks
@@ -152,6 +155,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       clearTimeout(pageTransition.current);
     };
   }, []);
+  const book = books.find(b => b.fileId === bookId),
+    chosenTopic = book?.topics.find(t => t.id === topicId);
   const active = !!session,
     progress = active
       ? Math.min(1, Math.max(0, 1 - timer.remaining / timer.total))
@@ -180,8 +185,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       )
         .join("")
         .toUpperCase();
-    const [fileId, tid] = bookTopic.split("|"), t = books.find(b => b.fileId === fileId)?.topics.find(x => x.id === tid);
-    linked.current = t ? { fileId, from: t.from, to: t.to } : null;
+    // Count pages of the chosen topic, or of the whole chosen book when the topic is typed by hand.
+    linked.current = chosenTopic ? { fileId: bookId, from: chosenTopic.from, to: chosenTopic.to } : book ? { fileId: bookId, from: 1, to: Infinity } : null;
     sessionPages.current = new Set();
     counting.current = true;
     setSession({
@@ -189,6 +194,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       subject: subject.trim(),
       topic: topic.trim(),
       minutes: +minutes,
+      ...(note.trim() ? { note: note.trim() } : {}),
     });
     completed(null);
     notify("");
@@ -519,51 +525,54 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
               <section className="fl-panel">
                 <h3>Study session</h3>
                 <label>
-                  Subject
-                  <input
-                    list="focus-subjects"
-                    maxLength={80}
-                    disabled={active}
-                    value={subject}
-                    onChange={(e) => subjectSet(e.target.value)}
-                  />
-                </label>
-                <datalist id="focus-subjects">
-                  {["Cardiology", "Anatomy", "Pharmacology", "Pathology"].map(
-                    (x) => (
-                      <option key={x}>{x}</option>
-                    ),
-                  )}
-                </datalist>
-                <label>
-                  Book topic
-                  <select disabled={active} value={bookTopic} onChange={(e) => {
-                    setBookTopic(e.target.value);
-                    const [fileId, tid] = e.target.value.split("|");
-                    const t = books.find(b => b.fileId === fileId)?.topics.find(x => x.id === tid);
-                    if (t) topicSet(t.title.slice(0, 120));
+                  Book
+                  <select disabled={active} value={bookId} onChange={(e) => {
+                    const b = books.find(x => x.fileId === e.target.value);
+                    setBookId(e.target.value);
+                    setTopicId("");
+                    if (b) { subjectSet(bookName(b)); topicSet(""); }
                   }}>
-                    <option value="">{books.some(b => b.topics.length) ? "None (count any book page)" : "None · add topics in Professor AI"}</option>
-                    {books.flatMap(b => [
-                      // One group per index of the book (e.g. Obstetrics, Gynecology), then topics added by hand.
-                      ...(b.indexes ?? []).map(i => ({ key: b.fileId + i.page, fileId: b.fileId, label: `${b.fileName} · ${i.name}`, topics: b.topics.filter(t => t.index === i.page) })),
-                      { key: b.fileId, fileId: b.fileId, label: b.fileName, topics: b.topics.filter(t => !b.indexes?.some(i => i.page === t.index)) },
-                    ]).filter(g => g.topics.length).map(g => (
-                      <optgroup key={g.key} label={g.label}>
-                        {g.topics.map(t => <option key={t.id} value={g.fileId + "|" + t.id}>{t.title} · p. {t.from}–{t.to}</option>)}
-                      </optgroup>
-                    ))}
+                    <option value="">Other (type a subject)</option>
+                    {books.map(b => <option key={b.fileId} value={b.fileId}>{bookName(b)}</option>)}
                   </select>
                 </label>
+                {!book && <>
+                  <label>
+                    Subject
+                    <input list="focus-subjects" maxLength={80} disabled={active} value={subject} onChange={(e) => subjectSet(e.target.value)} />
+                  </label>
+                  <datalist id="focus-subjects">
+                    {["Cardiology", "Anatomy", "Pharmacology", "Pathology"].map((x) => <option key={x}>{x}</option>)}
+                  </datalist>
+                </>}
                 <label>
                   Topic
-                  <input
-                    maxLength={120}
-                    disabled={active}
-                    value={topic}
-                    onChange={(e) => topicSet(e.target.value)}
-                  />
+                  {book && (
+                    <select disabled={active} value={topicId} onChange={(e) => {
+                      setTopicId(e.target.value);
+                      const t = book.topics.find(x => x.id === e.target.value);
+                      topicSet(t ? t.title.slice(0, 120) : "");
+                    }}>
+                      <option value="">{book.topics.length ? "Other (type a topic)" : "Type a topic · add topics in Professor AI"}</option>
+                      {[
+                        // One group per index of the book (e.g. Obstetrics, Gynecology), then topics added by hand.
+                        ...(book.indexes ?? []).map(i => ({ key: i.page, label: i.name, topics: book.topics.filter(t => t.index === i.page) })),
+                        { key: 0, label: "Other topics", topics: book.topics.filter(t => !book.indexes?.some(i => i.page === t.index)) },
+                      ].filter(g => g.topics.length).map(g => (
+                        <optgroup key={g.key} label={g.label}>
+                          {g.topics.map(t => <option key={t.id} value={t.id}>{t.title} · p. {t.from}–{t.to}</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                  )}
+                  {!chosenTopic && <input maxLength={120} disabled={active} value={topic} placeholder={book ? "Topic name" : undefined}
+                    aria-label={book ? "Topic name" : undefined} onChange={(e) => topicSet(e.target.value)} />}
                 </label>
+                <details className="fl-note">
+                  <summary>Note{note.trim() ? " ✓" : ""}</summary>
+                  <textarea aria-label="Session note" maxLength={500} rows={3} disabled={active} value={note}
+                    placeholder="e.g. First time studying this topic, or a quick review" onChange={(e) => setNote(e.target.value)} />
+                </details>
                 <label>
                   Duration (minutes)
                   <input
@@ -775,6 +784,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <dt>Topic</dt><dd>{selected.topic}</dd>
                       <dt>Completed focus duration</dt><dd>{selected.minutes} min</dd>
                       {selected.pages !== undefined && <><dt>Pages studied</dt><dd>{selected.pages}</dd></>}
+                      {selected.note && <><dt>Note</dt><dd>{selected.note}</dd></>}
                       <dt>Completed on</dt><dd>{selected.completedAt != null && Number.isFinite(new Date(selected.completedAt).getTime())
                         ? new Date(selected.completedAt).toLocaleString() : "Not recorded"}</dd>
                       <dt>Status</dt><dd>Completed · {sampleLabel(selected, selected.id === arriving).status}</dd>

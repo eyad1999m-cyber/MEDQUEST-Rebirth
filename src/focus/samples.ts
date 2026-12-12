@@ -3,6 +3,8 @@ export type StudySession = {
   subject: string;
   topic: string;
   minutes: number;
+  /** Free text from the student, e.g. "first time" or "review". */
+  note?: string;
 };
 /** pages: book pages read during the session (counted in the reader, editable by the student). */
 export type Sample = StudySession & { completedAt: number; name?: string; pages?: number };
@@ -14,7 +16,7 @@ export function storeSample(storage: Storage, sample: Sample) {
   if (storage.getItem(key) === null)
     storage.setItem(key, JSON.stringify(sample));
 }
-export type LabelEdit = { name: string; subject: string; topic: string; pages?: number };
+export type LabelEdit = { name: string; subject: string; topic: string; pages?: number; note?: string };
 /** Rewrites only the editable label fields; ID, duration and completion time are kept. */
 export function updateSample(storage: Storage, id: string, edit: LabelEdit) {
   const subject = edit.subject.trim(), topic = edit.topic.trim(), name = edit.name.trim();
@@ -24,6 +26,8 @@ export function updateSample(storage: Storage, id: string, edit: LabelEdit) {
   if (name) next.name = name;
   const pages = edit.pages ?? current.pages;
   if (Number.isSafeInteger(pages) && pages! >= 0) next.pages = pages;
+  const note = (edit.note ?? current.note)?.trim();
+  if (note) next.note = note;
   storage.setItem(prefix + id, JSON.stringify(next));
   return true;
 }
@@ -42,7 +46,8 @@ export function readSamples(storage: Storage): Sample[] {
         Number.isFinite(s.minutes) &&
         Number.isFinite(s.completedAt) &&
         (s.name === undefined || typeof s.name === "string") &&
-        (s.pages === undefined || (Number.isSafeInteger(s.pages) && s.pages >= 0))
+        (s.pages === undefined || (Number.isSafeInteger(s.pages) && s.pages >= 0)) &&
+        (s.note === undefined || typeof s.note === "string")
       )
         samples.push(s);
     } catch {
