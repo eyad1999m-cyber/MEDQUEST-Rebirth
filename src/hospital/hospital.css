@@ -1,0 +1,32 @@
+.hospital { position: relative; min-height: 70vh; display: grid; align-items: center; justify-items: center; padding: 24px; border-radius: 16px; background: #5f636e; overflow: hidden; }
+.hs-scene { position: relative; width: min(100%, 980px, 96vh); aspect-ratio: 1803 / 1352; margin-left: auto; }
+.hs-scene img { position: absolute; height: auto; pointer-events: none; user-select: none; }
+.hs-wall_left { left: 0; top: 0; width: 50.17%; }
+.hs-wall_right { left: 50.19%; top: .7%; width: 49.81%; }
+.hs-floor { left: 2.11%; top: 47.08%; width: 95.54%; }
+.hs-bed { left: 13.42%; top: 25.7%; width: 80.42%; }
+.hs-patient { left: 40.32%; top: 43.45%; width: 28.82%; }
+.hs-blanket { left: 36.16%; top: 44.93%; width: 33.29%; }
+.hs-rails { left: 13.42%; top: 25.7%; width: 80.29%; }
+/* Breathing: the chest patch of the blanket rises and falls. */
+.hs-chest { transform-origin: 66% 24%; animation: hs-breathe 4.2s ease-in-out infinite; }
+@keyframes hs-breathe { 50% { transform: scale(1.06, 1.12); } }
+/* Blinking: the closed-eyes art shows for a moment every few seconds. */
+.hs-eyes { opacity: 0; animation: hs-blink 5s steps(1) infinite; }
+@keyframes hs-blink { 0%, 93% { opacity: 0; } 94%, 97% { opacity: 1; } }
+.hs-card { position: absolute; left: 24px; top: 24px; width: min(340px, calc(100% - 48px)); display: grid; gap: 8px; padding: 20px; border-radius: 14px; background: #10272fee; color: white; box-shadow: 0 10px 30px #0006; }
+.hs-card h3 { color: #8fe9d1; font-size: 14px; }
+.hs-card h2 { font-size: 22px; }
+.hs-card p { color: #cfe3e6; font-size: 14px; line-height: 1.6; }
+.hs-card .hs-day { color: #8fe9d1; font-weight: 700; font-size: 13px; }
+.hs-days { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.hs-days li { flex: 1; height: 6px; border-radius: 3px; background: #ffffff22; }
+.hs-days li.done { background: #8fe9d1; }
+.hs-days li.today { background: #8fe9d166; }
+.hs-action { display: block; margin-top: 4px; padding: 10px; border-radius: 10px; background: #a3eed9; color: #0d2a2a; font-weight: 700; text-align: center; text-decoration: none; }
+.hs-action:hover, .hs-action:focus-visible { background: #c4f7e8; }
+@media (max-width: 760px) {
+  .hospital { align-items: start; }
+  .hs-card { position: static; width: 100%; order: -1; }
+}
+@media (prefers-reduced-motion: reduce) { .hs-chest, .hs-eyes { animation: none; } }
