@@ -1,0 +1,25 @@
+.student-card{max-width:860px;margin-bottom:28px;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#f4f8fc,#dde7f1);color:#13233d;box-shadow:0 18px 40px rgba(0,0,0,.35);text-transform:uppercase}
+.student-card .card-top{display:flex;justify-content:space-between;gap:16px;padding:18px 26px;background:linear-gradient(90deg,#173a63,#24557f);color:#fff;border-bottom:4px solid #4aa9d6}
+.student-card .card-top strong{display:block;font-size:clamp(20px,3.4vw,34px);letter-spacing:.04em;line-height:1.1}
+.student-card .card-top small{display:block;opacity:.75;font-size:12px;letter-spacing:.06em}
+.student-card .card-kind{text-align:right}
+.student-card .card-kind strong{font-size:clamp(13px,1.8vw,20px)}
+.card-body{display:grid;grid-template-columns:minmax(150px,240px) 1fr;gap:26px;padding:22px 26px}
+.card-body figure{margin:0}
+.card-body figcaption{font-size:11px;text-align:center;letter-spacing:.08em;margin-bottom:6px}
+.card-portrait{display:block;width:100%;padding:6px;border:2px solid #9fb6cc;border-radius:12px;background:#cfdceb;cursor:pointer}
+.card-portrait:hover,.card-portrait:focus-visible{border-color:#24557f;outline:none;box-shadow:0 0 0 3px rgba(36,85,127,.35)}
+.card-portrait canvas{display:block;width:100%;aspect-ratio:480/560;image-rendering:pixelated}
+.card-body figure p{margin:10px 0 0;font-size:12px;line-height:1.5}
+.card-fields{display:grid;grid-template-columns:repeat(3,auto);gap:12px 22px;align-content:start}
+.card-field span{display:block;font-size:11px;letter-spacing:.06em;opacity:.75}
+.card-field b{font-size:clamp(14px,1.8vw,20px)}
+.card-field.wide{grid-column:1/-1}
+.card-field.wide:first-child b{font-size:clamp(20px,3vw,32px)}
+.card-id{display:inline-block;margin-top:4px;padding:4px 12px;border:2px solid #9fb6cc;border-radius:8px;background:#fff}
+.card-barcode{grid-column:1/-1;width:min(260px,100%);height:38px;fill:#13233d}
+.student-card .card-foot{padding:8px 26px;background:#cbd8e6;font-size:11px;letter-spacing:.06em;text-align:center}
+@media (max-width:640px){.card-body{grid-template-columns:1fr}.card-body figure{max-width:220px;margin:auto}.student-card .card-top{flex-direction:column}.student-card .card-kind{text-align:left}}
+.student-card small,.student-card p,.student-card span{color:inherit}
+.student-card .card-top small{color:#c9dcf0}
+.student-card,.profile-editor{margin-top:20px}

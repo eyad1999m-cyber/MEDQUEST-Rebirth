@@ -25,3 +25,6 @@ When Supabase is configured, MEDQUEST shows only the sign-in, create account and
 
 ## Student card Phase P3 · First card setup
 After the first sign-in the student fills in the card fields (full name, male/female, academic year, optional university and specialization) before the app opens; they are saved to their profile and Profile opens next. A load failure shows Retry. Checked in a production build with a mocked database: load failure and retry, saved values (trimmed, empty optional fields stored as empty), and the app opening on Profile afterwards. Requires migration 0002.
+
+## Student card Phase P4 · Student ID card on Profile
+Merged the doctor editor (PR 10). Profile now opens on the student ID card from the owner's Standard design, with the student's own doctor as the portrait; clicking it opens the editor and Back returns to the card. Doctor choices save to the account as well as the browser, and the account copy is used on load. The drawing code moved into drawDoctor so the card and the editor share it. Checked in a production build with a mocked database on desktop and phone widths, including an editor change saved to the account.

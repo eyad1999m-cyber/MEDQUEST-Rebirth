@@ -2,10 +2,12 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { IdCard } from "lucide-react";
 import { Empty } from "../ui";
 import { supabase } from "./client";
+import { CardContext, cardColumns, type Card } from "./card";
 
 // First sign-in: the student fills the ID card fields (migration 0002) before the app opens.
 export function CardSetup({ userId, children }: { userId: string; children: ReactNode }) {
   const [state, setState] = useState<"loading" | "missing" | "done" | "error">("loading"),
+    [card, setCard] = useState<Card | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
 
@@ -13,10 +15,14 @@ export function CardSetup({ userId, children }: { userId: string; children: Reac
     setState("loading");
     supabase!
       .from("profiles")
-      .select("full_name")
+      .select(cardColumns)
       .eq("id", userId)
-      .single()
-      .then(({ data, error }) => setState(error ? "error" : data.full_name ? "done" : "missing"));
+      .single<Card>()
+      .then(({ data, error }) => {
+        if (error) return setState("error");
+        setCard(data);
+        setState(data.full_name ? "done" : "missing");
+      });
   }
   useEffect(load, [userId]);
 
@@ -26,7 +32,7 @@ export function CardSetup({ userId, children }: { userId: string; children: Reac
       text = (name: string) => String(form.get(name) ?? "").trim() || null;
     setBusy(true);
     setError("");
-    const { error } = await supabase!
+    const { data, error } = await supabase!
       .from("profiles")
       .update({
         full_name: text("full_name"),
@@ -35,14 +41,25 @@ export function CardSetup({ userId, children }: { userId: string; children: Reac
         university: text("university"),
         specialization: text("specialization"),
       })
-      .eq("id", userId);
+      .eq("id", userId)
+      .select(cardColumns)
+      .single<Card>();
     setBusy(false);
     if (error) return setError("Could not save your card. Check your connection and try again.");
+    setCard(data);
     location.hash = "#profile";
     setState("done");
   }
 
-  if (state === "done") return children;
+  // Card loaded: share it with Profile. Avatar saves are best effort; the browser copy stays.
+  if (state === "done" && card)
+    return (
+      <CardContext.Provider
+        value={{ card, saveAvatar: (avatar) => void supabase!.from("profiles").update({ avatar }).eq("id", userId).then() }}
+      >
+        {children}
+      </CardContext.Provider>
+    );
   return (
     <main className="auth-gate">
       <h1>MEDQUEST</h1>

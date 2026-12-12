@@ -40,7 +40,9 @@ Before students sign up, in Authentication > URL Configuration set Site URL to t
 
 P2 (required sign-in): `AuthGate` in `src/cloud/Account.tsx` wraps the whole app when both variables are set (`src/main.tsx` loads it before rendering). Signed out, or after a password-reset link, the student sees only the sign-in / create account / reset form; signed in, the app opens and Profile shows the account with Sign out. If the server sign-out fails (offline), the session is still ended on this device.
 
-P3 (first card): after sign-in, `src/cloud/CardSetup.tsx` reads the student's `profiles` row. While `full_name` is empty it shows Create your student card (full name, male/female, academic year 1–7, optional university and specialization), saves them to the row and opens Profile. Needs migration 0002 on the project; if the row cannot load the student sees Retry instead of the app. `pnpm build` runs `scripts/check-secrets.mjs`, which fails if an `sb_secret_` key or a `service_role` JWT is in `dist/`.
+P3 (first card): after sign-in, `src/cloud/CardSetup.tsx` reads the student's `profiles` row. While `full_name` is empty it shows Create your student card (full name, male/female, academic year 1–7, optional university and specialization), saves them to the row and opens Profile. Needs migration 0002 on the project; if the row cannot load the student sees Retry instead of the app.
+
+P4 (card): CardSetup shares the loaded row through `CardContext` (`src/cloud/card.ts`, no supabase-js import). Profile shows `src/avatar/StudentCard.tsx` (owner's Standard design: name, player ID `MQ-000001` with a Code 39 barcode, academic year, specialization, university, member since; rank and level wait for the level system). Clicking the portrait opens the doctor editor; Back returns to the card. Doctor changes save to this browser and to `profiles.avatar`; on load the account's saved doctor wins. Female students see the male art until female art exists. `pnpm build` runs `scripts/check-secrets.mjs`, which fails if an `sb_secret_` key or a `service_role` JWT is in `dist/`.
 
 ## Applying the schema
 
