@@ -1056,3 +1056,13 @@ main:has(.benchlab) > .heading {
 /* Long book and topic names must not widen the panel. */
 .fl-panel select { text-overflow: ellipsis; }
 .fl-panel select option { background: #0b1a30; }
+/* Tubes given as a transfusion in My Hospital: a list that opens above the cabinet controls. */
+.cab-used { position: relative; margin-top: 6px; }
+.cab-used summary { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #7a2f3a; border-radius: 999px; color: #ffb3b3; font-size: 12px; list-style: none; cursor: pointer; }
+.cab-used summary::-webkit-details-marker { display: none; }
+.cab-used summary svg { width: 14px; height: 14px; transition: transform .2s; }
+.cab-used[open] summary svg { transform: rotate(180deg); }
+.cab-used ul { position: absolute; z-index: 10; left: 0; bottom: calc(100% + 6px); display: grid; gap: 8px; width: min(300px, 80vw); max-height: 260px; overflow: auto; margin: 0; padding: 10px 12px; list-style: none; border: 1px solid #7a2f3a; border-radius: 10px; background: #07182bf2; box-shadow: 0 8px 24px #000a; }
+.cab-used li { display: grid; gap: 2px; font-size: 12px; }
+.cab-used li span { color: var(--muted); }
+.cab-used li small { color: #ffb3b3; text-transform: none; letter-spacing: normal; }

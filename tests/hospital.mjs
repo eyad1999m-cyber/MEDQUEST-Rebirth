@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { care, DEFAULT_LENGTH } from "../src/hospital/care.ts";
+import { care, DEFAULT_LENGTH, transfusionTubes } from "../src/hospital/care.ts";
 
 const start = new Date(2026, 11, 1, 9).getTime();
 const at = (d, h = 10) => { const t = new Date(start); t.setDate(t.getDate() + d); t.setHours(h, 0, 0, 0); return t.getTime(); };
@@ -38,18 +38,33 @@ assert.equal(c.patient.first, "Nour"); assert.equal(c.done, 0); assert.equal(c.p
 c = care({ ...w, length: 6 }, four, at(3, 20));
 assert.equal(c.length, 6); assert.equal(c.complete, false); assert.equal(c.done, 4);
 
-// Medicine: only when Critical or Weak, lifts one step, never counts as a care day, once per cycle.
-assert.equal(care(w, [at(0)], at(2, 9)).canTreat, false);
+// Blood transfusion: only on a day back after a missed day, once per cycle; lifts one step,
+// forgives the absence, and never counts as a care day.
+assert.equal(care(w, [at(0)], at(1)).canTransfuse, false);
+c = care(w, [at(0)], at(2, 9));
+assert.equal(c.missed, 1); assert.equal(c.canTransfuse, true);
 c = care(w, [at(0)], at(5));
-assert.equal(c.condition, "Critical"); assert.equal(c.canTreat, true);
-const treated = { ...w, medicine: at(5) };
+assert.equal(c.condition, "Critical"); assert.equal(c.missed, 4); assert.equal(c.canTransfuse, true);
+const treated = { ...w, transfusion: at(5, 9) };
 c = care(treated, [at(0)], at(5, 11));
-assert.equal(c.condition, "Weak"); assert.equal(c.done, 1); assert.equal(c.medicineUsed, true); assert.equal(c.canTreat, false);
-// It does not stop a later decline; studying is still the way forward.
+assert.equal(c.condition, "Weak"); assert.equal(c.done, 1); assert.equal(c.missed, 4); assert.equal(c.transfused, true); assert.equal(c.canTransfuse, false);
+// The next missed day is covered by grace again; after that the decline goes on.
 assert.equal(care(treated, [at(0)], at(6)).condition, "Weak");
-assert.equal(care(treated, [at(0)], at(7)).condition, "Critical");
-assert.equal(care(treated, [at(0), at(6)], at(6, 12)).condition, "Stable");
-// A new patient starts without the previous patient's medicine.
-c = care(care({ ...w, medicine: at(1) }, four, at(3, 20)).ward, four, at(4));
-assert.equal(c.patient.first, "Nour"); assert.equal(c.medicineUsed, false); assert.equal(c.ward.medicine, undefined);
+assert.equal(care(treated, [at(0)], at(7)).condition, "Weak");
+assert.equal(care(treated, [at(0)], at(8)).condition, "Critical");
+// Coming back and studying today still allows the transfusion; each lifts one step.
+c = care(w, [at(0), at(5, 8)], at(5, 9));
+assert.equal(c.caredToday, true); assert.equal(c.missed, 4); assert.equal(c.canTransfuse, true); assert.equal(c.condition, "Weak");
+assert.equal(care(treated, [at(0), at(5, 8)], at(5, 11)).condition, "Stable");
+// A new patient starts without the previous patient's transfusion.
+c = care(care({ ...w, transfusion: at(1) }, four, at(3, 20)).ward, four, at(4));
+assert.equal(c.patient.first, "Nour"); assert.equal(c.transfused, false); assert.equal(c.ward.transfusion, undefined);
+
+// Tubes for a transfusion: today's unused tubes only, oldest first, until they reach 2 hours.
+const tube = (id, minutes, t) => ({ id, minutes, completedAt: t });
+const tubes = [tube("a", 30, at(4)), tube("b", 50, at(5, 8)), tube("c", 25, at(5, 9)), tube("d", 30, at(5, 10)), tube("e", 30, at(5, 11)), tube("f", 90, at(5, 12))];
+let pick = transfusionTubes(tubes, { c: { at: 1 } }, at(5, 13));
+assert.deepEqual(pick.ids, ["b", "d", "e", "f"]); assert.equal(pick.minutes, 200); assert.equal(pick.enough, true);
+pick = transfusionTubes(tubes.slice(0, 4), {}, at(5, 13));
+assert.deepEqual(pick.ids, ["b", "c", "d"]); assert.equal(pick.minutes, 105); assert.equal(pick.enough, false);
 console.log("Hospital care rules passed");

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { storeSample, readSamples, milestones, cabinetSamples, moveCabinetSample, updateSample, sampleLabel, formatLabelDate, code39, code39Patterns } from "../src/focus/samples.ts";
+import { storeSample, readSamples, milestones, cabinetSamples, moveCabinetSample, updateSample, sampleLabel, formatLabelDate, code39, code39Patterns, markUsed, readUsed } from "../src/focus/samples.ts";
 const m = new Map();
 const store = {
   get length() {
@@ -173,3 +173,14 @@ assert.deepEqual(encoded.bars.slice(0, 5), [[0, 1], [4, 1], [6, 3], [10, 3], [14
 assert.equal(code39("FL*1"), null);
 assert.equal(code39("é"), null);
 console.log("Code 39 sample ID barcode passed");
+
+// Tubes used for a transfusion leave the cabinet but stay in the study record.
+const before = cabinetSamples(store).length;
+markUsed(store, ["1", "2"], "Adam Hassan", 99);
+markUsed(store, ["2"], "Nour Salem", 100); // a tube is used once; the first record stays
+assert.deepEqual(readUsed(store)["2"], { at: 99, patient: "Adam Hassan" });
+assert.equal(cabinetSamples(store).length, before - 2);
+assert.ok(!cabinetSamples(store).some(s => s.id === "1"));
+assert.equal(readSamples(store).length, before);
+store.setItem("medquest.focus.used.v1", "{bad"); assert.deepEqual(readUsed(store), {});
+console.log("Transfusion tubes passed");

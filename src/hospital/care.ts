@@ -11,8 +11,8 @@ export const patients = [
   { name: "Adam Hassan", first: "Adam", sex: "male" },
   { name: "Nour Salem", first: "Nour", sex: "female" },
 ] as const;
-/** medicine: when the Medicine / Recovery Item was given to this patient (at most once per cycle). */
-export type Ward = { patient: number; since: number; length?: number; medicine?: number };
+/** transfusion: when this patient was given a blood transfusion (at most once per cycle). */
+export type Ward = { patient: number; since: number; length?: number; transfusion?: number };
 const KEY = "medquest.hospital.v1";
 
 export function readWard(storage: Storage): Ward | null {
@@ -22,7 +22,7 @@ export function readWard(storage: Storage): Ward | null {
     return {
       patient: w.patient, since: w.since,
       ...(LENGTHS.includes(w.length) ? { length: w.length } : {}),
-      ...(Number.isFinite(w.medicine) ? { medicine: w.medicine } : {}),
+      ...(Number.isFinite(w.transfusion) ? { transfusion: w.transfusion } : {}),
     };
   } catch { return null; }
 }
@@ -45,17 +45,20 @@ export type Care = {
   /** When the condition drops next if no session is completed (null once the cycle is complete). */
   declineAt: number | null;
   previous?: (typeof patients)[number];
-  /** The Medicine / Recovery Item was already given in this cycle. */
-  medicineUsed: boolean;
-  /** Medicine can be given now: Critical or Weak, cycle not complete, not used yet. */
-  canTreat: boolean;
+  /** Days missed in a row before today. A transfusion can be given on the day the player comes back. */
+  missed: number;
+  /** A blood transfusion was already given in this cycle. */
+  transfused: boolean;
+  /** A transfusion can be given today: the player is back after a missed day and has not used it this cycle. */
+  canTransfuse: boolean;
 };
 
 function run(w: Ward, completed: number[], now: number) {
   const length = w.length ?? DEFAULT_LENGTH, studied = new Set(completed.filter(t => t >= w.since).map(key)), today = startOfDay(now);
-  const medicine = w.medicine !== undefined && w.medicine >= w.since ? startOfDay(w.medicine) : null;
-  let done = 0, level = START, missed = 0, lastCare = -1, caredToday = false;
+  const transfusion = w.transfusion !== undefined && w.transfusion >= w.since ? startOfDay(w.transfusion) : null;
+  let done = 0, level = START, missed = 0, lastCare = -1, caredToday = false, away = 0;
   for (let d = startOfDay(w.since); d <= today && done < length; d = addDays(d, 1)) {
+    if (d === today) away = missed; // missed days before today, kept even when today has a session
     if (studied.has(key(d))) {
       done++; missed = 0; lastCare = d;
       level = Math.min(BEST_IN_CARE, level + 1); // free recovery: any session helps, even from Critical
@@ -63,9 +66,9 @@ function run(w: Ward, completed: number[], now: number) {
     } else if (d < today) {
       if (++missed > GRACE_DAYS) level = Math.max(0, level - 1); // limited decline: never below Critical
     }
-    if (d === medicine) level = Math.min(BEST_IN_CARE, level + 1); // lifts one step, never counts as a care day
+    if (d === transfusion) { level = Math.min(BEST_IN_CARE, level + 1); missed = 0; } // lifts one step and forgives the absence; never a care day
   }
-  return { length, done, level: done >= length ? RECOVERED : level, missed, lastCare, caredToday };
+  return { length, done, level: done >= length ? RECOVERED : level, missed, away, lastCare, caredToday };
 }
 
 /** Works out the patient's state; starts the first patient, or the next one the day after a discharge. */
@@ -80,12 +83,26 @@ export function care(ward: Ward | null, completed: number[], now: number): Care 
   // Days still covered by grace, counting today when it has no session yet.
   const free = r.caredToday ? GRACE_DAYS + 1 : Math.max(0, GRACE_DAYS - r.missed);
   const at = (i: number) => patients[i % patients.length];
-  const medicineUsed = w.medicine !== undefined && w.medicine >= w.since;
+  const transfused = w.transfusion !== undefined && w.transfusion >= w.since;
   return {
     ward: w, patient: at(w.patient), length: r.length, done: r.done, caredToday: r.caredToday, complete,
     condition: conditions[r.level],
     declineAt: complete ? null : addDays(startOfDay(now), free + 1),
-    medicineUsed, canTreat: !complete && !medicineUsed && r.level <= 1,
+    missed: r.away, transfused, canTransfuse: !complete && !transfused && r.away >= 1,
     ...(w.patient > 0 && r.done === 0 && r.missed === 0 ? { previous: at(w.patient - 1) } : {}),
   };
+}
+
+/** Study time a transfusion needs, from sample tubes completed today. */
+export const TRANSFUSION_MINUTES = 120;
+type Tube = { id: string; minutes: number; completedAt: number };
+/** Today's unused tubes, oldest first, until they reach TRANSFUSION_MINUTES; later tubes stay in the cabinet. */
+export function transfusionTubes(tubes: Tube[], used: Record<string, unknown>, now: number) {
+  const today = startOfDay(now), pick: string[] = [];
+  let minutes = 0;
+  for (const t of [...tubes].sort((a, b) => a.completedAt - b.completedAt)) {
+    if (minutes >= TRANSFUSION_MINUTES || used[t.id] || startOfDay(t.completedAt) !== today) continue;
+    pick.push(t.id); minutes += Math.max(0, t.minutes);
+  }
+  return { ids: pick, minutes, enough: minutes >= TRANSFUSION_MINUTES };
 }

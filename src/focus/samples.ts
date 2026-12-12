@@ -57,6 +57,23 @@ export function readSamples(storage: Storage): Sample[] {
   return samples.sort((a, b) => b.completedAt - a.completedAt);
 }
 
+/** Samples given to a hospital patient as a blood transfusion. They leave the cabinet but stay on record. */
+export type UsedSample = { at: number; patient: string };
+const usedKey = "medquest.focus.used.v1";
+export function readUsed(storage: Storage): Record<string, UsedSample> {
+  try {
+    const all = JSON.parse(storage.getItem(usedKey) ?? "{}"), out: Record<string, UsedSample> = {};
+    for (const [id, u] of Object.entries(all ?? {}) as [string, UsedSample][])
+      if (u && Number.isFinite(u.at) && typeof u.patient === "string") out[id] = { at: u.at, patient: u.patient };
+    return out;
+  } catch { return {}; }
+}
+export function markUsed(storage: Storage, ids: string[], patient: string, at: number) {
+  const all = readUsed(storage);
+  for (const id of ids) all[id] ??= { at, patient };
+  storage.setItem(usedKey, JSON.stringify(all));
+}
+
 const positionKey = (id: string) => "medquest.focus.position.v1." + id;
 const slotsPerShelf = 6;
 const shelvesPerPage = 3;
@@ -66,7 +83,8 @@ export function cabinetSamples(
   preferredId?: string,
   preferredLocation?: CabinetLocation | null,
 ): StoredSample[] {
-  const records = readSamples(storage).reverse();
+  const given = readUsed(storage);
+  const records = readSamples(storage).reverse().filter(s => !given[s.id]);
   const used = new Set<string>();
   const placed: StoredSample[] = records.map(sample => {
     const value = storage.getItem(positionKey(sample.id));

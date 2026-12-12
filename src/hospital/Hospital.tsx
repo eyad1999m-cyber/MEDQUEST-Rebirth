@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-import { readSamples } from "../focus/samples";
-import { care, LENGTHS, readWard, writeWard, type Condition } from "./care";
-import { MEDICINE_PRICE, spend } from "../economy/wallet";
-import { useBalance } from "../ui";
+import { markUsed, readSamples, readUsed } from "../focus/samples";
+import { care, LENGTHS, readWard, TRANSFUSION_MINUTES, transfusionTubes, writeWard, type Condition } from "./care";
 import "./hospital.css";
 
 const art = (name: string) => `/hospital/${name}.webp`;
@@ -23,9 +21,24 @@ export default function Hospital() {
     const tick = setInterval(refresh, 60000); // keeps the Care Timer and the day current
     return () => { window.removeEventListener("storage", refresh); clearInterval(tick); };
   }, []);
-  const c = care(ward, done.map(s => s.completedAt), now), p = c.patient, she = p.sex === "female", coins = useBalance();
-  const treat = () => { if (spend(localStorage, sessions(), MEDICINE_PRICE)) setWard({ ...c.ward, medicine: Date.now() }); };
-  useEffect(() => writeWard(localStorage, c.ward), [c.ward.patient, c.ward.since, c.ward.length, c.ward.medicine]);
+  const c = care(ward, done.map(s => s.completedAt), now), p = c.patient, she = p.sex === "female";
+  const [tag, setTag] = useState(false);
+  const tubes = c.canTransfuse ? transfusionTubes(done, readUsed(localStorage), now) : null;
+  const transfuse = () => {
+    if (!tubes?.enough) return;
+    markUsed(localStorage, tubes.ids, p.name, Date.now());
+    window.dispatchEvent(new Event("storage")); // Focus Lab stays mounted; this takes the tubes out of its cabinet
+    setWard({ ...c.ward, transfusion: Date.now() });
+    setNow(Date.now());
+  };
+  const flowing = c.transfused && c.ward.transfusion! >= new Date(now).setHours(0, 0, 0, 0); // blood runs on the day it was given
+  const transfusionText = c.transfused
+    ? `Given on ${new Date(c.ward.transfusion!).toLocaleDateString()}. One transfusion per patient.`
+    : c.canTransfuse
+      ? `Available today: ${tubes!.minutes} of ${TRANSFUSION_MINUTES} min from today's samples.`
+      : c.complete ? "Not needed: the care cycle is complete."
+        : "Opens on a day you come back after missing a day.";
+  useEffect(() => writeWard(localStorage, c.ward), [c.ward.patient, c.ward.since, c.ward.length, c.ward.transfusion]);
 
   const [title, text] = c.complete
     ? ["Ready to go home", `${p.first} recovered after ${c.length} care days. Your next patient arrives tomorrow.`]
@@ -49,6 +62,25 @@ export default function Hospital() {
         <img className="hs-blanket" src={art("blanket")} alt="" />
         <img className="hs-blanket hs-chest" src={art("chest")} alt="" />
         <img className="hs-rails" src={art("rails")} alt="" />
+        <svg className={"hs-line" + (flowing ? " flowing" : "")} viewBox="0 0 1803 1352" aria-hidden="true">
+          <path className="hs-stand" d="M1405 300 V860 M1335 880 L1405 860 L1475 880 M1405 860 L1405 905 M1360 300 H1450" />
+          <rect className="hs-bag" x="1365" y="305" width="80" height="120" rx="22" />
+          <rect className="hs-blood" x="1373" y={flowing ? 330 : 400} width="64" height={flowing ? 87 : 17} rx="16" />
+          <path className="hs-tube" d="M1405 425 C1400 580 1240 560 1150 680 S1030 770 1000 760" />
+        </svg>
+        <button type="button" className="hs-bag-button" aria-expanded={tag} aria-controls="hs-tag"
+          onClick={() => setTag(!tag)}>Blood line</button>
+        {tag && (
+          <section id="hs-tag" className="hs-tag" aria-label="Blood line card">
+            <h4>Blood line · {p.first}</h4>
+            <dl>
+              <dt>Condition</dt><dd><span className={"hs-condition " + tone[c.condition]}>{c.condition}</span></dd>
+              <dt>Missed days</dt><dd>{c.missed ? `${c.missed} in a row` : "None"}</dd>
+              <dt>Care</dt><dd>Day {c.done} of {c.length}</dd>
+              <dt>Transfusion</dt><dd>{transfusionText}</dd>
+            </dl>
+          </section>
+        )}
       </div>
       <section className="hs-card" aria-live="polite">
         <h3>{p.name}</h3>
@@ -65,15 +97,19 @@ export default function Hospital() {
         )}
         <p>{text}</p>
         {!c.caredToday && !c.complete && <a className="hs-action" href="#focus-lab">Start the timer</a>}
-        {c.canTreat && (
-          <p className="hs-medicine">
-            <button type="button" onClick={treat} disabled={coins < MEDICINE_PRICE}>Give medicine · ✦ {MEDICINE_PRICE}</button>
-            <small>{coins < MEDICINE_PRICE
-              ? `You have ✦ ${coins}. Focus sessions earn 1 coin per minute.`
-              : "Lifts the condition one step, once per patient. It does not count as a care day."}</small>
-          </p>
+        {tubes && (
+          <div className="hs-medicine">
+            <b>Blood transfusion</b>
+            <progress value={Math.min(tubes.minutes, TRANSFUSION_MINUTES)} max={TRANSFUSION_MINUTES} aria-label="Study time for a transfusion" />
+            <button type="button" onClick={transfuse} disabled={!tubes.enough}>
+              {tubes.enough ? `Give transfusion · ${tubes.ids.length} tubes` : `Today's samples: ${tubes.minutes} of ${TRANSFUSION_MINUTES} min`}
+            </button>
+            <small>{tubes.enough
+              ? "Lifts the condition one step and forgives the missed days. The tubes move to \"Used for transfusion\" in Focus Lab."
+              : `You are back after a missed day. Sample tubes from today that add up to ${TRANSFUSION_MINUTES / 60} hours of study can be given as a transfusion.`}</small>
+          </div>
         )}
-        {c.medicineUsed && !c.complete && <p className="hs-medicine"><small>Medicine given. Studying is still what completes care days.</small></p>}
+        {c.transfused && !c.complete && <p className="hs-medicine"><small>Transfusion given. Studying is still what completes care days.</small></p>}
         <details className="hs-settings">
           <summary>Care settings</summary>
           <label>Care days per patient

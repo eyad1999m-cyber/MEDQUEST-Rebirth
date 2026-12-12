@@ -1,9 +1,12 @@
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, DoorClosed, DoorOpen, FlaskConical, Pause, Play, Square } from "lucide-react";
 import { useTimer } from "../demo";
 import {
   cabinetSamples,
+  formatLabelDate,
+  readSamples,
+  readUsed,
   moveCabinetSample,
   storeSample,
   sampleLabel,
@@ -382,7 +385,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const rackFill: Record<string, number> = {};
   for (const s of samples) rackFill[s.page + ":" + s.shelf] = (rackFill[s.page + ":" + s.shelf] ?? 0) + 1;
   const fullRacks = Object.values(rackFill).filter(n => n >= 6).length;
-  const studyHours = samples.reduce((sum, s) => sum + s.minutes, 0) / 60;
+  // Tubes given as a blood transfusion in My Hospital: out of the cabinet, still part of the study record.
+  const transfused = useMemo(() => {
+    const given = readUsed(localStorage);
+    return readSamples(localStorage).filter(s => given[s.id]).map(s => ({ ...s, ...given[s.id] }));
+  }, [samples]);
+  const studyHours = [...samples, ...transfused].reduce((sum, s) => sum + s.minutes, 0) / 60;
   // Pages are open-ended: the bar shows five page numbers around the current one.
   // Each visible page is one rack; storage keeps (page, shelf), so rack n is shelf n % 3 of storage page n / 3.
   // The rear row previews the next three racks.
@@ -703,6 +711,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     <dl>
                       <dt>Samples stored</dt><dd>{count}</dd>
                       <dt>Full racks</dt><dd>{fullRacks}</dd>
+                      <dt>Used for transfusion</dt><dd>{transfused.length}</dd>
                       <dt>Total study time</dt><dd>{studyHours.toFixed(1)} h</dd>
                     </dl>
                   </details>
@@ -766,6 +775,20 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     Move finished samples automatically
                   </label>
                 </details>
+                {transfused.length > 0 && (
+                  <details className="cab-used">
+                    <summary>Used for transfusion · {transfused.length} <ChevronDown /></summary>
+                    <ul>
+                      {transfused.map(s => (
+                        <li key={s.id}>
+                          <b>{s.name?.trim() || s.topic}</b>
+                          <span>{s.subject} · {s.topic}</span>
+                          <small>{s.minutes} min · {formatLabelDate(s.completedAt)} · given to {s.patient}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
                 <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title" onClose={() => setDraft(null)}>
                   <h2 id="sample-detail-title">Sample details</h2>

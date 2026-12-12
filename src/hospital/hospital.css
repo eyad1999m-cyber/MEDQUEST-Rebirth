@@ -43,7 +43,27 @@
 }
 @media (prefers-reduced-motion: reduce) { .hs-chest, .hs-eyes { animation: none; } }
 .hs-medicine { display: grid; gap: 4px; margin: 0; }
+.hs-medicine b { font-size: 14px; color: #ffb3b3; }
+.hs-medicine progress { width: 100%; height: 6px; accent-color: #e05656; }
 .hs-medicine button { padding: 8px 10px; border: 1px solid #e9c46a88; border-radius: 10px; background: #e9c46a1f; color: #f3d98b; font: inherit; font-weight: 700; cursor: pointer; }
 .hs-medicine button:hover:not(:disabled), .hs-medicine button:focus-visible { background: #e9c46a33; }
 .hs-medicine button:disabled { opacity: .55; cursor: not-allowed; }
 .hs-medicine small { text-transform: none; letter-spacing: normal; font-size: 12px; font-weight: 400; color: #b9c7c4; }
+/* Blood line: an IV stand by the bed with a blood bag; the tube runs red on the day of a transfusion. */
+.hs-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hs-stand { fill: none; stroke: #8d969c; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.hs-bag { fill: #f4f1ecdd; stroke: #b9b2a8; stroke-width: 4; }
+.hs-blood { fill: #b3262f; }
+.hs-tube { fill: none; stroke: #e9e4dccc; stroke-width: 6; stroke-linecap: round; }
+.hs-line.flowing .hs-tube { stroke: #b3262fcc; stroke-dasharray: 18 10; animation: hs-drip 1.6s linear infinite; }
+@keyframes hs-drip { to { stroke-dashoffset: -56; } }
+.hs-bag-button { position: absolute; left: 75.2%; top: 21.5%; width: 5.4%; height: 10.5%; padding: 0; border: 0; border-radius: 10px; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
+.hs-bag-button:hover, .hs-bag-button:focus-visible { outline: 2px solid #ffb3b3; outline-offset: 2px; }
+.hs-tag { position: absolute; right: 2%; top: 33%; width: min(240px, 40%); padding: 12px 14px; border-radius: 10px; background: #fffdf8; color: #2a1d1d; box-shadow: 0 8px 24px #0005; border-top: 6px solid #b3262f; font-size: 12px; }
+.hs-tag h4 { margin: 0 0 8px; font-size: 13px; }
+.hs-tag dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin: 0; }
+.hs-tag dt { color: #7a6a6a; }
+.hs-tag dd { margin: 0; }
+.hs-tag .hs-condition.bad { background: #ffe1e1; color: #a12020; }
+.hs-tag .hs-condition.warn { background: #fff0c7; color: #7a5600; }
+.hs-tag .hs-condition.ok, .hs-tag .hs-condition.good { background: #d9f5ec; color: #135c49; }
