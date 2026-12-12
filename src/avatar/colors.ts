@@ -21,10 +21,30 @@ export const beards = {
   wizard: { label: "Wizard beard", at: [382, 329] },
 } as const;
 export type Beard = keyof typeof beards;
+// Outfits share the front frame too. A body outfit erases the hairstyle's coat (body-mask at bodyMaskAt) and draws
+// outfit-<id>.png (base, skin) at body, plus optional head gear (kept as drawn, skin, hair) at gear.
+// An ownHead outfit is a full 5-cell row with its own head (cap, armor), so it replaces the hairstyle.
+// Resident is the white coat every hairstyle is drawn in, so it is the only outfit with side and back views.
+type OutfitArt = { label: string; body?: readonly [number, number]; gear?: readonly [number, number]; ownHead?: boolean; noBeard?: boolean };
+export const outfits = {
+  student: { label: "Medical student", body: [321, 375] },
+  resident: { label: "Resident" },
+  navy: { label: "Navy scrubs", body: [325, 396] },
+  blue: { label: "Blue scrubs", body: [325, 396] },
+  surgeon: { label: "Surgeon", ownHead: true },
+  emergency: { label: "Emergency", body: [318, 357] },
+  researcher: { label: "Researcher", body: [319, 397], gear: [380, 132] },
+  legendary: { label: "Legendary", ownHead: true, noBeard: true },
+} satisfies Record<string, OutfitArt>;
+export type Outfit = keyof typeof outfits;
+export const outfitArt = outfits as Record<Outfit, OutfitArt>;
+export const bodyMaskAt = [315, 391] as const;
+// shortcut: only the default is unlocked; the rest unlock with XP once the owner sets the XP goals.
+export const unlockedOutfits: readonly Outfit[] = ["student"];
 export const views = { front: "Front", left: "Left", right: "Right", back: "Back" } as const;
 export type View = keyof typeof views;
-export type Look = Record<Part, string> & { style: Style; beard: Beard };
-export const original: Look = { style: "classic", beard: "none", skin: "Original", iris: "Brown", hair: "Brown" };
+export type Look = Record<Part, string> & { style: Style; beard: Beard; outfit: Outfit };
+export const original: Look = { outfit: "student", style: "classic", beard: "none", skin: "Original", iris: "Brown", hair: "Brown" };
 // Swatch colors for the unchanged options, sampled from the master art.
 export const originalSwatch: Record<Part, string> = { skin: "#ffcca2", iris: "#8a4a44", hair: "#6e3540" };
 
@@ -54,6 +74,7 @@ export function loadLook(storage: Pick<Storage, "getItem">): Look {
       if (typeof saved[p] === "string" && saved[p] in parts[p].options) look[p] = saved[p];
     if (typeof saved.style === "string" && saved.style in styles) look.style = saved.style;
     if (typeof saved.beard === "string" && saved.beard in beards) look.beard = saved.beard;
+    if (unlockedOutfits.includes(saved.outfit)) look.outfit = saved.outfit;
     return look;
   } catch {
     return { ...original };
