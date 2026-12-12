@@ -675,8 +675,9 @@ main:has(.benchlab) > .heading {
   width: 100%;
   height: 100%;
   object-fit: fill;
-  opacity: .82;
-  filter: saturate(.92) brightness(1.03);
+  /* Screen blend keeps the glass glare and lets the shelves behind show through. */
+  opacity: .45;
+  mix-blend-mode: screen;
 }
 .opened .cab-leaf.left { transform: rotateY(-80deg); }
 .opened .cab-leaf.right { transform: rotateY(80deg); }
