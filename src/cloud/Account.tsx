@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { LogOut, UserRound } from "lucide-react";
 import { Empty } from "../ui";
@@ -8,13 +8,15 @@ import "./account.css";
 type Mode = "sign-in" | "sign-up" | "reset" | "new-password";
 const back = () => location.origin + location.pathname + "#profile";
 
-export function Account() {
+type Auth = { session: Session | null; mode: Mode; setMode: (mode: Mode) => void };
+const AuthContext = createContext<Auth | null>(null);
+
+// Required sign-in: wraps the whole app when Supabase is configured. The app (and Profile's
+// Account panel) only renders for a signed-in student; a password-reset link shows the form.
+export function AuthGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null),
     [ready, setReady] = useState(false),
-    [mode, setMode] = useState<Mode>("sign-in"),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    [mode, setMode] = useState<Mode>("sign-in");
 
   useEffect(() => {
     if (!supabase) return;
@@ -29,14 +31,39 @@ export function Account() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (!supabase)
+  if (!supabase) return children;
+  return (
+    <AuthContext.Provider value={{ session, mode, setMode }}>
+      {!ready ? (
+        <main className="auth-gate">
+          <Empty>Loading MEDQUEST…</Empty>
+        </main>
+      ) : session && mode !== "new-password" ? (
+        children
+      ) : (
+        <main className="auth-gate">
+          <h1>MEDQUEST</h1>
+          <Account />
+        </main>
+      )}
+    </AuthContext.Provider>
+  );
+}
+
+export function Account() {
+  const auth0 = useContext(AuthContext),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+
+  if (!supabase || !auth0)
     return (
       <article className="account">
         <Empty>Student accounts are not configured in this build. Your progress is saved on this device.</Empty>
       </article>
     );
-  const auth = supabase.auth;
-  if (!ready) return <Empty>Loading account…</Empty>;
+  const auth = supabase.auth,
+    { session, mode, setMode } = auth0;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -83,7 +110,10 @@ export function Account() {
         </h2>
         <p>{session.user.email}</p>
         {notice && <p role="status">{notice}</p>}
-        <button className="account-secondary" onClick={() => auth.signOut()}>
+        <button className="account-secondary" onClick={() =>
+            // Offline, the server sign-out fails; still end the session on this device.
+            auth.signOut().then(({ error }) => error && auth.signOut({ scope: "local" }))
+          }>
           <LogOut />
           Sign out
         </button>

@@ -19,3 +19,6 @@ Profile now hosts email and password accounts on the new medquest-rebirth Supaba
 
 ## Student card Phase P1 · Supabase schema
 Migration 0002 adds the student ID card fields to profiles: a registration-order student number (identity column, shown as 00001), full name, male/female, academic year, university, specialization, and the character editor choices as JSON. Students can update only their card fields; the student number cannot be changed, including by `set student_no = default`. Added rollback and RLS checks, verified on local Postgres 16 including an existing profile being numbered, rollback and re-apply. Not applied to any Supabase project. No application code changed.
+
+## Student card Phase P2 · Required sign-in
+When Supabase is configured, MEDQUEST shows only the sign-in, create account and reset password form until the student is signed in; signing out returns to it. The Profile account panel now reads the same session. Sign out also ends the session on the device when the server cannot be reached. Local development without Supabase variables is unchanged. Checked in a production build with test variables: signed-out gate, signed-in app with Profile, sign-out back to the gate, and the create-account form on a phone screen.

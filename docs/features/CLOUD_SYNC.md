@@ -1,6 +1,6 @@
 # Cloud sync (Supabase)
 
-Student accounts and cloud backup of Focus Laboratory progress. The app stays local-first: localStorage remains what every screen reads and writes, and the cloud holds a synced copy. Without an account, offline, or with no Supabase variables, MEDQUEST behaves exactly as before.
+Student accounts and cloud backup of Focus Laboratory progress. The app stays local-first: localStorage remains what every screen reads and writes, and the cloud holds a synced copy. When Supabase is configured, every student must sign in before using MEDQUEST (owner decision, student card phase P2). With no Supabase variables (local development) MEDQUEST opens without an account as before.
 
 Owner-approved plan: https://claude.ai/artifact/KCNWCzreHSM2qRW2gtJtNx
 
@@ -36,7 +36,9 @@ Before students sign up, in Authentication > URL Configuration set Site URL to t
 
 ## Accounts (C1, C2)
 
-`src/cloud/client.ts` creates the client only when both `VITE_` variables are set (PKCE flow, so email links return to `#profile`). `src/cloud/Account.tsx` is lazy-loaded on the Profile route: sign in, create account (email, password of 8+ characters, confirmation), forgot password and set a new password from the email link, signed-in view with sign out. Without the variables Profile says accounts are not configured. No progress is synced yet. `pnpm build` runs `scripts/check-secrets.mjs`, which fails if an `sb_secret_` key or a `service_role` JWT is in `dist/`.
+`src/cloud/client.ts` creates the client only when both `VITE_` variables are set (PKCE flow, so email links return to `#profile`). `src/cloud/Account.tsx` is lazy-loaded on the Profile route: sign in, create account (email, password of 8+ characters, confirmation), forgot password and set a new password from the email link, signed-in view with sign out. Without the variables Profile says accounts are not configured. No progress is synced yet.
+
+P2 (required sign-in): `AuthGate` in `src/cloud/Account.tsx` wraps the whole app when both variables are set (`src/main.tsx` loads it before rendering). Signed out, or after a password-reset link, the student sees only the sign-in / create account / reset form; signed in, the app opens and Profile shows the account with Sign out. If the server sign-out fails (offline), the session is still ended on this device. `pnpm build` runs `scripts/check-secrets.mjs`, which fails if an `sb_secret_` key or a `service_role` JWT is in `dist/`.
 
 ## Applying the schema
 
