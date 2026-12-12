@@ -1,0 +1,266 @@
+import { useEffect, useState } from "react";
+import { CalendarDays, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { indexEntries, listBooks, readBook, topicsFromOutline, type Book } from "../bookTopics";
+import { readSamples } from "../focus/samples";
+import {
+  buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
+  PLAN_FOCUS, type Plan, type PlanFocus, type PlanTopic, type Task,
+} from "./plan";
+import "./planner.css";
+
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const kinds = { study: "Study", review: "Review", revision: "Revision" };
+const label = (d: string) => parseDay(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const hours = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + " min" : ""}` : `${m} min`).trim();
+const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
+
+export default function Planner() {
+  const [plans, setPlans] = useState(() => readPlans()),
+    [openId, setOpenId] = useState(() => readPlans()[0]?.id ?? ""),
+    [notice, setNotice] = useState("");
+  const plan = plans.find(p => p.id === openId);
+  function save(next: Plan[]) {
+    setPlans(next);
+    if (!writePlans(next)) setNotice("Could not save: this browser's storage is full or blocked.");
+  }
+  const update = (p: Plan) => save(plans.map(x => (x.id === p.id ? p : x)));
+  // Focus Lab sessions finished on a planned topic tick that day's task.
+  useEffect(() => {
+    const sync = () => {
+      let samples: { topic: string; completedAt: number }[] = [];
+      try { samples = readSamples(localStorage); } catch { return; }
+      const current = readPlans(), next = current.map(p => tickFromSessions(p, samples));
+      if (next.some((p, i) => p !== current[i])) writePlans(next);
+      setPlans(next);
+    };
+    sync();
+    addEventListener("hashchange", sync);
+    addEventListener("storage", sync);
+    return () => { removeEventListener("hashchange", sync); removeEventListener("storage", sync); };
+  }, []);
+
+  return (
+    <article className="planner">
+      <div className="pl-tabs" role="group" aria-label="Exams">
+        {plans.map(p => (
+          <button key={p.id} aria-current={p.id === openId} onClick={() => setOpenId(p.id)}>{p.exam}</button>
+        ))}
+        <button aria-current={!plan} onClick={() => setOpenId("")}><Plus /> New exam plan</button>
+      </div>
+      <p role="status" className="pl-notice">{notice}</p>
+      {plan ? (
+        <PlanView key={plan.id} plan={plan} update={update}
+          remove={() => { if (confirm(`Delete the plan for ${plan.exam}?`)) { save(plans.filter(p => p.id !== plan.id)); setOpenId(""); } }} />
+      ) : (
+        <Setup create={p => { save([...plans, p]); setOpenId(p.id); }} />
+      )}
+    </article>
+  );
+}
+
+function Setup({ create }: { create: (p: Plan) => void }) {
+  const [exam, setExam] = useState(""),
+    [examDate, setExamDate] = useState(""),
+    [start, setStart] = useState(today()),
+    [daily, setDaily] = useState("3"),
+    [offDays, setOffDays] = useState<number[]>([5]),
+    [revision, setRevision] = useState("15"),
+    [perPage, setPerPage] = useState(String(MINUTES_PER_PAGE)),
+    [topics, setTopics] = useState<PlanTopic[]>([]),
+    [books] = useState(() => listBooks()),
+    [bookId, setBookId] = useState(""),
+    [pasted, setPasted] = useState(""),
+    [lastPage, setLastPage] = useState(""),
+    [title, setTitle] = useState(""),
+    [minutes, setMinutes] = useState("60"),
+    [error, setError] = useState("");
+  const book = books.find(b => b.fileId === bookId), mpp = Math.max(0.5, +perPage || MINUTES_PER_PAGE);
+  const fromPages = (from: number, to: number) => Math.round((to - from + 1) * mpp);
+  const add = (t: PlanTopic[]) => { setTopics([...topics, ...t]); setError(""); };
+  const entries = indexEntries(pasted);
+
+  function addBook() {
+    if (!book) return;
+    const have = new Set(topics.map(t => t.ref));
+    add(book.topics.filter(t => !have.has(t.id)).map(t => ({ id: newId("P-"), title: t.title, minutes: fromPages(t.from, t.to), fileId: book.fileId, ref: t.id, from: t.from, to: t.to })));
+  }
+  function addPasted() {
+    const last = Math.max(+lastPage || 0, ...entries.map(e => e.page));
+    add(topicsFromOutline(entries, last).map(t => ({ id: newId("P-"), title: t.title, minutes: fromPages(t.from, t.to), from: t.from, to: t.to })));
+    setPasted("");
+  }
+  function submit(mode: Plan["mode"]) {
+    const dailyMinutes = Math.round(+daily * 60);
+    if (!exam.trim()) return setError("Write the exam name.");
+    if (!examDate || examDate <= start) return setError("The exam date must be after the start date.");
+    if (!(dailyMinutes >= 15 && dailyMinutes <= 960)) return setError("Study time per day must be between 0.25 and 16 hours.");
+    if (offDays.length === 7) return setError("Leave at least one study day in the week.");
+    if (!topics.length) return setError("Add at least one topic.");
+    const base = { id: newId("PL-"), exam: exam.trim(), examDate, start, dailyMinutes, offDays, revisionShare: Math.min(0.5, Math.max(0, +revision / 100)), mode, topics };
+    create({ ...base, tasks: mode === "auto" ? buildPlan(base).tasks : [] });
+  }
+
+  return (
+    <form className="pl-setup" onSubmit={e => { e.preventDefault(); submit("auto"); }}>
+      <section className="pl-card">
+        <h2><CalendarDays /> Exam</h2>
+        <label>Exam name<input required maxLength={80} value={exam} placeholder="e.g. Obstetrics final" onChange={e => setExam(e.target.value)} /></label>
+        <div className="pl-row">
+          <label>Start<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+          <label>Exam date<input type="date" required min={start} value={examDate} onChange={e => setExamDate(e.target.value)} /></label>
+        </div>
+        <div className="pl-row">
+          <label>Hours per day<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
+          <label>Revision before exam (%)<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
+        </div>
+        <fieldset className="pl-days">
+          <legend>Days off</legend>
+          {weekdays.map((d, i) => (
+            <label key={d}><input type="checkbox" checked={offDays.includes(i)} onChange={e => setOffDays(e.target.checked ? [...offDays, i] : offDays.filter(x => x !== i))} />{d}</label>
+          ))}
+        </fieldset>
+      </section>
+
+      <section className="pl-card">
+        <h2>Content</h2>
+        <label>Minutes per page<input type="number" min="0.5" max="30" step="0.5" value={perPage} onChange={e => setPerPage(e.target.value)} /></label>
+        <details open={!!books.length}>
+          <summary>From a book in Professor AI</summary>
+          {books.length ? <div className="pl-row">
+            <select aria-label="Book" value={bookId} onChange={e => setBookId(e.target.value)}>
+              <option value="">Choose a book</option>
+              {books.map(b => <option key={b.fileId} value={b.fileId}>{bookName(b)} · {b.topics.length} topics</option>)}
+            </select>
+            <button type="button" disabled={!book?.topics.length} onClick={addBook}>Add its topics</button>
+          </div> : <small>Open a PDF in Professor AI and its topics (from the book's contents or index) show up here.</small>}
+          {book && !book.topics.length && <small>This book has no topics yet. Add them in the reader's Book topics panel.</small>}
+        </details>
+        <details>
+          <summary>Paste a table of contents</summary>
+          <textarea rows={5} value={pasted} placeholder={"One line per topic, e.g.\nEctopic pregnancy ........ 9\nPreeclampsia ........ 21"} onChange={e => setPasted(e.target.value)} />
+          <div className="pl-row">
+            <label>Last page of the book<input type="number" min="1" value={lastPage} onChange={e => setLastPage(e.target.value)} /></label>
+            <button type="button" disabled={!entries.length} onClick={addPasted}>{entries.length ? `Add ${entries.length} topics` : "Add topics"}</button>
+          </div>
+        </details>
+        <details open={!books.length}>
+          <summary>Add a topic by hand</summary>
+          <div className="pl-row">
+            <input aria-label="Topic" maxLength={120} value={title} placeholder="Topic or lecture" onChange={e => setTitle(e.target.value)} />
+            <input aria-label="Minutes" type="number" min="5" max="6000" value={minutes} onChange={e => setMinutes(e.target.value)} />
+            <button type="button" disabled={!title.trim() || !(+minutes >= 5)} onClick={() => { add([{ id: newId("P-"), title: title.trim(), minutes: Math.round(+minutes) }]); setTitle(""); }}>Add</button>
+          </div>
+        </details>
+        <ol className="pl-topics">
+          {topics.map(t => (
+            <li key={t.id}>
+              <span>{t.title}{t.from ? <small> · p. {t.from}–{t.to}</small> : null}</span>
+              <input aria-label={`Minutes for ${t.title}`} type="number" min="1" value={t.minutes}
+                onChange={e => setTopics(topics.map(x => (x.id === t.id ? { ...x, minutes: Math.max(1, Math.round(+e.target.value || 1)) } : x)))} />
+              <small>min</small>
+              <button type="button" aria-label={`Remove ${t.title}`} onClick={() => setTopics(topics.filter(x => x.id !== t.id))}><X /></button>
+            </li>
+          ))}
+        </ol>
+        {!!topics.length && <small>{topics.length} topics · {hours(topics.reduce((a, t) => a + t.minutes, 0))} of study</small>}
+      </section>
+
+      <div className="pl-actions">
+        <p role="alert">{error}</p>
+        <button type="submit" className="pl-primary">Make the best plan for me</button>
+        <button type="button" onClick={() => submit("manual")}>I'll build it myself</button>
+      </div>
+    </form>
+  );
+}
+
+function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => void; remove: () => void }) {
+  const now = today(), [adding, setAdding] = useState(""), [draft, setDraft] = useState({ topicId: plan.topics[0]?.id ?? "", minutes: "60" });
+  const name = (id: string) => plan.topics.find(t => t.id === id)?.title ?? "Removed topic";
+  const days = [...new Set([...studyDays(plan.start, plan.examDate, plan.offDays), ...plan.tasks.map(t => t.day)])].sort();
+  const byDay = (d: string) => plan.tasks.filter(t => t.day === d);
+  const missed = plan.tasks.filter(t => !t.done && t.day < now).length;
+  const left = daysBetween(now, plan.examDate);
+  const check = plan.mode === "auto" ? replan(plan, now) : null; // only for the "does it fit" warning
+  const setTask = (id: string, change: Partial<Task>) => update({ ...plan, tasks: plan.tasks.map(t => (t.id === id ? { ...t, ...change } : t)).sort((a, b) => a.day.localeCompare(b.day)) });
+
+  function start(t: Task) {
+    const topic = plan.topics.find(x => x.id === t.topicId);
+    const book = topic?.fileId ? readBook(topic.fileId) : null;
+    const detail: PlanFocus = { subject: book ? bookName(book) : plan.exam, topic: name(t.topicId), minutes: t.minutes, fileId: topic?.fileId, ref: topic?.ref };
+    window.dispatchEvent(new CustomEvent(PLAN_FOCUS, { detail }));
+    location.hash = "#focus-lab";
+  }
+  function addTask(day: string) {
+    if (!draft.topicId || !(+draft.minutes >= 1)) return;
+    update({ ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId: draft.topicId, day, kind: "study" as const, minutes: Math.round(+draft.minutes) }].sort((a, b) => a.day.localeCompare(b.day)) });
+    setAdding("");
+  }
+  const row = (t: Task) => (
+    <li key={t.id} className={t.done ? "done" : ""}>
+      <input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} />
+      <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>
+      <span>{name(t.topicId)}</span>
+      <small>{hours(t.minutes)}</small>
+      {!t.done && <button title="Start in Focus Lab" aria-label={`Start ${name(t.topicId)} in Focus Lab`} onClick={() => start(t)}><Play /></button>}
+      <input type="date" aria-label="Move to day" value={t.day} min={plan.start} max={plan.examDate} onChange={e => e.target.value && setTask(t.id, { day: e.target.value })} />
+      <button aria-label={`Delete task ${name(t.topicId)}`} onClick={() => update({ ...plan, tasks: plan.tasks.filter(x => x.id !== t.id) })}><Trash2 /></button>
+    </li>
+  );
+  const day = (d: string) => (
+    <section key={d} className={"pl-day" + (d === now ? " today" : "")}>
+      <h4>{d === now ? "Today · " : ""}{label(d)} <small>{hours(byDay(d).reduce((a, t) => a + t.minutes, 0))} / {hours(plan.dailyMinutes)}</small>
+        <button aria-label={`Add a task on ${label(d)}`} onClick={() => setAdding(adding === d ? "" : d)}><Plus /></button></h4>
+      <ul>{byDay(d).map(row)}</ul>
+      {adding === d && (
+        <div className="pl-row">
+          <select aria-label="Topic" value={draft.topicId} onChange={e => setDraft({ ...draft, topicId: e.target.value })}>
+            {plan.topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+          <input aria-label="Minutes" type="number" min="1" value={draft.minutes} onChange={e => setDraft({ ...draft, minutes: e.target.value })} />
+          <button onClick={() => addTask(d)}>Add</button>
+        </div>
+      )}
+    </section>
+  );
+
+  return (
+    <div className="pl-view">
+      <section className="pl-card pl-head">
+        <div><h2>{plan.exam}</h2><small>Exam {label(plan.examDate)} · {hours(plan.dailyMinutes)} a day</small></div>
+        <div className="pl-stat"><b>{left > 0 ? left : 0}</b><small>{left === 1 ? "day left" : "days left"}</small></div>
+        <div className="pl-stat"><b>{Math.round(covered(plan) * 100)}%</b><small>studied</small></div>
+        {(plan.mode === "auto" || !plan.tasks.length) && <button onClick={() => update({ ...plan, mode: "auto", tasks: replan(plan, now).tasks })}
+          title="Keep finished tasks and spread the rest from today"><RefreshCw /> {plan.mode === "auto" ? "Replan from today" : "Fill the plan for me"}</button>}
+        <button className="pl-delete" onClick={remove} aria-label="Delete this plan"><Trash2 /></button>
+      </section>
+      {!!check?.short && <p className="pl-warn" role="alert">The content does not fit before the revision days: {hours(check.short)} are left out. About {hours(check.need)} a day would fit it, or move the exam date or drop topics.</p>}
+      {missed > 0 && <p className="pl-warn">{missed} unfinished {missed === 1 ? "task" : "tasks"} from earlier days. Replan spreads them over the days left.</p>}
+      {plan.mode === "manual" && !plan.tasks.length && <p className="pl-hint">Use + on a day to place a topic, or let MEDQUEST fill the plan.</p>}
+
+      <div className="pl-grid">
+        <div className="pl-agenda">
+          {days.some(d => d < now) && <details><summary>Earlier days</summary>{days.filter(d => d < now).map(day)}</details>}
+          {days.filter(d => d >= now).map(day)}
+          {!days.some(d => d >= now) && <p className="pl-hint">No study days left before the exam.</p>}
+        </div>
+        <section className="pl-card" aria-label="Topics">
+          <h3>Topics</h3>
+          <ul className="pl-progress">
+            {plan.topics.map(t => {
+              const book = t.fileId && t.from && t.to ? readBook(t.fileId) : null;
+              const done = plan.tasks.filter(k => k.topicId === t.id && k.kind === "study" && k.done).reduce((a, k) => a + k.minutes, 0);
+              return (
+                <li key={t.id}>
+                  <span>{t.title}</span>
+                  <progress max={t.minutes} value={Math.min(done, t.minutes)} aria-label={`${t.title} studied`} />
+                  <small>{book ? `${book.read.filter(n => n >= t.from! && n <= t.to!).length} / ${t.to! - t.from! + 1} pages read` : hours(t.minutes)}</small>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
