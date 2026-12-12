@@ -30,7 +30,7 @@ try {
   const initial = closure(entries[0].fileName);
   const lazy = chunks.filter((c) => c.isDynamicEntry && !initial.has(c.fileName));
   const lazyNames = lazy.map((c) => c.name).sort();
-  assert.deepEqual(lazyNames, ["FocusLaboratory", "Game"], "Desk Rush and Focus Lab stay lazy");
+  assert.deepEqual(lazyNames, ["FocusLaboratory", "Game", "pdf", "pdf.worker.min"], "Desk Rush, Focus Lab and the PDF reader engine stay lazy");
   for (const chunk of lazy) {
     const late = [...closure(chunk.fileName)].filter((f) => f !== chunk.fileName && !initial.has(f));
     assert.deepEqual(late, [], `${chunk.name} must only import chunks loaded with the page`);

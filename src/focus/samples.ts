@@ -3,8 +3,11 @@ export type StudySession = {
   subject: string;
   topic: string;
   minutes: number;
+  /** Free text from the student, e.g. "first time" or "review". */
+  note?: string;
 };
-export type Sample = StudySession & { completedAt: number; name?: string };
+/** pages: book pages read during the session (counted in the reader, editable by the student). */
+export type Sample = StudySession & { completedAt: number; name?: string; pages?: number };
 export type StoredSample = Sample & { page: number; shelf: number; slot: number };
 const prefix = "medquest.focus.sample.v1.";
 export const milestones = [1, 100, 500] as const;
@@ -13,7 +16,7 @@ export function storeSample(storage: Storage, sample: Sample) {
   if (storage.getItem(key) === null)
     storage.setItem(key, JSON.stringify(sample));
 }
-export type LabelEdit = { name: string; subject: string; topic: string };
+export type LabelEdit = { name: string; subject: string; topic: string; pages?: number; note?: string };
 /** Rewrites only the editable label fields; ID, duration and completion time are kept. */
 export function updateSample(storage: Storage, id: string, edit: LabelEdit) {
   const subject = edit.subject.trim(), topic = edit.topic.trim(), name = edit.name.trim();
@@ -21,6 +24,10 @@ export function updateSample(storage: Storage, id: string, edit: LabelEdit) {
   if (!current || !subject || !topic) return false;
   const next: Sample = { id: current.id, subject, topic, minutes: current.minutes, completedAt: current.completedAt };
   if (name) next.name = name;
+  const pages = edit.pages ?? current.pages;
+  if (Number.isSafeInteger(pages) && pages! >= 0) next.pages = pages;
+  const note = (edit.note ?? current.note)?.trim();
+  if (note) next.note = note;
   storage.setItem(prefix + id, JSON.stringify(next));
   return true;
 }
@@ -38,7 +45,9 @@ export function readSamples(storage: Storage): Sample[] {
         typeof s.topic === "string" &&
         Number.isFinite(s.minutes) &&
         Number.isFinite(s.completedAt) &&
-        (s.name === undefined || typeof s.name === "string")
+        (s.name === undefined || typeof s.name === "string") &&
+        (s.pages === undefined || (Number.isSafeInteger(s.pages) && s.pages >= 0)) &&
+        (s.note === undefined || typeof s.note === "string")
       )
         samples.push(s);
     } catch {
@@ -46,6 +55,23 @@ export function readSamples(storage: Storage): Sample[] {
     }
   }
   return samples.sort((a, b) => b.completedAt - a.completedAt);
+}
+
+/** Samples given to a hospital patient as a blood transfusion. They leave the cabinet but stay on record. */
+export type UsedSample = { at: number; patient: string };
+const usedKey = "medquest.focus.used.v1";
+export function readUsed(storage: Storage): Record<string, UsedSample> {
+  try {
+    const all = JSON.parse(storage.getItem(usedKey) ?? "{}"), out: Record<string, UsedSample> = {};
+    for (const [id, u] of Object.entries(all ?? {}) as [string, UsedSample][])
+      if (u && Number.isFinite(u.at) && typeof u.patient === "string") out[id] = { at: u.at, patient: u.patient };
+    return out;
+  } catch { return {}; }
+}
+export function markUsed(storage: Storage, ids: string[], patient: string, at: number) {
+  const all = readUsed(storage);
+  for (const id of ids) all[id] ??= { at, patient };
+  storage.setItem(usedKey, JSON.stringify(all));
 }
 
 const positionKey = (id: string) => "medquest.focus.position.v1." + id;
@@ -57,7 +83,8 @@ export function cabinetSamples(
   preferredId?: string,
   preferredLocation?: CabinetLocation | null,
 ): StoredSample[] {
-  const records = readSamples(storage).reverse();
+  const given = readUsed(storage);
+  const records = readSamples(storage).reverse().filter(s => !given[s.id]);
   const used = new Set<string>();
   const placed: StoredSample[] = records.map(sample => {
     const value = storage.getItem(positionKey(sample.id));

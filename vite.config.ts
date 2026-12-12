@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import { professorApi } from "./dev/professorApi";
 
 // Lazy features (Desk Rush, Focus Laboratory) must only depend on chunks that
 // the page has already loaded. A small chunk shared only by lazy features would
@@ -7,6 +8,7 @@ import { defineConfig } from "vite";
 // Icons are tiny and the shell already uses lucide-react, so every icon goes
 // into one chunk that index.html loads up front.
 export default defineConfig({
+  plugins: [professorApi()],
   build: {
     rolldownOptions: {
       output: {

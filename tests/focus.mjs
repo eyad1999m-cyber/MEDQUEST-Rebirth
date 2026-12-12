@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { storeSample, readSamples, milestones, cabinetSamples, moveCabinetSample, updateSample, sampleLabel, formatLabelDate, code39, code39Patterns } from "../src/focus/samples.ts";
+import { storeSample, readSamples, milestones, cabinetSamples, moveCabinetSample, updateSample, sampleLabel, formatLabelDate, code39, code39Patterns, markUsed, readUsed } from "../src/focus/samples.ts";
 const m = new Map();
 const store = {
   get length() {
@@ -144,6 +144,14 @@ const reopened = cabinetSamples(labelStore).find(s => s.id === "FL-ABCDEF0123456
 assert.equal(sampleLabel(reopened).location, "P3 · S2 · Slot 5");
 assert.equal(sampleLabel(reopened).name, "Unnamed Sample");
 assert.equal(sampleLabel(reopened).dateTime, "7 Dec 2026, 14:32");
+// Pages studied: set at the end of a session, kept by later label edits.
+assert.equal(updateSample(labelStore, "FL-ABCDEF0123456789", { name: "", subject: "Physiology", topic: "Pressure-volume loop", pages: 7 }), true);
+assert.equal(updateSample(labelStore, "FL-ABCDEF0123456789", { name: "Renamed", subject: "Physiology", topic: "Pressure-volume loop" }), true);
+assert.equal(readSamples(labelStore).find(s => s.id === "FL-ABCDEF0123456789").pages, 7);
+// The session note is kept by label edits too.
+assert.equal(updateSample(labelStore, "FL-ABCDEF0123456789", { name: "Renamed", subject: "Physiology", topic: "Pressure-volume loop", note: " First time " }), true);
+assert.equal(updateSample(labelStore, "FL-ABCDEF0123456789", { name: "Renamed", subject: "Physiology", topic: "Pressure-volume loop", pages: 9 }), true);
+assert.equal(readSamples(labelStore).find(s => s.id === "FL-ABCDEF0123456789").note, "First time");
 console.log("Dynamic sample labels: fields, edits, moves and persistence passed");
 
 // Code 39 table structure (ISO/IEC 16388): 0-9, A-J, K-T and U-*.
@@ -165,3 +173,14 @@ assert.deepEqual(encoded.bars.slice(0, 5), [[0, 1], [4, 1], [6, 3], [10, 3], [14
 assert.equal(code39("FL*1"), null);
 assert.equal(code39("é"), null);
 console.log("Code 39 sample ID barcode passed");
+
+// Tubes used for a transfusion leave the cabinet but stay in the study record.
+const before = cabinetSamples(store).length;
+markUsed(store, ["1", "2"], "Adam Hassan", 99);
+markUsed(store, ["2"], "Nour Salem", 100); // a tube is used once; the first record stays
+assert.deepEqual(readUsed(store)["2"], { at: 99, patient: "Adam Hassan" });
+assert.equal(cabinetSamples(store).length, before - 2);
+assert.ok(!cabinetSamples(store).some(s => s.id === "1"));
+assert.equal(readSamples(store).length, before);
+store.setItem("medquest.focus.used.v1", "{bad"); assert.deepEqual(readUsed(store), {});
+console.log("Transfusion tubes passed");

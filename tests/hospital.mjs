@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { care, DEFAULT_LENGTH, nextPatient, transfusionTubes, visit } from "../src/hospital/care.ts";
+
+const start = new Date(2026, 11, 1, 9).getTime();
+const at = (d, h = 10) => { const t = new Date(start); t.setDate(t.getDate() + d); t.setHours(h, 0, 0, 0); return t.getTime(); };
+const midnight = d => { const t = new Date(start); t.setDate(t.getDate() + d); t.setHours(0, 0, 0, 0); return t.getTime(); };
+assert.equal(DEFAULT_LENGTH, 4);
+
+// Arrival: Adam, blood 100%, the arrival counts as today's visit, so the drop is two midnights away.
+let c = care(null, [], start);
+assert.equal(c.patient.first, "Adam"); assert.equal(c.condition, "Healthy"); assert.equal(c.blood, 100);
+assert.equal(c.visitedToday, true); assert.equal(c.declineAt, midnight(2));
+const w = c.ward;
+
+// Each day with no visit drops 25%: 75, 50, 25, then the patient dies.
+assert.equal(care(w, [], at(1)).declineAt, midnight(2)); // not visited yet today
+assert.equal(care(w, [], at(2)).blood, 75); assert.equal(care(w, [], at(2)).condition, "Tired");
+assert.equal(care(w, [], at(3)).blood, 50); assert.equal(care(w, [], at(4)).condition, "Critical");
+c = care(w, [], at(5));
+assert.equal(c.died, true); assert.equal(c.condition, "Died"); assert.equal(c.blood, 0); assert.equal(c.declineAt, null);
+assert.equal(care(w, [], at(30)).died, true);
+
+// A visit (tapping the patient) keeps the blood level; it does not raise it.
+let v = visit(visit(w, at(1)), at(1, 20));
+assert.deepEqual(v.visits.length, 1);
+c = care(v, [], at(1, 21));
+assert.equal(c.blood, 100); assert.equal(c.visitedToday, true); assert.equal(c.declineAt, midnight(3));
+v = visit(w, at(2));
+assert.equal(care(v, [], at(2, 12)).blood, 75); // day 1 was missed
+assert.equal(care(v, [], at(4)).blood, 50); // day 3 missed after the visit
+
+// A focus session counts as a visit and a care day, and gives back 25%.
+c = care(w, [at(2)], at(2, 12));
+assert.equal(c.done, 1); assert.equal(c.caredToday, true); assert.equal(c.blood, 100);
+assert.equal(care(w, [at(4)], at(4, 12)).blood, 50); // 25% after three missed days, +25%
+
+// Four care days discharge the patient; Nour arrives the next day.
+const four = [0, 1, 2, 3].map(d => at(d));
+c = care(w, four, at(3, 20));
+assert.equal(c.complete, true); assert.equal(c.condition, "Recovered"); assert.equal(c.declineAt, null);
+c = care(c.ward, four, at(4));
+assert.equal(c.patient.first, "Nour"); assert.equal(c.done, 0); assert.equal(c.previous.first, "Adam"); assert.equal(c.blood, 100);
+
+// After a death the player receives the next patient.
+c = care(nextPatient(w, at(6)), [], at(6, 11));
+assert.equal(c.patient.first, "Nour"); assert.equal(c.died, false); assert.equal(c.blood, 100); assert.equal(c.ward.lost, true);
+
+// The cycle length is a setting.
+c = care({ ...w, length: 6 }, four, at(3, 20));
+assert.equal(c.length, 6); assert.equal(c.complete, false); assert.equal(c.done, 4);
+
+// Blood transfusion: only on a day back after a missed day, once per patient; gives back 25% and
+// forgives the absence, and never counts as a care day.
+assert.equal(care(w, [], at(1)).canTransfuse, false);
+c = care(w, [], at(3, 9));
+assert.equal(c.missed, 2); assert.equal(c.canTransfuse, true); assert.equal(c.blood, 50);
+const treated = { ...w, transfusion: at(3, 9) };
+c = care(treated, [], at(3, 11));
+assert.equal(c.blood, 75); assert.equal(c.done, 0); assert.equal(c.transfused, true); assert.equal(c.canTransfuse, false);
+// Coming back and studying today still allows the transfusion.
+c = care(w, [at(3, 8)], at(3, 9));
+assert.equal(c.caredToday, true); assert.equal(c.canTransfuse, true); assert.equal(c.blood, 75);
+assert.equal(care(treated, [at(3, 8)], at(3, 9)).blood, 100);
+// A new patient starts without the previous patient's transfusion.
+c = care(care({ ...w, transfusion: at(1) }, four, at(3, 20)).ward, four, at(4));
+assert.equal(c.patient.first, "Nour"); assert.equal(c.transfused, false); assert.equal(c.ward.transfusion, undefined);
+
+// Tubes for a transfusion: today's unused tubes only, oldest first, until they reach 2 hours.
+const tube = (id, minutes, t) => ({ id, minutes, completedAt: t });
+const tubes = [tube("a", 30, at(4)), tube("b", 50, at(5, 8)), tube("c", 25, at(5, 9)), tube("d", 30, at(5, 10)), tube("e", 30, at(5, 11)), tube("f", 90, at(5, 12))];
+let pick = transfusionTubes(tubes, { c: { at: 1 } }, at(5, 13));
+assert.deepEqual(pick.ids, ["b", "d", "e", "f"]); assert.equal(pick.minutes, 200); assert.equal(pick.enough, true);
+pick = transfusionTubes(tubes.slice(0, 4), {}, at(5, 13));
+assert.deepEqual(pick.ids, ["b", "c", "d"]); assert.equal(pick.minutes, 105); assert.equal(pick.enough, false);
+console.log("Hospital care rules passed");
