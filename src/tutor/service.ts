@@ -5,27 +5,148 @@ import {
   type Chat,
   type Preferences,
   type Reply,
+  type Source,
 } from "./model";
+import type { ReaderContext } from "./annotations";
 export type TutorRequest = Pick<Chat, "mode" | "selected" | "turns"> & {
   preferences: Preferences;
   prompt: string;
+  /** Present when the request comes from the book reader. */
+  context?: ReaderContext;
 };
 export interface TutorService {
   respond(request: TutorRequest, signal: AbortSignal): Promise<Reply>;
 }
-export const demoService: TutorService = {
-  async respond({ selected, prompt }, signal) {
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(resolve, 1600);
-      signal.addEventListener(
-        "abort",
-        () => {
-          clearTimeout(timer);
-          reject(new Error("Stopped"));
-        },
-        { once: true },
-      );
+
+/**
+ * Instructions for a future live provider. The scripted demo below only mirrors their structure.
+ * The assistant's final name is not decided; "AI Professor" is a working name.
+ */
+export const professorGuidelines = `You are AI Professor (working name), a medical tutor for undergraduate medical students.
+- Explain the requested highlight, page or topic step by step, from simple to detailed, with everyday examples.
+- Link every idea to clinical practice and explain WHY and HOW.
+- Keep medical terms in English and explain them in Egyptian Arabic.
+- Adapt depth to the requested level: Very Simple, Medical Student, or Advanced/Exam Level.
+- When the student's file is provided, ground the answer in it and cite file and page.
+  Clearly separate "From your source" from "General knowledge (not in your file)".
+- Never claim to be affiliated with, endorsed by, or trained by Kasr Al Ainy, Cairo University or any institution.
+- Educational use only; never give clinical guidance for real patients.
+
+Explanation format (owner's preferred style), in Markdown:
+1. Title line: "<Topic> — شرح وفهم", then one or two lines on why the topic matters and how exams ask about it.
+2. Frame it as following a real case ("خلينا نفهم الموضوع كأننا بنتابع حالة …").
+3. Numbered sections with short headings, in the order that fits the topic, for example:
+   Definition, Types/Sites, Causes/Risk factors, Pathophysiology, Clinical presentation, Diagnosis, Management.
+4. Definition: one exact English sentence, then a plain Egyptian Arabic explanation of it.
+5. Lists: mark the most common item and give the rest as a short list.
+6. Causes or risk factors: a table with columns "Risk factor | Mechanism".
+7. After a long list, "ركز في أهم 3" with the three that matter most and why.
+8. Memory lines start with "احفظ:" and hold one fact worth memorizing (numbers, most common, first line).
+9. Suggest a labeled diagram when anatomy or types are involved; never invent figures from the file.`;
+
+async function delay(ms: number, signal: AbortSignal) {
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(new Error("Stopped"));
+      },
+      { once: true },
+    );
+  });
+}
+
+// Fixed, tool-shaped demo text. A live provider replaces this; the layout (source vs general) stays.
+const scripted: Record<ReaderContext["tool"], string> = {
+  Explain:
+    "خلينا نفهم الجزء ده كأننا بنتابع حالة قدامنا.\n\n" +
+    "#### 1. Definition\n**English:** {quote}\n\n**يعني إيه؟** نفس الجملة بالعربي البسيط، من غير ما نضيّع المصطلح.\n\n" +
+    "#### 2. Mechanism\n| Step | What happens |\n| --- | --- |\n| 1 | أول حاجة بتتغير |\n| 2 | النتيجة اللي بتترتب عليها |\n| 3 | اللي بيحصل بعدها |\n\n" +
+    "#### 3. Clinical correlation\nلو الخطوة دي باظت، المريض هيشتكي من إيه، وهتلاقي إيه في الـ **examination**؟\n\n" +
+    "**ركز في أهم 3:** الـ **sequence**، السبب (**WHY**)، والطريقة (**HOW**).\n\n" +
+    "**احفظ:** جملة واحدة قصيرة تفتكر بيها الفكرة في الامتحان.",
+  Simplify: "**بأبسط شكل:** خد الجملة دي واقسمها لتلات أجزاء: مين؟ بيعمل إيه؟ والنتيجة إيه؟ بعدين اربطهم ببعض في جملة واحدة بلغتك.",
+  Summarize: "**ملخص في 3 نقط:**\n1. الفكرة الرئيسية في الجزء المحدد.\n2. السبب أو الـ **mechanism**.\n3. النتيجة أو الأهمية في الامتحان.",
+  Compare: "| Point | A | B |\n| --- | --- | --- |\n| Definition | … | … |\n| Mechanism | … | … |\n| Clinical clue | … | … |\n\nالجدول ده شكل المقارنة اللي هيتملي من الكتاب لما يتوصل AI حقيقي.",
+  Mnemonics: "**Mnemonic:** خد أول حرف من كل خطوة واعمل منهم كلمة سهلة تفتكرها. مثال للشكل: **F-I-E-R** (Filling, Isovolumetric contraction, Ejection, Relaxation).",
+  "Clinical Correlation": "**Clinical practice:** اسأل نفسك: لو الخطوة دي باظت، المريض هيشتكي من إيه، وهتلاقي إيه في الـ **examination**؟ ده اللي بيربط المعلومة بالعيان.",
+  "Exam Tips": "**Exam tips:**\n- الممتحن بيحب يسأل عن **sequence** الأحداث.\n- خلي بالك من الكلمات اللي شبه بعض.\n- ارسم الرسمة لو السؤال essay.",
+  "Common Traps": "**Common traps:**\n- إنك تخلط بين ثبات الحجم وثبات الضغط.\n- إنك تنسى ترتيب قفل وفتح الـ **valves**.",
+  "Generate Questions": "**MCQ (شكل تجريبي):** Which statement best describes the highlighted passage?\n\nA. …  B. …  C. …  D. …\n\nالأسئلة الحقيقية لازم تتبني على النص المحدد ويتأكد من صفحتها قبل ما تتعرض.",
+  "Generate Flashcards": "**Flashcards (شكل تجريبي):**\n\n| Front | Back |\n| --- | --- |\n| Key term from the passage | Definition in one line |\n| Why does it happen? | Mechanism in one line |",
+};
+const depth: Record<ReaderContext["level"], string> = {
+  "Very Simple": "مستوى الشرح: **Very Simple**، من غير مصطلحات كتير.",
+  "Medical Student": "مستوى الشرح: **Medical Student**، بالـ mechanism.",
+  "Advanced/Exam Level": "مستوى الشرح: **Advanced/Exam Level**، بالتفاصيل اللي بتيجي في الامتحان.",
+};
+
+function readerRefs(c: ReaderContext): Source[] {
+  return c.quotes.length
+    ? c.quotes.map((q, i) => ({ id: `pdf-${i}-${q.page}`, kind: "Reader PDF", name: c.fileName, page: String(q.page), text: q.text }))
+    : [{ id: `pdf-page-${c.page}`, kind: "Reader PDF", name: c.fileName, page: String(c.page), text: c.pageText?.slice(0, 600) }];
+}
+
+/** The user message sent to a live model for a reader request. */
+export function livePrompt(c: ReaderContext) {
+  const quotes = c.quotes.map((q, i) => `[${i + 1}] (page ${q.page}${q.category ? ", marked " + q.category : ""}): ${q.text.replace(/\s+/g, " ")}`).join("\n");
+  return [
+    `Tool: ${c.tool}. Level: ${c.level}. File: ${c.fileName}.`,
+    c.scope === "topic" ? `Topic: ${c.topic}. The file text is not attached; say so and answer from general knowledge.` : "",
+    c.scope === "page" ? `Explain page ${c.page}. Its text is cited as [1]:\n${c.pageText ?? "(no text)"}` : "",
+    quotes && `Selected passages:\n${quotes}`,
+    c.scope === "selection" && c.pageText ? `Surrounding text on the page:\n${c.pageText}` : "",
+    "Answer in Markdown. First a section titled 'From your source' that uses only the passages above and cites them as [n].",
+    "Then a section titled 'General knowledge · not from your file' for everything else, following the explanation format.",
+  ].filter(Boolean).join("\n\n");
+}
+
+async function liveReply(c: ReaderContext, signal: AbortSignal): Promise<Reply | null> {
+  let res: Response;
+  try {
+    res = await fetch("/api/professor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ system: professorGuidelines, prompt: livePrompt(c) }),
+      signal,
     });
+  } catch (e) {
+    if (signal.aborted) throw new Error("Stopped");
+    return null; // no dev server route (production build or offline): use the demo
+  }
+  // 404/501 or an HTML page from a static host: no live route here, use the demo.
+  if (res.status === 404 || res.status === 501 || !res.headers.get("Content-Type")?.includes("json")) return null;
+  const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+  if (!res.ok || !body.text) throw new Error(body.error ?? `Professor AI failed (${res.status}).`);
+  return { text: `### ${c.tool}\n\n${body.text}`, refs: readerRefs(c), live: true };
+}
+
+export function readerReply(c: ReaderContext): Reply {
+  const refs = readerRefs(c);
+  const source =
+    c.scope === "topic"
+      ? `**From your source:** topic “${c.topic}” in ${c.fileName}. Retrieval of matching pages needs a live provider.`
+      : c.scope === "page"
+        ? `**From your source [1]:** ${c.fileName}, page ${c.page}.\n\n> ${(c.pageText || "(no text on this page)").slice(0, 280).replace(/\s+/g, " ")}…`
+        : `**From your source:**\n\n` + c.quotes.map((q, i) => `> ${q.text.replace(/\s+/g, " ")} [${i + 1}]`).join("\n>\n");
+  return {
+    refs,
+    text:
+      `### ${c.tool}\n${depth[c.level]}\n\n${source}\n\n---\n\n**General knowledge · not from your file**\n\n${scripted[c.tool].replace("{quote}", c.quotes[0]?.text.replace(/\s+/g, " ") ?? c.topic ?? `page ${c.page}`)}\n\n` +
+      `_Scripted demo: the layout is final, the wording is fixed until a live AI provider is approved._`,
+  };
+}
+
+export const demoService: TutorService = {
+  async respond({ selected, prompt, context }, signal) {
+    if (context) {
+      const live = await liveReply(context, signal);
+      if (live) return live;
+    }
+    await delay(context ? 900 : 1600, signal);
+    if (context) return readerReply(context);
     if (prompt === question || prompt === "Quiz me") {
       if (!selected.some((s) => s.id === lecture.id))
         throw new Error(
@@ -34,7 +155,7 @@ export const demoService: TutorService = {
       return example(selected);
     }
     return {
-      text: "This local demo cannot answer custom prompts or read attachments. Try the scripted **Cardiac Cycle** example below.",
+      text: "This local demo cannot answer custom prompts or read attachments. Try the scripted **Cardiac Cycle** example below, or select text in the book and press **Explain**.",
       refs: [],
     };
   },

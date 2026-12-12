@@ -10,6 +10,9 @@ import {
   Maximize2,
   Minimize2,
   GraduationCap,
+  BookOpen,
+  MessageSquare,
+  X,
 } from "lucide-react";
 import { Modal } from "../ui";
 import { HistoryPanel, PreferencePanel, Sources } from "./Panels";
@@ -24,6 +27,9 @@ import {
   type Source,
   type Chat,
 } from "./model";
+import Reader from "./Reader";
+import { contextPrompt, levels, tools, type Level, type ReaderContext, type Tool } from "./annotations";
+import { readLayout, writeLayout, type Layout } from "./readerStore";
 import "./tutor.css";
 
 export default function Tutor({
@@ -47,7 +53,34 @@ export default function Tutor({
     pending,
     stop,
   } = useChats();
-  const [panel, pane] = useState(innerWidth >= 1160 ? "history" : ""),
+  const [layout, setLayout] = useState<Layout>(readLayout),
+    [level, setLevel] = useState<Level>("Medical Student"),
+    [jump, setJump] = useState<{ page: number; n: number }>(),
+    [book, setBook] = useState("Cardiac Cycle (sample).pdf"),
+    [tab, setTab] = useState<"book" | "chat">("book"),
+    [card, setCard] = useState(false),
+    study = useRef<HTMLDivElement>(null);
+  function arrange(next: Partial<Layout>) {
+    setLayout(l => {
+      const merged = { ...l, ...next };
+      writeLayout(merged);
+      return merged;
+    });
+  }
+  function ask(ctx: ReaderContext) {
+    send(contextPrompt(ctx), undefined, ctx);
+    if (layout.chat) setTab("chat");
+    else setCard(true);
+  }
+  const focusBook = layout.open && !layout.chat,
+    last = c.turns.at(-1);
+  function resize(clientX: number) {
+    const r = study.current?.getBoundingClientRect();
+    if (!r) return;
+    const pct = ((layout.side === "left" ? clientX - r.left : r.right - clientX) / r.width) * 100;
+    arrange({ width: Math.round(Math.min(75, Math.max(25, pct))) });
+  }
+  const [panel, pane] = useState(innerWidth >= 1160 && !readLayout().open ? "history" : ""),
     [modal, show] = useState(""),
     [ref, reference] = useState(lecture),
     [target, manage] = useState<Chat>(c),
@@ -71,6 +104,11 @@ export default function Tutor({
     requestAnimationFrame(() => input.current?.focus());
   }
   function inspect(s: Source) {
+    if (s.kind === "Reader PDF" && layout.open) {
+      setJump({ page: Number(s.page) || 1, n: Date.now() });
+      setTab("book");
+      return;
+    }
     reference(s);
     show("Sample page");
   }
@@ -127,6 +165,71 @@ export default function Tutor({
               close={() => pane("")}
             />
           )}
+          <div ref={study} className={`study-split book-${layout.side} show-${tab}` + (layout.open ? " with-book" : "") + (focusBook ? " book-only" : "")}
+            style={{ "--book": layout.width + "%" } as React.CSSProperties}>
+          {layout.open && (
+            <>
+              <div className="study-tabs" role="tablist">
+                <button role="tab" aria-selected={tab === "book"} onClick={() => setTab("book")}><BookOpen /> Book</button>
+                <button role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}><MessageSquare /> Chat</button>
+              </div>
+              <Reader
+                side={layout.side}
+                swap={() => arrange({ side: layout.side === "left" ? "right" : "left" })}
+                ask={ask}
+                level={level}
+                jump={jump}
+                initialFile={layout.lastFile}
+                remember={(id, name) => { setBook(name); if (id !== layout.lastFile) arrange({ lastFile: id }); }}
+                chat={!!layout.chat}
+                toggleChat={() => { arrange({ chat: !layout.chat }); setCard(false); setTab(layout.chat ? "book" : "chat"); }}
+              >
+                {focusBook && card && last?.context && (
+                  <section className="ai-card" aria-label="Professor AI explanation">
+                    <div className="row ai-card-bar">
+                      <TutorAvatar />
+                      <b>Professor AI</b>
+                      <span className="reader-spacer" />
+                      <button onClick={() => { arrange({ chat: true }); setCard(false); setTab("chat"); }}><MessageSquare /> Open in chat</button>
+                      <button title="Close" onClick={() => setCard(false)}><X /></button>
+                    </div>
+                    <div className="ai-card-body">
+                      {pending?.turn === last.id ? (
+                        <p role="status">Preparing scripted response…</p>
+                      ) : last.status ? (
+                        <div role="alert">{last.status}</div>
+                      ) : last.reply && (
+                        <Response
+                          reply={last.reply}
+                          answer={(answer) => update(last.id, { reply: { ...last.reply!, answer } })}
+                          inspect={inspect}
+                          busy={busy}
+                          retry={() => send(last.prompt, last, last.context)}
+                          act={(s) => show(s)}
+                        />
+                      )}
+                    </div>
+                  </section>
+                )}
+              </Reader>
+              <div
+                className="study-divider"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize book and chat"
+                aria-valuemin={25}
+                aria-valuemax={75}
+                aria-valuenow={layout.width}
+                tabIndex={0}
+                onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+                onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && resize(e.clientX)}
+                onKeyDown={(e) => {
+                  const d = (e.key === "ArrowLeft" ? -2 : e.key === "ArrowRight" ? 2 : 0) * (layout.side === "left" ? 1 : -1);
+                  if (d) { e.preventDefault(); arrange({ width: Math.min(75, Math.max(25, layout.width + d)) }); }
+                }}
+              />
+            </>
+          )}
           <section className={"conversation " + (panel ? "panel-open" : "")}>
             <div className="row toolbar">
               <button
@@ -150,6 +253,16 @@ export default function Tutor({
                 <Files />
                 Sources ({c.selected.length})
               </button>
+              <button
+                title={layout.open ? "Hide book" : "Show book"}
+                aria-pressed={layout.open}
+                onClick={() => arrange({ open: !layout.open })}
+              >
+                <BookOpen />
+              </button>
+              <select className="level" aria-label="Explanation level" value={level} onChange={(e) => setLevel(e.target.value as Level)}>
+                {levels.map((l) => <option key={l}>{l}</option>)}
+              </select>
               <button
                 title="Learning preferences"
                 onClick={() => show("Preferences")}
@@ -249,6 +362,20 @@ export default function Tutor({
                     <GraduationCap />
                     {c.mode} ▾
                   </button>
+                  <select
+                    className="tool-pick"
+                    aria-label="AI tool for the topic in the message box"
+                    title="Type a topic, then pick a tool"
+                    value=""
+                    disabled={busy || !c.draft.trim()}
+                    onChange={(e) => {
+                      ask({ fileName: layout.open ? book : "General", scope: "topic", page: 1, quotes: [], topic: c.draft.trim(), tool: e.target.value as Tool, level });
+                      patch({ draft: "" });
+                    }}
+                  >
+                    <option value="" disabled>Tools</option>
+                    {tools.map((t) => <option key={t}>{t}</option>)}
+                  </select>
                   <button
                     title="Resize composer"
                     aria-expanded={big}
@@ -279,6 +406,7 @@ export default function Tutor({
               <p>Scripted simulation · For study only · No clinical guidance</p>
             </div>
           </section>
+          </div>
           {panel === "sources" && (
             <Sources
               items={items}

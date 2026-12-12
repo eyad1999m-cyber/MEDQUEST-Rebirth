@@ -1,0 +1,497 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import {
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Eye, EyeOff, FolderOpen,
+  Layers, MessageSquare, MessageSquarePlus, PenLine, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+} from "lucide-react";
+import { openPdf, pageTexts, pdfjs } from "./pdf";
+import "./reader.css";
+import {
+  annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
+  type Annotation, type Category, type Drawing, type Highlight, type Kind, type Level, type Quote, type ReaderContext,
+  type Rect, type Tool,
+} from "./annotations";
+import {
+  deleteAnnotation, deleteFile, listAnnotations, listFiles, loadFile, putAnnotation, readState, saveFile,
+  writeState, type FileInfo,
+} from "./readerStore";
+
+const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
+const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0"];
+const kinds: [Kind, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"]];
+
+type Open = { id: string; name: string; doc: PDFDocumentProxy };
+type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number };
+
+export default function Reader({
+  side, swap, ask, level, jump, initialFile, remember, chat, toggleChat, children,
+}: {
+  side: "left" | "right";
+  swap: () => void;
+  ask: (c: ReaderContext) => void;
+  level: Level;
+  jump?: { page: number; n: number };
+  initialFile?: string;
+  remember: (fileId: string, name: string) => void;
+  /** Whether the chat column is shown beside the book. */
+  chat: boolean;
+  toggleChat: () => void;
+  /** Floating Professor AI card drawn over the page. */
+  children?: React.ReactNode;
+}) {
+  const [file, setFile] = useState<Open | null>(null),
+    [files, setFiles] = useState<FileInfo[]>([]),
+    [page, setPage] = useState(1),
+    [zoom, setZoom] = useState(1),
+    [error, setError] = useState(""),
+    [notes, setNotes] = useState<Annotation[]>([]),
+    [shown, setShown] = useState<Set<Kind>>(() => new Set(kinds.map(k => k[0]))),
+    [panel, setPanel] = useState<"" | "files" | "search" | "list">(""),
+    [query, setQuery] = useState(""),
+    [texts, setTexts] = useState<string[]>([]),
+    [hit, setHit] = useState(0),
+    [selection, setSelection] = useState<Selection | null>(null),
+    [queue, setQueue] = useState<Quote[]>([]),
+    [draw, setDraw] = useState(false),
+    [ink, setInk] = useState(inks[0]),
+    [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
+    [filter, setFilter] = useState<Kind | "all">("all"),
+    [size, setSize] = useState({ w: 0, h: 0 }),
+    [notice, setNotice] = useState("");
+  const scroller = useRef<HTMLDivElement>(null),
+    sheet = useRef<HTMLDivElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null),
+    textLayer = useRef<HTMLDivElement>(null),
+    stroke = useRef<Drawing | null>(null),
+    restoreScroll = useRef(0),
+    current = useRef<PDFDocumentProxy | null>(null),
+    needsFit = useRef(false);
+  const [live, setLive] = useState<[number, number][]>([]);
+
+  // ---- files ----
+  async function refreshFiles() {
+    try { setFiles(await listFiles()); } catch { setFiles([]); }
+  }
+  async function show(id: string, name: string, bytes: ArrayBuffer) {
+    setError("");
+    try {
+      const doc = await openPdf(bytes);
+      current.current?.loadingTask.destroy();
+      current.current = doc;
+      const state = readState(id);
+      setFile({ id, name, doc });
+      setPage(Math.min(state?.page ?? 1, doc.numPages));
+      setZoom(state?.zoom ?? 1);
+      restoreScroll.current = state?.scroll ?? 0;
+      needsFit.current = !state;
+      setSelection(null);
+      setQueue([]);
+      setPanel("");
+      remember(id, name);
+      pageTexts(doc).then(setTexts, () => setTexts([]));
+      setNotes(await listAnnotations(id).catch(() => []));
+    } catch {
+      setError("This file could not be opened as a PDF.");
+    }
+  }
+  async function openSample() {
+    try {
+      const bytes = await (await fetch(SAMPLE.url)).arrayBuffer();
+      await show(SAMPLE.id, SAMPLE.name, bytes);
+    } catch { setError("The sample lecture could not be loaded."); }
+  }
+  async function openStored(id: string) {
+    if (id === SAMPLE.id) return openSample();
+    const f = await loadFile(id).catch(() => undefined);
+    if (f) await show(f.id, f.name, f.bytes);
+    else setError("That file is no longer saved in this browser.");
+  }
+  async function upload(f: File) {
+    if (f.type && f.type !== "application/pdf") { setError("Choose a PDF file."); return; }
+    try {
+      const saved = await saveFile(f);
+      await show(saved.id, saved.name, saved.bytes);
+      refreshFiles();
+    } catch {
+      // Storage can be full or blocked; still open it for this session.
+      await show(`${f.name}:${f.size}:${f.lastModified}`, f.name, await f.arrayBuffer());
+      setNotice("Opened for this session only: the browser refused to save it.");
+    }
+  }
+  useEffect(() => {
+    refreshFiles();
+    if (initialFile) openStored(initialFile); else openSample();
+    return () => { current.current?.loadingTask.destroy(); };
+  }, []);
+
+  // ---- rendering ----
+  useEffect(() => {
+    if (!file) return;
+    let cancelled = false, task: RenderTask | undefined, layer: { cancel(): void } | undefined;
+    (async () => {
+      const pdf = await pdfjs();
+      const p = await file.doc.getPage(page);
+      if (cancelled) return;
+      const viewport = p.getViewport({ scale: zoom });
+      const ratio = window.devicePixelRatio || 1;
+      const c = canvas.current!, t = textLayer.current!, s = sheet.current!;
+      s.style.setProperty("--total-scale-factor", String(zoom));
+      s.style.width = viewport.width + "px";
+      s.style.height = viewport.height + "px";
+      c.width = Math.floor(viewport.width * ratio);
+      c.height = Math.floor(viewport.height * ratio);
+      c.style.width = viewport.width + "px";
+      c.style.height = viewport.height + "px";
+      task = p.render({ canvas: c, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
+      t.replaceChildren();
+      const text = new pdf.TextLayer({ textContentSource: p.streamTextContent(), container: t, viewport });
+      layer = text;
+      await Promise.all([task.promise, text.render()]);
+      if (cancelled) return;
+      setSize({ w: viewport.width, h: viewport.height });
+      // First visit to a file: fit the page to the panel width.
+      if (needsFit.current) { needsFit.current = false; fit(); }
+      markHits();
+      if (restoreScroll.current && scroller.current) {
+        scroller.current.scrollTop = restoreScroll.current;
+        restoreScroll.current = 0;
+      }
+    })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") setError("This page could not be drawn."); });
+    return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
+  }, [file, page, zoom]);
+
+  // Remember page, zoom and scroll position per file.
+  useEffect(() => {
+    if (!file) return;
+    const save = () => writeState(file.id, { page, zoom, scroll: scroller.current?.scrollTop ?? 0 });
+    save();
+    const el = scroller.current;
+    let t = 0;
+    const onScroll = () => { clearTimeout(t); t = window.setTimeout(save, 250); };
+    el?.addEventListener("scroll", onScroll);
+    return () => { clearTimeout(t); el?.removeEventListener("scroll", onScroll); };
+  }, [file, page, zoom]);
+
+  useEffect(() => { if (jump && file) go(jump.page); }, [jump]);
+
+  // ---- navigation ----
+  const pages = file?.doc.numPages ?? 0;
+  function go(n: number) {
+    if (!file) return;
+    const next = Math.min(Math.max(1, n), pages);
+    if (next !== page) { setPage(next); setSelection(null); scroller.current?.scrollTo({ top: 0 }); }
+  }
+  function zoomBy(f: number) { setZoom(z => Math.min(4, Math.max(0.4, Math.round(z * f * 100) / 100))); }
+  async function fit() {
+    if (!file || !scroller.current) return;
+    const p = await file.doc.getPage(page);
+    const w = p.getViewport({ scale: 1 }).width;
+    setZoom(Math.max(0.4, Math.min(4, Math.floor(((scroller.current.clientWidth - 32) / w) * 100) / 100)));
+  }
+
+  // The panel width changes when the chat opens or closes: fit the page again.
+  const firstChat = useRef(true);
+  useEffect(() => {
+    if (firstChat.current) { firstChat.current = false; return; }
+    fit();
+  }, [chat]);
+
+  // ---- search ----
+  const matches = useMemo(() => searchPages(texts, query), [texts, query]);
+  function markHits() {
+    const q = query.trim().toLowerCase();
+    textLayer.current?.querySelectorAll("span").forEach(s => s.classList.toggle("search-hit", q.length > 1 && !!s.textContent?.toLowerCase().includes(q)));
+  }
+  useEffect(markHits, [query]);
+  function step(d: number) {
+    if (!matches.length) return;
+    const i = (hit + d + matches.length) % matches.length;
+    setHit(i);
+    go(matches[i].page);
+  }
+
+  // ---- selection ----
+  function captureSelection() {
+    const sel = getSelection();
+    const t = textLayer.current, s = sheet.current;
+    if (draw || !sel || sel.isCollapsed || !t || !s || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if (!t.contains(range.commonAncestorContainer)) return;
+    const text = sel.toString().replace(/\s+/g, " ").trim();
+    if (!text) return;
+    const box = s.getBoundingClientRect(), rects = [...range.getClientRects()];
+    const last = rects[rects.length - 1];
+    setSelection({
+      text, page,
+      rects: normalizeRects(rects, box),
+      x: Math.min(Math.max(8, (last?.right ?? box.left) - box.left - 140), box.width - 290),
+      y: (last?.bottom ?? box.top) - box.top + 8,
+    });
+  }
+  function clearSelection() { setSelection(null); getSelection()?.removeAllRanges(); }
+
+  // ---- annotations ----
+  async function save(a: Annotation) {
+    setNotes(list => [...list.filter(x => x.id !== a.id), a]);
+    try { await putAnnotation(a); } catch { setNotice("Could not save to this browser. It will disappear on reload."); }
+  }
+  async function remove(id: string) {
+    setNotes(list => list.filter(x => x.id !== id));
+    try { await deleteAnnotation(id); } catch { /* already gone */ }
+  }
+  function base() { return { id: annotationId(), fileId: file!.id, page, created: Date.now() }; }
+  function highlight(category: Category) {
+    if (!selection || !file) return;
+    const { start, end } = textOffsets(texts[selection.page - 1] ?? "", selection.text);
+    save({ ...base(), page: selection.page, kind: "highlight", text: selection.text, category, rects: selection.rects, start, end } as Highlight);
+    clearSelection();
+  }
+  function addNote(quote?: Selection) {
+    if (!file) return;
+    const a = { ...base(), kind: "note" as const, body: "", quote: quote?.text, rects: quote?.rects };
+    save(a);
+    setEditing({ id: a.id, value: "" });
+    setPanel("list");
+    setFilter("note");
+    clearSelection();
+  }
+  function addBookmark() {
+    if (!file) return;
+    const a = { ...base(), kind: "bookmark" as const, title: "Start studying from here" };
+    save(a);
+    setEditing({ id: a.id, value: a.title });
+    setPanel("list");
+    setFilter("bookmark");
+  }
+  function commitEdit() {
+    if (!editing) return;
+    const a = notes.find(x => x.id === editing.id);
+    if (a?.kind === "note") save({ ...a, body: editing.value.trim() });
+    if (a?.kind === "bookmark") save({ ...a, title: editing.value.trim() || "Bookmark" });
+    setEditing(null);
+  }
+  const onPage = notes.filter(a => a.page === page && shown.has(a.kind));
+  const listed = sortForList(notes.filter(a => filter === "all" || a.kind === filter));
+
+  // ---- drawing ----
+  function point(e: React.PointerEvent): [number, number] {
+    const r = sheet.current!.getBoundingClientRect();
+    return [Math.round(((e.clientX - r.left) / r.width) * 10000) / 10000, Math.round(((e.clientY - r.top) / r.height) * 10000) / 10000];
+  }
+  function startStroke(e: React.PointerEvent) {
+    if (!draw || !file) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    stroke.current = { ...base(), kind: "drawing", color: ink, width: 0.004, points: [point(e)] };
+    setLive(stroke.current.points);
+  }
+  function moveStroke(e: React.PointerEvent) {
+    if (!stroke.current) return;
+    stroke.current.points.push(point(e));
+    setLive([...stroke.current.points]);
+  }
+  function endStroke() {
+    if (stroke.current && stroke.current.points.length > 1) save(stroke.current);
+    stroke.current = null;
+    setLive([]);
+  }
+  function undoStroke() {
+    const mine = notes.filter(a => a.kind === "drawing" && a.page === page).sort((a, b) => b.created - a.created)[0];
+    if (mine) remove(mine.id);
+  }
+
+  // ---- AI ----
+  function send(tool: Tool, scope: ReaderContext["scope"], quotes: Quote[]) {
+    if (!file) return;
+    const pageText = texts[page - 1] ?? "";
+    ask({
+      fileName: file.name, scope, page: quotes[0]?.page ?? page, quotes, tool, level,
+      pageText: scope === "page" ? pageText.slice(0, 4000) : quotes[0] ? surrounding(texts[quotes[0].page - 1] ?? "", quotes[0].text) : undefined,
+    });
+    clearSelection();
+  }
+  const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * size.w} ${y * size.h}`).join(" ");
+
+  return (
+    <section className={"reader " + side} aria-label="Book reader">
+      <div className="reader-bar">
+        <button title="Files" aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
+        <b className="reader-name" title={file?.name}>{file?.name ?? "No file"}</b>
+        <span className="reader-spacer" />
+        <button title="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
+        <label className="page-box">
+          <input aria-label="Page" inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
+          <span>/ {pages || "–"}</span>
+        </label>
+        <button title="Next page" disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
+        <span className="reader-sep" />
+        <button title="Zoom out" onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
+        <button className="zoom-label" title="Fit width" onClick={fit}>{Math.round(zoom * 100)}%</button>
+        <button title="Zoom in" onClick={() => zoomBy(1.2)}><ZoomIn /></button>
+        <span className="reader-sep" />
+        <button title="Search in file" aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
+        <button title="Bookmark this page" onClick={addBookmark}><BookmarkPlus /></button>
+        <button title="Add a page note" onClick={() => addNote()}><StickyNote /></button>
+        <button title="Draw on the page" aria-pressed={draw} onClick={() => { setDraw(!draw); clearSelection(); }}><PenLine /></button>
+        <button title="Annotations" aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
+        <button title="Ask Professor AI about this page" onClick={() => send("Explain", "page", [])}><Sparkles /></button>
+        {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
+        <button title={chat ? "Hide chat" : "Show chat beside the book"} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
+      </div>
+
+      {draw && (
+        <div className="reader-strip">
+          <span>Draw</span>
+          {inks.map(c => <button key={c} className="swatch" style={{ background: c }} aria-label={"Ink " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
+          <button onClick={undoStroke}><Undo2 /> Undo</button>
+          <button onClick={() => setDraw(false)}><X /> Done</button>
+        </div>
+      )}
+      {queue.length > 0 && (
+        <div className="reader-strip queue">
+          <span>{queue.length} selected</span>
+          <button className="primary" onClick={() => { send("Explain", "selection", queue); setQueue([]); }}><Sparkles /> Explain together</button>
+          <select aria-label="Tool for selected passages" value="" onChange={e => { send(e.target.value as Tool, "selection", queue); setQueue([]); }}>
+            <option value="" disabled>Other tool…</option>
+            {tools.slice(1).map(t => <option key={t}>{t}</option>)}
+          </select>
+          <button onClick={() => setQueue([])}><X /> Clear</button>
+        </div>
+      )}
+
+      <div className="reader-body">
+        <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
+          onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null); }}>
+          {error && <p role="alert" className="reader-error">{error}</p>}
+          <div className={"sheet" + (draw ? " drawing" : "")} ref={sheet}>
+            <canvas ref={canvas} />
+            <div className="hl-layer" aria-hidden="true">
+              {onPage.flatMap(a => a.kind === "highlight"
+                ? a.rects.map((r, i) => <i key={a.id + i} title={a.category} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: categories[a.category] }} />)
+                : [])}
+            </div>
+            <div className="textLayer" ref={textLayer} />
+            <svg className="ink-layer" width={size.w} height={size.h} onPointerDown={startStroke} onPointerMove={moveStroke} onPointerUp={endStroke} onPointerCancel={endStroke}>
+              {onPage.map(a => a.kind === "drawing" && <path key={a.id} d={path(a.points)} stroke={a.color} strokeWidth={a.width * size.w} />)}
+              {live.length > 1 && <path d={path(live)} stroke={ink} strokeWidth={0.004 * size.w} />}
+            </svg>
+            {onPage.map((a, i) => a.kind === "note" || a.kind === "bookmark" ? (
+              <button key={a.id} className={"pin " + a.kind} title={label(a) || "Empty note"}
+                style={a.kind === "note" && a.rects?.[0] ? { left: `calc(${(a.rects[0].x + a.rects[0].w) * 100}% + 2px)`, top: a.rects[0].y * 100 + "%" } : { right: 6, top: 6 + i * 30 }}
+                onClick={() => { setPanel("list"); setFilter(a.kind); setEditing({ id: a.id, value: label(a) }); }}>
+                {a.kind === "note" ? <StickyNote /> : <Bookmark />}
+              </button>
+            ) : null)}
+            {selection && (
+              <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label="Selected text">
+                <div className="row">
+                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page }])}><Sparkles /> Explain</button>
+                  <select aria-label="Other AI tool" value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page }])}>
+                    <option value="" disabled>Tools…</option>
+                    {tools.slice(1).map(t => <option key={t}>{t}</option>)}
+                  </select>
+                  <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page }]); clearSelection(); }}><MessageSquarePlus /></button>
+                </div>
+                <div className="row">
+                  {(Object.keys(categories) as Category[]).map(c => (
+                    <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{c}</button>
+                  ))}
+                  <button className="cat" onClick={() => addNote(selection)}><StickyNote /> Note</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {panel === "files" && (
+          <aside className="reader-panel">
+            <div className="split"><h3>Files</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <label className="primary upload">
+              Open a PDF…
+              <input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
+            </label>
+            <small>Files stay in this browser. Nothing is uploaded.</small>
+            <button className={"file-row" + (file?.id === SAMPLE.id ? " chosen" : "")} onClick={openSample}>{SAMPLE.name}</button>
+            {files.map(f => (
+              <div key={f.id} className="row">
+                <button className={"file-row" + (file?.id === f.id ? " chosen" : "")} onClick={() => openStored(f.id)}>{f.name}</button>
+                <button title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
+              </div>
+            ))}
+          </aside>
+        )}
+        {panel === "search" && (
+          <aside className="reader-panel">
+            <div className="split"><h3>Search</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <input type="search" autoFocus placeholder="Search this file" aria-label="Search this file" value={query}
+              onChange={e => { setQuery(e.target.value); setHit(0); }} onKeyDown={e => e.key === "Enter" && step(e.shiftKey ? -1 : 1)} />
+            <div className="row">
+              <small>{query.trim().length < 2 ? "Type 2+ letters" : `${matches.length} result${matches.length === 1 ? "" : "s"}`}</small>
+              <span className="reader-spacer" />
+              <button title="Previous result" disabled={!matches.length} onClick={() => step(-1)}><ChevronLeft /></button>
+              <button title="Next result" disabled={!matches.length} onClick={() => step(1)}><ChevronRight /></button>
+            </div>
+            <ol className="results">
+              {matches.map((m, i) => (
+                <li key={i}><button className={i === hit ? "chosen" : ""} onClick={() => { setHit(i); go(m.page); }}><b>p. {m.page}</b> {m.snippet}</button></li>
+              ))}
+            </ol>
+          </aside>
+        )}
+        {panel === "list" && (
+          <aside className="reader-panel">
+            <div className="split"><h3>Annotations</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <div className="chips">
+              <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
+              {kinds.map(([k, name]) => (
+                <span key={k} className="kind-chip">
+                  <button aria-pressed={filter === k} onClick={() => setFilter(k)}>{name}</button>
+                  <button title={(shown.has(k) ? "Hide " : "Show ") + name.toLowerCase()} aria-pressed={!shown.has(k)}
+                    onClick={() => setShown(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })}>
+                    {shown.has(k) ? <Eye /> : <EyeOff />}
+                  </button>
+                </span>
+              ))}
+            </div>
+            {!listed.length && <small>Nothing yet. Select text on the page to highlight it or add a note.</small>}
+            <ul className="notes">
+              {listed.map(a => (
+                <li key={a.id} className={a.kind}>
+                  <div className="row">
+                    {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : <PenLine />}
+                    <button className="go" onClick={() => go(a.page)}>p. {a.page}</button>
+                    <span className="reader-spacer" />
+                    {a.kind === "highlight" && (
+                      <>
+                        <select aria-label="Category" value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
+                          {Object.keys(categories).map(c => <option key={c}>{c}</option>)}
+                        </select>
+                        <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
+                        <button title="Explain this highlight" onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category }])}><Sparkles /></button>
+                      </>
+                    )}
+                    <button title="Delete" onClick={() => remove(a.id)}><Trash2 /></button>
+                  </div>
+                  {a.kind === "note" && a.quote && <blockquote>{a.quote}</blockquote>}
+                  {editing?.id === a.id ? (
+                    <form onSubmit={e => { e.preventDefault(); commitEdit(); }}>
+                      {a.kind === "note"
+                        ? <textarea autoFocus rows={3} aria-label="Note" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />
+                        : <input autoFocus aria-label="Bookmark title" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />}
+                      <div className="row"><button className="primary">Save</button><button type="button" onClick={() => setEditing(null)}>Cancel</button></div>
+                    </form>
+                  ) : (
+                    <p dir="auto" onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
+                      {label(a) || <em>Empty note. Click to write.</em>}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
+      {notice && <p className="reader-notice" role="status" onClick={() => setNotice("")}>{notice}</p>}
+      {children}
+    </section>
+  );
+}
