@@ -726,6 +726,7 @@ main:has(.benchlab) > .heading {
 .detail img {
   height: 35px;
 }
+.bl-foot:not(:has(button)):has(> p:empty) { display: none; }
 .bl-foot {
   flex-wrap: wrap;
   margin-top: 18px;

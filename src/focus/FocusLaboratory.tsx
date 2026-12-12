@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, DoorClosed, DoorOpen, FlaskConical, Pause, Play, Square } from "lucide-react";
 import { useTimer } from "../demo";
 import {
-  milestones,
   cabinetSamples,
   moveCabinetSample,
   storeSample,
@@ -684,15 +683,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
               </section>
             </div>
             <div className="bl-foot">
-              <p role="status">{notice || "Laboratory achievements"}</p>
+              <p role="status">{notice}</p>
               {pending && (
                 <button onClick={() => save(pending)}>Retry save</button>
               )}
-              {milestones.map((n) => (
-                <span key={n}>
-                  {samples.length >= n ? "✓" : "◇"} {n} samples
-                </span>
-              ))}
             </div>
           </section>,
           target,
