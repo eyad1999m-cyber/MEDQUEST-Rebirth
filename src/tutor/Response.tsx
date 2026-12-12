@@ -55,7 +55,7 @@ export function Response({
       <div className="row">
         <TutorAvatar />
         <b>Professor AI</b>
-        <span className="sample">Scripted demo</span>
+        <span className="sample">{r.live ? "Claude · check against your notes" : "Scripted demo"}</span>
       </div>
       <Markdown
         remarkPlugins={[gfm]}

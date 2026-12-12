@@ -45,6 +45,8 @@ export type Reply = {
   refs: Source[];
   quiz?: boolean;
   answer?: number;
+  /** Written by a live model, not the scripted demo. */
+  live?: boolean;
 };
 export type Turn = {
   id: string;

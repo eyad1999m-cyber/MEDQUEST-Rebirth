@@ -83,10 +83,48 @@ const depth: Record<ReaderContext["level"], string> = {
   "Advanced/Exam Level": "مستوى الشرح: **Advanced/Exam Level**، بالتفاصيل اللي بتيجي في الامتحان.",
 };
 
-export function readerReply(c: ReaderContext): Reply {
-  const refs: Source[] = c.quotes.length
+function readerRefs(c: ReaderContext): Source[] {
+  return c.quotes.length
     ? c.quotes.map((q, i) => ({ id: `pdf-${i}-${q.page}`, kind: "Reader PDF", name: c.fileName, page: String(q.page), text: q.text }))
     : [{ id: `pdf-page-${c.page}`, kind: "Reader PDF", name: c.fileName, page: String(c.page), text: c.pageText?.slice(0, 600) }];
+}
+
+/** The user message sent to a live model for a reader request. */
+export function livePrompt(c: ReaderContext) {
+  const quotes = c.quotes.map((q, i) => `[${i + 1}] (page ${q.page}${q.category ? ", marked " + q.category : ""}): ${q.text.replace(/\s+/g, " ")}`).join("\n");
+  return [
+    `Tool: ${c.tool}. Level: ${c.level}. File: ${c.fileName}.`,
+    c.scope === "topic" ? `Topic: ${c.topic}. The file text is not attached; say so and answer from general knowledge.` : "",
+    c.scope === "page" ? `Explain page ${c.page}. Its text is cited as [1]:\n${c.pageText ?? "(no text)"}` : "",
+    quotes && `Selected passages:\n${quotes}`,
+    c.scope === "selection" && c.pageText ? `Surrounding text on the page:\n${c.pageText}` : "",
+    "Answer in Markdown. First a section titled 'From your source' that uses only the passages above and cites them as [n].",
+    "Then a section titled 'General knowledge · not from your file' for everything else, following the explanation format.",
+  ].filter(Boolean).join("\n\n");
+}
+
+async function liveReply(c: ReaderContext, signal: AbortSignal): Promise<Reply | null> {
+  let res: Response;
+  try {
+    res = await fetch("/api/professor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ system: professorGuidelines, prompt: livePrompt(c) }),
+      signal,
+    });
+  } catch (e) {
+    if (signal.aborted) throw new Error("Stopped");
+    return null; // no dev server route (production build or offline): use the demo
+  }
+  // 404/501 or an HTML page from a static host: no live route here, use the demo.
+  if (res.status === 404 || res.status === 501 || !res.headers.get("Content-Type")?.includes("json")) return null;
+  const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+  if (!res.ok || !body.text) throw new Error(body.error ?? `Professor AI failed (${res.status}).`);
+  return { text: `### ${c.tool}\n\n${body.text}`, refs: readerRefs(c), live: true };
+}
+
+export function readerReply(c: ReaderContext): Reply {
+  const refs = readerRefs(c);
   const source =
     c.scope === "topic"
       ? `**From your source:** topic “${c.topic}” in ${c.fileName}. Retrieval of matching pages needs a live provider.`
@@ -103,6 +141,10 @@ export function readerReply(c: ReaderContext): Reply {
 
 export const demoService: TutorService = {
   async respond({ selected, prompt, context }, signal) {
+    if (context) {
+      const live = await liveReply(context, signal);
+      if (live) return live;
+    }
     await delay(context ? 900 : 1600, signal);
     if (context) return readerReply(context);
     if (prompt === question || prompt === "Quiz me") {
