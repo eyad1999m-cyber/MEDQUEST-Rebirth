@@ -24,11 +24,11 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
   Home: { Dashboard: LayoutGrid },
   Learning: {"Focus Lab":FlaskConical,
     "Professor AI": BrainCircuit,
-    "Study Plan": CalendarDays,
     "My Studies": BookOpen,
     Library,
     Practice: Target,
     Infographics: Shapes,
+    "Study Plan": CalendarDays,
   },
   Gaming: {
     "Game Arena": Gamepad2,
