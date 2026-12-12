@@ -1,7 +1,7 @@
 import { nextLevelXP } from "./demo";
 import { type ReactNode, useRef, useEffect, useState } from "react";
 import { readSamples } from "./focus/samples";
-import { earned } from "./economy/wallet";
+import { balance, WALLET_EVENT } from "./economy/wallet";
 import { X, ArrowRight, LoaderCircle } from "lucide-react";
 import { href } from "./navigation";
 export function Bar({ value, label }: { value: number; label: string }) {
@@ -16,13 +16,13 @@ export function XP({ xp }: { xp: number }) {
     </div>
   );
 }
-const readBalance = () => { try { return earned(readSamples(localStorage)); } catch { return 0; } };
-/** The live coin balance: coins earned from focus sessions. */
+const readBalance = () => { try { return balance(localStorage, readSamples(localStorage)); } catch { return 0; } };
+/** The live coin balance: coins earned from focus sessions minus coins spent. */
 export function useBalance() {
   const [coins, setCoins] = useState(readBalance);
   useEffect(() => {
     const refresh = () => setCoins(readBalance());
-    const events = ["storage", "hashchange", "focus"];
+    const events = ["storage", "hashchange", "focus", WALLET_EVENT];
     events.forEach(e => window.addEventListener(e, refresh));
     const tick = setInterval(refresh, 15000); // a session finished on this page saves no event
     return () => { events.forEach(e => window.removeEventListener(e, refresh)); clearInterval(tick); };

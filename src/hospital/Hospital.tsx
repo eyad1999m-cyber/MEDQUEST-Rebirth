@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { markUsed, readSamples, readUsed } from "../focus/samples";
 import { care, LENGTHS, nextPatient, readWard, TRANSFUSION_MINUTES, transfusionTubes, visit, writeWard, type Condition } from "./care";
+import { useBalance } from "../ui";
+import HospitalMap from "./HospitalMap";
 import "./hospital.css";
 
 const art = (name: string) => `/hospital/${name}.webp`;
@@ -21,6 +23,19 @@ const says: Record<Condition, [reply: string, call: string]> = {
 };
 
 export default function Hospital() {
+  const [tab, setTab] = useState<"room" | "map">("room"), coins = useBalance();
+  return (
+    <div className="hs-page">
+      <div className="hs-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}>Patient room</button>
+        <button role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>Hospital</button>
+      </div>
+      {tab === "room" ? <PatientRoom /> : <HospitalMap coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}
+    </div>
+  );
+}
+
+function PatientRoom() {
   const [now, setNow] = useState(Date.now),
     [done, setDone] = useState(sessions),
     [ward, setWard] = useState(() => readWard(localStorage));

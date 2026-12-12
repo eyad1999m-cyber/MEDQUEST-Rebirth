@@ -95,3 +95,29 @@
 /* Blinking while the eyes are open: the closed-eyes art shows for a moment every few seconds. */
 .hs-eyes { opacity: 0; animation: hs-blink 5s steps(1) infinite !important; }
 @keyframes hs-blink { 0%, 93% { opacity: 0; } 94%, 97% { opacity: 1; } }
+/* Page tabs and the hospital map (plan H3). */
+.hs-page { display: grid; gap: 12px; }
+.hs-tabs { display: flex; gap: 8px; }
+.hs-tabs button { padding: 9px 16px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-weight: 700; }
+.hs-tabs button[aria-selected="true"] { color: var(--cyan); border-color: var(--cyan); background: #00d9ff14; }
+.hs-map { display: grid; gap: 12px; }
+.hs-map-intro { color: var(--muted); }
+.hs-map-intro b { color: #f3d98b; }
+.hs-depts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.hs-dept { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #0b1d2a; }
+.hs-dept h4 { margin: 0; font-size: 16px; }
+.hs-dept p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.hs-dept-art { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #5f636e; }
+.hs-dept-art img { width: 100%; height: 100%; object-fit: cover; transition: filter .4s; }
+.hs-dept-art span { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: #10272fcc; color: white; font-size: 12px; font-weight: 700; }
+.hs-dept.locked .hs-dept-art img { filter: grayscale(1) brightness(.5); }
+.hs-dept.lvl-2 .hs-dept-art { box-shadow: inset 0 0 0 2px #8fe9d188; }
+.hs-dept.lvl-3 .hs-dept-art { box-shadow: inset 0 0 0 3px #f3d98b; }
+.hs-pips { display: flex; align-items: center; gap: 4px; }
+.hs-pips i { width: 18px; height: 6px; border-radius: 3px; background: #ffffff22; }
+.hs-pips i.on { background: #8fe9d1; }
+.hs-pips small { margin-left: 6px; color: var(--muted); text-transform: none; letter-spacing: normal; }
+.hs-dept button { padding: 8px 10px; border-radius: 10px; border: 1px solid #e9c46a88; background: #e9c46a1f; color: #f3d98b; font: inherit; font-weight: 700; cursor: pointer; }
+.hs-dept button:disabled { opacity: .5; cursor: not-allowed; }
+.hs-dept .hs-visit { border-color: #8fe9d188; background: #8fe9d11a; color: #a3eed9; }
+.hs-needs { color: #ffb3b3; font-size: 12px; text-transform: none; letter-spacing: normal; }
