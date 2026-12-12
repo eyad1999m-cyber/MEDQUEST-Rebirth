@@ -534,11 +534,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <button key={shelf} type="button" className={activeShelf === shelf ? "selected" : ""}
                         aria-label={`Open shelf ${shelf + 1}`} aria-pressed={activeShelf === shelf}
                         disabled={!door || !!arriving || !!pageMotion} onClick={() => setActiveShelf(shelf)}>
-                        {shelf !== activeShelf && <span className="rear-rack">
-                          {samples.filter(s => s.page === page && s.shelf === shelf).map(s => (
-                            <img key={s.id} src={art("sample")} alt="" style={{ "--slot": s.slot } as React.CSSProperties} />
+                        <span className="rear-rack">
+                          <img src={art("rack")} alt="" />
+                          {shelf !== activeShelf && samples.filter(s => s.page === page && s.shelf === shelf).map(s => (
+                            <img key={s.id} className="rear-tube" src={art("sample")} alt="" style={{ "--slot": s.slot } as React.CSSProperties} />
                           ))}
-                        </span>}
+                        </span>
                       </button>
                     ))}
                   </div>
