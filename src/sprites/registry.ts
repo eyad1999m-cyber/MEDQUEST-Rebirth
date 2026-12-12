@@ -1,4 +1,5 @@
 import type { Clip } from "./engine";
+import { builtin } from "../rush/bundled";
 
 export type Metadata = Omit<Clip, "image">;
 type Entry = { id: string; meta: Metadata; version: string };
@@ -54,7 +55,7 @@ export async function preload(
     result<Entry>(tx.objectStore("clips").get(id)),
     result<Blob>(tx.objectStore("png").get(id)),
   ]);
-  if(entry?.version==="bundled"){const {builtin}=await import("../rush/assets");const base=await builtin(id);return {version:"bundled",clip:{...entry.meta,image:base.clip.image}}}
+  if(entry?.version==="bundled"){const base=await builtin(id);return {version:"bundled",clip:{...entry.meta,image:base.clip.image}}}
   if (!entry || !file) throw Error("Sheet unavailable");
   const image = new Image(),
     url = URL.createObjectURL(file);

@@ -717,3 +717,27 @@ dialog::backdrop,
     transition: none !important;
   }
 }
+/* Lazy feature load failures (LazyBoundary). */
+.lazy-actions {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lazy-reload {
+  padding: 11px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-weight: 700;
+}
+.lazy-error {
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lazy-error button {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--cyan);
+  font-weight: 700;
+}
