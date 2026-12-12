@@ -91,6 +91,23 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
   }, []);
+  // Seat the centrifuge on the counter painted in room.webp (background: cover, counter at ~71% of the image height).
+  useEffect(() => {
+    const machine = chamber.current?.closest<HTMLElement>(".bl-machine"), lab = machine?.closest<HTMLElement>(".benchlab");
+    if (!machine || !lab) return;
+    const seat = () => {
+      const room = lab.getBoundingClientRect(), body = chamber.current!.getBoundingClientRect();
+      const height = Math.max(room.height, room.width * 732 / 1300);
+      const counter = room.top + (room.height - height) / 2 + height * .71;
+      const current = parseFloat(machine.style.getPropertyValue("--table-shift")) || 0;
+      // Narrower layouts stack panels under the machine, so it stays in flow there.
+      const shift = matchMedia("(min-width: 1151px)").matches ? Math.min(Math.max(0, counter - (body.bottom - current)), body.height * .6) : 0;
+      machine.style.setProperty("--table-shift", shift + "px");
+    };
+    const observer = new ResizeObserver(seat);
+    observer.observe(lab);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     return () => {
       clearTimeout(transition.current);

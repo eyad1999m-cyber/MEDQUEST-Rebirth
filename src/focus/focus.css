@@ -198,7 +198,7 @@ dialog.focus-lab {
 .fl-panel input {
   min-width: 0;
   width: 100%;
-  background: var(--bg);
+  background: #060f1e99;
   color: white;
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -328,7 +328,8 @@ main:has(.benchlab) > .heading {
 }
 .bl-title {
   width: fit-content;
-  background: #081b30ed;
+  background: #081b3080;
+  backdrop-filter: blur(6px);
   padding: 14px;
   border-radius: 12px;
   color: var(--cyan);
@@ -346,7 +347,8 @@ main:has(.benchlab) > .heading {
 }
 .bl-grid section,
 .bl-foot {
-  background: #10243feb;
+  background: #10243f80;
+  backdrop-filter: blur(6px);
   border: 1px solid #508ba6;
   border-radius: 12px;
   padding: 12px;
@@ -794,7 +796,7 @@ main:has(.benchlab) > .heading {
 }
 .bl-body[data-spinning="true"]::before { left: 23%; }
 .bl-body[data-spinning="true"]::after { right: 23%; }
-.bl-machine { align-self: center; padding-top: 0; margin: 12px auto; width: 100%; }
+.bl-machine { align-self: center; padding-top: 0; margin: 12px auto; width: 100%; translate: 0 var(--table-shift, 0px); }
 .bl-machine::before { content: ""; display: block; aspect-ratio: 360 / 124; }
 .bl-body .lid { transform: none; transition: transform .78s cubic-bezier(.4,0,.2,1), mask-image .78s; }
 .bl-machine:is(.closing,.running,.pausing,.braking) .lid {
