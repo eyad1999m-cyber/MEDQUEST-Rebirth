@@ -834,7 +834,11 @@ main:has(.benchlab) > .heading {
 .loading .balance .rotor-vial { animation-delay: .34s; }
 @keyframes lab-seat { from { opacity: 0; transform: translateY(-110%); } }
 .transfer .specimen { visibility: hidden; }
-.reveal .specimen, .transfer .specimen { clip-path: none; transition: translate .36s; translate: 0 -65%; }
+.reveal .specimen, .transfer .specimen, .waiting .specimen { clip-path: none; transition: translate .36s; translate: 0 -65%; }
+.waiting .specimen { pointer-events: auto; cursor: pointer; }
+.waiting .specimen .rotor-vial { animation: held-bob 1.6s ease-in-out infinite; }
+.waiting .specimen.picked .rotor-vial { filter: drop-shadow(0 0 6px #4be6f4) drop-shadow(0 0 12px #00d9ff); animation: none; translate: 0 -12%; }
+@keyframes held-bob { 50% { translate: 0 -6%; } }
 .lcd-mode { display: grid; place-items: center; background: #03131d; color: #6fe4ed; font: bold 2.45cqw/1 sans-serif; white-space: nowrap; }
 @media(max-width:560px){ .bl-machine{width:90%;} }
 
@@ -996,3 +1000,6 @@ main:has(.benchlab) > .heading {
 .cab-pagination .cab-arrow svg { width: 18px; height: 18px; }
 .cab-pagination .cab-arrow:disabled { opacity: .35; }
 .cab-page-caption { display: block; text-align: center; color: var(--muted); }
+
+.bl-store .fl-check { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 12px; cursor: pointer; }
+.bl-store .fl-check input { width: 16px; height: 16px; accent-color: var(--cyan); }

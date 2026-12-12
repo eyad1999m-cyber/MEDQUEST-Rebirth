@@ -44,6 +44,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [preferred, reserve] = useState<{ page: number; shelf: number; slot: number } | null>(null);
   const [activeShelf, setActiveShelf] = useState(0);
   const [moving, move] = useState<string | null>(null);
+  const [autoTransfer, autoTransferSet] = useState(true),
+    [picked, pick] = useState(false);
   const [draft, setDraft] = useState<{ name: string; subject: string; topic: string } | null>(null);
   const [pageMotion, setPageMotion] = useState<{ from: number; to: number; fromShelf: number; toShelf: number; direction: "next" | "previous" | "swap" } | null>(null);
   const pageTransition = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -208,6 +210,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           else if (last) {
             stageSet("reveal");
             transition.current = setTimeout(() => {
+              if (!autoTransfer) {
+                if (!doorTouched.current) doorSet(true);
+                stageSet("waiting");
+                notify("Tap the sample in the centrifuge, then an empty cabinet slot.");
+                return;
+              }
               const index = samples.findIndex(s => s.id === last.id);
               if (index < 0) { stageSet("idle"); return; }
               pageSet(samples[index].page);
@@ -223,7 +231,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     }
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
-  }, [target, active, timer.running, stage, last]);
+  }, [target, active, timer.running, stage, last, autoTransfer]);
   useEffect(() => {
     if (stage !== "transfer") return;
     const src = target?.querySelector<HTMLElement>(".specimen .rotor-vial");
@@ -284,7 +292,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       ))}
     </span>
   );
-  const arriving = last && ["braking", "opening", "reveal", "transfer"].includes(stage) ? last.id : null;
+  const arriving = last && ["braking", "opening", "reveal", "transfer"].includes(stage) ? last.id : null,
+    // A finished sample waiting in the centrifuge for a manual move; its saved slot shows as empty meanwhile.
+    held = last && stage === "waiting" ? last.id : null;
   const selected = samples.find(s => s.id === selectedId) ?? null;
   function saveLabel(event: React.FormEvent) {
     event.preventDefault();
@@ -302,13 +312,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   useEffect(() => {
     const key = page + ":" + activeShelf;
     if (shelfCount(page, activeShelf) < 6) { seenWithSpace.current = key; return; }
-    if (seenWithSpace.current !== key || !door || arriving || moving || pageMotion) return;
+    if (seenWithSpace.current !== key || !door || arriving || held || moving || pageMotion) return;
     seenWithSpace.current = "";
     let to = { page, shelf: 0 };
     while (shelfCount(to.page, to.shelf) >= 6) to = to.shelf < 2 ? { ...to, shelf: to.shelf + 1 } : { page: to.page + 1, shelf: 0 };
     const from = { page, shelf: activeShelf };
     pageTransition.current = setTimeout(() => swapRack(from, to), 500);
-  }, [samples, page, activeShelf, door, arriving, moving, pageMotion]);
+  }, [samples, page, activeShelf, door, arriving, held, moving, pageMotion]);
   function swapRack(from: { page: number; shelf: number }, to: { page: number; shelf: number }) {
     setPageMotion({ from: from.page, to: to.page, fromShelf: from.shelf, toShelf: to.shelf, direction: "swap" });
     pageTransition.current = setTimeout(() => {
@@ -317,7 +327,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       setPageMotion(null);
     }, 820);
   }
-  const count = samples.filter(s => s.id !== arriving).length;
+  const count = samples.filter(s => s.id !== arriving && s.id !== held).length;
   const rackFill: Record<string, number> = {};
   for (const s of samples) rackFill[s.page + ":" + s.shelf] = (rackFill[s.page + ":" + s.shelf] ?? 0) + 1;
   const fullRacks = Object.values(rackFill).filter(n => n >= 6).length;
@@ -334,6 +344,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   }
   async function chooseSlot(shelf: number, slot: number, pageNumber = page) {
     const destination = { page: pageNumber, shelf, slot };
+    if (held) { placeHeld(destination); return; }
     if (!moving) { reserve(preferred && preferred.page === pageNumber && preferred.shelf === shelf && preferred.slot === slot ? null : destination); return; }
     const source = samples.find(s => s.id === moving);
     try {
@@ -359,6 +370,20 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       });
     } catch { notify("Could not save this move. Try again."); }
   }
+  function placeHeld(destination: { page: number; shelf: number; slot: number }) {
+    const current = samples.find(s => s.id === held);
+    if (!held || !current) return;
+    if (!picked) { notify("Tap the sample in the centrifuge first."); return; }
+    const same = current.page === destination.page && current.shelf === destination.shelf && current.slot === destination.slot;
+    try {
+      if (!same && !moveCabinetSample(localStorage, held, destination)) { notify("Slot unavailable. Choose another."); return; }
+    } catch { notify("Could not save this move. Try again."); return; }
+    refresh();
+    pick(false);
+    pageSet(destination.page);
+    setActiveShelf(destination.shelf);
+    stageSet("transfer");
+  }
   function addSample() {
     if (!valid) return;
     const firstFree = Array.from({ length: 6 }, (_, i) => i).find(slot => !samples.some(s => s.page === page && s.shelf === activeShelf && s.slot === slot));
@@ -380,7 +405,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     else if (!locked && !active) start();
   }
   function renderStand(pageNumber: number, shelfNumber: number, className: string) {
-    const stand = Array.from({ length: 6 }, (_, i) => samples.find(s => s.page === pageNumber && s.shelf === shelfNumber && s.slot === i));
+    const stand = Array.from({ length: 6 }, (_, i) => samples.find(s => s.page === pageNumber && s.shelf === shelfNumber && s.slot === i && s.id !== held));
     return (
       <div data-cabinet-page={pageNumber} data-cabinet-shelf={shelfNumber} className={`rack stand ${className}`}>
         <img className="rack-frame" src={art("rack")} alt="" />
@@ -498,8 +523,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <img src={art("rotor")} alt="" />
                     </div>
                   </div>
-                  {(active || last || ["braking", "opening", "reveal", "transfer"].includes(stage)) &&
-                    (last && stage === "idle" ? [-1] : [1, -1]).map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance")} style={{ "--side": side } as React.CSSProperties}>
+                  {(active || last || ["braking", "opening", "reveal", "transfer", "waiting"].includes(stage)) &&
+                    (last && stage === "idle" ? [-1] : [1, -1]).map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance") + (side === 1 && picked ? " picked" : "")} style={{ "--side": side } as React.CSSProperties}
+                      {...(side === 1 && held ? { role: "button", tabIndex: 0, "aria-pressed": picked, "aria-label": "Pick up the finished sample",
+                        onClick: () => pick(p => !p), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(p => !p); } } } : {})}>
                       <span className="rotor-vial">
                         <img src={side === -1 ? art("tube") : last ? art("sample") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
                         {side === 1 && !last && progress > 0 && <img className="plasma-layer" src="/focus/tube_whole_blood_v2.png" alt="" style={{clipPath: `inset(36% 0 ${64 - 33 * progress}% 0)`}} />}
@@ -612,7 +639,11 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     disabled={!!arriving || !!pageMotion} onClick={() => goToPage(rack + 1)}><ChevronRight /></button>
                 </nav>
                 <small className="cab-page-caption">Page {rack + 1}</small>
-                <button type="button" onClick={addSample} disabled={!door || !!arriving || !!moving || !!pageMotion || !valid}>Add Sample</button>
+                <button type="button" onClick={addSample} disabled={!door || !!arriving || !!held || !!moving || !!pageMotion || !valid}>Add Sample</button>
+                <label className="fl-check">
+                  <input type="checkbox" checked={autoTransfer} onChange={(e) => autoTransferSet(e.target.checked)} />
+                  Move finished samples automatically
+                </label>
                 {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
                 <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title" onClose={() => setDraft(null)}>
                   <h2 id="sample-detail-title">Sample details</h2>
