@@ -18,7 +18,19 @@
 .hs-card h3 { color: #8fe9d1; font-size: 14px; }
 .hs-card h2 { font-size: 22px; }
 .hs-card p { color: #cfe3e6; font-size: 14px; line-height: 1.6; }
-.hs-card .hs-day { color: #8fe9d1; font-weight: 700; font-size: 13px; }
+.hs-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
+.hs-status > span:last-child { color: #8fe9d1; }
+.hs-condition { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
+.hs-condition.bad { background: #ff6b6b33; color: #ffb3b3; }
+.hs-condition.warn { background: #ffcf5e33; color: #ffe39e; }
+.hs-condition.ok { background: #8fe9d122; color: #cfe3e6; }
+.hs-condition.good { background: #8fe9d144; color: #a3eed9; }
+.hs-card .hs-timer { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.hs-timer b { color: white; font-variant-numeric: tabular-nums; }
+.hs-timer small { color: #9fb8bd; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.hs-settings summary { cursor: pointer; color: #9fb8bd; font-size: 12px; }
+.hs-settings label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; color: #cfe3e6; }
+.hs-settings select { padding: 4px 8px; border-radius: 6px; border: 1px solid #ffffff33; background: #0b1d24; color: white; font: inherit; }
 .hs-days { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .hs-days li { flex: 1; height: 6px; border-radius: 3px; background: #ffffff22; }
 .hs-days li.done { background: #8fe9d1; }

@@ -1,23 +1,40 @@
 import assert from "node:assert/strict";
-import { care, careDays } from "../src/hospital/care.ts";
+import { care, DEFAULT_LENGTH } from "../src/hospital/care.ts";
 
-const D = 86400000, start = new Date(2026, 11, 1, 9).getTime(), at = (d, h = 10) => start + d * D + (h - 9) * 3600000;
-// First visit: Adam, day 1, nothing logged.
+const start = new Date(2026, 11, 1, 9).getTime();
+const at = (d, h = 10) => { const t = new Date(start); t.setDate(t.getDate() + d); t.setHours(h, 0, 0, 0); return t.getTime(); };
+const midnight = d => { const t = new Date(start); t.setDate(t.getDate() + d); t.setHours(0, 0, 0, 0); return t.getTime(); };
+assert.equal(DEFAULT_LENGTH, 4);
+
+// Arrival: Adam, Stable, nothing done; a missed today is covered by grace, so the drop is two midnights away.
 let c = care(null, [], start);
-assert.equal(c.patient.first, "Adam"); assert.equal(c.day, 1); assert.equal(c.caredToday, false);
-// Sessions before the patient arrived do not count; two sessions the same day count once.
-assert.deepEqual(careDays([start - D, at(0), at(0, 15)], start).length, 1);
-c = care(c.ward, [at(0)], at(0, 12));
-assert.equal(c.day, 1); assert.equal(c.caredToday, true);
-// Next day: day 2, not yet cared. A skipped day does not end the cycle.
-c = care(c.ward, [at(0)], at(2));
-assert.equal(c.day, 2); assert.equal(c.caredToday, false);
-// Seven care days: complete on the seventh, next patient the day after.
-const seven = [0, 1, 2, 3, 4, 5, 6].map(d => at(d));
-c = care(c.ward, seven, at(6, 20));
-assert.equal(c.day, 7); assert.equal(c.complete, true); assert.equal(c.patient.first, "Adam");
-c = care(c.ward, seven, at(7));
-assert.equal(c.patient.first, "Nour"); assert.equal(c.day, 1); assert.equal(c.previous.first, "Adam"); assert.equal(c.caredToday, false);
-c = care(c.ward, [...seven, at(7, 11)], at(7, 12));
-assert.equal(c.day, 1); assert.equal(c.caredToday, true); assert.equal(c.previous, undefined);
-console.log("Hospital care cycle passed");
+assert.equal(c.patient.first, "Adam"); assert.equal(c.condition, "Stable"); assert.equal(c.done, 0);
+assert.equal(c.declineAt, midnight(2));
+const w = c.ward;
+
+// A session today: care day 1, Improving. Two sessions the same day count once.
+c = care(w, [at(0), at(0, 15)], at(0, 16));
+assert.equal(c.done, 1); assert.equal(c.caredToday, true); assert.equal(c.condition, "Improving");
+assert.equal(c.declineAt, midnight(3));
+
+// One missed day (grace): no change, and today is now the last day before a drop.
+c = care(w, [at(0)], at(2, 9));
+assert.equal(c.condition, "Improving"); assert.equal(c.declineAt, midnight(3));
+// Each further missed day lowers one step, never below Critical.
+assert.equal(care(w, [at(0)], at(3)).condition, "Stable");
+assert.equal(care(w, [at(0)], at(5)).condition, "Critical");
+assert.equal(care(w, [at(0)], at(30)).condition, "Critical");
+// Free recovery: a session lifts a Critical patient one step.
+assert.equal(care(w, [at(0), at(30)], at(30, 12)).condition, "Weak");
+
+// Four care days discharge the patient (Recovered); Nour arrives the next day.
+const four = [0, 1, 2, 3].map(d => at(d));
+c = care(w, four, at(3, 20));
+assert.equal(c.complete, true); assert.equal(c.condition, "Recovered"); assert.equal(c.declineAt, null);
+c = care(c.ward, four, at(4));
+assert.equal(c.patient.first, "Nour"); assert.equal(c.done, 0); assert.equal(c.previous.first, "Adam"); assert.equal(c.condition, "Stable");
+
+// The cycle length is a setting.
+c = care({ ...w, length: 6 }, four, at(3, 20));
+assert.equal(c.length, 6); assert.equal(c.complete, false); assert.equal(c.done, 4);
+console.log("Hospital care rules passed");
