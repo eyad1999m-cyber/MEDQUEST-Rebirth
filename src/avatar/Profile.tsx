@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, bodyMaskAt, unlockedOutfits, original, originalSwatch, gradientMap, loadLook, saveLook, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit } from "./colors";
 import "./profile.css";
 
+const tabs = { outfit: "Outfit", hair: "Hair", beard: "Beard", mustache: "Mustache", skin: "Skin tone", eyes: "Eyes" } as const;
+type Tab = keyof typeof tabs;
 const order = ["base", "skin", "eyes", "iris", "hair"] as const;
 const cache = new Map<string, Promise<HTMLImageElement>>();
 function sheet(name: string) {
@@ -38,6 +40,7 @@ export function Profile() {
     [saved, setSaved] = useState(true),
     [failed, setFailed] = useState(false),
     [trying, setTrying] = useState<Outfit | null>(null), // a locked outfit shown but not saved
+    [tab, setTab] = useState<Tab>("outfit"),
 
     canvas = useRef<HTMLCanvasElement>(null);
   const outfit = trying ?? look.outfit, art = outfitArt[outfit];
@@ -113,21 +116,15 @@ export function Profile() {
         {locked && <span className="lock" aria-label="locked"> 🔒</span>}
       </button>
     ));
-  const row = (legend: string, entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, note?: string) => (
+  const row = (legend: string, entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, note?: string, disabled?: boolean) => (
     <fieldset>
       <legend>{legend}</legend>
-      {buttons(entries, current, pick)}
+      {buttons(entries, current, pick, disabled)}
       {note && <p className="avatar-note">{note}</p>}
     </fieldset>
   );
-  // A collapsed section: the summary shows the current pick, so the page stays short.
-  const group = (legend: string, entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, note?: string, disabled?: boolean) => (
-    <details className="avatar-group">
-      <summary>{legend}<span>{entries.find(([id]) => id === current)?.[1]}</span></summary>
-      <div className="avatar-swatches">{buttons(entries, current, pick, disabled)}</div>
-      {note && <p className="avatar-note">{note}</p>}
-    </details>
-  );
+  const color = (p: Part, legend = "Color") =>
+    row(legend, Object.entries(parts[p].options).map(([name, ramp]) => [name, name, ramp ? ramp[1] : originalSwatch[p]]), look[p], (name) => update({ ...look, [p]: name }));
   return (
     <section className="profile-editor">
       <div>
@@ -139,17 +136,32 @@ export function Profile() {
       </div>
       <div className="avatar-options">
         <h2>Customize your doctor</h2>
-        {group("Outfit", Object.entries(outfits).map(([id, o]) => [id, o.label, undefined, !unlockedOutfits.includes(id as Outfit)]), outfit, (o) => pickOutfit(o as Outfit),
-          trying ? "Preview only: this outfit unlocks with XP. XP goals come later." : undefined)}
-        {group("Hairstyle", Object.entries(styles), look.style, (s) => update({ ...look, style: s as Style }), art.ownHead ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)}
-        {group("Beard", Object.entries(beards).map(([id, b]) => [id, b.label]), look.beard,
-          (b) => update({ ...look, beard: b as Beard, mustache: facialArt[b as Beard].ownMustache ? "none" : look.mustache }),
-          art.noBeard ? "This outfit's face has no facial hair art yet." : undefined)}
-        {group("Mustache", Object.entries(mustaches).map(([id, m]) => [id, m.label]), look.mustache, (m) => update({ ...look, mustache: m as Mustache }),
-          facialArt[look.beard].ownMustache ? `${facialArt[look.beard].label} has its own mustache.` : undefined, facialArt[look.beard].ownMustache)}
-        {(Object.keys(parts) as Part[]).map((p) =>
-          <div key={p}>{group(parts[p].label, Object.entries(parts[p].options).map(([name, ramp]) => [name, name, ramp ? ramp[1] : originalSwatch[p]]), look[p], (name) => update({ ...look, [p]: name }))}</div>,
-        )}
+        <div className="avatar-tabs" role="tablist">
+          {Object.entries(tabs).map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id as Tab)}>{label}</button>
+          ))}
+        </div>
+        <div className="avatar-panel" role="tabpanel">
+          {tab === "outfit" && row("Outfit", Object.entries(outfits).map(([id, o]) => [id, o.label, undefined, !unlockedOutfits.includes(id as Outfit)]), outfit, (o) => pickOutfit(o as Outfit),
+            trying ? "Preview only: this outfit unlocks with XP. XP goals come later." : undefined)}
+          {tab === "hair" && <>
+            {row("Style", Object.entries(styles), look.style, (s) => update({ ...look, style: s as Style }), art.ownHead ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)}
+            {color("hair")}
+          </>}
+          {tab === "beard" && <>
+            {row("Style", Object.entries(beards).map(([id, b]) => [id, b.label]), look.beard,
+              (b) => update({ ...look, beard: b as Beard, mustache: facialArt[b as Beard].ownMustache ? "none" : look.mustache }),
+              art.noBeard ? "This outfit's face has no facial hair art yet." : undefined)}
+            {color("facial", "Color (beard and mustache)")}
+          </>}
+          {tab === "mustache" && <>
+            {row("Style", Object.entries(mustaches).map(([id, m]) => [id, m.label]), look.mustache, (m) => update({ ...look, mustache: m as Mustache }),
+              facialArt[look.beard].ownMustache ? `${facialArt[look.beard].label} has its own mustache.` : undefined, facialArt[look.beard].ownMustache)}
+            {color("facial", "Color (beard and mustache)")}
+          </>}
+          {tab === "skin" && color("skin", "Skin tone")}
+          {tab === "eyes" && color("iris", "Eye color")}
+        </div>
         <button className="swatch reset" onClick={() => { setTrying(null); update(original); }}>Reset to original</button>
         <p className="avatar-note">{saved ? "Saved in this browser. Account sync comes with sign-in." : "This browser blocks storage, so changes last until you reload."}</p>
       </div>
