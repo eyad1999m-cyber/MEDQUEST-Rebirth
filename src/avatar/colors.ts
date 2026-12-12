@@ -1,0 +1,46 @@
+// Gradient-map recoloring for the avatar's skin, iris and hair layers.
+// Each pixel keeps its original lightness, so the artist's shading survives.
+export type Ramp = readonly [string, string, string]; // shadow, mid, highlight
+export const parts = {
+  skin: { label: "Skin tone", options: { Original: null, Light: ["#c98f6f", "#ffd9bf", "#fff1e6"], Tan: ["#a8673f", "#dfa06e", "#f5c99b"], Brown: ["#6e3d24", "#a96c43", "#d39a6a"], Deep: ["#3b2018", "#6b3f2a", "#9c6648"] } },
+  iris: { label: "Eye color", options: { Brown: null, Blue: ["#0f1f4d", "#2f6fd0", "#8fd0ff"], Green: ["#0f3320", "#2f8f4a", "#9be08a"], Gray: ["#2a2f38", "#7a8594", "#c9d2dc"], Hazel: ["#3a2410", "#8a6a2a", "#c9b060"] } },
+  hair: { label: "Hair color", options: { Brown: null, Black: ["#141219", "#2e2a38", "#5d5870"], Blonde: ["#8c5a1e", "#d9ac55", "#fff0a8"], White: ["#8d8fa3", "#d4d6e0", "#ffffff"], Red: ["#5c140e", "#b23a1e", "#f08a4a"] } },
+} satisfies Record<string, { label: string; options: Record<string, Ramp | null> }>;
+export type Part = keyof typeof parts;
+export type Look = Record<Part, string>;
+export const original: Look = { skin: "Original", iris: "Brown", hair: "Brown" };
+// Swatch colors for the unchanged options, sampled from the master art.
+export const originalSwatch: Record<Part, string> = { skin: "#ffcca2", iris: "#8a4a44", hair: "#6e3540" };
+
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export function gradientMap(data: Uint8ClampedArray, ramp: Ramp) {
+  const lum: number[] = [];
+  for (let i = 0; i < data.length; i += 4)
+    if (data[i + 3]) lum.push(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+  if (!lum.length) return;
+  const sorted = [...lum].sort((a, b) => a - b),
+    lo = sorted[Math.floor(sorted.length * 0.02)],
+    hi = Math.max(lo + 1, sorted[Math.floor(sorted.length * 0.98)]);
+  const [s, m, l] = ramp.map(rgb);
+  for (let i = 0, k = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const t = Math.min(1, Math.max(0, (lum[k++] - lo) / (hi - lo))),
+      [a, b, u] = t < 0.5 ? [s, m, t * 2] : [m, l, (t - 0.5) * 2];
+    for (let c = 0; c < 3; c++) data[i + c] = a[c] + (b[c] - a[c]) * u;
+  }
+}
+const key = "medquest.avatar.v1";
+export function loadLook(storage: Pick<Storage, "getItem">): Look {
+  try {
+    const saved = JSON.parse(storage.getItem(key) ?? "{}");
+    const look = { ...original };
+    for (const p of Object.keys(parts) as Part[])
+      if (typeof saved[p] === "string" && saved[p] in parts[p].options) look[p] = saved[p];
+    return look;
+  } catch {
+    return { ...original };
+  }
+}
+export function saveLook(storage: Pick<Storage, "setItem">, look: Look) {
+  try { storage.setItem(key, JSON.stringify(look)); return true; } catch { return false; }
+}
