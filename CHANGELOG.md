@@ -16,3 +16,6 @@ Added the Supabase migration for profiles, Focus Lab samples, cabinet positions 
 
 ## Cloud sync Phases C1–C2 · Student accounts
 Profile now hosts email and password accounts on the new medquest-rebirth Supabase project: sign in, create account, forgot password, set new password and sign out, with the session kept across reloads. supabase-js loads only on the Profile route; without VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY the app stays local-only. The build fails if a secret Supabase key reaches dist. Tested with mocked Auth in Chromium at 1280×720 and 390×844 (validation, wrong password, sign-up notice, reload, sign-out, reset). Focus Lab storage and all other features are unchanged; no progress syncs yet.
+
+## Student card Phase P1 · Supabase schema
+Migration 0002 adds the student ID card fields to profiles: a registration-order student number (identity column, shown as 00001), full name, male/female, academic year, university, specialization, and the character editor choices as JSON. Students can update only their card fields; the student number cannot be changed, including by `set student_no = default`. Added rollback and RLS checks, verified on local Postgres 16 including an existing profile being numbered, rollback and re-apply. Not applied to any Supabase project. No application code changed.

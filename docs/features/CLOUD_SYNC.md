@@ -21,7 +21,7 @@ Each phase needs separate owner approval.
 
 | Table | Mirrors | Notes |
 | --- | --- | --- |
-| `profiles` | — | Created by trigger for each new account |
+| `profiles` | `medquest.avatar.v1` (card `avatar`) | Created by trigger for each new account. 0002 adds `student_no` (sign-up order, shown as 00001), `full_name`, `gender` (male/female), `academic_year` (1–7), `university`, `specialization`, `avatar` (JSON). Students can update only those card fields and `display_name` |
 | `focus_samples` | `medquest.focus.sample.v1.<id>` | Key (`user_id`, `id`); `completed_at` and `minutes` cannot change after insert |
 | `cabinet_positions` | `medquest.focus.position.v1.<id>` | Key (`user_id`, `sample_id`); no unique slot constraint by design |
 | `cloud_imports` | — | Audit of each local-to-cloud import |
@@ -41,10 +41,10 @@ Before students sign up, in Authentication > URL Configuration set Site URL to t
 ## Applying the schema
 
 1. Create a free Supabase project. Keep a second one for tests.
-2. Run `supabase/migrations/0001_init.sql` in the SQL editor (or `supabase db push`).
+2. Run the files in `supabase/migrations/` in order in the SQL editor (or `supabase db push`). 0002 (student card) is not applied to `medquest-rebirth` yet; apply it only with owner approval.
 3. Check Advisors > Security shows no RLS warnings.
 
-Rollback: `supabase/rollback/0001_init.sql` drops the tables and triggers and deletes all cloud data. Take a dump first (`pg_dump` or `supabase db dump --data-only`). Students' local data is untouched.
+Rollback runs in reverse order. `supabase/rollback/0002_student_card.sql` drops the card fields and student numbers. `supabase/rollback/0001_init.sql` drops the tables and triggers and deletes all cloud data. Take a dump first (`pg_dump` or `supabase db dump --data-only`). Students' local data is untouched.
 
 The free plan has no automatic backups and pauses after a week without activity. Dump the database weekly and before every schema change.
 
@@ -52,7 +52,7 @@ The free plan has no automatic backups and pauses after a week without activity.
 
 `tests/cloud-rls.mjs` runs `supabase/tests/rls.sql` when `SUPABASE_TEST_DB_URL` is set, and is skipped otherwise. The SQL runs in one transaction and rolls back. Point it at the test project, never production.
 
-To run it on a plain local Postgres, apply `supabase/tests/local-auth-stub.sql` (a stand-in for Supabase's `auth` schema and roles), then the migration, then the test.
+To run it on a plain local Postgres, apply `supabase/tests/local-auth-stub.sql` (a stand-in for Supabase's `auth` schema and roles), then the migrations, then the test.
 
 ## Keys
 
