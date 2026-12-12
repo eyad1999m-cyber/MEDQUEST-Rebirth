@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/check-secrets.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5",
+    "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^0.468",
     "react": "^19",
     "react-dom": "^19",
@@ -25,4 +26,3 @@
     "vite": "^8"
   }
 }
-

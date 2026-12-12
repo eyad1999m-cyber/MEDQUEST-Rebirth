@@ -13,3 +13,6 @@ Desk Rush and the Focus Laboratory now load as separate chunks. JavaScript loade
 
 ## Cloud sync Phase C0 · Supabase schema
 Added the Supabase migration for profiles, Focus Lab samples, cabinet positions and import audits, with own-row RLS, no delete access and immutable study time. Added a rollback script, transactional RLS checks (tests/cloud-rls.mjs, skipped without SUPABASE_TEST_DB_URL), .env.example and ignore rules for local env files. Verified on local Postgres 16 with an auth stub: two students cannot read or change each other's rows, signed-out access is refused, rollback and re-apply work. No application code or storage behaviour changed. See docs/features/CLOUD_SYNC.md.
+
+## Cloud sync Phases C1–C2 · Student accounts
+Profile now hosts email and password accounts on the new medquest-rebirth Supabase project: sign in, create account, forgot password, set new password and sign out, with the session kept across reloads. supabase-js loads only on the Profile route; without VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY the app stays local-only. The build fails if a secret Supabase key reaches dist. Tested with mocked Auth in Chromium at 1280×720 and 390×844 (validation, wrong password, sign-up notice, reload, sign-out, reset). Focus Lab storage and all other features are unchanged; no progress syncs yet.

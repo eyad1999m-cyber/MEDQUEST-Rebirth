@@ -9,8 +9,8 @@ Owner-approved plan: https://claude.ai/artifact/KCNWCzreHSM2qRW2gtJtNx
 | Phase | Scope | State |
 | --- | --- | --- |
 | C0 | Schema, RLS, rollback, RLS tests, env template. No app code. | Done |
-| C1 | Supabase client wiring, off without env variables | Not started |
-| C2 | Student sign-up, sign-in, sign-out, password reset on the Profile route | Not started |
+| C1 | Supabase client wiring, off without env variables | Done |
+| C2 | Student sign-up, sign-in, sign-out, password reset on the Profile route | Done |
 | C3 | One-way import of local samples and positions, with backup | Not started |
 | C4 | Two-way sync, offline queue, conflict rules | Not started |
 | C5 | Shared computers, restore from backup, launch checklist | Not started |
@@ -27,6 +27,16 @@ Each phase needs separate owner approval.
 | `cloud_imports` | — | Audit of each local-to-cloud import |
 
 RLS: signed-in students select, insert and update only their own rows. There are no delete policies. Signed-out (`anon`) access is revoked.
+
+## Project
+
+Supabase project `medquest-rebirth` (ref `ayezrrsvtqskmgxswanh`, eu-central-1), separate from the legacy `medquest` project so accounts are not shared. Migration 0001 applied 2026-12-12; RLS checks passed there and Security Advisor reported no issues.
+
+Before students sign up, in Authentication > URL Configuration set Site URL to the deployed address and add it (and `http://localhost:5173`) to Redirect URLs, and configure custom SMTP: the built-in mailer sends 2 emails per hour.
+
+## Accounts (C1, C2)
+
+`src/cloud/client.ts` creates the client only when both `VITE_` variables are set (PKCE flow, so email links return to `#profile`). `src/cloud/Account.tsx` is lazy-loaded on the Profile route: sign in, create account (email, password of 8+ characters, confirmation), forgot password and set a new password from the email link, signed-in view with sign out. Without the variables Profile says accounts are not configured. No progress is synced yet. `pnpm build` runs `scripts/check-secrets.mjs`, which fails if an `sb_secret_` key or a `service_role` JWT is in `dist/`.
 
 ## Applying the schema
 

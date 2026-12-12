@@ -28,6 +28,11 @@ const arena = lazyFeature(
   () => import("./rush/Game"),
   (m) => m.default,
 );
+// Loads supabase-js only when a student opens Profile.
+const account = lazyFeature(
+  () => import("./cloud/Account"),
+  (m) => m.Account,
+);
 const focusLab = lazyFeature(
   () => import("./focus/FocusLaboratory"),
   (m) => m.FocusLaboratory,
@@ -182,7 +187,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Profile"?<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
