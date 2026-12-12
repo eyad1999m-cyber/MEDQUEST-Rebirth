@@ -507,6 +507,20 @@ main:has(.benchlab) > .heading {
   background: transparent;
   transition: background-color .25s, border-color .25s, box-shadow .25s;
 }
+/* Miniature tubes stored on the racks waiting in the rear row. */
+.background-shelves button { position: relative; padding: 0; }
+.rear-rack {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rear-rack img {
+  position: absolute;
+  left: calc(18% + var(--slot) * 12.8%);
+  bottom: 22%;
+  width: 11.5%;
+  transform: translateX(-50%);
+}
 .opened .background-shelves button:enabled { cursor: pointer; }
 .opened .background-shelves button:is(:hover, :focus-visible, .selected) {
   border-color: #4de8f2aa;
