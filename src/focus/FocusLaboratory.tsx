@@ -45,13 +45,30 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [activeShelf, setActiveShelf] = useState(0);
   const [moving, move] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ name: string; subject: string; topic: string } | null>(null);
-  const [pageMotion, setPageMotion] = useState<{ from: number; to: number; direction: "next" | "previous" } | null>(null);
+  const [pageMotion, setPageMotion] = useState<{ from: number; to: number; fromShelf: number; toShelf: number; direction: "next" | "previous" | "swap" } | null>(null);
   const pageTransition = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const doorTouched = useRef(false);
   const landing = useRef<HTMLButtonElement>(null);
   function toggleDoor() {
     doorTouched.current = true;
-    doorSet(open => !open);
+    doorSet(!door);
+    // Opening onto a full front rack sends it back and brings the next rack with space forward.
+    if (!door && !arriving && !pageMotion && shelfCount(page, activeShelf) >= 6) {
+      let to = { page, shelf: 0 };
+      while (shelfCount(to.page, to.shelf) >= 6) to = to.shelf < 2 ? { ...to, shelf: to.shelf + 1 } : { page: to.page + 1, shelf: 0 };
+      const from = { page, shelf: activeShelf };
+      pageTransition.current = setTimeout(() => {
+        setPageMotion({ from: from.page, to: to.page, fromShelf: from.shelf, toShelf: to.shelf, direction: "swap" });
+        pageTransition.current = setTimeout(() => {
+          pageSet(to.page);
+          setActiveShelf(to.shelf);
+          setPageMotion(null);
+        }, 820);
+      }, 650);
+    }
+  }
+  function shelfCount(pageNumber: number, shelf: number) {
+    return samples.filter(s => s.page === pageNumber && s.shelf === shelf).length;
   }
   function refresh() {
     try {
@@ -278,7 +295,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     } catch { notify("Could not save this label. Try again."); }
   }
   const count = samples.filter(s => s.id !== arriving).length;
-  const pageCount = Math.max(4, samples.reduce((max, s) => Math.max(max, s.page + 1), 0));
+  const pageCount = Math.max(4, samples.reduce((max, s) => Math.max(max, s.page + 1), page + 1));
   const pageNumbers = pageCount <= 7
     ? Array.from({ length: pageCount }, (_, index) => index)
     : [...new Set([0, Math.max(1, page - 1), page, Math.min(pageCount - 2, page + 1), pageCount - 1])].sort((a, b) => a - b);
@@ -286,7 +303,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     if (nextPage < 0 || nextPage >= pageCount || nextPage === page || arriving || pageMotion) return;
     const direction = nextPage > page ? "next" : "previous";
     setPageDirection(direction);
-    setPageMotion({ from: page, to: nextPage, direction });
+    setPageMotion({ from: page, to: nextPage, fromShelf: activeShelf, toShelf: activeShelf, direction });
     pageTransition.current = setTimeout(() => {
       pageSet(nextPage);
       setPageMotion(null);
@@ -520,8 +537,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   </div>
                   <div className="rack-stage">
                     {pageMotion ? <>
-                      {renderStand(pageMotion.from, activeShelf, `outgoing ${pageMotion.direction}`)}
-                      {renderStand(pageMotion.to, activeShelf, `incoming ${pageMotion.direction}`)}
+                      {renderStand(pageMotion.from, pageMotion.fromShelf, `outgoing ${pageMotion.direction}`)}
+                      {renderStand(pageMotion.to, pageMotion.toShelf, `incoming ${pageMotion.direction}`)}
                     </> : renderStand(page, activeShelf, `active ${pageDirection}`)}
                   </div>
                   <div className="cab-door">

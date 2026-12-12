@@ -504,6 +504,17 @@ main:has(.benchlab) > .heading {
   from { opacity: .15; transform: translate3d(-5%, 0, -120px) scale(.82); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
+/* A full rack slides back up into the rear row while the next rack comes forward from it. */
+.rack-stage .stand.outgoing.swap {
+  animation: stand-to-rear 820ms cubic-bezier(.45,0,.2,1) both;
+}
+.rack-stage .stand.incoming.swap {
+  animation: stand-to-rear 820ms cubic-bezier(.45,0,.2,1) reverse both;
+}
+@keyframes stand-to-rear {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, -150%, -260px) scale(.5); }
+}
 .rack-stage .outgoing { z-index: 1; pointer-events: none; }
 .rack-stage .incoming { z-index: 2; }
 .background-shelves {
