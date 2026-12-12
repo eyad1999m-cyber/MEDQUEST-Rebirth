@@ -20,12 +20,14 @@ def cut(a):
   l,n=nd.label(nd.binary_dilation(m,iterations=6))  # group nearby strands, drop isolated JPEG noise
   sz=nd.sum(m,l,range(1,n+1));keep=np.isin(l,[i+1 for i,s in enumerate(sz) if s>150])
   m=nd.binary_closing(m,iterations=2)&keep
-  m=nd.binary_fill_holes(m)&(df>25)&keep&magenta_fg(a)
+  m=nd.binary_fill_holes(m)&keep&magenta_fg(a)  # holes too: an unchanged pixel inside the beard must still cover the face below
   R,G,Bc=a[...,0],a[...,1],a[...,2]
   # Changed pixels are beard unless they are coat (teal, or light and gray) or skin that only shifted a little.
   mx,mn=a.max(2),a.min(2)
-  coat=m&((G>R-5)|(Bc>R)|((mn>170)&(mx-mn<45)))
-  skin=m&~coat&(R>170)&(G>=0.66*R)&(df<110)
+  coat=m&(((G>R+10)&(Bc>R))|((Bc>R)&(mx>150))|((mn>170)&(mx-mn<45)))  # teal scrubs, lavender shade, white coat
+  skin=m&~coat&(R>170)&(G>=0.66*R)&(df<75)
+  l,n=nd.label(skin);sz=nd.sum(skin,l,range(1,n+1))
+  skin=np.isin(l,[i+1 for i,v in enumerate(sz) if v>=40])  # lone skin-toned specks inside the beard are beard highlights
   hair=m&~coat&~skin
   return m,skin,hair
 if __name__=='__main__':
