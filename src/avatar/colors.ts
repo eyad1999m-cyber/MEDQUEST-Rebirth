@@ -15,11 +15,16 @@ export const frontOnly: readonly Style[] = ["taper"];
 // Facial hair is one 3-cell overlay (kept as drawn, skin, hair) placed at [x, y] on the 1024 front frame.
 // Front view only: the side and back art has no facial hair yet.
 export const beards = {
-  none: { label: "None", at: [0, 0] }, stubble: { label: "Light stubble", at: [413, 335] }, pencil: { label: "Pencil mustache", at: [472, 352] },
-  chevron: { label: "Chevron mustache", at: [456, 344] }, handlebar: { label: "Handlebar mustache", at: [448, 343] }, goatee: { label: "Goatee", at: [464, 340] },
-  chinstrap: { label: "Chin strap", at: [413, 330] }, boxed: { label: "Short boxed beard", at: [411, 329] }, full: { label: "Full beard", at: [401, 329] },
+  none: { label: "None", at: [0, 0] }, stubble: { label: "Light stubble", at: [413, 335] }, goatee: { label: "Goatee", at: [464, 340] },
+  chinstrap: { label: "Chin strap", at: [413, 330] }, boxed: { label: "Short boxed", at: [411, 329] }, full: { label: "Full beard", at: [401, 329] },
   wizard: { label: "Wizard beard", at: [382, 329] },
 } as const;
+// Mustaches use the same art format (beard-<id>.png) and draw over any beard.
+export const mustaches = {
+  none: { label: "None", at: [0, 0] }, pencil: { label: "Pencil", at: [472, 352] }, chevron: { label: "Chevron", at: [456, 344] },
+  handlebar: { label: "Handlebar", at: [448, 343] },
+} as const;
+export type Mustache = keyof typeof mustaches;
 export type Beard = keyof typeof beards;
 // Outfits share the front frame too. A body outfit erases the hairstyle's coat (body-mask at bodyMaskAt) and draws
 // outfit-<id>.png (base, skin) at body, plus optional head gear (kept as drawn, skin, hair) at gear.
@@ -43,8 +48,8 @@ export const bodyMaskAt = [315, 391] as const;
 export const unlockedOutfits: readonly Outfit[] = ["student"];
 export const views = { front: "Front", left: "Left", right: "Right", back: "Back" } as const;
 export type View = keyof typeof views;
-export type Look = Record<Part, string> & { style: Style; beard: Beard; outfit: Outfit };
-export const original: Look = { outfit: "student", style: "classic", beard: "none", skin: "Original", iris: "Brown", hair: "Brown" };
+export type Look = Record<Part, string> & { style: Style; beard: Beard; mustache: Mustache; outfit: Outfit };
+export const original: Look = { outfit: "student", style: "classic", beard: "none", mustache: "none", skin: "Original", iris: "Brown", hair: "Brown" };
 // Swatch colors for the unchanged options, sampled from the master art.
 export const originalSwatch: Record<Part, string> = { skin: "#ffcca2", iris: "#8a4a44", hair: "#6e3540" };
 
@@ -74,6 +79,8 @@ export function loadLook(storage: Pick<Storage, "getItem">): Look {
       if (typeof saved[p] === "string" && saved[p] in parts[p].options) look[p] = saved[p];
     if (typeof saved.style === "string" && saved.style in styles) look.style = saved.style;
     if (typeof saved.beard === "string" && saved.beard in beards) look.beard = saved.beard;
+    if (typeof saved.mustache === "string" && saved.mustache in mustaches) look.mustache = saved.mustache;
+    else if (typeof saved.beard === "string" && saved.beard in mustaches) look.mustache = saved.beard; // saved before the split
     if (unlockedOutfits.includes(saved.outfit)) look.outfit = saved.outfit;
     return look;
   } catch {

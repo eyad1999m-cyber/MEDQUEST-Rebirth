@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parts, styles, views, beards, frontOnly, outfits, outfitArt, bodyMaskAt, unlockedOutfits, original, originalSwatch, gradientMap, loadLook, saveLook, type Part, type Look, type Ramp, type Style, type View, type Beard, type Outfit } from "./colors";
+import { parts, styles, views, beards, mustaches, frontOnly, outfits, outfitArt, bodyMaskAt, unlockedOutfits, original, originalSwatch, gradientMap, loadLook, saveLook, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit } from "./colors";
 import "./profile.css";
 
 const order = ["base", "skin", "eyes", "iris", "hair"] as const;
@@ -43,14 +43,16 @@ export function Profile() {
   const outfit = trying ?? look.outfit, art = outfitArt[outfit];
   // Only the resident's white coat has side and back art; other outfits and front-only hairstyles show the front.
   const shown: View = outfit !== "resident" || frontOnly.includes(look.style) ? "front" : view;
-  const beard = shown === "front" && look.beard !== "none" && !art.noBeard ? look.beard : null;
+  // Facial hair is front art only: beard first, then the mustache over it.
+  const facial: (Beard | Mustache)[] = shown === "front" && !art.noBeard ? [look.beard, look.mustache].filter((f) => f !== "none") : [];
   useEffect(() => {
     let live = true;
     const opt = (on: unknown, name: string) => (on ? sheet(name) : null);
     Promise.all([
       sheet(art.ownHead ? `outfit-${outfit}-head` : `${look.style}-${shown}`),
-      opt(art.body, "body-mask"), opt(art.body, `outfit-${outfit}`), opt(beard, `beard-${beard}`), opt(art.gear, `outfit-${outfit}-gear`),
-    ]).then(([im, mask, body, bim, gear]) => {
+      opt(art.body, "body-mask"), opt(art.body, `outfit-${outfit}`), opt(art.gear, `outfit-${outfit}-gear`),
+      Promise.all(facial.map((f) => sheet(`beard-${f}`))),
+    ]).then(([im, mask, body, gear, faces]) => {
       const c = canvas.current;
       if (!live || !c) return;
       setFailed(false);
@@ -72,16 +74,16 @@ export function Profile() {
         ctx.globalCompositeOperation = "source-over";
         cells(body, ["base", "skin"], art.body);
       }
-      if (bim && beard) cells(bim, ["base", "skin", "hair"], beards[beard].at);
+      faces.forEach((f, i) => cells(f, ["base", "skin", "hair"], ({ ...beards, ...mustaches } as Record<string, { at: readonly [number, number] }>)[facial[i]].at));
       if (gear && art.gear) cells(gear, ["base", "skin", "hair"], art.gear);
     }, () => live && setFailed(true));
     return () => { live = false; };
-  }, [look, shown, beard, outfit, art]);
+  }, [look, shown, outfit, art]);
   // Fetch the other hairstyles and beards for this view in the background, so the first pick of each is instant.
   useEffect(() => {
     // Download only (fetch, no decode): decoding every 5120px sheet up front would cost ~20 MB of memory each.
     const names = [...Object.keys(styles).filter((s) => shown === "front" || !frontOnly.includes(s as Style)).map((s) => `${s}-${shown}`),
-      ...(shown === "front" ? Object.keys(beards).filter((b) => b !== "none").map((b) => `beard-${b}`) : []),
+      ...(shown === "front" ? [...Object.keys(beards), ...Object.keys(mustaches)].filter((b) => b !== "none").map((b) => `beard-${b}`) : []),
       ...Object.entries(outfitArt).flatMap(([id, o]) => [o.ownHead && `outfit-${id}-head`, o.body && `outfit-${id}`, o.gear && `outfit-${id}-gear`]).filter((n): n is string => !!n)];
     names.forEach((n) => fetch(`./avatar/${n}.png`).catch(() => {}));
   }, [shown]);
@@ -109,14 +111,15 @@ export function Profile() {
           <canvas ref={canvas} role="img" aria-label={`Your doctor, ${views[shown].toLowerCase()} view`} />
           {failed && <p className="avatar-note" style={{ position: "absolute", bottom: 8, left: 12 }}>Could not load this view. Check your connection and pick it again.</p>}
         </div>
-        <div className="avatar-views">{row("View", Object.entries(views), shown, (v) => setView(v as View), outfit !== "resident" ? "Only the front view is drawn for this outfit so far." : frontOnly.includes(look.style) ? "Only the front view is drawn for this hairstyle so far." : look.beard !== "none" && shown !== "front" ? "Facial hair shows in the front view for now." : undefined)}</div>
+        <div className="avatar-views">{row("View", Object.entries(views), shown, (v) => setView(v as View), outfit !== "resident" ? "Only the front view is drawn for this outfit so far." : frontOnly.includes(look.style) ? "Only the front view is drawn for this hairstyle so far." : (look.beard !== "none" || look.mustache !== "none") && shown !== "front" ? "Facial hair shows in the front view for now." : undefined)}</div>
       </div>
       <div className="avatar-options">
         <h2>Customize your doctor</h2>
         {row("Outfit", Object.entries(outfits).map(([id, o]) => [id, o.label, undefined, !unlockedOutfits.includes(id as Outfit)]), outfit, (o) => pickOutfit(o as Outfit),
           trying ? "Preview only: this outfit unlocks with XP. XP goals come later." : undefined)}
         {row("Hairstyle", Object.entries(styles), look.style, (s) => update({ ...look, style: s as Style }), art.ownHead ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)}
-        {row("Facial hair", Object.entries(beards).map(([id, b]) => [id, b.label]), look.beard, (b) => update({ ...look, beard: b as Beard }), art.noBeard ? "This outfit's face has no facial hair art yet." : undefined)}
+        {row("Beard", Object.entries(beards).map(([id, b]) => [id, b.label]), look.beard, (b) => update({ ...look, beard: b as Beard }), art.noBeard ? "This outfit's face has no facial hair art yet." : undefined)}
+        {row("Mustache", Object.entries(mustaches).map(([id, m]) => [id, m.label]), look.mustache, (m) => update({ ...look, mustache: m as Mustache }))}
         {(Object.keys(parts) as Part[]).map((p) =>
           <div key={p}>{row(parts[p].label, Object.entries(parts[p].options).map(([name, ramp]) => [name, name, ramp ? ramp[1] : originalSwatch[p]]), look[p], (name) => update({ ...look, [p]: name }))}</div>,
         )}
