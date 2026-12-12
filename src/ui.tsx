@@ -1,5 +1,7 @@
 import { nextLevelXP } from "./demo";
-import { type ReactNode, useRef, useEffect } from "react";
+import { type ReactNode, useRef, useEffect, useState } from "react";
+import { readSamples } from "./focus/samples";
+import { balance, WALLET_EVENT } from "./economy/wallet";
 import { X, ArrowRight, LoaderCircle } from "lucide-react";
 import { href } from "./navigation";
 export function Bar({ value, label }: { value: number; label: string }) {
@@ -14,10 +16,24 @@ export function XP({ xp }: { xp: number }) {
     </div>
   );
 }
+const readBalance = () => { try { return balance(localStorage, readSamples(localStorage)); } catch { return 0; } };
+/** The live coin balance: coins earned from focus sessions minus coins spent. */
+export function useBalance() {
+  const [coins, setCoins] = useState(readBalance);
+  useEffect(() => {
+    const refresh = () => setCoins(readBalance());
+    const events = ["storage", "hashchange", "focus", WALLET_EVENT];
+    events.forEach(e => window.addEventListener(e, refresh));
+    const tick = setInterval(refresh, 15000); // a session finished on this page saves no event
+    return () => { events.forEach(e => window.removeEventListener(e, refresh)); clearInterval(tick); };
+  }, []);
+  return coins;
+}
 export function Coins() {
+  const coins = useBalance().toLocaleString("en-US");
   return (
-    <strong className="row gold" aria-label="1,280 coins">
-      <i className="coin">✦</i>1,280
+    <strong className="row gold" aria-label={`${coins} coins`}>
+      <i className="coin">✦</i>{coins}
     </strong>
   );
 }

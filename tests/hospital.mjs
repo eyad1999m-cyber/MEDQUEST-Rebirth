@@ -37,4 +37,19 @@ assert.equal(c.patient.first, "Nour"); assert.equal(c.done, 0); assert.equal(c.p
 // The cycle length is a setting.
 c = care({ ...w, length: 6 }, four, at(3, 20));
 assert.equal(c.length, 6); assert.equal(c.complete, false); assert.equal(c.done, 4);
+
+// Medicine: only when Critical or Weak, lifts one step, never counts as a care day, once per cycle.
+assert.equal(care(w, [at(0)], at(2, 9)).canTreat, false);
+c = care(w, [at(0)], at(5));
+assert.equal(c.condition, "Critical"); assert.equal(c.canTreat, true);
+const treated = { ...w, medicine: at(5) };
+c = care(treated, [at(0)], at(5, 11));
+assert.equal(c.condition, "Weak"); assert.equal(c.done, 1); assert.equal(c.medicineUsed, true); assert.equal(c.canTreat, false);
+// It does not stop a later decline; studying is still the way forward.
+assert.equal(care(treated, [at(0)], at(6)).condition, "Weak");
+assert.equal(care(treated, [at(0)], at(7)).condition, "Critical");
+assert.equal(care(treated, [at(0), at(6)], at(6, 12)).condition, "Stable");
+// A new patient starts without the previous patient's medicine.
+c = care(care({ ...w, medicine: at(1) }, four, at(3, 20)).ward, four, at(4));
+assert.equal(c.patient.first, "Nour"); assert.equal(c.medicineUsed, false); assert.equal(c.ward.medicine, undefined);
 console.log("Hospital care rules passed");

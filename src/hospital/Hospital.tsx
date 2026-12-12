@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { readSamples } from "../focus/samples";
 import { care, LENGTHS, readWard, writeWard, type Condition } from "./care";
+import { MEDICINE_PRICE, spend } from "../economy/wallet";
+import { useBalance } from "../ui";
 import "./hospital.css";
 
 const art = (name: string) => `/hospital/${name}.webp`;
-const completed = () => { try { return readSamples(localStorage).map(s => s.completedAt); } catch { return []; } };
+const sessions = () => { try { return readSamples(localStorage); } catch { return []; } };
 function left(ms: number) {
   const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
   return d ? `${d}d ${h}h` : `${h}h ${m % 60}m`;
@@ -13,16 +15,17 @@ const tone: Record<Condition, string> = { Critical: "bad", Weak: "warn", Stable:
 
 export default function Hospital() {
   const [now, setNow] = useState(Date.now),
-    [times, setTimes] = useState(completed),
+    [done, setDone] = useState(sessions),
     [ward, setWard] = useState(() => readWard(localStorage));
   useEffect(() => {
-    const refresh = () => { setTimes(completed()); setNow(Date.now()); };
+    const refresh = () => { setDone(sessions()); setNow(Date.now()); };
     window.addEventListener("storage", refresh);
     const tick = setInterval(refresh, 60000); // keeps the Care Timer and the day current
     return () => { window.removeEventListener("storage", refresh); clearInterval(tick); };
   }, []);
-  const c = care(ward, times, now), p = c.patient, she = p.sex === "female";
-  useEffect(() => writeWard(localStorage, c.ward), [c.ward.patient, c.ward.since, c.ward.length]);
+  const c = care(ward, done.map(s => s.completedAt), now), p = c.patient, she = p.sex === "female", coins = useBalance();
+  const treat = () => { if (spend(localStorage, sessions(), MEDICINE_PRICE)) setWard({ ...c.ward, medicine: Date.now() }); };
+  useEffect(() => writeWard(localStorage, c.ward), [c.ward.patient, c.ward.since, c.ward.length, c.ward.medicine]);
 
   const [title, text] = c.complete
     ? ["Ready to go home", `${p.first} recovered after ${c.length} care days. Your next patient arrives tomorrow.`]
@@ -62,6 +65,15 @@ export default function Hospital() {
         )}
         <p>{text}</p>
         {!c.caredToday && !c.complete && <a className="hs-action" href="#focus-lab">Start the timer</a>}
+        {c.canTreat && (
+          <p className="hs-medicine">
+            <button type="button" onClick={treat} disabled={coins < MEDICINE_PRICE}>Give medicine · ✦ {MEDICINE_PRICE}</button>
+            <small>{coins < MEDICINE_PRICE
+              ? `You have ✦ ${coins}. Focus sessions earn 1 coin per minute.`
+              : "Lifts the condition one step, once per patient. It does not count as a care day."}</small>
+          </p>
+        )}
+        {c.medicineUsed && !c.complete && <p className="hs-medicine"><small>Medicine given. Studying is still what completes care days.</small></p>}
         <details className="hs-settings">
           <summary>Care settings</summary>
           <label>Care days per patient

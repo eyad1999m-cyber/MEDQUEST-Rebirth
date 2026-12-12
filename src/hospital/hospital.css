@@ -42,3 +42,8 @@
   .hs-card { position: static; width: 100%; order: -1; }
 }
 @media (prefers-reduced-motion: reduce) { .hs-chest, .hs-eyes { animation: none; } }
+.hs-medicine { display: grid; gap: 4px; margin: 0; }
+.hs-medicine button { padding: 8px 10px; border: 1px solid #e9c46a88; border-radius: 10px; background: #e9c46a1f; color: #f3d98b; font: inherit; font-weight: 700; cursor: pointer; }
+.hs-medicine button:hover:not(:disabled), .hs-medicine button:focus-visible { background: #e9c46a33; }
+.hs-medicine button:disabled { opacity: .55; cursor: not-allowed; }
+.hs-medicine small { text-transform: none; letter-spacing: normal; font-size: 12px; font-weight: 400; color: #b9c7c4; }
