@@ -511,6 +511,23 @@ main:has(.benchlab) > .heading {
 }
 /* Miniature tubes stored on the racks waiting in the rear row. */
 .background-shelves button { position: relative; padding: 0; }
+.rear-number {
+  position: absolute;
+  z-index: 1;
+  top: -38%;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid #42e7f2aa;
+  border-radius: 999px;
+  background: #07182be6;
+  color: #bff8ff;
+  font-size: 10px;
+  line-height: 1.3;
+  pointer-events: none;
+}
+.background-shelves button.selected .rear-number { background: var(--cyan); color: #061521; }
 .rear-rack {
   position: absolute;
   inset: -21% -3% 0 -1%;

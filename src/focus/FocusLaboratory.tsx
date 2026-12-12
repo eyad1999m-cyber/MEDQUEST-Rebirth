@@ -323,11 +323,14 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const fullRacks = Object.values(rackFill).filter(n => n >= 6).length;
   const studyHours = samples.reduce((sum, s) => sum + s.minutes, 0) / 60;
   // Pages are open-ended: the bar shows five page numbers around the current one.
-  const pageNumbers = Array.from({ length: 5 }, (_, i) => Math.max(0, page - 2) + i);
-  function goToPage(nextPage: number) {
-    if (nextPage < 0 || nextPage === page || arriving || pageMotion) return;
-    setPageDirection(nextPage > page ? "next" : "previous");
-    swapRack({ page, shelf: activeShelf }, { page: nextPage, shelf: activeShelf });
+  // Each visible page is one rack; storage keeps (page, shelf), so rack n is shelf n % 3 of storage page n / 3,
+  // and the rear row shows the three racks of the current storage page.
+  const rack = page * 3 + activeShelf;
+  const pageNumbers = Array.from({ length: 5 }, (_, i) => Math.max(0, rack - 2) + i);
+  function goToPage(next: number) {
+    if (next < 0 || next === rack || arriving || pageMotion) return;
+    setPageDirection(next > rack ? "next" : "previous");
+    swapRack({ page, shelf: activeShelf }, { page: Math.floor(next / 3), shelf: next % 3 });
   }
   async function chooseSlot(shelf: number, slot: number, pageNumber = page) {
     const destination = { page: pageNumber, shelf, slot };
@@ -398,7 +401,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           </button>
         ) : (
           <button key={i} type="button" className="empty-slot" style={{ "--slot": i } as React.CSSProperties}
-            aria-label={`Empty slot ${i + 1}, shelf ${shelfNumber + 1}, page ${pageNumber + 1}`}
+            aria-label={`Empty slot ${i + 1}, page ${pageNumber * 3 + shelfNumber + 1}`}
             aria-pressed={!!preferred && preferred.page === pageNumber && preferred.shelf === shelfNumber && preferred.slot === i}
             disabled={!door || !!arriving || !!pageMotion} onClick={() => chooseSlot(shelfNumber, i, pageNumber)} />
         ))}
@@ -561,8 +564,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   <div className="background-shelves" aria-label="Storage shelves">
                     {[0, 1, 2].map(shelf => (
                       <button key={shelf} type="button" className={activeShelf === shelf ? "selected" : ""}
-                        aria-label={`Open shelf ${shelf + 1}`} aria-pressed={activeShelf === shelf}
-                        disabled={!door || !!arriving || !!pageMotion} onClick={() => setActiveShelf(shelf)}>
+                        aria-label={`Page ${page * 3 + shelf + 1}`} aria-pressed={activeShelf === shelf}
+                        disabled={!door || !!arriving || !!pageMotion} onClick={() => goToPage(page * 3 + shelf)}>
+                        <b className="rear-number">{page * 3 + shelf + 1}</b>
                         <span className="rear-rack">
                           <img src={art("rack")} alt="" />
                           {shelf !== activeShelf && samples.filter(s => s.page === page && s.shelf === shelf).map(s => (
@@ -594,20 +598,20 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 </button>
                 <nav className="cab-pagination" aria-label="Cabinet pages">
                   <button type="button" className="cab-arrow" aria-label="Previous page"
-                    disabled={!!arriving || !!pageMotion || !page} onClick={() => goToPage(page - 1)}><ChevronLeft /></button>
+                    disabled={!!arriving || !!pageMotion || !rack} onClick={() => goToPage(rack - 1)}><ChevronLeft /></button>
                   {pageNumbers.map(number => (
-                    <button key={number} type="button" className={page === number ? "active" : ""}
-                      aria-current={page === number ? "page" : undefined}
+                    <button key={number} type="button" className={rack === number ? "active" : ""}
+                      aria-current={rack === number ? "page" : undefined}
                       aria-label={`Page ${number + 1}`} disabled={!!arriving || !!pageMotion}
                       onClick={() => goToPage(number)}>
                       {number + 1}
-                      <i style={{ "--fill": samples.filter(s => s.page === number).length / 18 } as React.CSSProperties} />
+                      <i style={{ "--fill": samples.filter(s => s.page * 3 + s.shelf === number).length / 6 } as React.CSSProperties} />
                     </button>
                   ))}
                   <button type="button" className="cab-arrow" aria-label="Next page"
-                    disabled={!!arriving || !!pageMotion} onClick={() => goToPage(page + 1)}><ChevronRight /></button>
+                    disabled={!!arriving || !!pageMotion} onClick={() => goToPage(rack + 1)}><ChevronRight /></button>
                 </nav>
-                <small className="cab-page-caption">Page {page + 1}</small>
+                <small className="cab-page-caption">Page {rack + 1}</small>
                 <button type="button" onClick={addSample} disabled={!door || !!arriving || !!moving || !!pageMotion || !valid}>Add Sample</button>
                 {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
                 <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title" onClose={() => setDraft(null)}>
