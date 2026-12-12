@@ -22,8 +22,11 @@ def cut(a):
   m=nd.binary_closing(m,iterations=2)&keep
   m=nd.binary_fill_holes(m)&(df>25)&keep&magenta_fg(a)
   R,G,Bc=a[...,0],a[...,1],a[...,2]
-  skin=m&(R>170)&(G>=0.66*R)&(R-Bc>20)&(G-Bc>15)
-  hair=m&~skin&(((R-Bc>25)&(R<200))|(a.max(2)<90))
+  # Changed pixels are beard unless they are coat (teal, or light and gray) or skin that only shifted a little.
+  mx,mn=a.max(2),a.min(2)
+  coat=m&((G>R-5)|(Bc>R)|((mn>170)&(mx-mn<45)))
+  skin=m&~coat&(R>170)&(G>=0.66*R)&(df<110)
+  hair=m&~coat&~skin
   return m,skin,hair
 if __name__=='__main__':
   out=sys.argv[2];man={}
