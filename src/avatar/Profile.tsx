@@ -12,6 +12,25 @@ function sheet(name: string) {
   }
   return cache.get(name)!;
 }
+// Recolored layers, so switching back to a color, or changing another part, redraws without recoloring again.
+// shortcut: grows by one canvas per picked combination for the page's life; fine for a few dozen picks.
+const tinted = new Map<string, HTMLCanvasElement>();
+function tint(src: HTMLImageElement, i: number, cw: number, ramp: Ramp) {
+  const key = `${src.src}|${i}|${ramp}`;
+  let layer = tinted.get(key);
+  if (!layer) {
+    const ch = src.naturalHeight;
+    layer = document.createElement("canvas");
+    layer.width = cw; layer.height = ch;
+    const lctx = layer.getContext("2d", { willReadFrequently: true })!;
+    lctx.drawImage(src, i * cw, 0, cw, ch, 0, 0, cw, ch);
+    const px = lctx.getImageData(0, 0, cw, ch);
+    gradientMap(px.data, ramp);
+    lctx.putImageData(px, 0, 0);
+    tinted.set(key, layer);
+  }
+  return layer;
+}
 
 export function Profile() {
   const [look, setLook] = useState<Look>(() => loadLook(localStorage)),
@@ -30,19 +49,11 @@ export function Profile() {
       setFailed(false);
       const w = im.naturalWidth / order.length, h = im.naturalHeight;
       c.width = w; c.height = h;
-      const ctx = c.getContext("2d", { willReadFrequently: true })!;
-      const layer = document.createElement("canvas");
-      const lctx = layer.getContext("2d", { willReadFrequently: true })!;
+      const ctx = c.getContext("2d")!;
       // Draw one cell of a layer sheet at (x, y), gradient-mapped when a ramp is picked.
       const draw = (src: HTMLImageElement, i: number, cw: number, ramp: Ramp | null | undefined, x = 0, y = 0) => {
-        const ch = src.naturalHeight;
-        if (!ramp) return ctx.drawImage(src, i * cw, 0, cw, ch, x, y, cw, ch);
-        layer.width = cw; layer.height = ch;
-        lctx.drawImage(src, i * cw, 0, cw, ch, 0, 0, cw, ch);
-        const px = lctx.getImageData(0, 0, cw, ch);
-        gradientMap(px.data, ramp);
-        lctx.putImageData(px, 0, 0);
-        ctx.drawImage(layer, x, y);
+        if (!ramp) return ctx.drawImage(src, i * cw, 0, cw, src.naturalHeight, x, y, cw, src.naturalHeight);
+        ctx.drawImage(tint(src, i, cw, ramp), x, y);
       };
       const ramp = (p: string) => (parts[p as Part]?.options as Record<string, Ramp | null> | undefined)?.[look[p as Part]];
       order.forEach((name, i) => draw(im, i, w, ramp(name)));
@@ -53,6 +64,13 @@ export function Profile() {
     }, () => live && setFailed(true));
     return () => { live = false; };
   }, [look, shown, beard]);
+  // Fetch the other hairstyles and beards for this view in the background, so the first pick of each is instant.
+  useEffect(() => {
+    // Download only (fetch, no decode): decoding every 5120px sheet up front would cost ~20 MB of memory each.
+    const names = [...Object.keys(styles).filter((s) => shown === "front" || !frontOnly.includes(s as Style)).map((s) => `${s}-${shown}`),
+      ...(shown === "front" ? Object.keys(beards).filter((b) => b !== "none").map((b) => `beard-${b}`) : [])];
+    names.forEach((n) => fetch(`./avatar/${n}.png`).catch(() => {}));
+  }, [shown]);
   const update = (next: Look) => { setLook(next); setSaved(saveLook(localStorage, next)); };
   const row = (legend: string, entries: [string, string, string?][], current: string, pick: (id: string) => void, note?: string) => (
     <fieldset>
