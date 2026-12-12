@@ -147,6 +147,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     };
     const observer = new ResizeObserver(seat);
     observer.observe(lab);
+    // The panels beside it change height (e.g. picking a book hides the Subject field) and move it within its row.
+    for (const panel of machine.parentElement!.children) observer.observe(panel);
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
