@@ -7,8 +7,13 @@ export const parts = {
   hair: { label: "Hair color", options: { Brown: null, Black: ["#141219", "#2e2a38", "#5d5870"], Blonde: ["#8c5a1e", "#d9ac55", "#fff0a8"], White: ["#8d8fa3", "#d4d6e0", "#ffffff"], Red: ["#5c140e", "#b23a1e", "#f08a4a"] } },
 } satisfies Record<string, { label: string; options: Record<string, Ramp | null> }>;
 export type Part = keyof typeof parts;
-export type Look = Record<Part, string>;
-export const original: Look = { skin: "Original", iris: "Brown", hair: "Brown" };
+// Each style-view image is one row of five equal cells: base, skin, eyes, iris, hair.
+export const styles = { classic: "Classic", buzz: "Buzz cut", curly: "Curly", neat: "Neat", bun: "Man bun", receding: "Receding", bald: "Bald" } as const;
+export type Style = keyof typeof styles;
+export const views = { front: "Front", left: "Left", right: "Right", back: "Back" } as const;
+export type View = keyof typeof views;
+export type Look = Record<Part, string> & { style: Style };
+export const original: Look = { style: "classic", skin: "Original", iris: "Brown", hair: "Brown" };
 // Swatch colors for the unchanged options, sampled from the master art.
 export const originalSwatch: Record<Part, string> = { skin: "#ffcca2", iris: "#8a4a44", hair: "#6e3540" };
 
@@ -36,6 +41,7 @@ export function loadLook(storage: Pick<Storage, "getItem">): Look {
     const look = { ...original };
     for (const p of Object.keys(parts) as Part[])
       if (typeof saved[p] === "string" && saved[p] in parts[p].options) look[p] = saved[p];
+    if (typeof saved.style === "string" && saved.style in styles) look.style = saved.style;
     return look;
   } catch {
     return { ...original };
