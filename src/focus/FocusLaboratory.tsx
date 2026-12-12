@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, DoorClosed, DoorOpen, FlaskConical, Pause, Play, Square } from "lucide-react";
 import { useTimer } from "../demo";
 import {
@@ -37,6 +37,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const detailDialog = useRef<HTMLDialogElement>(null);
   const rpm = useRef<HTMLOutputElement>(null);
   const chamber = useRef<HTMLDivElement>(null);
+  const progressPanel = useRef<HTMLElement>(null), progressOpenHeight = useRef(0);
   const rotor = useRef<HTMLDivElement>(null);
   const speed = useRef(0),
     angle = useRef(0);
@@ -77,6 +78,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       notify("Local storage unavailable. Retry before closing this tab.");
     }
   }
+  // A collapsed panel keeps its open footprint as margin, so the page height, background and machine stay put.
+  useLayoutEffect(() => {
+    const panel = progressPanel.current;
+    if (!panel) return;
+    panel.style.marginBottom = progressOpen ? "" : Math.max(0, progressOpenHeight.current - panel.offsetHeight) + "px";
+  }, [progressOpen]);
   const timer = useTimer((phase, date) => {
     if (!phase && session) {
       const sample = { ...session, completedAt: date };
@@ -555,9 +562,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   </div>
                 </div>
               </div>
-              <section className={"bl-progress" + (progressOpen ? "" : " collapsed")}>
+              <section ref={progressPanel} className={"bl-progress" + (progressOpen ? "" : " collapsed")}>
                 <h3>
-                  <button type="button" className="panel-toggle" aria-expanded={progressOpen} onClick={() => progressOpenSet(o => !o)}>
+                  <button type="button" className="panel-toggle" aria-expanded={progressOpen} onClick={() => {
+                    if (progressOpen) progressOpenHeight.current = progressPanel.current?.offsetHeight ?? 0;
+                    progressOpenSet(o => !o);
+                  }}>
                     Separation progress
                     {!progressOpen && <small>{Math.floor(progress * 100)}%</small>}
                     <ChevronDown />
