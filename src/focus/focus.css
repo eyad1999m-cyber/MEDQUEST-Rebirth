@@ -659,21 +659,27 @@ main:has(.benchlab) > .heading {
   position: absolute;
   inset: 0;
   z-index: 3;
-  transform-origin: 2.5% 50%;
-  transform-style: preserve-3d;
-  transition: transform 600ms ease-in-out;
+  perspective: 1200px;
   pointer-events: none;
 }
-.cab-door > img {
+/* Each glass leaf shows its half of door.webp and swings on its own outer hinge. */
+.cab-leaf {
+  position: absolute;
+  inset: 0;
+  transition: transform 700ms cubic-bezier(.45, 0, .2, 1);
+}
+.cab-leaf.left { clip-path: inset(11% 50% 8% 1.5%); transform-origin: 2.5% 50%; }
+.cab-leaf.right { clip-path: inset(11% 1.5% 8% 50%); transform-origin: 97.5% 50%; }
+.cab-leaf > img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: fill;
   opacity: .82;
   filter: saturate(.92) brightness(1.03);
-  cursor: pointer;
 }
-.opened .cab-door { transform: perspective(1200px) translateX(-4%) rotateY(-78deg) scaleX(.62); }
+.opened .cab-leaf.left { transform: rotateY(-80deg); }
+.opened .cab-leaf.right { transform: rotateY(80deg); }
 .cab .cab-handle {
   position: absolute;
   left: 50%;

@@ -525,11 +525,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     </> : renderStand(page, activeShelf, `active ${pageDirection}`)}
                   </div>
                   <div className="cab-door">
-                    <img src={art("door")} alt="" onClick={toggleDoor} />
                     {["left", "right"].map(side => (
-                      <button key={side} type="button" className={"cab-handle " + side}
-                        aria-label={`${door ? "Close" : "Open"} cabinet (${side} handle)`}
-                        aria-expanded={door} onClick={event => { event.stopPropagation(); toggleDoor(); }} />
+                      <div key={side} className={"cab-leaf " + side}>
+                        <img src={art("door")} alt="" />
+                        <button type="button" className={"cab-handle " + side}
+                          aria-label={`${door ? "Close" : "Open"} cabinet (${side} handle)`}
+                          aria-expanded={door} onClick={event => { event.stopPropagation(); toggleDoor(); }} />
+                      </div>
                     ))}
                   </div>
                 </div>
