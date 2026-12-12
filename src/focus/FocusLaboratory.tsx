@@ -44,7 +44,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [activeShelf, setActiveShelf] = useState(0);
   const [moving, move] = useState<string | null>(null);
   const [autoTransfer, autoTransferSet] = useState(true),
-    [picked, pick] = useState(false);
+    [picked, pick] = useState(false),
+    [progressOpen, progressOpenSet] = useState(true);
   const [draft, setDraft] = useState<{ name: string; subject: string; topic: string } | null>(null);
   const [pageMotion, setPageMotion] = useState<{ from: number; to: number; fromShelf: number; toShelf: number; direction: "next" | "previous" | "swap" } | null>(null);
   const pageTransition = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -554,8 +555,14 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   </div>
                 </div>
               </div>
-              <section className="bl-progress">
-                <h3>Separation progress</h3>
+              <section className={"bl-progress" + (progressOpen ? "" : " collapsed")}>
+                <h3>
+                  <button type="button" className="panel-toggle" aria-expanded={progressOpen} onClick={() => progressOpenSet(o => !o)}>
+                    Separation progress
+                    {!progressOpen && <small>{Math.floor(progress * 100)}%</small>}
+                    <ChevronDown />
+                  </button>
+                </h3>
                 <div className="bl-tube">
                   {active || last ? (
                     tube

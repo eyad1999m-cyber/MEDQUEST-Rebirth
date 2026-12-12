@@ -1020,3 +1020,10 @@ main:has(.benchlab) > .heading {
 .cab-options summary svg { width: 14px; height: 14px; transition: transform .2s; }
 .cab-options[open] summary svg { transform: rotate(180deg); }
 .cab-options[open] summary { color: var(--cyan); border-color: #42e7f2aa; }
+.panel-toggle { width: 100%; padding: 0; gap: 8px; font: inherit; text-align: left; }
+.panel-toggle small { margin-left: auto; color: var(--cyan); font-size: 13px; }
+.panel-toggle svg { width: 16px; height: 16px; margin-left: auto; color: var(--muted); transition: transform .2s; }
+.panel-toggle small + svg { margin-left: 0; }
+.panel-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.bl-progress.collapsed h3 { margin-bottom: 8px; }
+.bl-progress.collapsed :is(.bl-tube, strong) { display: none; }
