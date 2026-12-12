@@ -13,6 +13,7 @@ import {
   BookOpen,
   MessageSquare,
   X,
+  ExternalLink,
 } from "lucide-react";
 import { Modal } from "../ui";
 import { HistoryPanel, PreferencePanel, Sources } from "./Panels";
@@ -30,6 +31,20 @@ import {
 import Reader from "./Reader";
 import { contextPrompt, levels, tools, type Level, type ReaderContext, type Tool } from "./annotations";
 import { readLayout, writeLayout, type Layout } from "./readerStore";
+import { LIMIT_MESSAGE, openIn, sites } from "./aiAccount";
+import { sitePrompt } from "./service";
+
+/** Open the same request in the student's own ChatGPT, Claude or Gemini (signed in with their account). */
+function SiteButtons({ ctx }: { ctx: ReaderContext }) {
+  return (
+    <div className="row site-buttons">
+      <small>Ask in your account:</small>
+      {sites.map((s) => (
+        <button key={s} onClick={() => openIn(s, sitePrompt(ctx))}><ExternalLink /> {s}</button>
+      ))}
+    </div>
+  );
+}
 import "./tutor.css";
 
 export default function Tutor({
@@ -197,7 +212,10 @@ export default function Tutor({
                       {pending?.turn === last.id ? (
                         <p role="status">Preparing scripted response…</p>
                       ) : last.status ? (
-                        <div role="alert">{last.status}</div>
+                        <div role="alert">
+                          {last.status}
+                          {last.status !== LIMIT_MESSAGE && <button disabled={busy} onClick={() => send(last.prompt, last)}>Retry</button>}
+                        </div>
                       ) : last.reply && (
                         <Response
                           reply={last.reply}
@@ -208,6 +226,7 @@ export default function Tutor({
                           act={(s) => show(s)}
                         />
                       )}
+                      {pending?.turn !== last.id && <SiteButtons ctx={last.context} />}
                     </div>
                   </section>
                 )}
@@ -297,12 +316,16 @@ export default function Tutor({
                         {t.status && (
                           <div role="alert">
                             {t.status}
-                            <button
-                              disabled={busy}
-                              onClick={() => send(t.prompt, t)}
-                            >
-                              Retry
-                            </button>
+                            {t.status === LIMIT_MESSAGE && t.context ? (
+                              <SiteButtons ctx={t.context} />
+                            ) : (
+                              <button
+                                disabled={busy}
+                                onClick={() => send(t.prompt, t)}
+                              >
+                                Retry
+                              </button>
+                            )}
                           </div>
                         )}
                         {t.reply && (

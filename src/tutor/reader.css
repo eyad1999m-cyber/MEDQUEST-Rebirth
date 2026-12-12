@@ -243,3 +243,9 @@
 .ai-card-body .response > .row { display: none; }
 .ai-card-body .response h3 { font-size: 16px; margin-top: 6px; }
 .ai-card-body .response p:dir(rtl) { font-size: 15px; }
+
+/* Choose your AI */
+
+.site-buttons { flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.site-buttons small { color: var(--muted); font-size: 12px; }
+.site-buttons button svg { width: 14px; height: 14px; }

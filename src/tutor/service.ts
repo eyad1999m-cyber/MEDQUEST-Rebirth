@@ -8,6 +8,7 @@ import {
   type Source,
 } from "./model";
 import type { ReaderContext } from "./annotations";
+import { askAI } from "./aiAccount";
 export type TutorRequest = Pick<Chat, "mode" | "selected" | "turns"> & {
   preferences: Preferences;
   prompt: string;
@@ -31,6 +32,12 @@ export const professorGuidelines = `You are AI Professor (working name), a medic
   Clearly separate "From your source" from "General knowledge (not in your file)".
 - Never claim to be affiliated with, endorsed by, or trained by Kasr Al Ainy, Cairo University or any institution.
 - Educational use only; never give clinical guidance for real patients.
+
+Length: match the size of what was selected. A highlighted sentence or short passage gets a SHORT answer about that passage only:
+what it says in plain Egyptian Arabic, the key English terms, one clinical link, and one "احفظ:" line, in about 150 words at most.
+Do not expand a single sentence into the whole topic (no types, causes, diagnosis or management sections it did not mention).
+End a short answer with one line offering more: "عايز أشرح الموضوع كله؟".
+Use the full explanation format below only for a whole page, a topic, or when the student asks for the full topic.
 
 Explanation format (owner's preferred style), in Markdown:
 1. Title line: "<Topic> — شرح وفهم", then one or two lines on why the topic matters and how exams ask about it.
@@ -99,28 +106,20 @@ export function livePrompt(c: ReaderContext) {
     quotes && `Selected passages:\n${quotes}`,
     c.scope === "selection" && c.pageText ? `Surrounding text on the page:\n${c.pageText}` : "",
     "Answer in Markdown. First a section titled 'From your source' that uses only the passages above and cites them as [n].",
-    "Then a section titled 'General knowledge · not from your file' for everything else, following the explanation format.",
+    c.scope === "selection"
+      ? "Then, only if needed, a short 'General knowledge · not from your file' note. Keep the whole answer short and about the selected passages only (see Length)."
+      : "Then a section titled 'General knowledge · not from your file' for everything else, following the explanation format.",
   ].filter(Boolean).join("\n\n");
 }
 
+/** Full prompt for the student's own AI site: the MEDQUEST rules plus the request. */
+export function sitePrompt(c: ReaderContext) {
+  return `${professorGuidelines}\n\n---\n\n${livePrompt(c)}`;
+}
+
 async function liveReply(c: ReaderContext, signal: AbortSignal): Promise<Reply | null> {
-  let res: Response;
-  try {
-    res = await fetch("/api/professor", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ system: professorGuidelines, prompt: livePrompt(c) }),
-      signal,
-    });
-  } catch (e) {
-    if (signal.aborted) throw new Error("Stopped");
-    return null; // no dev server route (production build or offline): use the demo
-  }
-  // 404/501 or an HTML page from a static host: no live route here, use the demo.
-  if (res.status === 404 || res.status === 501 || !res.headers.get("Content-Type")?.includes("json")) return null;
-  const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
-  if (!res.ok || !body.text) throw new Error(body.error ?? `Professor AI failed (${res.status}).`);
-  return { text: `### ${c.tool}\n\n${body.text}`, refs: readerRefs(c), live: true };
+  const text = await askAI(professorGuidelines, livePrompt(c), signal);
+  return text ? { text: `### ${c.tool}\n\n${text}`, refs: readerRefs(c), live: true } : null;
 }
 
 export function readerReply(c: ReaderContext): Reply {
