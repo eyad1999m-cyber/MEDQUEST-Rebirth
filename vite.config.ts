@@ -1,0 +1,19 @@
+import { defineConfig } from "vite";
+
+// Lazy features (Desk Rush, Focus Laboratory) must only depend on chunks that
+// the page has already loaded. A small chunk shared only by lazy features would
+// be fetched on demand; if that fetch fails offline, the browser caches the
+// failed module and Retry cannot recover it without a page reload.
+// Icons are tiny and the shell already uses lucide-react, so every icon goes
+// into one chunk that index.html loads up front.
+export default defineConfig({
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: "icons", test: /[\\/]node_modules[\\/].*lucide-react[\\/]/ }],
+        },
+      },
+    },
+  },
+});
