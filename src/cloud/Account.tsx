@@ -8,7 +8,8 @@ import { Brand, GoogleLogo } from "./Brand";
 import "./account.css";
 
 type Mode = "sign-in" | "sign-up" | "reset" | "new-password";
-const back = () => location.origin + location.pathname + "#profile";
+// No hash here: Supabase appends #access_token=…, and a second "#" breaks session detection.
+const back = () => location.origin + location.pathname;
 
 type Auth = { session: Session | null; mode: Mode; setMode: (mode: Mode) => void };
 const AuthContext = createContext<Auth | null>(null);
@@ -85,7 +86,10 @@ export function Account() {
       } else if (mode === "sign-up") {
         const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: back() } });
         if (error) throw error;
-        if (!data.session) setNotice("Check your email and open the confirmation link to finish creating your account.");
+        if (!data.session) {
+          setMode("sign-in");
+          setNotice("Account created. Open the confirmation link we emailed you, then sign in here.");
+        }
       } else if (mode === "reset") {
         const { error } = await auth.resetPasswordForEmail(email, { redirectTo: back() });
         if (error) throw error;
