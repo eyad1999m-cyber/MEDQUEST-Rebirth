@@ -44,4 +44,6 @@
 @keyframes flash{from{opacity:1}to{opacity:0}}
 .battle-result p{margin:0}
 .battle-bar,.battle-result{z-index:2}
+.battle-sound{top:4%;left:calc(4% + 110px);border:0;cursor:pointer;padding:8px 10px}
+.battle-sound svg{width:20px;height:20px}
 @media (prefers-reduced-motion:reduce){.battle-bg,.battle-sparks i,.battle-stage::after,.battle-stage.hurt,.battle-stage.hit .battle-foe{animation:none}}

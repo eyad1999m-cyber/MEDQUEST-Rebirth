@@ -40,3 +40,6 @@ Added Monster Battle under Gaming (#monster-battle, lazy chunk). The student, se
 
 ## Monster Battle · M3 Bestiary
 Each win is counted per monster on this device (medquest.bestiary.v1). Profile shows a Bestiary under the study charts: an undefeated monster is a dark silhouette named "???", and wins earn Bronze (1), Silver (5) and Gold (15) medals with a progress bar to the next one. The win screen shows the new count and medal.
+
+## Monster Battle · polish
+Every sprite strip is decoded before the fight starts, and the attack sequence is shorter (about 0.9 s). The cave breathes slowly, glowing spores rise, the monster shakes and flashes when hit and the screen shakes red when the student is hurt (all off with reduced motion). Synthesized sounds (src/battle/sfx.ts, no audio files) play for the pen bolt, the monster's hit, its throw, the student's damage, win and loss, with a mute button saved in medquest.battle.muted.v1. Monster Battle left the sidebar and has a card under Desk Rush on Game Arena.

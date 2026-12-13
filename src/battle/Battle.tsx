@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { recordAnswer } from "../stats";
 import { answer, hearts as maxHearts, medal, monsters, recordDefeat, startFight, type Monster } from "./fight";
+import { isMuted, play, setMuted } from "./sfx";
 import "./battle.css";
 
 // Sprite strips from scripts/battle-art.py: frames side by side, aspect = one frame's width / height.
@@ -47,6 +49,7 @@ export default function Battle() {
     [wins, setWins] = useState(0),
     [ready, setReady] = useState(false),
     [fx, setFx] = useState(""),
+    [muted, mute] = useState(isMuted),
     [seq, setSeq] = useState(0); // restarts one-shot animations
   const live = useRef(true);
   useEffect(() => {
@@ -62,15 +65,16 @@ export default function Battle() {
     setBusy(true); setPicked(i); setSeq((s) => s + 1);
     if (ok) {
       setDoctor("attack"); await wait(220);
-      setShot("bolt"); await wait(330);
-      setShot(null); setFoe("hit"); setFx("hit"); await wait(380);
+      setShot("bolt"); play("zap"); await wait(330);
+      setShot(null); setFoe("hit"); setFx("hit"); play("hit"); await wait(380);
     } else {
       setFoe("attack"); await wait(220);
-      setShot("blob"); await wait(330);
-      setShot(null); setDoctor("hurt"); setFx("hurt"); await wait(380);
+      setShot("blob"); play("throw"); await wait(330);
+      setShot(null); setDoctor("hurt"); setFx("hurt"); play("hurt"); await wait(380);
     }
     if (!live.current) return;
     setFx(""); setFight(next); setPicked(null); setSeq((s) => s + 1);
+    if (next.result) play(next.result === "won" ? "win" : "lose");
     if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); }
     else { setFoe("idle"); setDoctor(next.result === "lost" ? "hurt" : "idle"); }
     setBusy(false);
@@ -94,6 +98,9 @@ export default function Battle() {
             <i style={{ width: `${(100 * Math.max(0, fight.monsterHp)) / monster.hp}%` }} />
           </span>
         </div>
+        <button className="battle-bar battle-sound" aria-pressed={!muted} aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => { setMuted(!muted); mute(!muted); }}>
+          {muted ? <VolumeX /> : <Volume2 />}
+        </button>
         <div className="battle-bar you-bar" aria-label={`${fight.hearts} of ${maxHearts} hearts left`}>
           {Array.from({ length: maxHearts }, (_, i) => <span key={i} className={i < fight.hearts ? "heart" : "heart lost"}>♥</span>)}
         </div>
