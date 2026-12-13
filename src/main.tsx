@@ -21,6 +21,8 @@ import { level } from "./wallet";
 import { BattleAchievements } from "./battle/BattleAchievements";
 import MissionsPage from "./missions/Missions.tsx";
 import Inventory, { DrinkChip, PillChip, Shop } from "./missions/Drinks";
+import MissionsPage from "./missions/Missions";
+import Inventory, { CoinGain, DrinkChip, PillChip, Shop } from "./missions/Drinks";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
@@ -155,6 +157,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             <XP xp={demo.xp} />
             <Coins />
             <PillChip />
+            <CoinGain />
             {demo.boostLeft > 0 && (
               <button className="boost" title="Double XP is active" onClick={() => show("XP booster")}>
                 <Zap />
