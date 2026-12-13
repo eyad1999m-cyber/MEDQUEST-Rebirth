@@ -83,3 +83,24 @@ a.missions>article{height:100%}
 @keyframes mp-float{50%{transform:translateY(-8px) rotate(3deg)}}
 @keyframes mp-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.drink-reveal,.drink-reveal-card,.drink-reveal-card .drink-icon,.drink-rays{animation:none}}
+.drink-icon.art{background:none;box-shadow:none}
+.drink-icon.art img{width:135%;height:135%;object-fit:contain;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--c) 55%,transparent))}
+.drink-use{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(circle,color-mix(in srgb,var(--c) 22%,rgba(3,6,14,.8)) 0,rgba(3,6,14,.85) 60%);animation:mp-fade .2s ease-out,drink-out .4s ease-in 2.2s forwards;cursor:pointer}
+.drink-use>*{grid-area:1/1}
+.drink-use-cup{animation:drink-tilt 1.5s cubic-bezier(.4,0,.2,1) forwards}
+.drink-use-cup .drink-icon{width:150px;height:150px;border-radius:40px}
+.drink-use-cup .drink-icon svg{width:84px;height:84px}
+.drink-ring{width:120px;height:120px;border-radius:50%;border:4px solid var(--c);box-shadow:0 0 30px var(--c);opacity:0;animation:drink-ring .9s ease-out 1.3s forwards}
+.drink-ring.late{animation-delay:1.5s}
+.drink-spark{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);opacity:0;transform:rotate(var(--a));animation:drink-spark .9s ease-out calc(1.35s + var(--d)) forwards}
+.drink-use strong{font-size:30px;color:var(--c);text-shadow:0 0 18px var(--c);opacity:0;animation:drink-text 1.2s cubic-bezier(.2,1.4,.4,1) 1.35s forwards}
+@keyframes drink-tilt{0%{transform:scale(.4) translateY(80px);opacity:0}25%{transform:scale(1) translateY(0);opacity:1}45%{transform:rotate(-35deg) translate(-10px,-30px)}70%{transform:rotate(-55deg) translate(-16px,-46px) scale(1.05)}85%{transform:scale(1.25);opacity:1;filter:brightness(2)}100%{transform:scale(.2);opacity:0;filter:brightness(3)}}
+@keyframes drink-ring{0%{transform:scale(.3);opacity:1}100%{transform:scale(4);opacity:0}}
+@keyframes drink-spark{0%{transform:rotate(var(--a)) translateY(0);opacity:1}100%{transform:rotate(var(--a)) translateY(-220px) scale(.3);opacity:0}}
+@keyframes drink-text{0%{transform:scale(.3) translateY(30px);opacity:0}100%{transform:translateY(-110px);opacity:1}}
+@keyframes drink-out{to{opacity:0}}
+.drink-test{display:grid;gap:10px;padding:14px 16px;border-radius:14px;border:1px dashed #ff7ad9;background:rgba(255,122,217,.05)}
+.drink-test .row{gap:8px;flex-wrap:wrap;align-items:center}
+.drink-test .drink-keep{border-color:color-mix(in srgb,var(--c,#fff) 60%,transparent);color:var(--c,var(--text))}
+.drink-test .drink-keep:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){.drink-use,.drink-use *{animation-duration:.01ms!important;animation-delay:0s!important}}

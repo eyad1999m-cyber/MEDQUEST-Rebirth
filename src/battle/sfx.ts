@@ -151,3 +151,34 @@ export function play(sound: Sound) {
     case "lose": [392, 330, 262, 196].forEach((f, i) => tone(c, t + i * 0.14, "triangle", f, f * 0.97, 0.26, 0.11)); break;
   }
 }
+
+// Boost drinks: a reveal sound that grows with rarity, and a drinking sound for each drink.
+export type DrinkSound = "tea" | "coffee" | "nescafe" | "redbull" | "monster";
+const notes = (c: AudioContext, t: number, fs: number[], step: number, type: OscillatorType, dur: number, vol: number) => fs.forEach((f, i) => tone(c, t + i * step, type, f, f, dur, vol));
+const sparkle = (c: AudioContext, t: number, n: number, spread: number) => { for (let i = 0; i < n; i++) { const f = 2400 + Math.random() * 2600; tone(c, t + Math.random() * spread, "sine", f, f, 0.25, 0.03); } };
+export function playReveal(drink: DrinkSound) {
+  const c = isMuted() ? undefined : audio();
+  if (!c) return;
+  const t = c.currentTime;
+  switch (drink) {
+    case "tea": notes(c, t, [784, 1175], 0.12, "sine", 0.5, 0.1); break;
+    case "coffee": notes(c, t, [659, 784, 988], 0.1, "triangle", 0.45, 0.1); sparkle(c, t + 0.25, 4, 0.3); break;
+    case "nescafe": tone(c, t, "sine", 300, 1200, 0.4, 0.05); notes(c, t + 0.3, [784, 988, 1175, 1568], 0.09, "triangle", 0.5, 0.1); sparkle(c, t + 0.4, 10, 0.6); break;
+    case "redbull": noise(c, t, 0.7, 1800, 0.12); tone(c, t, "sawtooth", 200, 900, 0.7, 0.05); tone(c, t + 0.7, "sine", 110, 50, 0.6, 0.45); notes(c, t + 0.7, [523, 659, 784, 1047], 0, "sawtooth", 0.9, 0.04); for (let i = 0; i < 5; i++) tone(c, t + 0.75 + i * 0.09, "square", 2400, 600, 0.06, 0.03); sparkle(c, t + 0.8, 10, 0.8); break;
+    case "monster": noise(c, t, 1.1, 900, 0.15); tone(c, t, "sawtooth", 120, 1000, 1.1, 0.06); tone(c, t + 1.1, "sine", 90, 30, 1.2, 0.7); noise(c, t + 1.1, 0.5, 200, 0.4); notes(c, t + 1.15, [392, 523, 659, 784, 1047], 0.11, "sawtooth", 0.7, 0.05); notes(c, t + 1.15, [784, 1047, 1319, 1568, 2093], 0.11, "triangle", 0.9, 0.06); sparkle(c, t + 1.3, 22, 1.4); break;
+  }
+}
+export function playDrink(drink: DrinkSound) {
+  const c = isMuted() ? undefined : audio();
+  if (!c) return;
+  const t = c.currentTime, sip = (at: number) => { noise(c, at, 0.35, 700, 0.25); tone(c, at, "sine", 260, 200, 0.3, 0.05); };
+  const fizz = (at: number, dur: number) => { for (let i = 0; i < 26; i++) { const f = 3000 + Math.random() * 4000; tone(c, at + Math.random() * dur, "sine", f, f * 1.1, 0.03, 0.025); } };
+  const powerUp = (at: number, top: number) => { tone(c, at, "triangle", 300, top, 0.5, 0.08); tone(c, at + 0.45, "sine", top, top, 0.5, 0.06); };
+  switch (drink) {
+    case "tea": [0, 0.12].forEach((d) => tone(c, t + d, "sine", 3200, 3150, 0.25, 0.05)); sip(t + 0.4); powerUp(t + 0.9, 880); break;
+    case "coffee": tone(c, t, "sine", 2900, 2850, 0.3, 0.04); sip(t + 0.25); sip(t + 0.7); tone(c, t + 1.1, "triangle", 220, 180, 0.6, 0.06); powerUp(t + 1.2, 1100); break;
+    case "nescafe": for (let i = 0; i < 4; i++) tone(c, t + i * 0.1, "sine", 3000 + i * 150, 2950, 0.12, 0.04); sip(t + 0.5); powerUp(t + 0.95, 1320); sparkle(c, t + 1.2, 8, 0.5); break;
+    case "redbull": noise(c, t, 0.18, 5000, 0.5); noise(c, t + 0.05, 0.4, 2500, 0.2); fizz(t + 0.1, 0.9); sip(t + 0.7); for (let i = 0; i < 4; i++) tone(c, t + 1.1 + i * 0.07, "square", 2600, 700, 0.06, 0.04); powerUp(t + 1.15, 1760); break;
+    case "monster": noise(c, t, 0.2, 4200, 0.55); tone(c, t, "square", 900, 300, 0.08, 0.06); fizz(t + 0.1, 1); sip(t + 0.6); tone(c, t + 1.05, "sawtooth", 90, 60, 0.8, 0.12); tone(c, t + 1.05, "sawtooth", 135, 80, 0.8, 0.08); noise(c, t + 1.05, 0.7, 250, 0.35); powerUp(t + 1.3, 2093); sparkle(c, t + 1.5, 16, 0.8); break;
+  }
+}
