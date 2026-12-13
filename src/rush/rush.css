@@ -269,3 +269,24 @@
     padding: 8px;
   }
 }
+/* Pick-by-lane: the question floats over the track while the world slows down. */
+.lane-question {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  translate: -50%;
+  width: min(92%, 640px);
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: rgba(6, 12, 30, 0.88);
+  border: 1px solid rgba(127, 244, 255, 0.45);
+  box-shadow: 0 0 24px rgba(41, 223, 236, 0.25);
+  text-align: center;
+  pointer-events: none;
+  animation: lane-question-in 0.5s ease-out both;
+  z-index: 3;
+}
+.lane-question small { color: #7ff4ff; }
+.lane-question h2 { margin: 4px 0 0; font-size: clamp(15px, 2.4vw, 22px); }
+@keyframes lane-question-in { from { opacity: 0; translate: -50% -12px; } }
+@media (prefers-reduced-motion: reduce) { .lane-question { animation: none; } }

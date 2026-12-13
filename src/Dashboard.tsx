@@ -1,3 +1,4 @@
+import { level } from "./wallet";
 import { bannerStyle, DoctorFrame, PatientScene } from "./scene";
 import { Missions, StudyActivity, Unlocks } from "./Progression";
 import {
@@ -26,7 +27,7 @@ function Player({ xp }: { xp: number }) {
           <ShieldPlus /> Senior Resident
         </div>
         <div className="row level">
-          <strong>Level 12</strong>
+          <strong>Level {level(xp)}</strong>
           <XP xp={xp} />
         </div>
         <div className="row loot">
@@ -95,7 +96,7 @@ function Question({ demo: d }: { demo: Demo }) {
           <CircleHelp />
           Daily Question
         </h2>
-        <b className="badge">+50 XP</b>
+        <b className="badge">+10 XP</b>
       </div>
       <h4>Which valve lies between the left atrium and the left ventricle?</h4>
       <div className="answers">
@@ -116,7 +117,7 @@ function Question({ demo: d }: { demo: Demo }) {
         {d.answer ? (
           <>
             <strong>
-              {d.correct ? "Correct · +50 demo XP" : "Incorrect · No XP earned"}
+              {d.correct ? "Correct · +10 XP" : "Incorrect · No XP earned"}
             </strong>
             <br />
             The mitral valve allows blood to flow from the left atrium into the

@@ -1,6 +1,6 @@
 import type { Art } from "./assets";
 import type { Character } from "../sprites/engine";
-import { Session } from "./session";
+import { Session, trackRules } from "./session";
 export function render(
   el: HTMLCanvasElement,
   a: Art,
@@ -150,7 +150,31 @@ export function render(
         const height = size * p * (high ? 1.08 : 0.34);
         shadow(x, y, width * 0.49);
         sprite(kind === "barrier" ? "traffic" : kind, x, y, width, height);
-        if (g.z < 0.94) sprite("gate", x, y - height - p * 5, width * 0.27);
+        if (g.laneMode && g.phase === "running" && g.z >= trackRules.laneQuestionAt) {
+          // Answer sign over the lane: a glowing board with the choice text, wrapped to two lines.
+          const q = g.deck[g.index], text = q?.choices[g.laneChoices[i]] ?? "", sw = width * 0.92, top = y - height - p * 8 - size * p * 0.42,
+            mine = g.lane === i - 1, font = Math.max(10 * d, Math.min(18 * d, sw / 9));
+          c.save();
+          c.font = `700 ${font}px sans-serif`;
+          const words = text.split(" "), lines = [""];
+          for (const word of words) { const t = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (c.measureText(t).width > sw - 12 * d && lines.at(-1)) lines.push(word); else lines[lines.length - 1] = t; }
+          const shown = lines.slice(0, 3), bh = shown.length * font * 1.2 + 14 * d;
+          c.shadowColor = mine ? "#29dfec" : "#000";
+          c.shadowBlur = (mine ? 18 : 8) * d;
+          c.fillStyle = mine ? "rgba(8,40,60,.94)" : "rgba(10,16,34,.9)";
+          c.strokeStyle = mine ? "#7ff4ff" : "rgba(160,200,255,.5)";
+          c.lineWidth = (mine ? 3 : 1.5) * d;
+          c.beginPath();
+          c.roundRect(x - sw / 2, top - bh, sw, bh, 10 * d);
+          c.fill();
+          c.stroke();
+          c.shadowBlur = 0;
+          c.fillStyle = "#fff";
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          shown.forEach((l, k) => c.fillText(l, x, top - bh + 7 * d + font * 0.6 + k * font * 1.2));
+          c.restore();
+        } else if (g.z < 0.94) sprite("gate", x, y - height - p * 5, width * 0.27);
       },
     });
   }
@@ -222,13 +246,57 @@ export function render(
     Math.round(size),
   );
   if (g.shield) {
+    // Energy bubble: breathing glow, hex-tinted fill, two counter-rotating arcs and a moving shine.
+    const t = performance.now() / 1000, rx = size * 0.42, ry = size * 0.55, cy = -size * 0.42, pulse = reduced ? 0 : Math.sin(t * 4) * 0.5 + 0.5;
+    c.save();
+    const fill = c.createRadialGradient(0, cy, rx * 0.2, 0, cy, ry);
+    fill.addColorStop(0, "#47deff00");
+    fill.addColorStop(0.7, `rgba(71,222,255,${0.16 + pulse * 0.08})`);
+    fill.addColorStop(1, `rgba(134,250,255,${0.5 + pulse * 0.2})`);
+    // ground ring under the feet
     c.beginPath();
-    c.ellipse(0, -size * 0.42, size * 0.39, size * 0.52, 0, 0, 7);
-    c.fillStyle = "#47deff25";
+    c.ellipse(0, 0, rx * 1.05, rx * 0.28, 0, 0, 7);
+    c.fillStyle = `rgba(71,222,255,${0.18 + pulse * 0.1})`;
     c.fill();
-    c.strokeStyle = "#86faff";
-    c.lineWidth = 3 * d;
+    c.beginPath();
+    c.ellipse(0, cy, rx, ry, 0, 0, 7);
+    c.fillStyle = fill;
+    c.fill();
+    // faint hex lattice inside the bubble
+    c.save();
+    c.clip();
+    c.strokeStyle = `rgba(170,250,255,${0.12 + pulse * 0.08})`;
+    c.lineWidth = 1.2 * d;
+    const hx = rx * 0.26, drift = reduced ? 0 : (t * 12 * d) % (hx * 1.73);
+    for (let row = -6; row <= 6; row++)
+      for (let col = -4; col <= 4; col++) {
+        const x = col * hx * 1.5, y = cy + row * hx * 1.73 + (col % 2 ? hx * 0.87 : 0) - drift;
+        c.beginPath();
+        for (let k = 0; k < 7; k++) c.lineTo(x + hx * 0.55 * Math.cos((k * Math.PI) / 3), y + hx * 0.55 * Math.sin((k * Math.PI) / 3));
+        c.stroke();
+      }
+    c.restore();
+    c.shadowColor = "#47deff";
+    c.shadowBlur = (10 + pulse * 10) * d;
+    c.strokeStyle = `rgba(180,252,255,${0.85 + pulse * 0.15})`;
+    c.lineWidth = 3.5 * d;
     c.stroke();
+    c.lineWidth = 4 * d;
+    c.lineCap = "round";
+    const spin = reduced ? 0 : t * 1.8;
+    for (const [from, len, k] of [[spin, 1.1, 1], [-spin * 1.3 + 2, 0.7, 1.08]] as const) {
+      c.beginPath();
+      c.ellipse(0, cy, rx * k, ry * k, 0, from, from + len);
+      c.strokeStyle = "#e6feff";
+      c.stroke();
+    }
+    c.shadowBlur = 0;
+    c.globalCompositeOperation = "lighter";
+    c.beginPath();
+    c.ellipse(-rx * 0.35, cy - ry * 0.45, rx * 0.22, ry * 0.12, -0.5, 0, 7);
+    c.fillStyle = "rgba(255,255,255,0.18)";
+    c.fill();
+    c.restore();
   }
   if (debug) {
     c.strokeStyle = "lime";
@@ -236,6 +304,18 @@ export function render(
   }
   c.restore();
   for (const o of objects) if (o.z < g.z) o.draw();
+  // Slow motion before a question gate: the edges darken and the scene cools as time slows.
+  const slowStart = g.laneMode ? trackRules.laneSlowStart : trackRules.slowStart;
+  if (g.phase === "running" && g.z > slowStart) {
+    const t = Math.min(1, (g.z - slowStart) / (trackRules.gateStop - slowStart)),
+      v = c.createRadialGradient(cx, h * 0.62, h * 0.12, cx, h * 0.62, Math.max(w, h) * 0.62);
+    v.addColorStop(0, "rgba(10,30,60,0)");
+    v.addColorStop(1, `rgba(4,10,30,${0.85 * t})`);
+    c.fillStyle = v;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = `rgba(60,140,255,${0.16 * t})`;
+    c.fillRect(0, 0, w, h);
+  }
   if (reduced) return;
   for (const event of g.events) {
     const u = (g.clock - event.time) / (event.name === "victory" ? 1.6 : 0.65),

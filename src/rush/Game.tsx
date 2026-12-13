@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { recordAnswer } from "../stats";
+import { setVolumes, volumes } from "../sound";
 import {
   Pause,
   Play,
@@ -13,12 +14,13 @@ import {
 } from "lucide-react";
 import { loadArt, type Art } from "./assets";
 import { subjects, demo } from "./questions";
-import { Session, obstacles, pickups } from "./session";
+import { Session, obstacles, pickups, trackRules } from "./session";
 import { AudioBus } from "./audio";
 import { render } from "./render";
 import { rearStates, type RearState } from "../sprites/deskRush";
 import type { Character } from "../sprites/engine";
 import "./rush.css";
+import { Portrait } from "../avatar/Portrait";
 const developer =
   import.meta.env.DEV && new URLSearchParams(location.search).has("rushDev");
 function Game({ exit }: { exit: () => void }) {
@@ -35,12 +37,19 @@ function Game({ exit }: { exit: () => void }) {
     [reduced, reduce] = useState(
       matchMedia("(prefers-reduced-motion:reduce)").matches,
     );
-  const make = () =>
-    new Session(demo.deck(ids, count, hard), (s, b) => {
-      // The session emits "correct"/"wrong" once per answered question: count it for Study statistics.
-      if (s === "correct" || s === "wrong") recordAnswer(localStorage, s === "correct");
+  const make = () => {
+    const session: Session = new Session(demo.deck(ids, count, hard), (s, b) => {
+      // The session emits "correct"/"wrong" once per answered question: count it for Study statistics and Revenge Mode.
+      if (s === "correct" || s === "wrong") {
+        const c = session.deck[session.answers.length - 1]?.citations[0];
+        recordAnswer(localStorage, s === "correct", c && `${c.lectureId}:${c.passageId}`);
+      }
       audio.play(s, b);
     });
+    session.mixed = true;
+    session.laneMode = Math.random() < 0.5;
+    return session;
+  };
   const [g, reset] = useState(make),
     [setup, configure] = useState(!developer),
     [review, mistakes] = useState(false),
@@ -147,8 +156,8 @@ function Game({ exit }: { exit: () => void }) {
             min="0"
             max="1"
             step=".01"
-            defaultValue={audio[k]}
-            onChange={(e) => (audio[k] = +e.target.value)}
+            defaultValue={volumes()[k === "sfx" ? "effects" : "music"]}
+            onChange={(e) => setVolumes({ ...volumes(), [k === "sfx" ? "effects" : "music"]: +e.target.value })}
           />
         </label>
       ))}
@@ -294,7 +303,7 @@ function Game({ exit }: { exit: () => void }) {
                     >
                       <ArrowLeft />
                     </button>
-                    {g.z >= 0.79 && <b>Question ahead</b>}
+                    {g.z >= 0.79 && <b>{g.laneMode ? "Run into your answer" : "Question ahead"}</b>}
                     <button
                       title="Move right"
                       disabled={!g.changeLane || g.lane === 1}
@@ -386,6 +395,12 @@ function Game({ exit }: { exit: () => void }) {
             </section>
           ) : (
             <>
+              {g.laneMode && p === "running" && g.z >= trackRules.laneQuestionAt && g.deck[g.index] && (
+                <div className="lane-question" role="status">
+                  <small>Question {g.index + 1} / {count} · steer into the right answer</small>
+                  <h2>{g.deck[g.index].stem}</h2>
+                </div>
+              )}
               {!g.paused && ["countdown", "victory", "defeat"].includes(p) && (
                 <div className="count">
                   {p === "countdown"
@@ -419,8 +434,9 @@ function Game({ exit }: { exit: () => void }) {
                         <p>
                           Use A / D, arrow keys or swipe to collect items. Dodge
                           desk obstacles and follow the coin trails. Gates
-                          marked ? pause all three lanes for a medical question.
-                          Answer correctly to clear it automatically.
+                          marked ? bring a medical question. Some stop the run so you
+                          choose; others show the question in slow motion with an
+                          answer over each lane, so run into the right one.
                         </p>
                         <p>
                           Three hearts · One shield absorbs one hit · Esc to
@@ -485,6 +501,7 @@ function Game({ exit }: { exit: () => void }) {
                       </>
                     ) : (
                       <>
+                        <Portrait />
                         <small>Session results · Demo rewards</small>
                         <h2>
                           <Flag />

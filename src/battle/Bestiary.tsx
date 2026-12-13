@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import { medal, medals, monsters, nextMedal, readDefeats } from "./fight";
 import "./bestiary.css";
 
@@ -12,7 +13,7 @@ export function Bestiary() {
           const n = wins[m.id] ?? 0, got = medal(n), next = nextMedal(n);
           return (
             <div key={m.id} className={`beast ${got?.toLowerCase() ?? "unmet"}`}>
-              <div className="beast-art" style={{ backgroundImage: `url(./battle/${m.id}-idle.webp)` }} role="img" aria-label={n ? m.name : "Undefeated monster"} />
+              <div className="beast-art" style={m.art ? { backgroundImage: `url(./battle/${m.id}-idle.webp)` } : undefined} role="img" aria-label={n ? m.name : "Undefeated monster"}>{!m.art && <Lock />}</div>
               <b>{n ? m.name : "???"}</b>
               <small>{m.rank} · {n} {n === 1 ? "win" : "wins"}</small>
               <span className="beast-medal">{got ? `${got} medal` : "No medal yet"}</span>

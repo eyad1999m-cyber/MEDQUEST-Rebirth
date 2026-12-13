@@ -746,3 +746,22 @@ dialog::backdrop,
 .achievements li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
 .achievements li.earned { color: var(--gold); border-color: #ffcf5e66; }
 .achievements li small { margin-left: auto; color: var(--muted); }
+
+/* Monster Battle entry card under Desk Rush on Game Arena. */
+.battle-card { margin-top: 16px; padding: clamp(25px, 5vw, 80px); min-height: 280px; background: center / cover no-repeat; }
+.battle-card h2 { font-size: clamp(34px, 6vw, 76px); font-weight: 900; }
+.battle-card h2 em { color: #ffb347; font-style: normal; }
+.battle-card p { margin: 12px 0 22px; max-width: 380px; }
+.battle-card .action { text-decoration: none; }
+.battle-card h2 em.red { color: #ff4b3e; }
+.battle-card h2 em.glass { color: #8fe6ff; text-shadow: 0 0 18px rgba(143, 230, 255, .6); }
+.settings-sound { display: grid; gap: 18px; max-width: 560px; padding: 20px; border-radius: 18px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); }
+.settings-sound h3 { margin: 0; }
+.settings-sound label { display: grid; gap: 8px; }
+.settings-sound label span { gap: 8px; }
+.settings-sound label b { margin-left: auto; color: #29dfec; }
+.settings-sound input { width: 100%; accent-color: #29dfec; }
+.settings-sound svg { width: 18px; height: 18px; }
+
+/* The player's doctor on game result screens. */
+.player-portrait { display: block; height: 128px; aspect-ratio: 424 / 912; margin: 0 auto 4px; image-rendering: pixelated; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35)); }

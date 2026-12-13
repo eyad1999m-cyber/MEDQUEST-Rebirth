@@ -16,6 +16,16 @@ const bank:Record<string,Row[]>={
 ['Which valve guards the right ventricular outlet?','Pulmonary','Aortic','Tricuspid','Mitral','The pulmonary valve opens into the pulmonary trunk.'],
 ['Trace flow from the right atrium toward the lungs. Which valves are crossed in order?','Tricuspid then pulmonary','Pulmonary then tricuspid','Mitral then aortic','Tricuspid then aortic','Blood enters the right ventricle through the tricuspid valve and exits through the pulmonary valve.'],
 ['Which valve prevents backflow from the aorta into the left ventricle?','Aortic','Mitral','Pulmonary','Tricuspid','The aortic valve closes at the left ventricular outlet.']]}
+// One bank question by its "lecture:sample-N" id (the id answers are logged under), choices shuffled.
+export function question(id:string):(LectureMCQ&{cue?:string})|null{
+const [lecture,passage]=id.split(':'),j=Number(passage?.replace('sample-','')),row=bank[lecture]?.[j]
+if(!row)return null
+const [stem,a,b,c,d,explanation]=row,correct=Math.floor(Math.random()*4) as LectureMCQ['correct'],choices:[string,string,string,string]=[a,b,c,d]
+;[choices[correct],choices[0]]=[choices[0],choices[correct]]
+return {stem,choices,correct,explanation,cue:cues[stem],citations:[{lectureId:lecture,passageId:passage,page:1}]}
+}
+// The words in each stem that unlock the answer (highlighted in Revenge Mode's review).
+const cues:Record<string,string>={"Which valve opens as left ventricular ejection begins?": "ejection begins", "During left ventricular ejection, ventricular volume…": "ejection", "Pressure rises after mitral closure but before aortic opening. Why is volume unchanged?": "after mitral closure but before aortic opening", "A tracing shows rising LV pressure at fixed volume. Which event ends this interval?": "rising LV pressure at fixed volume", "Which sound accompanies closure of the atrioventricular valves?": "atrioventricular valves", "S1 occurs near the start of which phase?": "S1", "A student hears S1. Which pair of valves has just closed?": "hears S1", "Which valve separates the left atrium and left ventricle?": "left atrium and left ventricle", "Which valve guards the right ventricular outlet?": "right ventricular outlet", "Trace flow from the right atrium toward the lungs. Which valves are crossed in order?": "right atrium toward the lungs", "Which valve prevents backflow from the aorta into the left ventricle?": "backflow from the aorta"}
 export interface SessionProvider {deck(lectures:string[],count:number,applied:boolean):LectureMCQ[]}
 export const demo:SessionProvider={deck(ids,count,applied){
 const rows=Array.from({length:4},(_,i)=>ids.flatMap(id=>{const j=applied?bank[id].length-1-i:i;return bank[id][j]?[{id,j,row:bank[id][j]}]:[]})).flat()

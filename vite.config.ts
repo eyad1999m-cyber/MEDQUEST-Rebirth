@@ -7,14 +7,14 @@ import { professorApi } from "./dev/professorApi";
 // failed module and Retry cannot recover it without a page reload.
 // Icons are tiny and the shell already uses lucide-react, so every icon goes
 // into one chunk that index.html loads up front. The small demo question bank,
-// shared by Desk Rush and Monster Battle, rides in the same chunk.
+// shared by Desk Rush, Monster Battle and Bomb Defusal, and the battle sounds ride in the same chunk.
 export default defineConfig({
   plugins: [professorApi()],
   build: {
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: "icons", test: /[\\/]node_modules[\\/].*lucide-react[\\/]|[\\/]src[\\/]rush[\\/]questions\.ts$/ }],
+          groups: [{ name: "icons", test: /[\\/]node_modules[\\/].*lucide-react[\\/]|[\\/]src[\\/]rush[\\/]questions\.ts$|[\\/]src[\\/]battle[\\/]sfx\.ts$|[\\/]src[\\/]avatar[\\/](Portrait|recolor|classify)\.tsx?$/ }],
         },
       },
     },

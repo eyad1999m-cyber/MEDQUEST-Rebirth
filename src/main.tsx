@@ -12,8 +12,15 @@ import {
   Zap,
   ChevronDown,
   X,
+  Skull,
+  Bomb,
+  Gem,
 } from "lucide-react";
 import { groups, pages, href } from "./navigation";
+import { level } from "./wallet";
+import { BattleAchievements } from "./battle/BattleAchievements";
+import MissionsPage from "./missions/Missions";
+import Inventory, { DrinkChip, PillChip, Shop } from "./missions/Drinks";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
@@ -28,6 +35,8 @@ import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
 import "./tokens.css";
 import "./style.css";
+import "./keepImages";
+import { Settings } from "./Settings";
 
 // Desk Rush and Focus Lab load as separate chunks so the dashboard paints first.
 // LazyBoundary retries failed downloads and keeps the rest of the app usable.
@@ -40,6 +49,8 @@ const account = lazyFeature(
   () => import("./cloud/Account"),
   (m) => m.Account,
 );
+const defuse = lazyFeature(() => import("./defuse/Defuse"), (m) => m.default);
+const revenge = lazyFeature(() => import("./revenge/Revenge"), (m) => m.default);
 const battle = lazyFeature(
   () => import("./battle/Battle"),
   (m) => m.default,
@@ -140,17 +151,17 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             <PanelLeft />
           </button>
           <div className="resources row">
-            <b className="badge">LVL 12</b>
+            <b className="badge">LVL {level(demo.xp)}</b>
             <XP xp={demo.xp} />
             <Coins />
-            <button
-              className="boost"
-              title="Active booster preview"
-              onClick={() => show("XP booster")}
-            >
-              <Zap />
-              2× XP
-            </button>
+            <PillChip />
+            {demo.boostLeft > 0 && (
+              <button className="boost" title="Double XP is active" onClick={() => show("XP booster")}>
+                <Zap />
+                2× XP · {demo.boostLeft}m
+              </button>
+            )}
+            <DrinkChip />
           </div>
           <LazyBoundary
             label="Focus Laboratory"
@@ -198,7 +209,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<><BattleAchievements /><Achievements /></>:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Empty>Loading your memories…</Empty>} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Empty>Loading the bomb…</Empty>} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<Shop />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">Question battle · New</small><h2>MONSTER <em>BATTLE</em></h2><p>Answer right to strike with your pen. Answer wrong and the monster strikes back.</p><a className="action" href="#monster-battle"><Skull />Fight Staph Slime</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">Timed quiz · New</small><h2>BOMB <em className="red">DEFUSAL</em></h2><p>Every question has a 45 second fuse. Answer fast and right before the bomb blows.</p><a className="action" href="#bomb-defusal"><Bomb />Defuse the bomb</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">Your wrong answers · New</small><h2>REVENGE <em className="glass">MODE</em></h2><p>Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.</p><a className="action" href="#revenge-mode"><Gem />Take revenge</a></article></>:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
@@ -214,7 +225,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             {modal === "Notifications"
               ? "No new notifications."
               : modal === "XP booster"
-                ? "Active in the sample profile only. No multiplier is applied."
+                ? `Questions answered right for the first time pay double XP for ${demo.boostLeft} more minutes. Earned from a third achievement star.`
                 : modal === "About this demo"
                   ? "All statistics, rewards and unlocks are illustrative. Both portraits are temporary. Completed focus samples and the daily answer are saved in this browser."
                   : "Local demo"}

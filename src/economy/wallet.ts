@@ -1,3 +1,4 @@
+import { readWallet } from "../wallet";
 // Coins are earned from completed Focus Lab sessions (owner spec 10.2, plan H2). Earnings are
 // worked out from the stored samples, so a session can never be counted twice; only spending (and dev test coins) is stored.
 export const COINS_PER_MINUTE = 1;
@@ -15,7 +16,8 @@ export const spent = (storage: Storage) => count(record(storage).spent);
 /** Test coins added from the local dev build only (see HospitalMap); never earned in the real app. */
 export const bonus = (storage: Storage) => count(record(storage).bonus);
 
-export const balance = (storage: Storage, sessions: { minutes: number }[]) => Math.max(0, earned(sessions) + bonus(storage) - spent(storage));
+// preview/all: game coins from src/wallet.ts (battles, missions) join the same balance, so the header and Hospital show one number.
+export const balance = (storage: Storage, sessions: { minutes: number }[]) => Math.max(0, earned(sessions) + bonus(storage) + readWallet(storage).coins - spent(storage));
 
 export function addTestCoins(storage: Storage, amount: number) {
   if (!Number.isSafeInteger(amount) || amount <= 0) return;

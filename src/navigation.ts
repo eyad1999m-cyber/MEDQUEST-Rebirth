@@ -8,6 +8,8 @@ import {FlaskConical} from "lucide-react";import {
   Shapes,
   Gamepad2,
   Skull,
+  Bomb,
+  Gem,
   Hospital,
   Armchair,
   Flag,
@@ -33,7 +35,6 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
   },
   Gaming: {
     "Game Arena": Gamepad2,
-    "Monster Battle": Skull,
     "My Hospital": Hospital,
     "Study Room": Armchair,
   },
@@ -46,7 +47,9 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
   Social: { Leaderboard: ChartNoAxesColumn, Friends: Users },
   Personal: { Statistics: ChartPie, Profile: User, Settings },
 };
-export const pages = Object.values(groups).flatMap(Object.entries);
+// Pages reached from inside another page, not from the sidebar.
+const nested = { "Monster Battle": Skull, "Bomb Defusal": Bomb, "Revenge Mode": Gem };
+export const pages = [...Object.values(groups).flatMap(Object.entries), ...Object.entries(nested)];
 export const href = (page: string) =>
   "#" + page.toLowerCase().replaceAll(" ", "-");
 

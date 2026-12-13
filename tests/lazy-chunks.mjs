@@ -30,7 +30,7 @@ try {
   const initial = closure(entries[0].fileName);
   const lazy = chunks.filter((c) => c.isDynamicEntry && !initial.has(c.fileName));
   const lazyNames = lazy.map((c) => c.name).sort();
-  assert.deepEqual(lazyNames, ["Account", "Battle", "FocusLaboratory", "Game", "pdf", "pdf.worker.min"], "Lazy features stay out of the first load");
+  assert.deepEqual(lazyNames, ["Account", "Battle", "Defuse", "FocusLaboratory", "Game", "Revenge", "pdf", "pdf.worker.min"], "Lazy features stay out of the first load");
   for (const chunk of lazy) {
     const late = [...closure(chunk.fileName)].filter((f) => f !== chunk.fileName && !initial.has(f));
     assert.deepEqual(late, [], `${chunk.name} must only import chunks loaded with the page`);

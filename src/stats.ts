@@ -10,10 +10,44 @@ export function readAnswers(storage: Pick<Storage, "getItem">): Answers {
   } catch { /* damaged record: start again */ }
   return { total: 0, correct: 0 };
 }
-export function recordAnswer(storage: Pick<Storage, "getItem" | "setItem"> | undefined, correct: boolean) {
+// id ("lecture:passage") feeds Revenge Mode: a miss joins the list, a later right answer anywhere takes it off.
+export function recordAnswer(storage: Pick<Storage, "getItem" | "setItem"> | undefined, correct: boolean, id?: string) {
   if (!storage) return;
+  logActivity(storage, correct ? ["answers", "correct"] : ["answers"]);
   const a = readAnswers(storage);
   try { storage.setItem(answerKey, JSON.stringify({ total: a.total + 1, correct: a.correct + (correct ? 1 : 0) })); } catch { /* storage blocked */ }
+  if (!id) return;
+  const misses = readMisses(storage).filter((m) => m !== id);
+  try { storage.setItem(missKey, JSON.stringify(correct ? misses : [...misses, id])); } catch { /* storage blocked */ }
+}
+// Per-day activity for Missions (src/missions): answers from every game, battle wins, bombs defused, memories restored.
+export type Day = { answers: number; correct: number; wins: number; defused: number; restored: number };
+const logKey = "medquest.activity.v1", keepDays = 21;
+const logDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const n = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 ? (x as number) : 0);
+export function readLog(storage: Pick<Storage, "getItem">): Record<string, Day> {
+  let raw: unknown = null;
+  try { raw = JSON.parse(storage.getItem(logKey) ?? "null"); } catch { /* damaged log: start again */ }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw as Record<string, Partial<Day>>).map(([k, v]) => [k, { answers: n(v?.answers), correct: n(v?.correct), wins: n(v?.wins), defused: n(v?.defused), restored: n(v?.restored) }]));
+}
+export function logActivity(storage: Pick<Storage, "getItem" | "setItem"> | undefined, events: (keyof Day)[], now = new Date()) {
+  if (!storage || !events.length) return;
+  const log = readLog(storage), today = logDay(now), oldest = logDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - keepDays));
+  const day = log[today] ?? { answers: 0, correct: 0, wins: 0, defused: 0, restored: 0 };
+  for (const e of events) day[e]++;
+  log[today] = day;
+  for (const k of Object.keys(log)) if (k < oldest) delete log[k];
+  try { storage.setItem(logKey, JSON.stringify(log)); } catch { /* storage blocked */ }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("medquest:missions"));
+}
+const missKey = "medquest.revenge.v1";
+export function readMisses(storage: Pick<Storage, "getItem">): string[] {
+  try {
+    const m = JSON.parse(storage.getItem(missKey) ?? "[]");
+    if (Array.isArray(m)) return m.filter((x) => typeof x === "string");
+  } catch { /* damaged list: start again */ }
+  return [];
 }
 
 const day = (t: number) => new Date(t).toDateString();

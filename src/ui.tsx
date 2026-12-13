@@ -10,9 +10,9 @@ export function Bar({ value, label }: { value: number; label: string }) {
 export function XP({ xp }: { xp: number }) {
   return (
     <div className="xp">
-      <b>{xp.toLocaleString("en-US")}</b> /{" "}
+      <b>{(xp % nextLevelXP).toLocaleString("en-US")}</b> /{" "}
       {nextLevelXP.toLocaleString("en-US")} XP
-      <Bar value={(100 * xp) / nextLevelXP} label="Level progress" />
+      <Bar value={(100 * (xp % nextLevelXP)) / nextLevelXP} label="Level progress" />
     </div>
   );
 }
