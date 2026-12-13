@@ -70,3 +70,6 @@ The void now lives: drifting dust motes and slowly swaying light rays. Floating 
 
 ## Revenge Mode sound and question cues
 Revenge Mode has its own soundscape: a slow breathing drone with stray chimes under a long dark echo, as if in an empty hall, plus glass chimes when a shard locks in, a ringing crack on a wrong answer, a long shatter on losing and a rising chord on a restored memory. The echo and new sounds live in src/battle/sfx.ts (startAmbient). Review now underlines the words in each question that unlock the answer with a glowing gold line (cue per demo question in src/rush/questions.ts).
+
+## Bomb Defusal sounds
+A low pulsing drone and a quiet clock tick play under every round. A right answer snips the wire with a chime, a wrong one sounds a two-tone alarm with a thud (the 45 s penalty), each of the last 10 seconds gives a loud beep with a heartbeat thump, and defusing powers the bomb down before a short fanfare. The sound button silences everything.

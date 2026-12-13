@@ -1,5 +1,5 @@
 // Battle sounds, synthesized with Web Audio so no sound files ship.
-type Sound = "zap" | "hit" | "throw" | "hurt" | "win" | "lose" | "tick" | "boom" | "right" | "wrong" | "chime" | "crack" | "shatter" | "restore";
+type Sound = "zap" | "hit" | "throw" | "hurt" | "win" | "lose" | "tick" | "boom" | "right" | "wrong" | "chime" | "crack" | "shatter" | "restore" | "snip" | "alarm" | "beep" | "defused";
 let ctx: AudioContext | undefined;
 const muteKey = "medquest.battle.muted.v1";
 export const isMuted = () => { try { return localStorage.getItem(muteKey) === "1"; } catch { return false; } };
@@ -56,6 +56,26 @@ export function startAmbient() {
   };
 }
 
+// Bomb Defusal backdrop: a low pulsing drone and a quiet clock tick each second. Returns a stop function.
+export function startTension() {
+  const c = isMuted() ? undefined : audio();
+  if (!c) return () => {};
+  const out = c.createGain(), lp = c.createBiquadFilter(), drone = c.createOscillator(), sub = c.createOscillator(), lfo = c.createOscillator(), depth = c.createGain(), t = c.currentTime;
+  lp.type = "lowpass"; lp.frequency.value = 220;
+  out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.06, t + 1.5);
+  drone.type = "sawtooth"; drone.frequency.value = 55; sub.type = "sine"; sub.frequency.value = 41.2;
+  lfo.frequency.value = 1.6; depth.gain.value = 0.035; lfo.connect(depth).connect(out.gain);
+  drone.connect(lp); sub.connect(lp); lp.connect(out).connect(c.destination);
+  [drone, sub, lfo].forEach((o) => o.start());
+  const clock = setInterval(() => { const n = c.currentTime; tone(c, n, "square", 2600, 2500, 0.015, 0.02); tone(c, n + 0.5, "square", 2100, 2000, 0.015, 0.014); }, 1000);
+  return () => {
+    clearInterval(clock);
+    const now = c.currentTime;
+    out.gain.cancelScheduledValues(now); out.gain.setValueAtTime(out.gain.value, now); out.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    [drone, sub, lfo].forEach((o) => o.stop(now + 0.35));
+  };
+}
+
 export function play(sound: Sound) {
   const c = isMuted() ? undefined : audio();
   if (!c) return;
@@ -74,6 +94,10 @@ export function play(sound: Sound) {
     case "crack": { const h = echo(c); noise(c, t, 0.07, 4200, 0.5, h); noise(c, t + 0.05, 0.12, 2600, 0.35, h); tone(c, t, "sine", 160, 60, 0.4, 0.25, h); tone(c, t + 0.02, "square", 2900, 1700, 0.08, 0.03, h); break; }
     case "shatter": { const h = echo(c); noise(c, t, 0.5, 3800, 0.6, h); noise(c, t, 1.6, 1200, 0.3, h); tone(c, t, "sine", 90, 30, 1.4, 0.4, h); for (let i = 0; i < 14; i++) { const f = 2200 + Math.random() * 3000, at = t + 0.05 + Math.random() * 1.3; tone(c, at, "sine", f, f * 0.98, 0.35, 0.035, h); } break; }
     case "restore": { const h = echo(c); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(c, t + i * 0.12, "sine", f, f, 2.4, 0.07, h)); tone(c, t, "triangle", 262, 262, 2.6, 0.05, h); break; }
+    case "snip": noise(c, t, 0.05, 5200, 0.6); tone(c, t, "triangle", 1400, 2200, 0.06, 0.1); tone(c, t + 0.07, "sine", 988, 988, 0.18, 0.12); tone(c, t + 0.16, "sine", 1319, 1319, 0.25, 0.12); break;
+    case "alarm": [0, 0.18, 0.36].forEach((d, i) => tone(c, t + d, "square", i % 2 ? 620 : 880, i % 2 ? 600 : 860, 0.16, 0.12)); tone(c, t, "sine", 90, 40, 0.5, 0.45); noise(c, t, 0.25, 400, 0.3); break;
+    case "beep": tone(c, t, "square", 1960, 1960, 0.09, 0.09); tone(c, t, "sine", 70, 40, 0.18, 0.4); break;
+    case "defused": tone(c, t, "sawtooth", 420, 60, 0.7, 0.08); [523, 659, 784, 1047].forEach((f, i) => tone(c, t + 0.35 + i * 0.1, "triangle", f, f, 0.3, 0.12)); break;
     case "lose": [392, 330, 262, 196].forEach((f, i) => tone(c, t + i * 0.14, "triangle", f, f * 0.97, 0.26, 0.11)); break;
   }
 }

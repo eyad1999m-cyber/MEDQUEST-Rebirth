@@ -3,7 +3,7 @@ import { Bomb as BombIcon, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
-import { isMuted, play, setMuted } from "../battle/sfx";
+import { isMuted, play, setMuted, startTension } from "../battle/sfx";
 import { answer, arm, clock, goalFor, modes, penaltySeconds, questionSeconds, tick, type Bomb } from "./bomb";
 import "../battle/battle.css";
 import "./defuse.css";
@@ -61,6 +61,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
     [muted, mute] = useState(isMuted);
   const bombRef = useRef(bomb); bombRef.current = bomb;
   const lastSecond = useRef(-1);
+  useEffect(() => (muted || bomb.result ? undefined : startTension()), [muted, !!bomb.result]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { new Image().src = "./defuse/boom.webp"; }, []); // ready before the bomb blows
   useEffect(() => {
     const id = setInterval(() => {
@@ -68,7 +69,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
       setNow(t);
       if (b !== bombRef.current) { setBomb(b); play("boom"); return; }
       const s = Math.ceil((Math.min(b.fuseAt, b.endsAt) - t) / 1000);
-      if (s !== lastSecond.current && s <= 10) play("tick");
+      if (s !== lastSecond.current && s <= 10) play("beep");
       lastSecond.current = s;
     }, 200);
     return () => clearInterval(id);
@@ -82,7 +83,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
     recordAnswer(localStorage, ok, `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
     if (ok && solve(localStorage, `${q.citations[0].lectureId}:${q.citations[0].passageId}`)) setFresh((f) => f + 1);
     setPicked(i);
-    play(next.result === "boom" ? "boom" : ok ? "right" : "wrong");
+    play(next.result === "boom" ? "boom" : next.result === "defused" ? "defused" : ok ? "snip" : "alarm");
     setTimeout(() => { setPicked(null); setIndex((n) => n + 1); }, 350);
     setBomb(next); setNow(t);
   }
