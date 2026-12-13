@@ -10,8 +10,8 @@ export const drinks = {
   tea: { name: "Tea", xp: 1.5, coins: 1, minutes: 60 },
   coffee: { name: "Coffee", xp: 2, coins: 1, minutes: 60 },
   nescafe: { name: "Nescafé 3in1", xp: 3, coins: 3, minutes: 30 },
-  redbull: { name: "Red Bull", xp: 1, coins: 4, minutes: 30 },
-  monster: { name: "Monster", xp: 5, coins: 1, minutes: 30 },
+  redbull: { name: "Red Cell", xp: 1, coins: 4, minutes: 30 },
+  monster: { name: "Mito Power", xp: 5, coins: 1, minutes: 30 },
 } as const;
 export type DrinkId = keyof typeof drinks;
 export const isDrink = (id: unknown): id is DrinkId => typeof id === "string" && Object.hasOwn(drinks, id);
