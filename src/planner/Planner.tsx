@@ -347,8 +347,9 @@ function Ring({ value, big, small, tone }: { value: number; big: string; small: 
   return (
     <div className={"pl-ring " + tone}>
       <svg viewBox="0 0 72 72" aria-hidden="true">
+        <defs><linearGradient id={"pl-g-" + tone} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="a" /><stop offset="1" className="b" /></linearGradient></defs>
         <circle cx="36" cy="36" r={r} className="track" />
-        <circle cx="36" cy="36" r={r} className="fill" strokeDasharray={c} strokeDashoffset={c * (1 - v)} />
+        <circle cx="36" cy="36" r={r} className="fill" stroke={`url(#pl-g-${tone})`} strokeDasharray={c} strokeDashoffset={c * (1 - v)} />
       </svg>
       <b>{big}</b><small>{small}</small>
     </div>

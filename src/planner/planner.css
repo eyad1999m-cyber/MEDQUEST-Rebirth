@@ -40,9 +40,6 @@
 .pl-ring circle { fill: none; stroke-width: 6; }
 .pl-ring .track { stroke: #ffffff14; }
 .pl-ring .fill { stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
-.pl-ring.gold .fill { stroke: var(--gold); }
-.pl-ring.cyan .fill { stroke: var(--cyan); }
-.pl-ring.mint .fill { stroke: var(--mint); }
 .pl-ring b { position: relative; font-size: 15px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .pl-ring small { position: relative; font-size: 10px; }
 @media (prefers-reduced-motion: reduce) { .pl-ring .fill { transition: none; } }
@@ -184,3 +181,37 @@
 @media (prefers-reduced-motion: reduce) { .pl-dash.pl-empty, .grid .pl-dash .pl-head, .pl-dash-icon, .planner .pl-cta { animation: none; } }
 .planner .pl-cta { white-space: nowrap; justify-content: center; }
 @media (max-width: 800px) { .grid .pl-dash .pl-head .pl-cta, .pl-dash.pl-empty .pl-cta { grid-column: 1 / -1; } .pl-dash-icon { display: none; } }
+
+/* Premium palette: jewel-tone gradients, thin glowing rings, glass tiles */
+.pl-study { background: linear-gradient(180deg, #86b4ff, #3e6dcc); }
+.pl-review { background: linear-gradient(180deg, #f2a7b9, #b04f6a); }
+.pl-revision { background: linear-gradient(180deg, #ecd393, #a2823a); }
+.pl-swatch.pl-focus, .pl-focusbar { background: linear-gradient(180deg, #f5f8fc, #8e9db3); }
+.pl-swatch { border-radius: 50%; box-shadow: 0 0 0 1px #ffffff26; }
+.pl-swatch.pl-line { box-shadow: none; }
+.pl-chart { background: repeating-linear-gradient(to top, transparent 0 39px, #ffffff0a 39px 40px) 0 20px / 100% 160px no-repeat; }
+.pl-limit { border-top: 1px dashed #c9d6ea55; }
+.planner .pl-col { align-items: center; }
+.pl-pair { width: 100%; max-width: 40px; gap: 3px; }
+.pl-stack { gap: 1px; }
+.pl-stack i { box-shadow: inset 0 1px 0 #ffffff40; }
+.pl-stack i:last-child { border-radius: 7px 7px 2px 2px; }
+.pl-focusbar { border-radius: 7px 7px 2px 2px; opacity: 1; box-shadow: inset 0 1px 0 #ffffff80; }
+.pl-col.today .pl-pair { filter: drop-shadow(0 0 10px #86b4ff55); }
+.planner .pl-col:hover, .planner .pl-col:focus-visible { background: linear-gradient(180deg, transparent, #ffffff0d); }
+.pl-stats div { background: linear-gradient(160deg, #ffffff0f, #ffffff03); border-color: #ffffff14; box-shadow: inset 0 1px 0 #ffffff14; }
+.pl-stats b { letter-spacing: -.01em; }
+.pl-ring circle { stroke-width: 4.5; }
+.pl-ring .track { stroke: #ffffff0d; }
+.pl-ring.gold .a { stop-color: #f6e2a6; } .pl-ring.gold .b { stop-color: #b48b3c; }
+.pl-ring.cyan .a { stop-color: #a6f1ff; } .pl-ring.cyan .b { stop-color: #4fb3f0; }
+.pl-ring.mint .a { stop-color: #b2f5d8; } .pl-ring.mint .b { stop-color: #3cc08f; }
+.pl-ring.gold svg { filter: drop-shadow(0 0 6px #e5c47a40); }
+.pl-ring.cyan svg { filter: drop-shadow(0 0 6px #7fd8ff40); }
+.pl-ring.mint svg { filter: drop-shadow(0 0 6px #7fe6b840); }
+.pl-ring::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #ffffff0d, #00000033); }
+.pl-ring b { font-weight: 700; color: #f4f7fc; }
+.pl-ring small { text-transform: uppercase; letter-spacing: .08em; font-size: 8.5px; color: #9fb0c8; }
+.pl-kind.pl-study { background: #86b4ff24; color: #b9d3ff; box-shadow: inset 0 0 0 1px #86b4ff40; }
+.pl-kind.pl-review { background: #f2a7b924; color: #f6c4d0; box-shadow: inset 0 0 0 1px #f2a7b940; }
+.pl-kind.pl-revision { background: #ecd39324; color: #f0dca8; box-shadow: inset 0 0 0 1px #ecd39340; }
