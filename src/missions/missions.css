@@ -150,3 +150,6 @@ a.missions>article{height:100%}
 .pill-gain.coins .pill-rays{background:repeating-conic-gradient(rgba(255,200,80,.25) 0 8deg,transparent 8deg 24deg)}
 .pill-gain.coins .pill-ring{border-color:#ffd25a;box-shadow:0 0 30px #ffb52e}
 .pill-gain.coins strong{color:#ffe08a}
+/* Header coins: same chip as pills, gold */
+.resources > strong.gold{display:flex;align-items:center;gap:6px;padding:3px 11px 3px 5px;border-radius:30px;border:1px solid rgba(255,207,94,.45);background:rgba(255,207,94,.06);font-variant-numeric:tabular-nums}
+.pill-chip{background:rgba(255,255,255,.04)}
