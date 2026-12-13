@@ -100,6 +100,8 @@ export class Session {
   answers: number[] = [];
   // Pick-by-lane mode: three choices (indices into the question's choices) shown over lanes -1, 0, 1.
   laneMode = false;
+  // Mixed: every gate picks classic or pick-by-lane at random (the game sets this; tests keep it off).
+  mixed = false;
   laneChoices = [0, 1, 2];
   normals: NormalRow[] = [];
   gate: QuestionGate = {
@@ -178,6 +180,7 @@ export class Session {
         passed: false,
       };
     });
+    if (this.mixed) this.laneMode = Math.random() < 0.5;
     const q = this.deck[this.index];
     if (q) {
       const wrong = [0, 1, 2, 3].filter((i) => i !== q.correct).sort(() => Math.random() - 0.5).slice(0, 2);

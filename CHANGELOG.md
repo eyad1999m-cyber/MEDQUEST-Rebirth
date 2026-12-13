@@ -88,3 +88,6 @@ The runner is about 30% faster (base 0.125, top 0.17; the layout test now guaran
 
 ## Desk Rush: pick by lane
 Setup has a new Answer style: Classic (stop and choose from four) or Pick by lane. In Pick by lane the question appears over the track once the gate comes into view, slow motion starts earlier, and each of the three lanes carries a glowing answer sign (the correct choice plus two random wrong ones, in random lanes). The lane you are in when you reach the gate is your answer; your current lane's sign is highlighted. Signs are drawn in code, no new art.
+
+## Desk Rush: mixed gates
+The Answer style option is gone. Each gate now picks at random between the classic stop-and-choose question and pick-by-lane, so both appear in one run.

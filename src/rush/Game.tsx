@@ -29,8 +29,7 @@ function Game({ exit }: { exit: () => void }) {
   const [subject, setSubject] = useState<keyof typeof subjects>("Cardiology"),
     [ids, lectures] = useState(subjects.Cardiology),
     [count, amount] = useState(5),
-    [hard, difficulty] = useState(false),
-    [byLane, pickByLane] = useState(false);
+    [hard, difficulty] = useState(false);
   const [gender, choose] = useState<Character>(
       location.search.includes("Female") ? "Female" : "Male",
     ),
@@ -46,7 +45,8 @@ function Game({ exit }: { exit: () => void }) {
       }
       audio.play(s, b);
     });
-    session.laneMode = byLane;
+    session.mixed = true;
+    session.laneMode = Math.random() < 0.5;
     return session;
   };
   const [g, reset] = useState(make),
@@ -381,13 +381,6 @@ function Game({ exit }: { exit: () => void }) {
                     <option value="1">Applied first</option>
                   </select>
                 </label>
-                <label>
-                  Answer style
-                  <select value={+byLane} onChange={(e) => pickByLane(!!+e.target.value)}>
-                    <option value="0">Classic: stop and choose</option>
-                    <option value="1">Pick by lane: run into your answer</option>
-                  </select>
-                </label>
               </div>
               <label>Doctor{doctor}</label>
               {settings}
@@ -440,8 +433,9 @@ function Game({ exit }: { exit: () => void }) {
                         <p>
                           Use A / D, arrow keys or swipe to collect items. Dodge
                           desk obstacles and follow the coin trails. Gates
-                          marked ? pause all three lanes for a medical question.
-                          Answer correctly to clear it automatically.
+                          marked ? bring a medical question. Some stop the run so you
+                          choose; others show the question in slow motion with an
+                          answer over each lane, so run into the right one.
                         </p>
                         <p>
                           Three hearts · One shield absorbs one hit · Esc to
