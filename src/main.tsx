@@ -1,5 +1,5 @@
 import Tutor from "./tutor/Tutor";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -16,7 +16,8 @@ import {
   Bomb,
   Gem,
 } from "lucide-react";
-import { groups, pages, href } from "./navigation";
+import { groups, menu, pages, href } from "./navigation";
+import { HeaderAvatar } from "./avatar/Portrait";
 import { level } from "./wallet";
 import { BattleAchievements } from "./battle/BattleAchievements";
 import MissionsPage from "./missions/Missions.tsx";
@@ -66,7 +67,8 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
     [drawer, open] = useState(false),
-    [modal, show] = useState("");
+    [modal, show] = useState(""),
+    userMenu = useRef<HTMLDetailsElement>(null);
   const [page, Icon] = pages.find(([name]) => href(name) === hash) || pages[0];
   useEffect(() => {
     function change() {
@@ -77,6 +79,8 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
       scrollTo(0, 0);
     }
     window.onhashchange = change;
+    // The avatar menu closes on any click outside it.
+    addEventListener("pointerdown", (e) => { if (!userMenu.current?.contains(e.target as Node)) userMenu.current?.removeAttribute("open"); });
     const m = matchMedia("(max-width:900px)");
     m.onchange = () => open(false);
   }, []);
@@ -187,10 +191,20 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
           >
             <Bell />
           </button>
-          <a className="row" href="#profile" aria-label="Profile">
-            <img className="avatar" src="/doctor.webp" alt="" />
-            <ChevronDown />
-          </a>
+          <details className="user-menu" ref={userMenu}>
+            <summary className="row" aria-label="Your menu">
+              <HeaderAvatar />
+              <ChevronDown />
+            </summary>
+            <nav>
+              {Object.entries(menu).map(([name, Item]) => (
+                <a key={name} className="row" href={href(name)} aria-current={name === page ? "page" : undefined} onClick={() => userMenu.current!.removeAttribute("open")}>
+                  <Item />
+                  {name}
+                </a>
+              ))}
+            </nav>
+          </details>
         </header>
         <Tutor active={page === "Professor AI"} entry={entry} />
         {page !== "Professor AI" && (

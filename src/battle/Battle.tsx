@@ -42,7 +42,7 @@ const dressed: Record<string, string> = {};
 const preload = (names: string[]) => {
   const look = loadLook(localStorage);
   return Promise.all(names.map((n) => {
-    if (n.startsWith("doctor-")) return recolored(`./battle/${n}.webp`, look).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
+    if (n.startsWith("doctor-")) return recolored(`./battle/${n}.webp`, look, [343, 420]).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
     const i = new Image(); i.src = `./battle/${n}.webp`; return i.decode().catch(() => {});
   }));
 };

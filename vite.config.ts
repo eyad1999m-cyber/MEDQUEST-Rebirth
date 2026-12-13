@@ -14,7 +14,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: "icons", test: /[\\/]node_modules[\\/].*lucide-react[\\/]|[\\/]src[\\/]rush[\\/]questions\.ts$|[\\/]src[\\/]battle[\\/]sfx\.ts$|[\\/]src[\\/]avatar[\\/](Portrait|recolor|classify)\.tsx?$/ }],
+          groups: [{ name: "icons", test: /[\\/]node_modules[\\/].*lucide-react[\\/]|[\\/]src[\\/]rush[\\/]questions\.ts$|[\\/]src[\\/]battle[\\/]sfx\.ts$|[\\/]src[\\/]avatar[\\/](Portrait|recolor|classify|backHair)\.tsx?$/ }],
         },
       },
     },

@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { drawDoctor } from "./Profile";
 import type { Look } from "./colors";
 import { code39 } from "../focus/samples";
-import { playerId, type Card } from "../cloud/card";
+import { playerId, type Card, type CardDetails as Details } from "../cloud/card";
 import "./card.css";
 
 // Bust crop of the 1024px front art (eyes sit near y 307).
@@ -75,5 +75,44 @@ export function StudentCard({ card, look, onEdit }: { card: Card | null; look: L
       </div>
       <div className="card-foot">MEDQUEST medical RPG · Official student identity card</div>
     </section>
+  );
+}
+
+// Suggestions only: students can type any specialization or university.
+const specializations = ["Internal Medicine", "General Surgery", "Pediatrics", "Obstetrics & Gynecology", "Cardiology", "Neurology", "Orthopedics", "Dermatology", "Ophthalmology", "ENT", "Psychiatry", "Radiology", "Anesthesia", "Emergency Medicine", "Family Medicine"];
+
+/** Editable optional card fields, beside the card. */
+export function CardDetails({ card, save }: { card: Card; save: (details: Details) => Promise<string | null> }) {
+  const [busy, setBusy] = useState(false), [note, setNote] = useState("");
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget), text = (n: string) => String(form.get(n) ?? "").trim() || null;
+    setBusy(true);
+    setNote("");
+    const error = await save({ academic_year: Number(form.get("academic_year")), specialization: text("specialization"), university: text("university") });
+    setBusy(false);
+    setNote(error ?? "Saved to your card.");
+  }
+  return (
+    <form className="card-details" onSubmit={submit}>
+      <h2>Card details</h2>
+      <label>
+        Academic year
+        <select name="academic_year" defaultValue={card.academic_year}>
+          {[1, 2, 3, 4, 5, 6, 7].map((y) => <option key={y} value={y}>Year {y}</option>)}
+        </select>
+      </label>
+      <label>
+        Specialization (optional)
+        <input name="specialization" list="specializations" maxLength={80} defaultValue={card.specialization ?? ""} placeholder="Pick or type your own" />
+        <datalist id="specializations">{specializations.map((s) => <option key={s} value={s} />)}</datalist>
+      </label>
+      <label>
+        University (optional)
+        <input name="university" maxLength={120} defaultValue={card.university ?? ""} placeholder="Type your university" />
+      </label>
+      <button className="account-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+      {note && <p className="avatar-note" role="status">{note}</p>}
+    </form>
   );
 }

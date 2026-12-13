@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, bodyMaskAt, unlockedOutfits, original, originalSwatch, gradientMap, loadLook, saveLook, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit } from "./colors";
-import { StudentCard } from "./StudentCard";
+import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, bodyMaskAt, unlockedOutfits, original, originalSwatch, gradientMap, loadLook, saveLook, playerLook, LOOK_EVENT, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit } from "./colors";
+import { StudentCard, CardDetails } from "./StudentCard";
 import { StudyStats } from "./StudyStats";
 import { StudyCharts } from "./StudyCharts";
 import { Bestiary } from "../battle/Bestiary";
@@ -90,8 +90,7 @@ export function drawDoctor(c: HTMLCanvasElement, look: Look, shown: View, live =
 export function Profile() {
   const account = useContext(CardContext),
     // The account's saved doctor wins over this browser's copy.
-    [look, setLook] = useState<Look>(() =>
-      account && Object.keys(account.card.avatar).length ? loadLook({ getItem: () => JSON.stringify(account.card.avatar) }) : loadLook(localStorage)),
+    [look, setLook] = useState<Look>(() => playerLook(account?.card)),
     [editing, setEditing] = useState(false),
     [view, setView] = useState<View>("front"),
     [saved, setSaved] = useState(true),
@@ -117,7 +116,7 @@ export function Profile() {
       ...Object.entries(outfitArt).flatMap(([id, o]) => [o.ownHead && `outfit-${id}-head`, o.body && `outfit-${id}`, o.gear && `outfit-${id}-gear`]).filter((n): n is string => !!n)];
     names.forEach((n) => fetch(`./avatar/${n}.png`).catch(() => {}));
   }, [shown]);
-  const update = (next: Look) => { setLook(next); setSaved(saveLook(localStorage, next)); account?.saveAvatar(next); };
+  const update = (next: Look) => { setLook(next); setSaved(saveLook(localStorage, next)); account?.saveAvatar(next); dispatchEvent(new Event(LOOK_EVENT)); };
   const pickOutfit = (id: Outfit) => {
     if (unlockedOutfits.includes(id)) { setTrying(null); update({ ...look, outfit: id }); } else setTrying(id);
   };
@@ -141,7 +140,10 @@ export function Profile() {
   if (!editing)
     return (
       <>
-        <StudentCard card={account?.card ?? null} look={look} onEdit={() => setEditing(true)} />
+        <div className="card-row">
+          <StudentCard card={account?.card ?? null} look={look} onEdit={() => setEditing(true)} />
+          {account && <CardDetails key={account.card.student_no} card={account.card} save={account.saveDetails} />}
+        </div>
         <StudyStats />
         <StudyCharts />
         <Bestiary />

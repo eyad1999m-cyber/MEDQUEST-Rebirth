@@ -45,11 +45,12 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
     Inventory: Backpack,
   },
   Social: { Leaderboard: ChartNoAxesColumn, Friends: Users },
-  Personal: { Statistics: ChartPie, Profile: User, Settings },
 };
+// Personal pages live in the header's avatar menu.
+export const menu: Record<string, LucideIcon> = { Statistics: ChartPie, Profile: User, Settings };
 // Pages reached from inside another page, not from the sidebar.
 const nested = { "Monster Battle": Skull, "Bomb Defusal": Bomb, "Revenge Mode": Gem };
-export const pages = [...Object.values(groups).flatMap(Object.entries), ...Object.entries(nested)];
+export const pages = [...Object.values(groups).flatMap(Object.entries), ...Object.entries(menu), ...Object.entries(nested)];
 export const href = (page: string) =>
   "#" + page.toLowerCase().replaceAll(" ", "-");
 
