@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+globalThis.window = new EventTarget();
+globalThis.CustomEvent ??= class extends Event { constructor(t, o) { super(t); this.detail = o?.detail; } };
+const { topicsFromOutline, readBook, writeBook, listBooks, markRead, pagesRead, topicPages, PAGE_READ } = await import("../src/bookTopics.ts");
+
+assert.deepEqual(topicsFromOutline([{ title: "B", page: 10 }, { title: "A", page: 3 }, { title: " ", page: 5 }, { title: "Same", page: 10 }], 20).map(t => [t.title, t.from, t.to]),
+  [["A", 3, 9], ["B", 10, 10], ["Same", 10, 20]]);
+
+const m = new Map();
+const store = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), key: i => [...m.keys()][i], get length() { return m.size; } };
+let heard = null;
+window.addEventListener(PAGE_READ, e => { heard = e.detail; });
+markRead("f1", "Book.pdf", 4, store);
+markRead("f1", "Book.pdf", 2, store);
+markRead("f1", "Book.pdf", 4, store);
+assert.deepEqual(readBook("f1", store).read, [2, 4]);
+assert.deepEqual(heard, { fileId: "f1", page: 4 });
+const t = { id: "t", title: "Cycle", from: 3, to: 6 };
+writeBook({ ...readBook("f1", store), topics: [t] }, store);
+assert.equal(pagesRead(t, readBook("f1", store).read), 1);
+assert.equal(topicPages(t), 4);
+m.set("medquest.book.v1.bad", "{");
+m.set("medquest.book.v1.f2", JSON.stringify({ fileId: "f2", fileName: "x", topics: [{ id: "a", title: "a", from: 5, to: 2 }], read: [] }));
+assert.deepEqual(listBooks(store).map(b => b.fileId), ["f1"]); // damaged records are skipped
+console.log("book-topics ok");
+
+const { indexEntries, pageShift, topicsFromIndex, topicAt } = await import("../src/bookTopics.ts");
+const index = "Index Page\nFertilization, Implantation, and the Umbilical Cord ........ 4\nMaternal Physiologic changes during Pregnancy ……… 5\nBleeding in early pregnancy (Ectopic Pregnancy) ..... 9\nnot a contents line 12\n";
+assert.deepEqual(indexEntries(index), [
+  { title: "Fertilization, Implantation, and the Umbilical Cord", page: 4 },
+  { title: "Maternal Physiologic changes during Pregnancy", page: 5 },
+  { title: "Bleeding in early pregnancy (Ectopic Pregnancy)", page: 9 },
+]);
+// Printed page 4 is PDF page 6 (two front pages): the shift is found from the page texts.
+const texts = Array.from({ length: 14 }, () => "");
+texts[0] = index; texts[5] = "Fertilization, Implantation ..."; texts[6] = "Maternal Physiologic changes during Pregnancy"; texts[10] = "Bleeding in early pregnancy (Ectopic)";
+assert.equal(pageShift(indexEntries(index), texts), 2);
+const topics = topicsFromIndex(index, texts);
+assert.deepEqual(topics.map(t => [t.from, t.to]), [[6, 6], [7, 10], [11, 14]]);
+assert.equal(topicAt(topics, 8).title, "Maternal Physiologic changes during Pregnancy");
+assert.equal(topicAt(topics, 2), undefined);
+console.log("index parsing ok");
+
+// A book with two indexes (Obstetrics on page 1, Gynecology on page 6): each topic keeps its index,
+// and the last topic of the first index stops before the second index page.
+const { topicsFromIndexes, findIndexPages } = await import("../src/bookTopics.ts");
+const two = Array.from({ length: 9 }, (_, i) => "page " + (i + 1));
+two[0] = "Index\nLabor ...... 2\nBreech ...... 3\nPPH ...... 4\n";
+two[5] = "Index\nPuberty ...... 7\nMenopause ...... 8\nPCOs ...... 9\n";
+assert.deepEqual(findIndexPages(two), [1, 6]);
+const both = topicsFromIndexes([1, 6], two);
+assert.deepEqual(both.map(t => [t.title, t.from, t.to, t.index]), [
+  ["Labor", 2, 2, 1], ["Breech", 3, 3, 1], ["PPH", 4, 5, 1], ["Puberty", 7, 7, 6], ["Menopause", 8, 8, 6], ["PCOs", 9, 9, 6],
+]);
+console.log("several indexes ok");

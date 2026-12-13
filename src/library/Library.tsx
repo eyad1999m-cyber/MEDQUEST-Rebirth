@@ -1,0 +1,104 @@
+import { useEffect, useRef, useState } from "react";
+import { BookOpen, FileQuestion, Plus, Trash2 } from "lucide-react";
+import { listFiles, saveFile, type FileInfo } from "../tutor/readerStore";
+import { bySubject, OPEN_BOOK, readShelf, shelve, unshelve, type Shelf } from "./shelf";
+import "./library.css";
+
+const shelves: [Shelf, string, typeof BookOpen][] = [["study", "Study books", BookOpen], ["questions", "Question books", FileQuestion]];
+const size = (n: number) => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB";
+
+export default function Library() {
+  const [shelf, setShelf] = useState<Shelf>("study"),
+    [files, setFiles] = useState<FileInfo[]>([]),
+    [entries, setEntries] = useState(() => readShelf(localStorage)),
+    [subject, setSubject] = useState(""),
+    [picked, setPicked] = useState<File[]>([]),
+    [chosen, setChosen] = useState<string[]>([]), // files already saved in Professor AI
+    [adding, setAdding] = useState(false),
+    [notice, setNotice] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const refresh = () => { listFiles().then(setFiles, () => setFiles([])); setEntries(readShelf(localStorage)); };
+  useEffect(refresh, []);
+  const groups = bySubject(files, entries, shelf),
+    subjects = [...new Set(Object.values(entries).map(e => e.subject))].sort(),
+    loose = files.filter(f => !entries[f.id]),
+    count = picked.length + chosen.length;
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!subject.trim() || !count) return;
+    setAdding(true);
+    const ids = [...chosen];
+    let failed = 0;
+    for (const f of picked) {
+      if (f.type && f.type !== "application/pdf") { failed++; continue; }
+      try { ids.push((await saveFile(f)).id); } catch { failed++; }
+    }
+    shelve(localStorage, ids, { subject, shelf });
+    setAdding(false);
+    setPicked([]);
+    setChosen([]);
+    if (input.current) input.current.value = "";
+    setNotice(`${ids.length} ${ids.length === 1 ? "book" : "books"} added to ${subject.trim()}.` + (failed ? ` ${failed} could not be saved (PDF only, or the browser storage is full).` : ""));
+    refresh();
+  }
+  function open(id: string) {
+    window.dispatchEvent(new CustomEvent(OPEN_BOOK, { detail: id }));
+    location.hash = "#professor-ai";
+  }
+
+  return (
+    <article className="library">
+      <div className="lib-tabs" role="tablist">
+        {shelves.map(([k, label, Icon]) => (
+          <button key={k} role="tab" aria-selected={shelf === k} onClick={() => { setShelf(k); setNotice(""); }}><Icon /> {label}</button>
+        ))}
+      </div>
+      <form className="lib-add" onSubmit={add}>
+        <h3><Plus /> Add {shelf === "study" ? "study" : "question"} books</h3>
+        <label>Subject
+          <input list="lib-subjects" required maxLength={60} value={subject} placeholder="e.g. Obstetrics" onChange={e => setSubject(e.target.value)} />
+        </label>
+        <datalist id="lib-subjects">{subjects.map(s => <option key={s}>{s}</option>)}</datalist>
+        <label>PDF files
+          <input ref={input} type="file" accept="application/pdf" multiple onChange={e => setPicked([...e.target.files ?? []])} />
+        </label>
+        {!!loose.length && <fieldset>
+          <legend>Or books already opened in Professor AI</legend>
+          {loose.map(f => (
+            <label key={f.id} className="lib-pick">
+              <input type="checkbox" checked={chosen.includes(f.id)}
+                onChange={e => setChosen(e.target.checked ? [...chosen, f.id] : chosen.filter(id => id !== f.id))} />
+              <span>{f.name.replace(/\.pdf$/i, "")}</span>
+            </label>
+          ))}
+        </fieldset>}
+        <button type="submit" disabled={adding || !subject.trim() || !count}>
+          {adding ? "Adding…" : `Add ${count || ""} ${count === 1 ? "book" : "books"}`.replace("  ", " ")}
+        </button>
+        <p role="status">{notice}</p>
+        <small>Books are saved in this browser only.</small>
+      </form>
+      <section className="lib-shelf" aria-label={shelf === "study" ? "Study books" : "Question books"}>
+        {!groups.length && <p className="lib-empty">No {shelf === "study" ? "study" : "question"} books yet. Add PDFs under a subject name to start this shelf.</p>}
+        {groups.map(g => (
+          <details key={g.subject} open>
+            <summary><b>{g.subject}</b> <small>{g.files.length} {g.files.length === 1 ? "book" : "books"}</small></summary>
+            <ul>
+              {g.files.map(f => (
+                <li key={f.id}>
+                  <button className="lib-open" onClick={() => open(f.id)} title="Open in Professor AI">
+                    <BookOpen /> <span>{f.name.replace(/\.pdf$/i, "")}</span>
+                  </button>
+                  <small>{size(f.size)}</small>
+                  <button className="lib-remove" aria-label={`Remove ${f.name} from the library`} title="Remove from the library (the file stays in Professor AI)"
+                    onClick={() => { unshelve(localStorage, f.id); refresh(); }}><Trash2 /></button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </section>
+    </article>
+  );
+}

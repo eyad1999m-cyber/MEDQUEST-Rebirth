@@ -1,0 +1,62 @@
+// Professor AI answers in the book with the shared MEDQUEST free AI (Gemini free tier).
+// Students can also open the same request in their own ChatGPT, Claude or Gemini tab.
+
+/** Explanations a browser may ask the shared free AI for each day. */
+export const FREE_DAILY = 20;
+/** Status text the UI recognises to offer the student's own AI site instead. */
+export const LIMIT_MESSAGE = "خلص الحد المجاني بتاع النهارده. كمّل الشرح على حسابك في ChatGPT أو Claude أو Gemini، أو ارجع بكرة.";
+
+const usageKey = "medquest.ai.free-usage.v1";
+
+/** Free requests this browser made today. */
+export function freeUsed(store: Pick<Storage, "getItem"> = localStorage, today = new Date().toISOString().slice(0, 10)) {
+  try {
+    const u = JSON.parse(store.getItem(usageKey) ?? "null");
+    return u?.day === today && typeof u.count === "number" ? u.count : 0;
+  } catch { return 0; }
+}
+function countFree(store: Pick<Storage, "getItem" | "setItem"> = localStorage, today = new Date().toISOString().slice(0, 10)) {
+  try { store.setItem(usageKey, JSON.stringify({ day: today, count: freeUsed(store, today) + 1 })); } catch { /* ignore */ }
+}
+
+export class LimitError extends Error {
+  constructor() { super(LIMIT_MESSAGE); }
+}
+
+/** Asks the free AI; returns the answer, or null when no live AI is available here (use the demo). */
+export async function askAI(system: string, prompt: string, signal: AbortSignal): Promise<string | null> {
+  // shortcut: counted per browser, easy to reset; the hosted function (plan G2) must enforce it server-side.
+  if (freeUsed() >= FREE_DAILY) throw new LimitError();
+  let res: Response;
+  try {
+    res = await fetch("/api/professor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system, prompt }), signal });
+  } catch {
+    if (signal.aborted) throw new Error("Stopped");
+    return null;
+  }
+  // No live route here (production build, static host, or no GEMINI_API_KEY): use the demo.
+  if (res.status === 404 || res.status === 501 || !res.headers.get("Content-Type")?.includes("json")) return null;
+  const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+  if (res.status === 429) throw new LimitError();
+  if (!res.ok || !body.text) throw new Error(body.error ?? `Professor AI failed (${res.status}).`);
+  countFree();
+  return body.text;
+}
+
+export type Site = "ChatGPT" | "Claude" | "Gemini";
+export const sites: Site[] = ["ChatGPT", "Claude", "Gemini"];
+const MAX_URL = 6000;
+
+/** Link that opens the site with the prompt filled in, or its home page when the prompt is too long for a URL. */
+export function siteUrl(site: Site, prompt: string) {
+  const q = encodeURIComponent(prompt);
+  if (site === "ChatGPT") return q.length < MAX_URL ? `https://chatgpt.com/?q=${q}` : "https://chatgpt.com/";
+  if (site === "Claude") return q.length < MAX_URL ? `https://claude.ai/new?q=${q}` : "https://claude.ai/new";
+  return "https://gemini.google.com/app"; // Gemini has no documented way to prefill a prompt.
+}
+
+/** Opens the student's own AI in a new tab (signed in with their account) and copies the prompt. */
+export function openIn(site: Site, prompt: string) {
+  window.open(siteUrl(site, prompt), "_blank", "noopener");
+  navigator.clipboard?.writeText(prompt).catch(() => { /* clipboard blocked: the link still carries the prompt */ });
+}

@@ -12,6 +12,7 @@
     "@fontsource-variable/manrope": "^5",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^0.468",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19",
     "react-dom": "^19",
     "react-markdown": "^10.1.0",
