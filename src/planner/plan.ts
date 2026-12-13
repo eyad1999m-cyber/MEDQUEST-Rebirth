@@ -129,6 +129,47 @@ export function covered(plan: Plan) {
 
 const isDay = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const num = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0;
+/** Unfinished tasks from days before `from`: the backlog. */
+export const backlog = (plan: Plan, from: string) => plan.tasks.filter(t => !t.done && t.day < from);
+
+export type Move = { taskId: string; day: string; minutes: number };
+/** Proposes where the backlog could go: free time on study days from `from` to the exam, never past the daily time.
+ *  A task is split across days when needed, in parts of at least 15 minutes. `left` is what found no room. */
+export function spreadBacklog(plan: Plan, from: string): { moves: Move[]; left: number } {
+  const days = studyDays(from > plan.start ? from : plan.start, plan.examDate, plan.offDays);
+  const room = new Map(days.map(d => [d, plan.dailyMinutes - plan.tasks.filter(t => t.day === d).reduce((a, t) => a + t.minutes, 0)]));
+  const moves: Move[] = [];
+  let left = 0;
+  for (const t of backlog(plan, from)) {
+    let need = t.minutes;
+    for (const d of days) {
+      const r = room.get(d)!;
+      if (need <= 0) break;
+      if (r < Math.min(15, need)) continue;
+      const m = Math.min(need, r);
+      moves.push({ taskId: t.id, day: d, minutes: m });
+      room.set(d, r - m);
+      need -= m;
+    }
+    left += need;
+  }
+  return { moves, left };
+}
+
+/** Moves part (or all) of tasks to other days; what is not moved stays where it was. */
+export function applyMoves(plan: Plan, moves: Move[]): Plan {
+  let tasks = [...plan.tasks];
+  for (const mv of moves) {
+    const t = tasks.find(x => x.id === mv.taskId), m = Math.round(Math.min(mv.minutes, t?.minutes ?? 0));
+    if (!t || m < 1) continue;
+    tasks = tasks.filter(x => x !== t);
+    if (t.minutes - m > 0) tasks.push({ ...t, minutes: t.minutes - m });
+    const same = tasks.find(x => x.day === mv.day && x.topicId === t.topicId && x.kind === t.kind && !x.done);
+    tasks = same ? tasks.map(x => (x === same ? { ...x, minutes: x.minutes + m } : x)) : [...tasks, { ...t, id: newId("K-"), day: mv.day, minutes: m }];
+  }
+  return { ...plan, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
+}
+
 function valid(p: any): p is Plan {
   return p && typeof p.id === "string" && typeof p.exam === "string" && isDay(p.examDate) && isDay(p.start) && num(p.dailyMinutes) &&
     Array.isArray(p.offDays) && p.offDays.every((d: any) => Number.isInteger(d) && d >= 0 && d <= 6) && num(p.revisionShare) &&

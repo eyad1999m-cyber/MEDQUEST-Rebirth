@@ -77,4 +77,28 @@ const { tickFromSessions } = await import("../src/planner/plan.ts");
   assert.deepEqual(f.byDay, { "2027-01-05": 75, "2027-01-06": 30 });
   assert.deepEqual(f.byTopic, { a: 75, b: 30 });
 }
+{
+  const { backlog, spreadBacklog, applyMoves } = await import("../src/planner/plan.ts");
+  // Mon 4 .. exam Mon 11, Fridays off, 120 min a day. Today is Wed 6: 90 min missed on Tue 5, Thu 7 already has 100 min.
+  const p = { id: "p", exam: "X", start: "2027-01-04", examDate: "2027-01-11", dailyMinutes: 120, offDays: [5], revisionShare: 0, mode: "auto", topics: [{ id: "a", title: "A", minutes: 300 }],
+    tasks: [{ id: "m", topicId: "a", day: "2027-01-05", kind: "study", minutes: 90 }, { id: "d", topicId: "a", day: "2027-01-05", kind: "study", minutes: 30, done: true },
+      { id: "w", topicId: "a", day: "2027-01-06", kind: "study", minutes: 60 }, { id: "t", topicId: "a", day: "2027-01-07", kind: "study", minutes: 100 }] };
+  assert.deepEqual(backlog(p, "2027-01-06").map(t => t.id), ["m"]);
+  const s = spreadBacklog(p, "2027-01-06");
+  assert.deepEqual(s.moves.map(m => [m.day, m.minutes]), [["2027-01-06", 60], ["2027-01-07", 20], ["2027-01-09", 10]], "fills free time in order, last part may be small");
+  assert.equal(s.left, 0);
+  const after = applyMoves(p, s.moves);
+  assert.equal(backlog(after, "2027-01-06").length, 0);
+  for (const d of ["2027-01-06", "2027-01-07", "2027-01-09"]) assert.ok(sum(after.tasks, k => k.day === d) <= 120, "never past the daily time");
+  assert.equal(sum(after.tasks, k => !k.done), 90 + 60 + 100, "no minutes lost");
+  assert.equal(after.tasks.filter(k => k.day === "2027-01-06").length, 1, "joins the same topic's task on that day");
+  // Manual split: 30 of 90 minutes to Sat 9, the rest stays in the backlog.
+  const half = applyMoves(p, [{ taskId: "m", day: "2027-01-09", minutes: 30 }]);
+  assert.deepEqual(backlog(half, "2027-01-06").map(t => t.minutes), [60]);
+  assert.equal(sum(half.tasks, k => k.day === "2027-01-09"), 30);
+  // Full days: nothing fits, all left.
+  const full = spreadBacklog({ ...p, tasks: [p.tasks[0], { id: "z", topicId: "a", day: "2027-01-10", kind: "study", minutes: 120 }] }, "2027-01-10");
+  assert.deepEqual(full.moves, []);
+  assert.equal(full.left, 90);
+}
 console.log("planner ok");

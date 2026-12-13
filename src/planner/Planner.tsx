@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, CalendarDays, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, Check, Inbox, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve } from "../library/shelf";
 import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
 import { readSamples, type Sample } from "../focus/samples";
 import {
-  buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, focused, parseReviewDays, REVIEW_AFTER, type Plan, type PlanFocus, type PlanTopic, type Task,
+  addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
+  PLAN_FOCUS, focused, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import "./planner.css";
 
@@ -309,7 +309,7 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         <button className="pl-delete" onClick={remove} aria-label="Delete this plan"><Trash2 /></button>
       </section>
       {!!check?.short && <p className="pl-warn" role="alert">The content does not fit before the revision days: {hours(check.short)} are left out. About {hours(check.need)} a day would fit it, or move the exam date or drop topics.</p>}
-      {missed > 0 && <p className="pl-warn">{missed} unfinished {missed === 1 ? "task" : "tasks"} from earlier days. Replan spreads them over the days left.</p>}
+      {missed > 0 && <Backlog plan={plan} now={now} name={name} update={update} />}
       {plan.mode === "manual" && !plan.tasks.length && <p className="pl-hint">Use + on a day to place a topic, or let MEDQUEST fill the plan.</p>}
 
       <div className="pl-grid">
@@ -337,6 +337,65 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         </section>
       </div>
     </div>
+  );
+}
+
+/** Unfinished tasks from past days. Move them by hand (all or part of the time), or let MEDQUEST propose a spread
+ *  that never goes past the daily time; nothing changes until the student accepts. */
+function Backlog({ plan, now, name, update }: { plan: Plan; now: string; name: (id: string) => string; update: (p: Plan) => void }) {
+  const items = backlog(plan, now), total = items.reduce((a, t) => a + t.minutes, 0);
+  const [form, setForm] = useState<Record<string, { day: string; minutes: string }>>({});
+  const [offer, setOffer] = useState<{ moves: Move[]; left: number } | null>(null);
+  const last = addDays(plan.examDate, -1);
+  const get = (t: Task) => form[t.id] ?? { day: now, minutes: String(t.minutes) };
+  const set = (t: Task, c: Partial<{ day: string; minutes: string }>) => setForm({ ...form, [t.id]: { ...get(t), ...c } });
+  const load = (d: string) => plan.tasks.filter(t => t.day === d).reduce((a, t) => a + t.minutes, 0);
+  function move(t: Task) {
+    const f = get(t), m = Math.round(+f.minutes);
+    if (!f.day || !(m >= 1)) return;
+    update(applyMoves(plan, [{ taskId: t.id, day: f.day, minutes: Math.min(m, t.minutes) }]));
+    setForm(({ [t.id]: _, ...rest }) => rest); setOffer(null);
+  }
+  const byDay = offer ? [...new Set(offer.moves.map(m => m.day))] : [];
+  return (
+    <section className="pl-card pl-backlog" aria-label="Backlog">
+      <div className="pl-bl-head">
+        <span className="pl-bl-icon"><Inbox /></span>
+        <div><h3>Backlog</h3><small>{items.length} unfinished {items.length === 1 ? "task" : "tasks"} from earlier days · {hours(total)}</small></div>
+        {!offer && <button className="pl-primary" onClick={() => setOffer(spreadBacklog(plan, now))}><Sparkles /> Spread it for me</button>}
+      </div>
+      {offer && (
+        <div className="pl-offer" role="region" aria-label="Proposed spread">
+          <b>Proposed spread · within your {hours(plan.dailyMinutes)} a day</b>
+          {offer.moves.length ? byDay.map(d => (
+            <div key={d} className="pl-offer-day"><span>{label(d)} <em>{hours(load(d))} → {hours(load(d) + offer.moves.filter(m => m.day === d).reduce((a, m) => a + m.minutes, 0))}</em></span>
+              <ul>{offer.moves.filter(m => m.day === d).map((m, i) => { const t = items.find(x => x.id === m.taskId)!; return <li key={i}><i className={"pl-swatch pl-" + t.kind} />{name(t.topicId)}<em>{hours(m.minutes)}</em></li>; })}</ul></div>
+          )) : <p>There is no free time left before the exam.</p>}
+          {offer.left > 0 && <p className="pl-warn">{hours(offer.left)} do not fit without going past your daily time. Move them by hand below, or raise your hours a day.</p>}
+          <div className="pl-offer-acts">
+            {offer.moves.length > 0 && <button className="pl-primary" onClick={() => { update(applyMoves(plan, offer.moves)); setOffer(null); }}><Check /> Accept</button>}
+            <button onClick={() => setOffer(null)}>I'll do it myself</button>
+          </div>
+        </div>
+      )}
+      <div className="pl-bl-list">
+        {items.map(t => { const f = get(t); return (
+          <div key={t.id} className="pl-bl-row">
+            <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>
+            <span className="pl-bl-topic" title={name(t.topicId)}><span>{name(t.topicId)}</span><small>from {label(t.day)} · {hours(t.minutes)} left</small></span>
+            <span className="pl-bl-acts">
+              <input type="date" aria-label="Move to day" value={f.day} min={now} max={last} onChange={e => set(t, { day: e.target.value })} />
+              <span className="pl-bl-min"><input type="number" aria-label="Minutes to move" min={1} max={t.minutes} value={f.minutes} onChange={e => set(t, { minutes: e.target.value })} />min</span>
+              {f.day && (() => { const after = load(f.day) + Math.min(+f.minutes || 0, t.minutes), over = after > plan.dailyMinutes; return (
+                <span className={"pl-bl-load" + (over ? " over" : "")} title="Time planned on that day after the move">{hours(after)} / {hours(plan.dailyMinutes)}{over ? " · over" : ""}</span>); })()}
+              <button className="pl-bl-move" onClick={() => move(t)}>Move</button>
+              <button aria-label={`Drop ${name(t.topicId)}`} title="Drop it" onClick={() => update({ ...plan, tasks: plan.tasks.filter(x => x.id !== t.id) })}><Trash2 /></button>
+            </span>
+          </div>
+        ); })}
+      </div>
+      <p className="pl-hint">Move part of the minutes to split a task over several days.</p>
+    </section>
   );
 }
 
