@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { Bomb, CalendarDays, CheckCircle2, Clock, FlaskConical, Gem, Gift, MessageCircleQuestion, Skull, Sun, Target, Timer } from "lucide-react";
-import { grant } from "../wallet";
+import { grant, type DrinkId } from "../wallet";
+import { DrinkReveal } from "./Drinks";
 import { bonus, bonusId, claim, rewards, sizes, type Mission, type Period } from "./missions";
 import { countdown, useMissions } from "./useMissions";
 import "./missions.css";
@@ -13,13 +14,15 @@ const title: Record<Period, string> = { daily: "Daily missions", weekly: "Weekly
 
 // Missions page: 3 daily and 5 weekly missions picked at random for the period, each claimed once.
 export default function MissionsPage() {
-  const all = useMissions(), [burst, setBurst] = useState<{ id: string; text: string } | null>(null);
+  const all = useMissions(), [burst, setBurst] = useState<{ id: string; text: string } | null>(null), [won, setWon] = useState<DrinkId | null>(null);
   function take(list: Mission[], id: string) {
     const r = claim(localStorage, list, id);
     if (!r) return;
     grant(localStorage, r);
     setBurst({ id, text: [r.xp && `+${r.xp} XP`, r.coins && `+${r.coins} coins`].filter(Boolean).join(" · ") });
     all.refresh();
+    const d = (r as { drink?: DrinkId }).drink;
+    if (d) setTimeout(() => setWon(d), 900); // let the coin burst play first
   }
   return (
     <div className="missions-page">
@@ -50,13 +53,14 @@ export default function MissionsPage() {
             </div>
             <div className={`mp-bonus${allClaimed && !bonusTaken ? " ready" : ""}${bonusTaken ? " claimed" : ""}`}>
               <Gift />
-              <span>Finish all {sizes[p]}: {[bonus[p].xp && `${bonus[p].xp} XP`, `${bonus[p].coins} coins`].filter(Boolean).join(" · ")} bonus</span>
+              <span>Finish all {sizes[p]}: {[bonus[p].xp && `${bonus[p].xp} XP`, `${bonus[p].coins} coins`].filter(Boolean).join(" · ")} + a surprise drink</span>
               {bonusTaken ? <span className="mp-stamp">Claimed</span> : allClaimed ? <button className="mp-claim" onClick={() => take(list, b)}><Gift />Claim bonus</button> : null}
               {burst?.id === b && <Burst text={burst.text} />}
             </div>
           </section>
         );
       })}
+      {won && <DrinkReveal id={won} close={() => setWon(null)} />}
       <p className="avatar-note">Counted on this device: Focus Lab sessions, answers in every game, battle wins (5 questions or more), bombs defused and memories restored.</p>
     </div>
   );

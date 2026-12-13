@@ -5,16 +5,30 @@ import { useEffect, useState } from "react";
 const key = "medquest.rewards.v1", changed = "medquest:wallet"; // same event as the Focus Lab coin wallet (src/economy/wallet.ts, PR 8)
 export const xpPerQuestion = 10, coinsPerFreshWin = 5;
 export const xpPerLevel = 4000; // shortcut: flat levels until the level system is designed
-export type Wallet = { xp: number; coins: number; solved: string[]; boostUntil: number };
+// Boost drinks: won from mission set bonuses, kept in the inventory, drunk when the student chooses. One drink at a time.
+export const drinks = {
+  tea: { name: "Tea", xp: 1.5, coins: 1, minutes: 60 },
+  coffee: { name: "Coffee", xp: 2, coins: 1, minutes: 60 },
+  nescafe: { name: "Nescafé 3in1", xp: 3, coins: 3, minutes: 30 },
+  redbull: { name: "Red Bull", xp: 1, coins: 4, minutes: 30 },
+  monster: { name: "Monster", xp: 5, coins: 1, minutes: 30 },
+} as const;
+export type DrinkId = keyof typeof drinks;
+export const isDrink = (id: unknown): id is DrinkId => typeof id === "string" && Object.hasOwn(drinks, id);
+export type Wallet = { xp: number; coins: number; solved: string[]; boostUntil: number; drinks: Partial<Record<DrinkId, number>>; drink: { id: DrinkId; until: number } | null };
 export const boostMinutes = 30;
 type Store = Pick<Storage, "getItem" | "setItem">;
 export function readWallet(storage: Pick<Storage, "getItem">): Wallet {
   try {
     const w = JSON.parse(storage.getItem(key) ?? "null");
     if (Number.isInteger(w?.xp) && w.xp >= 0 && Number.isInteger(w?.coins) && w.coins >= 0 && Array.isArray(w?.solved))
-      return { xp: w.xp, coins: w.coins, solved: w.solved.filter((s: unknown) => typeof s === "string"), boostUntil: Number.isFinite(w.boostUntil) ? w.boostUntil : 0 };
+      return {
+        xp: w.xp, coins: w.coins, solved: w.solved.filter((s: unknown) => typeof s === "string"), boostUntil: Number.isFinite(w.boostUntil) ? w.boostUntil : 0,
+        drinks: Object.fromEntries(Object.entries(w.drinks ?? {}).filter(([k, n]) => isDrink(k) && Number.isInteger(n) && (n as number) > 0)),
+        drink: isDrink(w.drink?.id) && Number.isFinite(w.drink?.until) ? { id: w.drink.id, until: w.drink.until } : null,
+      };
   } catch { /* damaged record: start again */ }
-  return { xp: 0, coins: 0, solved: [], boostUntil: 0 };
+  return { xp: 0, coins: 0, solved: [], boostUntil: 0, drinks: {}, drink: null };
 }
 function save(storage: Store, w: Wallet) {
   try { storage.setItem(key, JSON.stringify(w)); } catch { /* storage blocked */ }
@@ -25,19 +39,33 @@ function save(storage: Store, w: Wallet) {
 export function solve(storage: Store, question: string, now = Date.now()) {
   const w = readWallet(storage);
   if (w.solved.includes(question)) return 0;
-  const xp = xpPerQuestion * (now < w.boostUntil ? 2 : 1);
+  const xp = Math.round(xpPerQuestion * multiplier(w, "xp", now));
   save(storage, { ...w, xp: w.xp + xp, solved: [...w.solved, question] });
   return xp;
 }
-// Achievement rewards: XP and coins, and optionally a Double XP boost that starts now (or extends a running one).
-export function grant(storage: Store, r: { xp: number; coins: number; boost?: boolean }, now = Date.now()) {
-  const w = readWallet(storage);
-  save(storage, { ...w, xp: w.xp + r.xp, coins: w.coins + r.coins, boostUntil: r.boost ? Math.max(now, w.boostUntil) + boostMinutes * 60000 : w.boostUntil });
+// Strongest running boost wins; boosts never stack (Double XP from achievements, or the active drink).
+export function multiplier(w: Wallet, kind: "xp" | "coins", now = Date.now()) {
+  const drink = w.drink && now < w.drink.until ? drinks[w.drink.id][kind] : 1;
+  return Math.max(drink, kind === "xp" && now < w.boostUntil ? 2 : 1);
 }
-export function addCoins(storage: Store, coins: number) {
+// Drinks one from the inventory; refused while another drink is still running.
+export function drink(storage: Store, id: DrinkId, now = Date.now()) {
+  const w = readWallet(storage);
+  if (!(w.drinks[id] ?? 0) || (w.drink && now < w.drink.until)) return false;
+  save(storage, { ...w, drinks: { ...w.drinks, [id]: (w.drinks[id] ?? 0) - 1 }, drink: { id, until: now + drinks[id].minutes * 60000 } });
+  return true;
+}
+// Achievement rewards: XP and coins, and optionally a Double XP boost that starts now (or extends a running one).
+// Rewards are flat: boosts only multiply what is earned by playing and studying.
+export function grant(storage: Store, r: { xp: number; coins: number; boost?: boolean; drink?: DrinkId }, now = Date.now()) {
+  const w = readWallet(storage), d = r.drink;
+  save(storage, { ...w, xp: w.xp + r.xp, coins: w.coins + r.coins, boostUntil: r.boost ? Math.max(now, w.boostUntil) + boostMinutes * 60000 : w.boostUntil, drinks: d ? { ...w.drinks, [d]: (w.drinks[d] ?? 0) + 1 } : w.drinks });
+}
+// Game coins (battle, bomb, revenge wins), multiplied by a running coin drink.
+export function addCoins(storage: Store, coins: number, now = Date.now()) {
   if (coins <= 0) return;
   const w = readWallet(storage);
-  save(storage, { ...w, coins: w.coins + coins });
+  save(storage, { ...w, coins: w.coins + Math.round(coins * multiplier(w, "coins", now)) });
 }
 export const level = (xp: number) => Math.floor(xp / xpPerLevel) + 1;
 export function useWallet() {

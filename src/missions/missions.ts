@@ -2,6 +2,7 @@
 // Days are local calendar days; weeks start on Saturday (the Egyptian week).
 // Each mission is claimed once for its reward, so repeating play cannot farm them.
 import type { Day } from "../stats";
+import type { DrinkId } from "../wallet";
 // Same day key and change event as the activity log in src/stats.ts (not imported, so node tests load this file alone).
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const changed = "medquest:missions";
@@ -47,6 +48,17 @@ export const sizes: Record<Period, number> = { daily: 3, weekly: 5 };
 export const rewards: Record<Period, { xp: number; coins: number }> = { daily: { xp: 30, coins: 15 }, weekly: { xp: 150, coins: 75 } };
 export const bonus: Record<Period, { xp: number; coins: number }> = { daily: { xp: 0, coins: 20 }, weekly: { xp: 100, coins: 50 } };
 
+// Finishing a whole set also drops one boost drink. Percent chances, each table adds up to 100.
+export const drops: Record<Period, [DrinkId, number][]> = {
+  daily: [["tea", 80], ["coffee", 12], ["nescafe", 5], ["redbull", 2], ["monster", 1]],
+  weekly: [["coffee", 80], ["nescafe", 10], ["redbull", 6], ["monster", 4]],
+};
+export function rollDrink(period: Period, r: number): DrinkId {
+  let left = r * 100;
+  for (const [id, chance] of drops[period]) if ((left -= chance) < 0) return id;
+  return drops[period][0][0];
+}
+
 // Same picks all day (or week) for everyone on this device: a small seeded shuffle of the period key.
 function seeded(key: string) {
   let h = 2166136261;
@@ -85,11 +97,11 @@ export function missions(period: Period, log: Record<string, Day>, samples: { mi
 }
 export const bonusId = (period: Period, now = new Date()) => `${period}:${periodKey(period, now)}:bonus`;
 // Claims one finished mission (or the set bonus once every mission of the set is claimed). Returns the reward, or null.
-export function claim(storage: Store, list: Mission[], id: string, now = new Date()) {
+export function claim(storage: Store, list: Mission[], id: string, now = new Date(), rand = Math.random) {
   const claimed = readClaimed(storage), period = list[0]?.period;
   if (!period || claimed.includes(id)) return null;
   const m = list.find((x) => x.id === id);
-  const reward = m ? (m.done ? rewards[period] : null) : id === bonusId(period, now) && list.every((x) => claimed.includes(x.id)) ? bonus[period] : null;
+  const reward = m ? (m.done ? rewards[period] : null) : id === bonusId(period, now) && list.every((x) => claimed.includes(x.id)) ? { ...bonus[period], drink: rollDrink(period, rand()) } : null;
   if (!reward) return null;
   const keepFrom = dayKey(addDays(now, -keepDays));
   try { storage.setItem(claimKey, JSON.stringify([...claimed.filter((c) => c.split(":")[1] >= keepFrom), id])); } catch { return null; }

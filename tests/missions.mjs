@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {missions,pick,claim,weekStart,nextReset,bonusId,readClaimed,dayKey,sizes} from '../src/missions/missions.ts'
+import {missions,pick,claim,rollDrink,drops,weekStart,nextReset,bonusId,readClaimed,dayKey,sizes} from '../src/missions/missions.ts'
 import {logActivity,readLog,recordAnswer} from '../src/stats.ts'
 const mem=()=>{const m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}}
 // Sunday 13 Dec 2026, 10:30; week started Saturday 12 Dec.
@@ -30,7 +30,11 @@ assert.deepEqual(claim(c,daily,m0.id,now),{xp:30,coins:15});assert.equal(claim(c
 assert.equal(claim(c,daily,bonusId('daily',now),now),null,'bonus waits for the whole set')
 const open=missions('weekly',{},[],[],now);assert.equal(claim(c,open,open[0].id,now),null,'unfinished')
 for(const m of rest)claim(c,daily,m.id,now)
-assert.deepEqual(claim(c,daily,bonusId('daily',now),now),{xp:0,coins:20})
+assert.deepEqual(claim(c,daily,bonusId('daily',now),now,()=>0.5),{xp:0,coins:20,drink:'tea'})
 assert.ok(missions('daily',log,samples,readClaimed(c),now).every(m=>m.claimed))
 c.setItem('medquest.missions.v1','{bad');assert.deepEqual(readClaimed(c),[])
 s.setItem('medquest.activity.v1','[1]');assert.deepEqual(readLog(s),{})
+// Drop tables: 100% each, tea 80% daily, coffee 80% weekly, monster the rarest.
+for(const p of ['daily','weekly'])assert.equal(drops[p].reduce((a,[,n])=>a+n,0),100)
+assert.deepEqual([0,0.79,0.8,0.919,0.92,0.96,0.98,0.995,0.999999].map(r=>rollDrink('daily',r)),['tea','tea','coffee','coffee','nescafe','nescafe','redbull','monster','monster'])
+assert.deepEqual([0,0.79,0.8,0.9,0.96,0.999].map(r=>rollDrink('weekly',r)),['coffee','coffee','nescafe','redbull','monster','monster'])

@@ -48,3 +48,38 @@ a.missions:hover{transform:translateY(-2px);box-shadow:0 0 0 1px var(--cyan)}
 @media (prefers-reduced-motion:reduce){.mp-card.done::after,.mp-claim,.mp-stamp,.mp-burst i,.mp-burst strong,.missions .ready-tag{animation:none}.mp-burst i{display:none}}
 a.missions>article{height:100%}
 .mp-set.weekly .mp-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+/* Boost drinks */
+.drink-icon{--c:#9fd8a2;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--c) 30%,transparent)}
+.drink-icon svg{width:26px;height:26px}
+.coffee{--c:#e0a060}.nescafe{--c:#58a8ff}.redbull{--c:#c58cff}.monster{--c:#7dff6a}.tea{--c:#9fd8a2}
+.drink-icon.coffee{--c:#e0a060}.drink-icon.nescafe{--c:#58a8ff}.drink-icon.redbull{--c:#c58cff}.drink-icon.monster{--c:#7dff6a}
+.drinks-page{display:grid;gap:18px;max-width:1100px}
+.drink-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.drink-card{position:relative;display:grid;gap:8px;justify-items:center;text-align:center;padding:20px 14px 16px;border-radius:18px;background:radial-gradient(90% 60% at 50% 0,color-mix(in srgb,var(--c) 16%,transparent),transparent),#0e1930;border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.drink-card.monster{box-shadow:0 0 26px color-mix(in srgb,var(--c) 30%,transparent)}
+.drink-card.empty{opacity:.55;filter:saturate(.5)}
+.drink-card small{text-transform:none}
+.drink-rarity{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--c)}
+.drink-card .drink-rarity{position:absolute;top:10px;left:12px}
+.drink-odds{opacity:.6;font-size:12px}
+.drink-count{font-size:22px}
+.mp-claim:disabled{filter:grayscale(1);opacity:.5;cursor:not-allowed;animation:none}
+.drink-active{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:16px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 10%,#0b1427);box-shadow:0 0 24px color-mix(in srgb,var(--c) 25%,transparent)}
+.drink-active div{display:grid;flex:1}
+.drink-chip{display:flex;align-items:center;gap:7px;padding:3px 12px 3px 3px;border-radius:30px;border:1px solid var(--c);color:var(--c);font:800 13px var(--font);text-decoration:none;font-variant-numeric:tabular-nums}
+.drink-chip .drink-icon{width:28px;height:28px;border-radius:50%}
+.drink-chip .drink-icon svg{width:16px;height:16px}
+.drink-reveal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(3,6,14,.78);backdrop-filter:blur(4px);animation:mp-fade .25s ease-out}
+.drink-reveal-card{position:relative;isolation:isolate;display:grid;justify-items:center;gap:10px;width:min(360px,90vw);padding:34px 24px 24px;border-radius:24px;text-align:center;overflow:hidden;background:radial-gradient(80% 60% at 50% 30%,color-mix(in srgb,var(--c) 28%,transparent),transparent),#0d1830;border:1px solid var(--c);box-shadow:0 0 60px color-mix(in srgb,var(--c) 35%,transparent);animation:mp-pop .6s cubic-bezier(.2,1.5,.4,1)}
+.drink-reveal-card h2{margin:0;font-size:28px;color:var(--c)}
+.drink-reveal-card p{margin:0;color:var(--text);font-weight:700}
+.drink-reveal-card .drink-icon{width:96px;height:96px;border-radius:28px;animation:mp-float 2.4s ease-in-out infinite}
+.drink-reveal-card .drink-icon svg{width:56px;height:56px}
+.drink-rays{position:absolute;inset:-40%;z-index:-1;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--c) 22%,transparent) 0 10deg,transparent 10deg 30deg);animation:mp-spin 14s linear infinite;mask:radial-gradient(circle,#000 20%,transparent 60%)}
+.drink-actions{gap:10px;margin-top:8px}
+.drink-keep{padding:8px 15px;border-radius:30px;border:1px solid var(--line);background:transparent;color:var(--text);font:700 14px var(--font);cursor:pointer}
+@keyframes mp-fade{from{opacity:0}}
+@keyframes mp-pop{from{transform:scale(.3) rotate(-8deg);opacity:0}}
+@keyframes mp-float{50%{transform:translateY(-8px) rotate(3deg)}}
+@keyframes mp-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.drink-reveal,.drink-reveal-card,.drink-reveal-card .drink-icon,.drink-rays{animation:none}}
