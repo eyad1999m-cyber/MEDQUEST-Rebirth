@@ -5,7 +5,7 @@ export function Brand() {
       <svg viewBox="0 0 40 42" aria-hidden="true">
         <path fill="#29dfec" d="M2 7 20 1 38 7 35 27 20 41 5 27Z" />
         <path fill="#101c33" d="M6 10 20 5 34 10 31 25 20 35 9 25Z" />
-        <path fill="none" stroke="#29dfec" strokeWidth="3" d="M4 21h10l4-9 5 16 4-7h9" />
+        <path className="auth-ecg" pathLength={100} fill="none" stroke="#29dfec" strokeWidth="3" d="M4 21h10l4-9 5 16 4-7h9" />
       </svg>
       <h1>
         MED<em>QUEST</em>
