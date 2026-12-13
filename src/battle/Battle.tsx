@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Heart, Lightbulb, Lock, Scissors, Shield, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { recordAnswer } from "../stats";
-import { answer, hiddenChoices, items, maxQuestions, medal, monsterFor, monsters, nextMedal, readItems, recordDefeat, score, spendItem, startFight, applyItem, type Item, type Monster } from "./fight";
+import { answer, hearts, hiddenChoices, items, maxQuestions, medal, monsterFor, monsters, nextMedal, readItems, recordDefeat, score, spendItem, startFight, applyItem, type Item, type Monster } from "./fight";
 import { isMuted, play, setMuted } from "./sfx";
 import "./battle.css";
 
@@ -80,7 +80,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
           </div>
         ))}
       </fieldset>
-      <p className="setup-note">Answer {Math.ceil(questions * 0.7)} of {questions} right to win. Files from your library come later.</p>
+      <p className="setup-note">Answer {questions} {questions === 1 ? "question" : "questions"} right before you lose {hearts} hearts. Files from your library come later.</p>
       <button className="action" disabled={!ok} onClick={() => start({ questions, lectures: picked })}>Fight {monster.art ? monster.name : ""}</button>
     </section>
   );
@@ -88,7 +88,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
 
 function Fight({ setup, again, change }: { setup: Setup; again: () => void; change: () => void }) {
   const monster: Monster = monsterFor(setup.questions);
-  const [deck] = useState(() => demo.deck(setup.lectures, setup.questions, false)),
+  const [deck] = useState(() => demo.deck(setup.lectures, setup.questions + hearts - 1, false)),
     [fight, setFight] = useState(() => startFight(setup.questions)),
     [owned, setOwned] = useState(() => readItems(localStorage)),
     [removed, setRemoved] = useState(0),
@@ -163,7 +163,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
             : <><span className="heart">♥</span><b>{fight.hearts}/{fight.maxHearts}</b></>}
           {fight.shield && <Shield className="shield-on" />}
         </div>
-        <div className="battle-bar progress-bar">Question {Math.min(fight.answered + 1, setup.questions)}/{setup.questions}</div>
+        <div className="battle-bar progress-bar">Question {fight.correct}/{setup.questions} hits</div>
         <Sprite key={`f${seq}${foe}`} who={monster.id as "staph"} anim={foe} loop={foe === "idle"} ms={foe === "idle" ? 800 : 380} className="battle-foe" />
         <Sprite key={`d${seq}${doctor}`} who="doctor" anim={doctor} loop={doctor === "idle"} ms={doctor === "idle" ? 800 : 320} className="battle-doctor" />
         {fx && <div className={`battle-flash ${fx}`} aria-hidden="true" />}

@@ -1,5 +1,5 @@
 // Monster battle rules: a correct answer is the doctor's hit, a wrong one is the monster's.
-// The question count picks the monster. Winning needs 70% correct, so hearts = wrong answers allowed + 1.
+// The question count picks the monster and is its HP: every right answer is one hit. Always 3 hearts.
 export type Monster = { id: string; name: string; rank: "Normal" | "Mini boss" | "Boss"; upTo: number; background: string; art: boolean };
 export const monsters: Monster[] = [
   { id: "staph", name: "Staph Slime", rank: "Normal", upTo: 20, background: "bg-staph", art: true },
@@ -10,11 +10,10 @@ export const monsters: Monster[] = [
 ];
 export const maxQuestions = 100;
 export const monsterFor = (questions: number) => monsters.find((m) => questions <= m.upTo) ?? monsters[monsters.length - 1];
-export const winShare = 0.7;
+export const hearts = 3;
 export type Fight = { questions: number; hp: number; monsterHp: number; hearts: number; maxHearts: number; answered: number; correct: number; shield: boolean; result: "won" | "lost" | null };
 export function startFight(questions: number): Fight {
-  const hp = Math.ceil(questions * winShare), hearts = questions - hp + 1;
-  return { questions, hp, monsterHp: hp, hearts, maxHearts: hearts, answered: 0, correct: 0, shield: false, result: null };
+  return { questions, hp: questions, monsterHp: questions, hearts, maxHearts: hearts, answered: 0, correct: 0, shield: false, result: null };
 }
 export function answer(f: Fight, correct: boolean): Fight {
   if (f.result) return f;
@@ -77,8 +76,8 @@ export function recordDefeat(storage: Pick<Storage, "getItem" | "setItem">, id: 
 export const medal = (wins: number) => medals.filter(([, n]) => wins >= n).at(-1)?.[0] ?? null;
 export const nextMedal = (wins: number) => medals.find(([, n]) => wins < n) ?? null;
 
-// Result screen numbers. Stars: 3 at 90% accuracy, 2 at 70%, otherwise 1 for a win; 0 for a loss.
+// Result screen numbers. Stars for a win: 3 with no heart lost, 2 with one, 1 with two; 0 for a loss.
 export function score(f: Fight) {
   const correct = f.correct, accuracy = f.answered ? correct / f.answered : 0;
-  return { correct, answered: f.answered, accuracy, stars: f.result !== "won" ? 0 : accuracy >= 0.9 ? 3 : accuracy >= 0.7 ? 2 : 1 };
+  return { correct, answered: f.answered, accuracy, stars: f.result !== "won" ? 0 : Math.max(1, 3 - (f.answered - correct)) };
 }
