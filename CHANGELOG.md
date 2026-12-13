@@ -49,3 +49,6 @@ The result screen shows Victory or Defeat, 1 to 3 stars, correct answers, accura
 
 ## Rewards R1 · real XP and coins without farming
 src/wallet.ts keeps XP, coins and the questions already answered right in medquest.rewards.v1. A question pays 10 XP only the first time it is answered right, and a battle win pays 5 coins per question solved for the first time in that fight, so replaying the same questions earns nothing. The result screen shows the reward. The header, Dashboard and Progression now show the wallet's XP and coins instead of demo numbers, with flat 4,000 XP levels until the level system is designed. The Dashboard sample question now pays 10 real XP.
+
+## Rewards R2 · Monster Battle achievements and Double XP
+src/battle/achievements.ts records battle wins of 5 or more questions (medquest.battle.record.v1): per monster, without helpers, without damage and with one damage at most. Each achievement has three stars (1/50/100 wins per monster, 1/10/25 for the others). Each star is claimed once on the Achievements page for 50 XP + 25 coins, 150 XP + 75 coins, then 400 XP + 200 coins and 30 minutes of Double XP, which doubles first-time question XP and shows in the header with the minutes left.

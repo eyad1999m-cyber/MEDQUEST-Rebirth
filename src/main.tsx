@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { groups, pages, href } from "./navigation";
 import { level } from "./wallet";
+import { BattleAchievements } from "./battle/BattleAchievements";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
@@ -139,14 +140,12 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             <b className="badge">LVL {level(demo.xp)}</b>
             <XP xp={demo.xp} />
             <Coins />
-            <button
-              className="boost"
-              title="Active booster preview"
-              onClick={() => show("XP booster")}
-            >
-              <Zap />
-              2× XP
-            </button>
+            {demo.boostLeft > 0 && (
+              <button className="boost" title="Double XP is active" onClick={() => show("XP booster")}>
+                <Zap />
+                2× XP · {demo.boostLeft}m
+              </button>
+            )}
           </div>
           <LazyBoundary
             label="Focus Laboratory"
@@ -194,7 +193,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">Question battle · New</small><h2>MONSTER <em>BATTLE</em></h2><p>Answer right to strike with your pen. Answer wrong and the monster strikes back.</p><a className="action" href="#monster-battle"><Skull />Fight Staph Slime</a></article></>:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">Question battle · New</small><h2>MONSTER <em>BATTLE</em></h2><p>Answer right to strike with your pen. Answer wrong and the monster strikes back.</p><a className="action" href="#monster-battle"><Skull />Fight Staph Slime</a></article></>:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Achievements"?<BattleAchievements />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
@@ -210,7 +209,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             {modal === "Notifications"
               ? "No new notifications."
               : modal === "XP booster"
-                ? "Active in the sample profile only. No multiplier is applied."
+                ? `Questions answered right for the first time pay double XP for ${demo.boostLeft} more minutes. Earned from a third achievement star.`
                 : modal === "About this demo"
                   ? "All statistics, rewards and unlocks are illustrative. Both portraits are temporary. Completed focus samples and the daily answer are saved in this browser."
                   : "Local demo"}

@@ -5,6 +5,7 @@ import { recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { answer, hearts, hiddenChoices, items, maxQuestions, medal, monsterFor, monsters, nextMedal, readItems, recordDefeat, score, spendItem, startFight, applyItem, type Item, type Monster } from "./fight";
 import { isMuted, play, setMuted } from "./sfx";
+import { recordWin } from "./achievements";
 import "./battle.css";
 
 // Sprite strips from scripts/battle-art.py: frames side by side, aspect = one frame's width / height.
@@ -93,6 +94,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     [fight, setFight] = useState(() => startFight(setup.questions)),
     [owned, setOwned] = useState(() => readItems(localStorage)),
     [removed, setRemoved] = useState(0),
+    [usedItems, setUsedItems] = useState(false),
     [fresh, setFresh] = useState(0), // questions solved for the first time in this fight
     [source, setSource] = useState(false),
     [doctor, setDoctor] = useState("idle"),
@@ -131,13 +133,13 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     if (!live.current) return;
     setFx(""); setFight(next); setPicked(null); setRemoved(0); setSource(false); setSeq((s) => s + 1);
     if (next.result) play(next.result === "won" ? "win" : "lose");
-    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); addCoins(localStorage, freshNow * coinsPerFreshWin); }
+    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); addCoins(localStorage, freshNow * coinsPerFreshWin); recordWin(localStorage, { monster: monster.id, questions: setup.questions, damage: next.damage, usedItems }); }
     else { setFoe("idle"); setDoctor(next.result === "lost" ? "hurt" : "idle"); }
     setBusy(false);
   }
   function use(id: Item) {
     if (busy || fight.result || !spendItem(localStorage, id)) return;
-    setOwned(readItems(localStorage));
+    setOwned(readItems(localStorage)); setUsedItems(true);
     setFight((f) => applyItem(f, id));
     if (id === "hint") { setRemoved((r) => Math.max(r, 1)); setSource(true); }
     if (id === "fifty") setRemoved(2);

@@ -31,7 +31,7 @@ export function useDemo() {
     setAnswer(choice);
   }
   const correct = answer === options[0];
-  return { answer, submit, correct, xp: wallet.xp, coins: wallet.coins };
+  return { answer, submit, correct, xp: wallet.xp, coins: wallet.coins, boostLeft: Math.ceil((wallet.boostUntil - Date.now()) / 60000) }; // shortcut: minutes refresh on the next render, add a timer if the chip must tick live
 }
 export type Demo = ReturnType<typeof useDemo>;
 const durations = [5400, 1200];

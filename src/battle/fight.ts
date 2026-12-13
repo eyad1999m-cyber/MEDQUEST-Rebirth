@@ -11,16 +11,16 @@ export const monsters: Monster[] = [
 export const maxQuestions = 100;
 export const monsterFor = (questions: number) => monsters.find((m) => questions <= m.upTo) ?? monsters[monsters.length - 1];
 export const hearts = 3;
-export type Fight = { questions: number; hp: number; monsterHp: number; hearts: number; maxHearts: number; answered: number; correct: number; shield: boolean; result: "won" | "lost" | null };
+export type Fight = { questions: number; hp: number; monsterHp: number; hearts: number; maxHearts: number; answered: number; correct: number; damage: number; shield: boolean; result: "won" | "lost" | null };
 export function startFight(questions: number): Fight {
-  return { questions, hp: questions, monsterHp: questions, hearts, maxHearts: hearts, answered: 0, correct: 0, shield: false, result: null };
+  return { questions, hp: questions, monsterHp: questions, hearts, maxHearts: hearts, answered: 0, correct: 0, damage: 0, shield: false, result: null };
 }
 export function answer(f: Fight, correct: boolean): Fight {
   if (f.result) return f;
   const blocked = !correct && f.shield,
     monsterHp = f.monsterHp - (correct ? 1 : 0),
     hearts = f.hearts - (correct || blocked ? 0 : 1);
-  return { ...f, monsterHp, hearts, shield: f.shield && !blocked, answered: f.answered + 1, correct: f.correct + (correct ? 1 : 0), result: monsterHp <= 0 ? "won" : hearts <= 0 ? "lost" : null };
+  return { ...f, monsterHp, hearts, shield: f.shield && !blocked, answered: f.answered + 1, correct: f.correct + (correct ? 1 : 0), damage: f.damage + (correct || blocked ? 0 : 1), result: monsterHp <= 0 ? "won" : hearts <= 0 ? "lost" : null };
 }
 
 // Helpers bought in the Shop (not built yet), so every count starts at 0.
