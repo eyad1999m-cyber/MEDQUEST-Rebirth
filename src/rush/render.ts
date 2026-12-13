@@ -222,13 +222,57 @@ export function render(
     Math.round(size),
   );
   if (g.shield) {
+    // Energy bubble: breathing glow, hex-tinted fill, two counter-rotating arcs and a moving shine.
+    const t = performance.now() / 1000, rx = size * 0.42, ry = size * 0.55, cy = -size * 0.42, pulse = reduced ? 0 : Math.sin(t * 4) * 0.5 + 0.5;
+    c.save();
+    const fill = c.createRadialGradient(0, cy, rx * 0.2, 0, cy, ry);
+    fill.addColorStop(0, "#47deff00");
+    fill.addColorStop(0.7, `rgba(71,222,255,${0.16 + pulse * 0.08})`);
+    fill.addColorStop(1, `rgba(134,250,255,${0.5 + pulse * 0.2})`);
+    // ground ring under the feet
     c.beginPath();
-    c.ellipse(0, -size * 0.42, size * 0.39, size * 0.52, 0, 0, 7);
-    c.fillStyle = "#47deff25";
+    c.ellipse(0, 0, rx * 1.05, rx * 0.28, 0, 0, 7);
+    c.fillStyle = `rgba(71,222,255,${0.18 + pulse * 0.1})`;
     c.fill();
-    c.strokeStyle = "#86faff";
-    c.lineWidth = 3 * d;
+    c.beginPath();
+    c.ellipse(0, cy, rx, ry, 0, 0, 7);
+    c.fillStyle = fill;
+    c.fill();
+    // faint hex lattice inside the bubble
+    c.save();
+    c.clip();
+    c.strokeStyle = `rgba(170,250,255,${0.12 + pulse * 0.08})`;
+    c.lineWidth = 1.2 * d;
+    const hx = rx * 0.26, drift = reduced ? 0 : (t * 12 * d) % (hx * 1.73);
+    for (let row = -6; row <= 6; row++)
+      for (let col = -4; col <= 4; col++) {
+        const x = col * hx * 1.5, y = cy + row * hx * 1.73 + (col % 2 ? hx * 0.87 : 0) - drift;
+        c.beginPath();
+        for (let k = 0; k < 7; k++) c.lineTo(x + hx * 0.55 * Math.cos((k * Math.PI) / 3), y + hx * 0.55 * Math.sin((k * Math.PI) / 3));
+        c.stroke();
+      }
+    c.restore();
+    c.shadowColor = "#47deff";
+    c.shadowBlur = (10 + pulse * 10) * d;
+    c.strokeStyle = `rgba(180,252,255,${0.85 + pulse * 0.15})`;
+    c.lineWidth = 3.5 * d;
     c.stroke();
+    c.lineWidth = 4 * d;
+    c.lineCap = "round";
+    const spin = reduced ? 0 : t * 1.8;
+    for (const [from, len, k] of [[spin, 1.1, 1], [-spin * 1.3 + 2, 0.7, 1.08]] as const) {
+      c.beginPath();
+      c.ellipse(0, cy, rx * k, ry * k, 0, from, from + len);
+      c.strokeStyle = "#e6feff";
+      c.stroke();
+    }
+    c.shadowBlur = 0;
+    c.globalCompositeOperation = "lighter";
+    c.beginPath();
+    c.ellipse(-rx * 0.35, cy - ry * 0.45, rx * 0.22, ry * 0.12, -0.5, 0, 7);
+    c.fillStyle = "rgba(255,255,255,0.18)";
+    c.fill();
+    c.restore();
   }
   if (debug) {
     c.strokeStyle = "lime";

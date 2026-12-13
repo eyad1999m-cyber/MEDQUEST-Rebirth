@@ -79,3 +79,6 @@ Settings now has Sound effects and Background music sliders (medquest.sound.v1, 
 
 ## Monster battle music
 Each monster has its own background music, described as data (tempo, root note, bass line, arpeggio, sound colour) in its fight.ts entry and played by startTheme in src/battle/sfx.ts through the music volume. Staph Slime gets a bubbly D minor cave groove with dripping slides and stray bubble pops; the four monsters without art already have themes (mechanical Phage, skipping-beat Wraith, marching Knight, fast heavy Cyst Lord). Music starts once the arena has loaded and fades out at the result.
+
+## Desk Rush sound and shield
+Desk Rush now has a background groove synced to the run (kick, hats, snare, bass and a pluck over Am-F-C-G) and richer layered effects: noise whooshes for jumps, slides and dodges, a heavier hit, a chime for right answers, coin sparkle, a power-on hum when the shield goes up and a glass crack with sparkles when it breaks. The shield is now an energy bubble: breathing glow, drifting hex lattice, two spinning arcs, a shine and a glowing ring on the floor (static with reduced motion). My Hospital uses the same sounds.
