@@ -3,6 +3,7 @@ import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits,
 import { StudentCard } from "./StudentCard";
 import { StudyStats } from "./StudyStats";
 import { StudyCharts } from "./StudyCharts";
+import { Bestiary } from "../battle/Bestiary";
 import { CardContext } from "../cloud/card";
 import "./profile.css";
 
@@ -143,6 +144,7 @@ export function Profile() {
         <StudentCard card={account?.card ?? null} look={look} onEdit={() => setEditing(true)} />
         <StudyStats />
         <StudyCharts />
+        <Bestiary />
       </>
     );
   return (
