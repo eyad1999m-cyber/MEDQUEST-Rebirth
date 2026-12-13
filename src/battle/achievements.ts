@@ -31,7 +31,7 @@ export function recordRestore(storage: Store) {
 }
 
 export type Achievement = { id: string; name: string; about: string; progress: number; tiers: readonly [number, number, number]; claimed: number; stars: number };
-export const rewards = [{ xp: 50, coins: 25 }, { xp: 150, coins: 75 }, { xp: 400, coins: 200, boost: true }] as const;
+export const rewards = [{ xp: 50, coins: 25, pills: 2 }, { xp: 150, coins: 75, pills: 5 }, { xp: 400, coins: 200, pills: 12, boost: true }] as const;
 // monsters are passed in (not imported) so node tests can load this file without a bundler.
 export function achievements(r: BattleRecord, monsters: { id: string; name: string }[]): Achievement[] {
   const list: Omit<Achievement, "claimed" | "stars">[] = [

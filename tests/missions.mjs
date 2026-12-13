@@ -38,3 +38,9 @@ s.setItem('medquest.activity.v1','[1]');assert.deepEqual(readLog(s),{})
 for(const p of ['daily','weekly'])assert.equal(drops[p].reduce((a,[,n])=>a+n,0),100)
 assert.deepEqual([0,0.79,0.8,0.919,0.92,0.96,0.98,0.995,0.999999].map(r=>rollDrink('daily',r)),['tea','tea','coffee','coffee','nescafe','nescafe','redbull','monster','monster'])
 assert.deepEqual([0,0.79,0.8,0.9,0.96,0.999].map(r=>rollDrink('weekly',r)),['coffee','coffee','nescafe','redbull','monster','monster'])
+// Plan day gift: odds climb with hours, once per day.
+import {planDrops,planTable,claimPlanDay} from '../src/missions/missions.ts'
+for(const p of planDrops)assert.equal(p.table.reduce((a,[,n])=>a+n,0),100)
+assert.equal(planTable(90),planDrops[0].table);assert.equal(planTable(120),planDrops[1].table);assert.equal(planTable(9*60),planDrops[3].table)
+const chance=(m,id)=>planTable(m).find(([d])=>d===id)[1];assert.ok(chance(60,'monster')<chance(300,'monster')&&chance(300,'monster')<chance(480,'monster'))
+const pd=mem();assert.equal(claimPlanDay(pd,'2026-12-13',300,()=>0.999),'monster');assert.equal(claimPlanDay(pd,'2026-12-13',300),null,'one gift per day')

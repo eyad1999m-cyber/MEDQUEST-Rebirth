@@ -104,3 +104,20 @@ a.missions>article{height:100%}
 .drink-test .drink-keep{border-color:color-mix(in srgb,var(--c,#fff) 60%,transparent);color:var(--c,var(--text))}
 .drink-test .drink-keep:disabled{opacity:.4}
 @media (prefers-reduced-motion:reduce){.drink-use,.drink-use *{animation-duration:.01ms!important;animation-delay:0s!important}}
+.drink-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.drink-head .mp-intro{flex:1}
+.pill-balance{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:30px;background:rgba(255,122,217,.12);border:1px solid #ff7ad966;color:#ff9be2;font-weight:800}
+.pill-balance svg,.drink-count svg{width:18px;height:18px;color:#ff9be2}
+.drink-help{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--gold);background:rgba(255,207,94,.1);color:var(--gold);cursor:pointer}
+.drink-help.on{box-shadow:0 0 16px var(--gold)}
+.drink-how{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.drink-how>div{display:grid;gap:6px;align-content:start;padding:16px;border-radius:16px;background:#0e1930;border:1px solid var(--line)}
+.drink-how h3{margin:0;color:var(--gold)}
+.drink-how p{margin:0}
+.drink-how small{text-transform:none;opacity:.8}
+.drink-how table{width:100%;border-collapse:collapse;font-size:13px}
+.drink-how th,.drink-how td{padding:4px;text-align:center;border-bottom:1px solid var(--line)}
+.drink-how th{font-weight:700;color:var(--muted)}
+.drink-how td:first-child{text-align:start;white-space:nowrap}
+.drink-help svg{width:24px;height:24px;color:var(--gold)!important;stroke:var(--gold)}
+.drink-card .drink-icon.has-art{margin-bottom:8px}

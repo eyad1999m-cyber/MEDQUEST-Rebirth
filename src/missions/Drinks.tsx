@@ -1,9 +1,9 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { Coffee, CupSoda, Flame, Leaf, Zap, type LucideIcon } from "lucide-react";
-import { drink, drinks, grant, useWallet, type DrinkId } from "../wallet";
+import { CircleAlert, Coffee, CupSoda, Flame, Leaf, Pill, Zap, type LucideIcon } from "lucide-react";
+import { buy, drink, drinks, grant, prices, useWallet, type DrinkId } from "../wallet";
 import { playDrink, playReveal } from "../battle/sfx";
 import { href } from "../navigation";
-import { drops } from "./missions";
+import { claimPlanDay, drops, planDrops } from "./missions";
 import { countdown } from "./useMissions";
 
 // Boost drinks. Icons stand in if a drink picture fails to load.
@@ -66,10 +66,15 @@ export function DrinkChip() {
 // Inventory page: drinks the student owns, drunk one at a time.
 export default function Inventory() {
   const w = useWallet(), now = useNow(), running = w.drink && now < w.drink.until ? w.drink : null;
-  const sip = useDrinking(), [reveal, setReveal] = useState<DrinkId | null>(null);
+  const sip = useDrinking(), [reveal, setReveal] = useState<DrinkId | null>(null), [help, setHelp] = useState(false);
   return (
     <div className="drinks-page">
-      <p className="mp-intro">Finish every daily or weekly mission to win a drink. Drink it when you are ready to study: the boost starts right away.</p>
+      <div className="drink-head">
+        <p className="mp-intro">Drink one when you are ready to study: the boost starts right away.</p>
+        <span className="pill-balance"><Pill />{w.pills} pills</span>
+        <button className={`drink-help${help ? " on" : ""}`} aria-expanded={help} aria-label="How to get drinks" onClick={() => setHelp(!help)}><CircleAlert /></button>
+      </div>
+      {help && <HowToGet />}
       {running && (
         <div className={`drink-active ${running.id}`} role="status">
           <DrinkIcon id={running.id} />
@@ -103,6 +108,11 @@ export default function Inventory() {
             <button className="drink-keep" disabled={!running} onClick={() => { const x = JSON.parse(localStorage.getItem("medquest.rewards.v1") ?? "{}"); x.drink = null; localStorage.setItem("medquest.rewards.v1", JSON.stringify(x)); dispatchEvent(new Event("medquest:wallet")); }}>End the running drink</button>
           </div>
           <div className="row">
+            <small>Finish a plan day of:</small>
+            {[1, 3, 5, 7].map((h) => <button key={h} className="drink-keep" onClick={() => { const d = claimPlanDay(localStorage, `test-${Date.now()}`, h * 60); if (d) { grant(localStorage, { xp: 0, coins: 0, drink: d }); setReveal(d); } }}>{h} h</button>)}
+            <button className="drink-keep" onClick={() => grant(localStorage, { xp: 0, coins: 0, pills: 50 })}>+50 pills</button>
+          </div>
+          <div className="row">
             <small>Win a drink:</small>
             {ids.map((id) => <button key={id} className={`drink-keep ${id}`} onClick={() => { grant(localStorage, { xp: 0, coins: 0, drink: id }); setReveal(id); }}>{drinks[id].name}</button>)}
           </div>
@@ -133,6 +143,63 @@ export function DrinkReveal({ id, close }: { id: DrinkId; close: () => void }) {
           <button className="drink-keep" onClick={close} autoFocus>Keep in Inventory</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+const pct = (n: number) => `${n}%`;
+// The "!" panel: the three ways to get drinks, with every chance shown.
+function HowToGet() {
+  return (
+    <section className="drink-how">
+      <div>
+        <h3>1 · Missions</h3>
+        <p>Finish all 3 daily missions or all 5 weekly missions, then claim the bonus: it drops a random drink.</p>
+        <small>Daily: {drops.daily.map(([d, n]) => `${drinks[d].name} ${pct(n)}`).join(" · ")}</small>
+        <small>Weekly: {drops.weekly.map(([d, n]) => `${drinks[d].name} ${pct(n)}`).join(" · ")}</small>
+      </div>
+      <div>
+        <h3>2 · Study Plan</h3>
+        <p>Finish every task of a day in your Study Plan for a gift drink. The more hours that day had, the better your luck.</p>
+        <table><thead><tr><th>Day</th>{ids.map((d) => <th key={d}>{drinks[d].name}</th>)}</tr></thead>
+          <tbody>{planDrops.map((p, i) => <tr key={p.fromHours}><td>{i < planDrops.length - 1 ? `${p.fromHours}-${planDrops[i + 1].fromHours} h` : `${p.fromHours} h +`}</td>{ids.map((d) => <td key={d}>{pct(p.table.find(([x]) => x === d)?.[1] ?? 0)}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+      <div>
+        <h3>3 · Shop</h3>
+        <p>Every achievement star gives pills (2, 5, then 12). Spend them in the Shop on the exact drink you want.</p>
+        <small>{ids.map((d) => `${drinks[d].name} ${prices[d]}`).join(" · ")} pills</small>
+      </div>
+    </section>
+  );
+}
+
+// Shop: pills for drinks.
+export function Shop() {
+  const w = useWallet(), [got, setGot] = useState<DrinkId | null>(null);
+  return (
+    <div className="drinks-page">
+      <div className="drink-head">
+        <p className="mp-intro">Earn pills from achievement stars and trade them for the drink you want.</p>
+        <span className="pill-balance"><Pill />{w.pills} pills</span>
+      </div>
+      <div className="drink-grid">
+        {ids.map((id) => {
+          const short = prices[id] - w.pills;
+          return (
+            <article key={id} className={`drink-card ${id}`}>
+              <span className="drink-rarity">{looks[id].rarity}</span>
+              <DrinkIcon id={id} />
+              <b>{drinks[id].name}</b>
+              <small>{effect(id)}</small>
+              <strong className="drink-count"><Pill /> {prices[id]}</strong>
+              <button className="mp-claim" disabled={short > 0} onClick={() => buy(localStorage, id) && setGot(id)}>{short > 0 ? `${short} more pills` : "Buy"}</button>
+            </article>
+          );
+        })}
+      </div>
+      {got && <DrinkReveal id={got} close={() => setGot(null)} />}
+      <p className="avatar-note">You own {ids.reduce((n, d) => n + (w.drinks[d] ?? 0), 0)} drinks. They wait in the Inventory until you drink them.</p>
     </div>
   );
 }

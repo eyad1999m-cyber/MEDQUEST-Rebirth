@@ -14,7 +14,7 @@ export function BattleAchievements() {
     if (!r) return;
     grant(localStorage, r);
     setRecord(readRecord(localStorage));
-    setNote(`+${r.xp} XP · +${r.coins} coins${"boost" in r ? " · Double XP for 30 minutes" : ""}`);
+    setNote(`+${r.xp} XP · +${r.coins} coins · +${r.pills} pills${"boost" in r ? " · Double XP for 30 minutes" : ""}`);
   }
   return (
     <article className="battle-achievements">
@@ -39,7 +39,7 @@ export function BattleAchievements() {
               ) : <small>All stars earned</small>}
               {waiting
                 ? <button className="action" onClick={() => take(a.id)}>Claim ★{a.claimed + 1} · {rewards[a.claimed].xp} XP</button>
-                : <small className="ach-reward">{a.claimed < 3 ? `Next star: ${rewards[a.claimed].xp} XP · ${rewards[a.claimed].coins} coins${a.claimed === 2 ? " · Double XP" : ""}` : "Claimed"}</small>}
+                : <small className="ach-reward">{a.claimed < 3 ? `Next star: ${rewards[a.claimed].xp} XP · ${rewards[a.claimed].coins} coins · ${rewards[a.claimed].pills} pills${a.claimed === 2 ? " · Double XP" : ""}` : "Claimed"}</small>}
             </div>
           );
         })}

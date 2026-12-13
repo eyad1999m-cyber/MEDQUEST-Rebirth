@@ -53,10 +53,27 @@ export const drops: Record<Period, [DrinkId, number][]> = {
   daily: [["tea", 80], ["coffee", 12], ["nescafe", 5], ["redbull", 2], ["monster", 1]],
   weekly: [["coffee", 80], ["nescafe", 10], ["redbull", 6], ["monster", 4]],
 };
-export function rollDrink(period: Period, r: number): DrinkId {
+export function rollFrom(table: [DrinkId, number][], r: number): DrinkId {
   let left = r * 100;
-  for (const [id, chance] of drops[period]) if ((left -= chance) < 0) return id;
-  return drops[period][0][0];
+  for (const [id, chance] of table) if ((left -= chance) < 0) return id;
+  return table[0][0];
+}
+export const rollDrink = (period: Period, r: number) => rollFrom(drops[period], r);
+// Study Plan: finishing every task of a plan day gifts a drink; the more hours that day held, the better the odds.
+export const planDrops: { fromHours: number; table: [DrinkId, number][] }[] = [
+  { fromHours: 0, table: [["tea", 70], ["coffee", 22], ["nescafe", 6], ["redbull", 1.5], ["monster", 0.5]] },
+  { fromHours: 2, table: [["tea", 50], ["coffee", 30], ["nescafe", 14], ["redbull", 4], ["monster", 2]] },
+  { fromHours: 4, table: [["tea", 35], ["coffee", 33], ["nescafe", 20], ["redbull", 8], ["monster", 4]] },
+  { fromHours: 6, table: [["tea", 25], ["coffee", 30], ["nescafe", 25], ["redbull", 13], ["monster", 7]] },
+];
+export const planTable = (minutes: number) => planDrops.filter((p) => minutes >= p.fromHours * 60).at(-1)!.table;
+// Once per plan day; returns the drink, or null when that day was already rewarded.
+export function claimPlanDay(storage: Store, day: string, minutes: number, rand = Math.random) {
+  const claimed = readClaimed(storage), id = `plan:${day}`;
+  if (claimed.includes(id)) return null;
+  try { storage.setItem(claimKey, JSON.stringify([...claimed, id])); } catch { return null; }
+  notify();
+  return rollFrom(planTable(minutes), rand());
 }
 
 // Same picks all day (or week) for everyone on this device: a small seeded shuffle of the period key.
