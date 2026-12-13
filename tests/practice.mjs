@@ -23,7 +23,7 @@ assert.equal(select(bank, "cardiology", "HEART SOUNDS").length, 2);
 // Editing keeps the id and replaces the old copy.
 assert.equal(addQuestion(storage, { ...bank[0], stem: "Edited" }), true);
 assert.equal(readBank(storage).length, 3);
-assert.equal(readBank(storage).find(x => x.id === bank[0].id).stem, "Edited");
+assert.equal(readBank(storage)[0].stem, "Edited");
 removeQuestion(storage, bank[0].id);
 assert.equal(readBank(storage).length, 2);
 store.set("medquest.practice.v1", "{bad json");

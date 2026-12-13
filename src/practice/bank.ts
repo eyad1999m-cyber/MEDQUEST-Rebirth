@@ -24,8 +24,10 @@ export function readBank(storage: Pick<Storage, "getItem">): Question[] {
 const save = (storage: Store, bank: Question[]) => { try { storage.setItem(KEY, JSON.stringify(bank)); return true; } catch { return false; } };
 /** Adds a question (or replaces one with the same id). False when it is invalid or storage is full. */
 export function addQuestion(storage: Store, q: Partial<Question>) {
-  const c = clean(q);
-  return !!c && save(storage, [...readBank(storage).filter(x => x.id !== c.id), c]);
+  const c = clean(q), bank = readBank(storage), at = c ? bank.findIndex(x => x.id === c.id) : -1;
+  if (!c) return false;
+  if (at < 0) bank.push(c); else bank[at] = c; // an edit keeps its place
+  return save(storage, bank);
 }
 export const removeQuestion = (storage: Store, id: string) => save(storage, readBank(storage).filter(q => q.id !== id));
 
