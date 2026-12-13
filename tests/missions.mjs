@@ -16,7 +16,7 @@ assert.notDeepEqual(pick('daily','2026-12-13').map(m=>m.id),pick('daily','2026-1
 // Activity counts toward the right period only.
 const s=mem()
 for(let i=0;i<30;i++)recordAnswer(s,i%2===0)
-logActivity(s,['wins','defused','restored'],now)
+logActivity(s,['wins','defused','restored'])
 const today=dayKey(new Date());assert.deepEqual(readLog(s)[today],{answers:30,correct:15,wins:1,defused:1,restored:1})
 const log={'2026-12-13':{answers:30,correct:25,wins:1,defused:1,restored:1},'2026-12-11':{answers:400,correct:300,wins:9,defused:9,restored:9}}
 const samples=[{minutes:25,completedAt:new Date(2026,11,13,9).getTime()},{minutes:25,completedAt:new Date(2026,11,13,10).getTime()},{minutes:400,completedAt:new Date(2026,11,12,20).getTime()},{minutes:999,completedAt:new Date(2026,11,11,20).getTime()}]
