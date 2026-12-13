@@ -6,8 +6,8 @@ import { findIndexPages, readBook, topicsFromIndexes, topicsFromOutline, writeBo
 let lib: Promise<typeof import("pdfjs-dist")> | null = null;
 export function pdfjs() {
   lib ??= Promise.all([
-    importWithRetry(() => import("pdfjs-dist")),
-    importWithRetry(() => import("pdfjs-dist/build/pdf.worker.min.mjs?url")),
+    importWithRetry(() => import("pdfjs-dist/legacy/build/pdf.mjs") as Promise<typeof import("pdfjs-dist")>),
+    importWithRetry(() => import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")),
   ]).then(
     ([m, worker]) => {
       m.GlobalWorkerOptions.workerSrc = worker.default;
