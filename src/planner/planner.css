@@ -46,7 +46,8 @@
 .pl-day h4 button { padding: 4px; border: 0; }
 .pl-day ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
 .pl-day ul:empty { display: none; }
-.pl-day li { display: grid; grid-template-columns: auto auto 1fr auto auto auto auto; gap: 8px; align-items: center; font-size: 14px; }
+.pl-day li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+.pl-day li span { flex: 1 1 140px; }
 .pl-day li.done span { text-decoration: line-through; color: var(--muted); }
 .pl-day li button { padding: 4px; border: 0; }
 .pl-day li input[type="date"] { padding: 2px 4px; font-size: 12px; }
@@ -60,6 +61,5 @@
 @media (max-width: 800px) {
   .pl-grid { grid-template-columns: 1fr; }
   .pl-head { grid-template-columns: 1fr auto auto; }
-  .pl-day li { grid-template-columns: auto auto 1fr auto; }
-  .pl-day li input[type="date"] { grid-column: 2 / 4; }
 }
+.pl-upload input { padding: 6px; }

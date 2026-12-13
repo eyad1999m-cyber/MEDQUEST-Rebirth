@@ -1,11 +1,11 @@
-import { OPEN_BOOK } from "../library/shelf";
+import { OPEN_BOOK, readShelf, shelve } from "../library/shelf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Eye, EyeOff, FolderOpen,
   Layers, ListTree, MessageSquare, MessageSquarePlus, PenLine, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
-import { openPdf, pageTexts, pdfjs } from "./pdf";
+import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
@@ -30,24 +30,6 @@ type Selection = { text: string; rects: Rect[]; page: number; x: number; y: numb
 type TopicDraft = { title: string; from: string; to: string };
 const noDraft: TopicDraft = { title: "", from: "", to: "" };
 
-/** First page of each entry in the PDF's own contents (bookmarks), when it has them. */
-async function outlineEntries(doc: PDFDocumentProxy) {
-  const items = await doc.getOutline().catch(() => null);
-  if (!items?.length) return [];
-  // A single top entry is usually the book title: use its chapters.
-  const list = items.length === 1 && items[0].items?.length ? items[0].items : items;
-  const out: { title: string; page: number }[] = [];
-  for (const it of list) {
-    try {
-      const dest = typeof it.dest === "string" ? await doc.getDestination(it.dest) : it.dest;
-      const ref = dest?.[0];
-      if (ref == null) continue;
-      const index = typeof ref === "number" ? ref : await doc.getPageIndex(ref);
-      out.push({ title: it.title, page: index + 1 });
-    } catch { /* skip an entry that points nowhere */ }
-  }
-  return out;
-}
 
 export default function Reader({
   side, swap, ask, level, jump, initialFile, remember, chat, toggleChat, children,
@@ -155,6 +137,8 @@ export default function Reader({
     if (f.type && f.type !== "application/pdf") { setError("Choose a PDF file."); return; }
     try {
       const saved = await saveFile(f);
+      // Every saved book is in the Library too (and so in Study Plan); the student can move it to a subject there.
+      try { if (!readShelf(localStorage)[saved.id]) shelve(localStorage, [saved.id], { subject: "Unsorted", shelf: "study" }); } catch { /* storage blocked */ }
       await show(saved.id, saved.name, saved.bytes);
       refreshFiles();
     } catch {

@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
-import { indexEntries, listBooks, readBook, topicsFromOutline, type Book } from "../bookTopics";
+import { BookOpen, CalendarDays, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
+import { OPEN_BOOK, readShelf, shelve } from "../library/shelf";
+import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
+import { scanBook } from "../tutor/pdf";
 import { readSamples } from "../focus/samples";
 import {
   buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
@@ -67,14 +70,45 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     [revision, setRevision] = useState("15"),
     [perPage, setPerPage] = useState(String(MINUTES_PER_PAGE)),
     [topics, setTopics] = useState<PlanTopic[]>([]),
-    [books] = useState(() => listBooks()),
+    [books, setBooks] = useState<{ id: string; name: string; subject: string }[]>([]),
     [bookId, setBookId] = useState(""),
+    [book, setBook] = useState<Book | null>(null),
+    [reading, setReading] = useState(""),
     [pasted, setPasted] = useState(""),
     [lastPage, setLastPage] = useState(""),
     [title, setTitle] = useState(""),
     [minutes, setMinutes] = useState("60"),
     [error, setError] = useState("");
-  const book = books.find(b => b.fileId === bookId), mpp = Math.max(0.5, +perPage || MINUTES_PER_PAGE);
+  // Every book saved in this browser (Library, Professor AI or here), with its Library subject.
+  const refreshBooks = () => listFiles().then(fs => {
+    const shelf = readShelf(localStorage);
+    setBooks(fs.map(f => ({ id: f.id, name: f.name.replace(/\.pdf$/i, ""), subject: shelf[f.id]?.subject ?? "Unsorted" })));
+  }, () => setBooks([]));
+  useEffect(() => { refreshBooks(); }, []);
+  /** Picks a book; one never opened in Professor AI gets its topics read from the PDF first. */
+  async function choose(id: string) {
+    setBookId(id); setBook(null); setReading("");
+    if (!id) return;
+    const known = readBook(id);
+    if (known?.topics.length) return setBook(known);
+    setReading("Reading the book's contents…");
+    try {
+      const f = await loadFile(id);
+      if (!f) throw new Error("missing");
+      setBook(await scanBook(f.id, f.name, f.bytes));
+      setReading("");
+    } catch { setReading("This book could not be read. Open it in Professor AI to add its topics."); }
+  }
+  async function upload(f: File) {
+    if (f.type && f.type !== "application/pdf") return setReading("Choose a PDF file.");
+    try {
+      const saved = await saveFile(f);
+      if (!readShelf(localStorage)[saved.id]) shelve(localStorage, [saved.id], { subject: exam.trim() || "Unsorted", shelf: "study" });
+      await refreshBooks();
+      await choose(saved.id);
+    } catch { setReading("The browser refused to save this book (storage full or blocked)."); }
+  }
+  const mpp = Math.max(0.5, +perPage || MINUTES_PER_PAGE);
   const fromPages = (from: number, to: number) => Math.round((to - from + 1) * mpp);
   const add = (t: PlanTopic[]) => { setTopics([...topics, ...t]); setError(""); };
   const entries = indexEntries(pasted);
@@ -124,16 +158,17 @@ function Setup({ create }: { create: (p: Plan) => void }) {
       <section className="pl-card">
         <h2>Content</h2>
         <label>Minutes per page<input type="number" min="0.5" max="30" step="0.5" value={perPage} onChange={e => setPerPage(e.target.value)} /></label>
-        <details open={!!books.length}>
-          <summary>From a book in Professor AI</summary>
-          {books.length ? <div className="pl-row">
-            <select aria-label="Book" value={bookId} onChange={e => setBookId(e.target.value)}>
+        <details open>
+          <summary>From a book in your Library</summary>
+          <div className="pl-row">
+            {!!books.length && <select aria-label="Book" value={bookId} onChange={e => choose(e.target.value)}>
               <option value="">Choose a book</option>
-              {books.map(b => <option key={b.fileId} value={b.fileId}>{bookName(b)} · {b.topics.length} topics</option>)}
-            </select>
-            <button type="button" disabled={!book?.topics.length} onClick={addBook}>Add its topics</button>
-          </div> : <small>Open a PDF in Professor AI and its topics (from the book's contents or index) show up here.</small>}
-          {book && !book.topics.length && <small>This book has no topics yet. Add them in the reader's Book topics panel.</small>}
+              {books.map(b => <option key={b.id} value={b.id}>{b.subject} · {b.name}</option>)}
+            </select>}
+            <button type="button" disabled={!book?.topics.length} onClick={addBook}>Add {book?.topics.length || ""} topics</button>
+          </div>
+          <label className="pl-upload">Or add a new book (PDF)<input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} /></label>
+          <small role="status">{reading || (book && !book.topics.length ? "No contents or index page found in this book. Add its topics in Professor AI (Book topics panel), or paste its contents below." : "Books added here also show in the Library and Professor AI.")}</small>
         </details>
         <details>
           <summary>Paste a table of contents</summary>
@@ -143,7 +178,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
             <button type="button" disabled={!entries.length} onClick={addPasted}>{entries.length ? `Add ${entries.length} topics` : "Add topics"}</button>
           </div>
         </details>
-        <details open={!books.length}>
+        <details>
           <summary>Add a topic by hand</summary>
           <div className="pl-row">
             <input aria-label="Topic" maxLength={120} value={title} placeholder="Topic or lecture" onChange={e => setTitle(e.target.value)} />
@@ -191,6 +226,11 @@ function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => v
     window.dispatchEvent(new CustomEvent(PLAN_FOCUS, { detail }));
     location.hash = "#focus-lab";
   }
+  const fileOf = (t: Task) => plan.topics.find(x => x.id === t.topicId)?.fileId;
+  function openBook(id: string) {
+    window.dispatchEvent(new CustomEvent(OPEN_BOOK, { detail: id }));
+    location.hash = "#professor-ai";
+  }
   function addTask(day: string) {
     if (!draft.topicId || !(+draft.minutes >= 1)) return;
     update({ ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId: draft.topicId, day, kind: "study" as const, minutes: Math.round(+draft.minutes) }].sort((a, b) => a.day.localeCompare(b.day)) });
@@ -202,6 +242,7 @@ function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => v
       <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>
       <span>{name(t.topicId)}</span>
       <small>{hours(t.minutes)}</small>
+      {fileOf(t) && <button title="Open the book in Professor AI" aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!)}><BookOpen /></button>}
       {!t.done && <button title="Start in Focus Lab" aria-label={`Start ${name(t.topicId)} in Focus Lab`} onClick={() => start(t)}><Play /></button>}
       <input type="date" aria-label="Move to day" value={t.day} min={plan.start} max={plan.examDate} onChange={e => e.target.value && setTask(t.id, { day: e.target.value })} />
       <button aria-label={`Delete task ${name(t.topicId)}`} onClick={() => update({ ...plan, tasks: plan.tasks.filter(x => x.id !== t.id) })}><Trash2 /></button>
