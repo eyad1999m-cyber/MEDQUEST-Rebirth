@@ -99,3 +99,8 @@ export function loadLook(storage: Pick<Storage, "getItem">): Look {
 export function saveLook(storage: Pick<Storage, "setItem">, look: Look) {
   try { storage.setItem(key, JSON.stringify(look)); return true; } catch { return false; }
 }
+// Fired by the Profile editor after each change, so the header doctor redraws.
+export const LOOK_EVENT = "medquest:look";
+/** The player's doctor: the account's saved one wins over this browser's copy. */
+export const playerLook = (card: { avatar: Record<string, unknown> } | null | undefined): Look =>
+  card && Object.keys(card.avatar).length ? loadLook({ getItem: () => JSON.stringify(card.avatar) }) : loadLook(localStorage);

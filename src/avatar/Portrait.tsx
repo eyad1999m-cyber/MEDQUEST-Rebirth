@@ -1,24 +1,37 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { drawDoctor } from "./Profile";
-import { loadLook } from "./colors";
+import { loadLook, playerLook, LOOK_EVENT, type Look } from "./colors";
+import { CardContext } from "../cloud/card";
 
-// Body crop of the 1024px front art.
-const body = [300, 64, 424, 912] as const;
+// Crops of the 1024px front art: the body for result screens, the head for the header.
+const crops = { body: [300, 64, 424, 912], head: [342, 96, 340, 340] } as const;
 
-/** The player's doctor as built in the Profile editor, for game result screens. */
-export function Portrait({ className = "player-portrait" }: { className?: string }) {
+/** The player's doctor as built in the Profile editor. */
+export function Portrait({ className = "player-portrait", crop = "body", look }: { className?: string; crop?: keyof typeof crops; look?: Look }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let live = true;
     const full = document.createElement("canvas");
-    drawDoctor(full, loadLook(localStorage), "front", () => live).then(() => {
+    drawDoctor(full, look ?? loadLook(localStorage), "front", () => live).then(() => {
       const c = ref.current;
       if (!live || !c) return;
-      const [x, y, w, h] = body, s = full.width / 1024;
+      const [x, y, w, h] = crops[crop], s = full.width / 1024;
       c.width = w; c.height = h;
       c.getContext("2d")!.drawImage(full, x * s, y * s, w * s, h * s, 0, 0, w, h);
     }, () => {});
     return () => { live = false; };
-  }, []);
+  }, [look, crop]);
   return <canvas ref={ref} className={className} role="img" aria-label="Your doctor" />;
+}
+
+/** Header avatar: the player's doctor's head, redrawn when the Profile editor changes it. */
+export function HeaderAvatar() {
+  const account = useContext(CardContext), [, redraw] = useState(0);
+  useEffect(() => {
+    const on = () => redraw((n) => n + 1);
+    addEventListener(LOOK_EVENT, on);
+    return () => removeEventListener(LOOK_EVENT, on);
+  }, []);
+  const look = playerLook(account?.card), key = JSON.stringify(look);
+  return <Portrait key={key} className="avatar" crop="head" look={look} />;
 }

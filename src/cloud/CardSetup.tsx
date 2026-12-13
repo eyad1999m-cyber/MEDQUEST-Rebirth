@@ -55,7 +55,19 @@ export function CardSetup({ userId, children }: { userId: string; children: Reac
   if (state === "done" && card)
     return (
       <CardContext.Provider
-        value={{ card, saveAvatar: (avatar) => void supabase!.from("profiles").update({ avatar }).eq("id", userId).then() }}
+        value={{
+          card,
+          saveAvatar: (avatar) => {
+            setCard({ ...card, avatar: avatar as Card["avatar"] });
+            void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
+          },
+          saveDetails: async (details) => {
+            const { data, error } = await supabase!.from("profiles").update(details).eq("id", userId).select(cardColumns).single<Card>();
+            if (error) return "Could not save. Check your connection and try again.";
+            setCard(data);
+            return null;
+          },
+        }}
       >
         {children}
       </CardContext.Provider>
