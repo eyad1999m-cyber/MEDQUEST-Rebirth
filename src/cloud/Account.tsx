@@ -173,6 +173,19 @@ export function Account() {
           {busy ? "Please wait…" : actions[mode]}
         </button>
       </form>
+      {(mode === "sign-in" || mode === "sign-up") && (
+        <button
+          className="account-secondary account-google"
+          disabled={busy}
+          onClick={async () => {
+            setError("");
+            const { error } = await auth.signInWithOAuth({ provider: "google", options: { redirectTo: back() } });
+            if (error) setError(error.message);
+          }}
+        >
+          Continue with Google
+        </button>
+      )}
       <nav className="account-links" aria-label="Account options">
         {mode !== "sign-in" && <button onClick={() => (setMode("sign-in"), setError(""))}>Have an account? Sign in</button>}
         {mode !== "sign-up" && <button onClick={() => (setMode("sign-up"), setError(""))}>New student? Create an account</button>}

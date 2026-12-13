@@ -17,3 +17,4 @@
 .card-gender { display: flex; gap: 18px; border: 0; padding: 0; margin: 0; color: var(--muted); font-size: 14px; }
 .card-gender legend { padding: 0; margin-bottom: 6px; }
 .card-gender label { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.account-google { width: 100%; justify-content: center; }
