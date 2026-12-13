@@ -6,6 +6,7 @@ import {FlaskConical} from "lucide-react";import {
   Target,
   Shapes,
   Gamepad2,
+  Skull,
   Hospital,
   Armchair,
   Flag,
@@ -30,6 +31,7 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
   },
   Gaming: {
     "Game Arena": Gamepad2,
+    "Monster Battle": Skull,
     "My Hospital": Hospital,
     "Study Room": Armchair,
   },

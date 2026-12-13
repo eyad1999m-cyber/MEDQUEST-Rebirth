@@ -34,3 +34,6 @@ Profile shows Study statistics under the student card: total study hours, study 
 
 ## Student card Phase P6 · Visual analytics
 Profile adds Visual analytics: current and longest study streak, best study day, most productive hour, a this-week bar chart, a last-12-months bar chart and a GitHub-style study heatmap for the past year (shows the newest weeks first on narrow screens). A session counts on the day and hour it started. Plain SVG and CSS, no chart library; each bar and heatmap cell has a hover tooltip. Logic tested in tests/stats.mjs (streak across days, yesterday keeping a streak alive, late-night starts, empty history).
+
+## Monster Battle · M1 art and M2 battle screen
+Added Monster Battle under Gaming (#monster-battle, lazy chunk). The student, seen from behind with the pen, fights Staph Slime (3 HP) with 3 hearts by answering lecture questions: a right answer fires a pen bolt and hurts the monster, a wrong one makes it throw a pus blob and costs a heart. Answers are logged for Study Statistics. scripts/battle-art.py keys the owner's magenta art into webp sprite strips in public/battle (1.2 MB). vite.config.ts now loads src/rush/questions.ts with the icons chunk so Desk Rush and the battle share it without a new lazy dependency. Defeat log and Bestiary come in M3.
