@@ -11,8 +11,9 @@
 .revenge-review{display:grid;gap:12px}
 .revenge-review .row{justify-content:space-between}
 .revenge-review .battle-choices div{padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);opacity:.7}
-.revenge-review .battle-choices .right{opacity:1}
-.revenge-review .right b{color:#3ddc84}
+.revenge-review .battle-choices .key{opacity:1;border:2px solid #3ddc84;background:linear-gradient(90deg,rgba(61,220,132,.28),rgba(61,220,132,.08));box-shadow:0 0 18px rgba(61,220,132,.35);font-weight:700;display:grid;gap:6px}
+.key-badge{display:inline-flex;align-items:center;gap:5px;justify-self:start;padding:2px 9px;border-radius:999px;background:#3ddc84;color:#04210f;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.key-badge svg{width:13px;height:13px}
 .revenge-why{margin:12px 0 0!important;font-weight:400!important;font-size:15px!important;opacity:.9}
 .battle-question>small{opacity:.6}
 @media (max-width:640px){.revenge-paths{grid-template-columns:1fr}}
@@ -26,14 +27,15 @@
 .mirror-frame{inset:0;background:center/contain no-repeat;filter:drop-shadow(0 0 18px rgba(110,220,255,.35))}
 .mirror-glass,.shard,.seams{left:25%;top:25%;width:50%;height:50%}
 .mirror-glass{border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(140,220,255,.18),rgba(8,14,26,.95) 70%)}
-.shard{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.72);transition:transform .8s cubic-bezier(.3,1.3,.5,1),filter .8s;filter:drop-shadow(0 0 6px rgba(150,230,255,.9)) brightness(1.15) saturate(.7)}
-.shard i{position:absolute;inset:0;background:center/cover no-repeat;animation:bob var(--t) ease-in-out infinite alternate}
+.shard{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.72);transition:transform .8s cubic-bezier(.3,1.3,.5,1),filter .8s;filter:drop-shadow(0 0 5px rgba(170,235,255,.95))}
+.shard:not(.placed) i{opacity:.32;filter:grayscale(1) brightness(1.6) sepia(.4) hue-rotate(160deg);mix-blend-mode:screen}
+.shard i{position:absolute;inset:0;background:center/cover no-repeat;transition:opacity .5s,filter .5s;animation:bob var(--t) ease-in-out infinite alternate}
 .shard i::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.45),transparent 40%,rgba(160,230,255,.25))}
 .shard.placed{transform:none;filter:none}
 .shard.placed i{animation:settle .8s ease-out}
 .shard.placed i::after{opacity:.25}
 @keyframes bob{to{translate:0 -4%;rotate:6deg}}
-@keyframes settle{0%{filter:brightness(2.4)}100%{filter:none}}
+@keyframes settle{0%{opacity:.35;filter:grayscale(1) brightness(2.6)}40%{opacity:1;filter:brightness(1.8) saturate(1.6)}100%{filter:none}}
 .seams{overflow:visible}
 .seams polygon{fill:none;stroke:rgba(220,245,255,.55);stroke-width:.35;vector-effect:non-scaling-stroke}
 /* Shatter strip: 6 frames; frame 3 is the spiderweb crack. The glass disc spans 70.8% of a frame cell. */
@@ -63,3 +65,15 @@
 .revenge-result h2{margin:0;font-size:clamp(24px,5vw,48px)}
 .revenge-result p{margin:0}
 .revenge-result>*{animation:rise .4s ease-out both}
+/* Living void: drifting dust motes and slowly swaying light. */
+.motes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.motes i{position:absolute;bottom:-4%;border-radius:50%;background:#bfefff;box-shadow:0 0 8px #7fd8ff;opacity:0;animation:mote linear infinite}
+@keyframes mote{0%{transform:translate(0,0);opacity:0}15%{opacity:.8}50%{transform:translate(3cqw,-55cqh)}85%{opacity:.5}100%{transform:translate(-2cqw,-110cqh);opacity:0}}
+.revenge-stage::after{content:"";position:absolute;inset:-20% 10% 30%;background:conic-gradient(from 170deg at 50% 0%,transparent 0deg,rgba(140,210,255,.10) 6deg,transparent 12deg,rgba(140,210,255,.07) 18deg,transparent 26deg);transform-origin:50% 0;animation:rays 9s ease-in-out infinite alternate;pointer-events:none}
+@keyframes rays{from{transform:rotate(-6deg);opacity:.6}to{transform:rotate(6deg);opacity:1}}
+/* Losing breaks the frame too: wedges fall away and fade. */
+.frame-piece{position:absolute;inset:0;background:center/contain no-repeat;animation:frame-break 2s cubic-bezier(.4,0,.8,.6) .35s forwards;filter:drop-shadow(0 0 10px rgba(110,220,255,.4))}
+@keyframes frame-break{0%{transform:none}10%{transform:translate(calc(var(--fx) * .05),calc(var(--fy) * .02))}100%{transform:translate(var(--fx),var(--fy)) rotate(var(--r)) scale(.85);opacity:0}}
+@media (prefers-reduced-motion:reduce){.motes,.revenge-stage::after{display:none}.frame-piece{animation:none;opacity:0}}
+.shattered .mirror-glass{animation:glass-gone 1.2s ease-in 1s forwards}
+@keyframes glass-gone{to{opacity:0;transform:scale(.6)}}

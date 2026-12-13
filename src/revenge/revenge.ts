@@ -28,3 +28,11 @@ export const shards: Shard[] = cuts.flatMap((ring, b) => ring.map((s, i) => {
   const center = points.reduce<[number, number]>((c, p) => [c[0] + p[0] / points.length, c[1] + p[1] / points.length], [0, 0]);
   return { points, center };
 }));
+
+// The frame breaks into 10 jagged wedges (in % of the frame square) when the memory shatters.
+const wedges = 10, rim = (w: number, j: number) => at(24 + j * 16 + noise(900 + w * 7 + j) * 4, (w * 360) / wedges + (j ? noise(950 + w * 5 + j) * 10 : 0));
+export const frameShards: Shard[] = Array.from({ length: wedges }, (_, w) => {
+  const a = (w * 360) / wedges, b = ((w + 1) * 360) / wedges, edge = (k: number) => [0, 1, 2, 3].map((j) => rim(k % wedges, j));
+  const points = [...edge(w), at(75, a + 12), at(75, b - 12), ...edge(w + 1).reverse()];
+  return { points, center: at(42, (a + b) / 2) };
+});

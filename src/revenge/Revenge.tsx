@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { BookOpenCheck, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { BookOpenCheck, Check, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { question, subjects } from "../rush/questions";
 import { readMisses, recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { recordRestore } from "../battle/achievements";
 import { isMuted, play, setMuted } from "../battle/sfx";
-import { answer, begin, hearts, shardCount, shards, type Run } from "./revenge";
+import { answer, begin, frameShards, hearts, shardCount, shards, type Run } from "./revenge";
 import type { LectureMCQ } from "../sprites/deskRush";
 import "../battle/battle.css";
 import "./revenge.css";
@@ -18,6 +18,7 @@ const drift = shards.map(({ center: [x, y] }, i) => {
   const dx = x - 50, dy = y - 50, len = Math.hypot(dx, dy) || 1, side = dx === 0 ? (i % 2 ? 1 : -1) : Math.sign(dx);
   return { x: side * (95 + (i * 23) % 45) + (dx / len) * 20, y: (dy / len) * (45 + (i * 17) % 25), r: (i * 67) % 120 - 60, t: 3 + (i % 4) * 0.6 };
 });
+const motes = Array.from({ length: 26 }, (_, i) => ({ x: (i * 37) % 100, t: 9 + (i % 5) * 2.5, d: (i * 1.7) % 12, s: 2 + (i % 3) }));
 const clip = (s: (typeof shards)[number]) => `polygon(${s.points.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(",")})`;
 
 export default function Revenge() {
@@ -74,7 +75,7 @@ function Review({ questions, back }: { questions: LectureMCQ[]; back: () => void
           <small>{q.citations[0].lectureId}</small>
           <p>{n + 1}. {q.stem}</p>
           <div className="battle-choices">
-            {q.choices.map((c, i) => <div key={i} className={i === q.correct ? "right" : ""}>{i === q.correct && <b>Answer key · </b>}{c}</div>)}
+            {q.choices.map((c, i) => <div key={i} className={i === q.correct ? "right key" : ""}>{i === q.correct && <span className="key-badge"><Check /> Answer key</span>}{c}</div>)}
           </div>
           {q.explanation && <p className="revenge-why"><b>Why:</b> {q.explanation}</p>}
         </article>
@@ -115,6 +116,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
   return (
     <section className="revenge" aria-label="Memory Fragments">
       <div className={`revenge-stage${shattered ? " shattered" : ""}${restored ? " restored" : ""}`} style={{ backgroundImage: "url(./revenge/bg.webp)" }}>
+        <div className="motes" aria-hidden="true">{motes.map((m, i) => <i key={i} style={{ left: `${m.x}%`, animationDuration: `${m.t}s`, animationDelay: `-${m.d}s`, width: m.s, height: m.s }} />)}</div>
         <div className="mirror" ref={mirror}>
           <div className="mirror-glass" />
           {shards.map((s, i) => {
@@ -128,9 +130,13 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
           <svg className="seams" viewBox="0 0 100 100" aria-hidden="true">
             {shards.map((s, i) => placed.has(i) && <polygon key={i} points={s.points.map((p) => p.join(",")).join(" ")} />)}
           </svg>
-          <div className="mirror-frame" style={{ backgroundImage: "url(./revenge/frame.webp)" }} />
+          {shattered
+            ? frameShards.map((f, i) => (
+              <div key={i} className="frame-piece" style={{ clipPath: clip(f), backgroundImage: "url(./revenge/frame.webp)", "--fx": `${(f.center[0] - 50) * 1.6}%`, "--fy": `${(f.center[1] - 50) * 1.2 + 35}%`, "--r": `${(i * 47) % 90 - 45}deg` } as CSSProperties} />
+            ))
+            : <div className="mirror-frame" style={{ backgroundImage: "url(./revenge/frame.webp)" }} />}
           {crack > 0 && !shattered && <div key={crack} className="mirror-crack" style={{ backgroundImage: "url(./revenge/shatter.webp)" }} />}
-          {shattered && <div className="mirror-shatter" style={{ backgroundImage: "url(./revenge/shatter.webp)" }} />}
+          {shattered && run.placed > 0 && <div className="mirror-shatter" style={{ backgroundImage: "url(./revenge/shatter.webp)" }} />}
         </div>
         <div className="revenge-bar">Shards {run.placed}/{shardCount}</div>
         <div className="revenge-hearts" aria-label={`${run.hearts} of ${hearts} hearts`}>
