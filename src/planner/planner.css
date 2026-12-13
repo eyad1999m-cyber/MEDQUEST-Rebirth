@@ -28,7 +28,7 @@
 .planner .pl-primary { background: var(--cyan); color: #04121f; border-color: var(--cyan); }
 .planner .pl-primary:hover { color: #04121f; filter: brightness(1.1); }
 .pl-view { display: grid; gap: 12px; }
-.pl-head { grid-template-columns: 1fr auto auto auto auto; align-items: center; gap: 16px; }
+.pl-head { grid-template-columns: 1fr auto auto auto auto auto; align-items: center; gap: 16px; }
 .pl-stat { display: grid; justify-items: center; }
 .pl-stat b { font-size: 22px; color: var(--cyan); }
 .planner .pl-delete { border: 0; color: var(--muted); }
@@ -106,3 +106,4 @@
   .pl-head { grid-template-columns: 1fr auto auto; }
 }
 .pl-upload input { padding: 6px; }
+.pl-review-days input { width: 110px; }

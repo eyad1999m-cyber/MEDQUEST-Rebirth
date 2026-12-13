@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-const { buildPlan, replan, studyDays, covered, readPlans, writePlans, addDays } = await import("../src/planner/plan.ts");
+const { parseReviewDays, buildPlan, replan, studyDays, covered, readPlans, writePlans, addDays } = await import("../src/planner/plan.ts");
 
 const sum = (ts, f = () => true) => ts.filter(f).reduce((a, t) => a + t.minutes, 0);
 // 2027-01-04 is a Monday; exam on Monday 2027-02-01 → 28 days, Fridays off → 24 study days.
@@ -9,7 +9,9 @@ assert.equal(days.length, 24);
 assert.ok(!days.includes("2027-01-08") && !days.includes("2027-02-01"));
 
 const topics = [{ id: "a", title: "A", minutes: 300 }, { id: "b", title: "B", minutes: 200 }, { id: "c", title: "C", minutes: 400 }];
-const plan = buildPlan({ ...base, topics });
+assert.deepEqual(parseReviewDays("7, 1,3 , 3, 0, 99, x"), [1, 3, 7]);
+assert.deepEqual(parseReviewDays(""), []);
+const plan = buildPlan({ ...base, topics, reviewAfter: [1, 3, 7] });
 assert.equal(plan.short, 0);
 for (const t of topics) assert.equal(sum(plan.tasks, k => k.kind === "study" && k.topicId === t.id), t.minutes, "every topic fully planned");
 for (const d of days) assert.ok(sum(plan.tasks, k => k.day === d) <= 180, "never over the daily time");
@@ -23,6 +25,12 @@ const aEnd = plan.tasks.filter(k => k.topicId === "a" && k.kind === "study").at(
 const reviewsA = plan.tasks.filter(k => k.topicId === "a" && k.kind === "review");
 assert.equal(reviewsA.length, 3);
 assert.ok(reviewsA[0].day >= addDays(aEnd, 1) && reviewsA[2].day >= addDays(aEnd, 7));
+// Default: one review 3 days after; an empty list plans none.
+const def = buildPlan({ ...base, topics });
+const defA = def.tasks.filter(k => k.topicId === "a" && k.kind === "review");
+assert.equal(defA.length, 1);
+assert.ok(defA[0].day >= addDays(def.tasks.filter(k => k.topicId === "a" && k.kind === "study").at(-1).day, 3));
+assert.equal(buildPlan({ ...base, topics, reviewAfter: [] }).tasks.filter(k => k.kind === "review").length, 0);
 // The 7th learning day is a buffer: no new study.
 assert.ok(!plan.tasks.some(k => k.day === days[6] && k.kind === "study"));
 

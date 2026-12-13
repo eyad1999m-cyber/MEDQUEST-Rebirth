@@ -10,6 +10,8 @@ export type Task = { id: string; topicId: string; day: string; kind: TaskKind; m
 export type Plan = {
   id: string; exam: string; examDate: string; start: string; dailyMinutes: number; offDays: number[];
   revisionShare: number; mode: "auto" | "manual"; topics: PlanTopic[]; tasks: Task[];
+  /** Days after a lecture is finished on which it is reviewed (when the day has time); missing means REVIEW_AFTER. */
+  reviewAfter?: number[];
 };
 /** short: study minutes that did not fit before the revision days; need: minutes per day that would fit them. */
 export type Built = { tasks: Task[]; short: number; need: number };
@@ -19,7 +21,11 @@ export const PLAN_FOCUS = "medquest:plan-focus";
 export type PlanFocus = { subject: string; topic: string; minutes: number; fileId?: string; ref?: string };
 
 export const MINUTES_PER_PAGE = 3;
-export const REVIEW_AFTER = [1, 3, 7];
+export const REVIEW_AFTER = [3];
+/** "1, 3, 7" → [1, 3, 7]: whole days 1–60, at most 5, sorted; anything else is dropped. */
+export function parseReviewDays(text: string) {
+  return [...new Set(text.split(/[^0-9]+/).filter(Boolean).map(Number).filter(n => n >= 1 && n <= 60))].sort((a, b) => a - b).slice(0, 5);
+}
 const KEY = "medquest.planner.v1";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -52,10 +58,11 @@ function pack(items: { topicId: string; minutes: number }[], days: string[], roo
   return items.slice(i).reduce((s, it, k) => s + (k ? it.minutes : left), 0);
 }
 
-/** The "best plan": new topics in order, short reviews 1, 3 and 7 days after a topic is finished,
+/** The "best plan": new topics in order, a short review some days after a topic is finished
+ *  (reviewAfter, default 3 days; a review that finds no time before the revision days is left out),
  *  one lighter day a week with no new topic, and the last revisionShare of days for revising everything.
  *  remaining: study minutes still to do per topic (for replanning); missing topics are skipped for study. */
-export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | "offDays" | "revisionShare" | "topics">, remaining?: Record<string, number>): Built {
+export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | "offDays" | "revisionShare" | "topics" | "reviewAfter">, remaining?: Record<string, number>): Built {
   const days = studyDays(p.start, p.examDate, p.offDays), daily = Math.max(1, Math.round(p.dailyMinutes));
   const revisionCount = days.length < 2 || p.revisionShare <= 0 ? 0 : Math.max(1, Math.round(days.length * p.revisionShare));
   const learn = days.slice(0, days.length - revisionCount), revise = days.slice(learn.length);
@@ -84,7 +91,7 @@ export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | 
       left -= m;
       if (left <= 0) {
         const review = Math.max(10, Math.round(study[s].minutes * 0.1));
-        for (const n of REVIEW_AFTER) reviews.push({ topicId: study[s].topicId, from: addDays(day, n), minutes: review });
+        for (const n of p.reviewAfter ?? REVIEW_AFTER) reviews.push({ topicId: study[s].topicId, from: addDays(day, n), minutes: review });
         s++; left = study[s]?.minutes ?? 0;
       }
     }
@@ -126,6 +133,7 @@ function valid(p: any): p is Plan {
   return p && typeof p.id === "string" && typeof p.exam === "string" && isDay(p.examDate) && isDay(p.start) && num(p.dailyMinutes) &&
     Array.isArray(p.offDays) && p.offDays.every((d: any) => Number.isInteger(d) && d >= 0 && d <= 6) && num(p.revisionShare) &&
     (p.mode === "auto" || p.mode === "manual") &&
+    (p.reviewAfter === undefined || (Array.isArray(p.reviewAfter) && p.reviewAfter.every((n: any) => Number.isInteger(n) && n >= 1 && n <= 60))) &&
     Array.isArray(p.topics) && p.topics.every((t: any) => t && typeof t.id === "string" && typeof t.title === "string" && num(t.minutes)) &&
     Array.isArray(p.tasks) && p.tasks.every((t: any) => t && typeof t.id === "string" && typeof t.topicId === "string" && isDay(t.day) &&
       ["study", "review", "revision"].includes(t.kind) && num(t.minutes));

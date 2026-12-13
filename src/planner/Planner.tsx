@@ -7,7 +7,7 @@ import { scanBook } from "../tutor/pdf";
 import { readSamples } from "../focus/samples";
 import {
   buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, parseReviewDays, REVIEW_AFTER, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import "./planner.css";
 
@@ -15,6 +15,7 @@ const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const kinds = { study: "Study", review: "Review", revision: "Revision" };
 const label = (d: string) => parseDay(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const hours = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + " min" : ""}` : `${m} min`).trim();
+const reviewLabel = (d: number[]) => d.length ? `Each lecture is reviewed ${d.join(", ")} ${d.length === 1 && d[0] === 1 ? "day" : "days"} after it is studied` : "No reviews";
 const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 
 export default function Planner() {
@@ -68,6 +69,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     [daily, setDaily] = useState("3"),
     [offDays, setOffDays] = useState<number[]>([5]),
     [revision, setRevision] = useState("15"),
+    [reviewDays, setReviewDays] = useState(REVIEW_AFTER.join(", ")),
     [perPage, setPerPage] = useState(String(MINUTES_PER_PAGE)),
     [topics, setTopics] = useState<PlanTopic[]>([]),
     [books, setBooks] = useState<{ id: string; name: string; subject: string }[]>([]),
@@ -130,7 +132,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     if (!(dailyMinutes >= 15 && dailyMinutes <= 960)) return setError("Study time per day must be between 0.25 and 16 hours.");
     if (offDays.length === 7) return setError("Leave at least one study day in the week.");
     if (!topics.length) return setError("Add at least one topic.");
-    const base = { id: newId("PL-"), exam: exam.trim(), examDate, start, dailyMinutes, offDays, revisionShare: Math.min(0.5, Math.max(0, +revision / 100)), mode, topics };
+    const base = { id: newId("PL-"), exam: exam.trim(), examDate, start, dailyMinutes, offDays, revisionShare: Math.min(0.5, Math.max(0, +revision / 100)), reviewAfter: parseReviewDays(reviewDays), mode, topics };
     create({ ...base, tasks: mode === "auto" ? buildPlan(base).tasks : [] });
   }
 
@@ -147,6 +149,10 @@ function Setup({ create }: { create: (p: Plan) => void }) {
           <label>Hours per day<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
           <label>Revision before exam (%)<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
         </div>
+        <label>Review each lecture after (days)
+          <input value={reviewDays} placeholder="e.g. 3, or 1, 3, 7" onChange={e => setReviewDays(e.target.value)} />
+          <small>{reviewLabel(parseReviewDays(reviewDays))}. A review is only planned when that day has time left.</small>
+        </label>
         <fieldset className="pl-days">
           <legend>Days off</legend>
           {weekdays.map((d, i) => (
@@ -288,6 +294,11 @@ function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => v
         <div><h2>{plan.exam}</h2><small>Exam {label(plan.examDate)} · {hours(plan.dailyMinutes)} a day</small></div>
         <div className="pl-stat"><b>{left > 0 ? left : 0}</b><small>{left === 1 ? "day left" : "days left"}</small></div>
         <div className="pl-stat"><b>{Math.round(covered(plan) * 100)}%</b><small>studied</small></div>
+        <label className="pl-review-days">Review after (days)
+          <input defaultValue={(plan.reviewAfter ?? REVIEW_AFTER).join(", ")} placeholder="none"
+            onBlur={e => { const n = parseReviewDays(e.target.value); e.target.value = n.join(", "); if (n.join() !== (plan.reviewAfter ?? REVIEW_AFTER).join()) update({ ...plan, reviewAfter: n }); }} />
+          <small>Replan to apply</small>
+        </label>
         {(plan.mode === "auto" || !plan.tasks.length) && <button onClick={() => update({ ...plan, mode: "auto", tasks: replan(plan, now).tasks })}
           title="Keep finished tasks and spread the rest from today"><RefreshCw /> {plan.mode === "auto" ? "Replan from today" : "Fill the plan for me"}</button>}
         <button className="pl-delete" onClick={remove} aria-label="Delete this plan"><Trash2 /></button>
