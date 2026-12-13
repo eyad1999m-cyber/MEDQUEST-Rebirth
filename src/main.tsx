@@ -21,6 +21,7 @@ import { Profile } from "./avatar/Profile";
 import Achievements from "./Achievements";
 import Library from "./library/Library";
 import Hospital from "./hospital/Hospital";
+import Planner from "./planner/Planner";
 import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
 import "./tokens.css";
@@ -191,7 +192,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
