@@ -7,6 +7,7 @@ import {FlaskConical} from "lucide-react";import {
   Shapes,
   Gamepad2,
   Skull,
+  Bomb,
   Hospital,
   Armchair,
   Flag,
@@ -44,7 +45,7 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
   Personal: { Statistics: ChartPie, Profile: User, Settings },
 };
 // Pages reached from inside another page, not from the sidebar.
-const nested = { "Monster Battle": Skull };
+const nested = { "Monster Battle": Skull, "Bomb Defusal": Bomb };
 export const pages = [...Object.values(groups).flatMap(Object.entries), ...Object.entries(nested)];
 export const href = (page: string) =>
   "#" + page.toLowerCase().replaceAll(" ", "-");

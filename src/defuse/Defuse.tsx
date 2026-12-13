@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from "react";
+import { Bomb as BombIcon, Volume2, VolumeX } from "lucide-react";
+import { demo, subjects } from "../rush/questions";
+import { recordAnswer } from "../stats";
+import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
+import { isMuted, play, setMuted } from "../battle/sfx";
+import { answer, arm, clock, goalFor, modes, penaltySeconds, questionSeconds, tick, type Bomb } from "./bomb";
+import "../battle/battle.css";
+import "./defuse.css";
+
+const allLectures = Object.values(subjects).flat();
+type Setup = { minutes: number; lectures: string[] };
+const shuffled = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map(([, x]) => x);
+
+export default function Defuse() {
+  const [setup, choose] = useState<Setup | null>(null), [round, next] = useState(0);
+  return setup
+    ? <Round key={round} setup={setup} again={() => next((r) => r + 1)} change={() => choose(null)} />
+    : <SetupScreen start={(s) => { choose(s); next((r) => r + 1); }} />;
+}
+
+function SetupScreen({ start }: { start: (s: Setup) => void }) {
+  const [minutes, setMinutes] = useState<number>(2), [picked, pick] = useState<string[]>(allLectures);
+  const toggle = (l: string) => pick((p) => (p.includes(l) ? p.filter((x) => x !== l) : [...p, l]));
+  return (
+    <section className="defuse defuse-setup" aria-labelledby="defuse-title">
+      <h2 id="defuse-title">Arm the bomb</h2>
+      <div className="defuse-modes" role="radiogroup" aria-label="Bomb timer">
+        {modes.map((m) => (
+          <button key={m} role="radio" aria-checked={minutes === m} className={minutes === m ? "on" : ""} onClick={() => setMinutes(m)}>
+            <b>{clock(m * 60000)}</b><small>{goalFor(m)} right answers to defuse</small>
+          </button>
+        ))}
+      </div>
+      <fieldset className="setup-lectures">
+        <legend>Lectures</legend>
+        {Object.entries(subjects).map(([subject, ls]) => (
+          <div key={subject}>
+            <small>{subject}</small>
+            {ls.map((l) => <label key={l}><input type="checkbox" checked={picked.includes(l)} onChange={() => toggle(l)} /> {l}</label>)}
+          </div>
+        ))}
+      </fieldset>
+      <p className="setup-note">Every question has a {questionSeconds} s fuse: run out and it blows. A wrong answer burns {penaltySeconds} s off the bomb. Questions come in random order.</p>
+      <button className="action" disabled={!picked.length} onClick={() => start({ minutes, lectures: picked })}><BombIcon /> Start the timer</button>
+    </section>
+  );
+}
+
+function Round({ setup, again, change }: { setup: Setup; again: () => void; change: () => void }) {
+  const [deck] = useState(() => shuffled(demo.deck(setup.lectures, goalFor(setup.minutes) * 4, false))),
+    [bomb, setBomb] = useState<Bomb>(() => arm(setup.minutes, Date.now())),
+    [now, setNow] = useState(Date.now),
+    [index, setIndex] = useState(0),
+    [picked, setPicked] = useState<number | null>(null),
+    [fresh, setFresh] = useState(0),
+    [muted, mute] = useState(isMuted);
+  const bombRef = useRef(bomb); bombRef.current = bomb;
+  const lastSecond = useRef(-1);
+  useEffect(() => {
+    const id = setInterval(() => {
+      const t = Date.now(), b = tick(bombRef.current, t);
+      setNow(t);
+      if (b !== bombRef.current) { setBomb(b); play("boom"); return; }
+      const s = Math.ceil((Math.min(b.fuseAt, b.endsAt) - t) / 1000);
+      if (s !== lastSecond.current && s <= 10) play("tick");
+      lastSecond.current = s;
+    }, 200);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => { if (bomb.result === "defused") addCoins(localStorage, fresh * coinsPerFreshWin); }, [bomb.result]); // eslint-disable-line react-hooks/exhaustive-deps
+  const at = bomb.stoppedAt ?? now, q = deck[index % deck.length], fuseLeft = Math.max(0, bomb.fuseAt - at), bombLeft = bomb.endsAt - at;
+
+  function choose(i: number) {
+    if (bomb.result || picked !== null) return;
+    const ok = i === q.correct, t = Date.now(), next = answer(bomb, ok, t);
+    recordAnswer(localStorage, ok);
+    if (ok && solve(localStorage, `${q.citations[0].lectureId}:${q.citations[0].passageId}`)) setFresh((f) => f + 1);
+    setPicked(i);
+    play(next.result === "boom" ? "boom" : ok ? "right" : "wrong");
+    setTimeout(() => { setPicked(null); setIndex((n) => n + 1); }, 350);
+    setBomb(next); setNow(t);
+  }
+
+  const boom = bomb.result === "boom", defused = bomb.result === "defused";
+  return (
+    <section className="defuse" aria-label="Bomb Defusal">
+      <div className={`defuse-stage${boom ? " exploded" : ""}${!bomb.result && fuseLeft < 10000 ? " urgent" : ""}`} style={{ backgroundImage: `url(./defuse/${boom ? "boom" : "bomb"}.webp)` }}>
+        {!bomb.result && <div className="lcd" role="timer" aria-label="Bomb timer">{clock(bombLeft)}</div>}
+        <div className="defuse-bar">Defused wires {bomb.right}/{bomb.goal}</div>
+        <button className="defuse-bar defuse-sound" aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>
+        {bomb.result && (
+          <div className={`defuse-result ${defused ? "won" : "lost"}`} role="status">
+            {defused ? <h2>Bomb defused!</h2> : <h2 className="sr-only">Boom! {bomb.cause === "fuse" ? "The question fuse ran out" : "The bomb timer ran out"}</h2>}
+            {boom && <p>{bomb.cause === "fuse" ? `You took longer than ${questionSeconds} s on one question.` : "The bomb timer hit zero."}</p>}
+            <dl className="result-stats">
+              <div><dt>Right</dt><dd>{bomb.right}/{bomb.goal}</dd></div>
+              <div><dt>Wrong</dt><dd>{bomb.wrong}</dd></div>
+              <div><dt>Time left</dt><dd>{defused ? clock(bombLeft) : "00:00"}</dd></div>
+            </dl>
+            {bomb.right > 0 && <p className="result-reward">{fresh ? <>+{fresh * xpPerQuestion} XP{defused && <> · <span className="gold">+{fresh * coinsPerFreshWin} coins</span></>}</> : "No XP: you solved all these questions before"}</p>}
+            <div className="result-actions">
+              <button className="action" onClick={again}>{defused ? "Play again" : "Try again"}</button>
+              <button className="result-back" onClick={change}>Change timer</button>
+              <a className="result-back" href="#game-arena">Back to Game Arena</a>
+            </div>
+          </div>
+        )}
+      </div>
+      {!bomb.result && (
+        <div className="battle-question">
+          <div className="fuse" role="meter" aria-label="Question fuse" aria-valuemin={0} aria-valuemax={questionSeconds} aria-valuenow={Math.ceil(fuseLeft / 1000)}>
+            <i style={{ width: `${(100 * fuseLeft) / (questionSeconds * 1000)}%` }} /><span>{Math.ceil(fuseLeft / 1000)} s</span>
+          </div>
+          <p>{q.stem}</p>
+          <div className="battle-choices">
+            {q.choices.map((c, i) => (
+              <button key={`${index}-${i}`} disabled={picked !== null} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>{c}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

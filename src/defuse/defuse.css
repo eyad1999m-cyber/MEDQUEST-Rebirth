@@ -1,0 +1,31 @@
+.defuse{max-width:1100px;margin:auto}
+.defuse-stage{position:relative;aspect-ratio:1672/941;border-radius:18px;overflow:hidden;background:#0b1030 center/cover no-repeat;box-shadow:0 18px 40px rgba(0,0,0,.4);container-type:size}
+/* The LCD sits exactly over the bomb's screen in bomb.webp (750,467 to 935,542 of 1672x941). */
+.lcd{position:absolute;left:44.85%;top:49.6%;width:11.06%;height:7.97%;display:grid;place-items:center;border-radius:4px;background:#160406;color:#ff3b30;font:700 6.4cqh/1 ui-monospace,"Cascadia Mono",Consolas,monospace;letter-spacing:.06em;text-shadow:0 0 6px #ff3b30,0 0 14px rgba(255,59,48,.6)}
+.urgent .lcd{animation:lcd-blink .5s steps(2) infinite}
+.urgent{animation:shake 320ms ease-out infinite}
+@keyframes lcd-blink{50%{opacity:.35}}
+.exploded{animation:shake 500ms ease-out 2}
+.defuse-bar{position:absolute;top:4%;left:4%;padding:8px 12px;border-radius:12px;background:rgba(8,12,24,.72);color:#fff;font-weight:700;z-index:2}
+.defuse-sound{left:auto;right:4%;border:0;cursor:pointer;display:grid;place-items:center}
+.defuse-sound svg{width:20px;height:20px}
+.defuse-result{position:absolute;inset:0;display:grid;place-content:end center;justify-items:center;gap:12px;padding-bottom:4%;color:#fff;text-align:center;z-index:2}
+.defuse-result.won{place-content:center;background:radial-gradient(ellipse at 50% 50%,rgba(20,60,40,.85),rgba(5,8,18,.92) 70%)}
+.defuse-result.lost{background:linear-gradient(transparent 40%,rgba(5,8,18,.9) 72%)}
+.defuse-result h2{margin:0;font-size:clamp(24px,5vw,48px)}
+.defuse-result p{margin:0}
+.defuse-result>*{animation:rise .4s ease-out both}
+.fuse{position:relative;height:22px;border-radius:11px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:12px}
+.fuse i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ff3b30,#ffb347);transition:width .2s linear}
+.fuse span{position:relative;display:block;text-align:center;font-weight:800;font-size:13px;line-height:22px}
+.defuse-setup{display:grid;gap:16px;padding:20px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.defuse-setup h2{margin:0}
+.defuse-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.defuse-modes button{display:grid;gap:4px;padding:14px;border-radius:14px;border:2px solid rgba(255,255,255,.1);background:#160406;color:#ff3b30;cursor:pointer}
+.defuse-modes button b{font:700 32px/1 ui-monospace,Consolas,monospace;text-shadow:0 0 8px rgba(255,59,48,.7)}
+.defuse-modes button small{color:#fff;opacity:.75;text-transform:none}
+.defuse-modes .on{border-color:#ff3b30;box-shadow:0 0 18px rgba(255,59,48,.35)}
+.defuse-setup .action{justify-self:start}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:640px){.defuse-stage:has(.defuse-result){aspect-ratio:auto;min-height:480px}.defuse-modes button b{font-size:22px}}
+@media (prefers-reduced-motion:reduce){.urgent,.exploded,.urgent .lcd{animation:none}}

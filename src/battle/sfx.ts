@@ -1,5 +1,5 @@
 // Battle sounds, synthesized with Web Audio so no sound files ship.
-type Sound = "zap" | "hit" | "throw" | "hurt" | "win" | "lose";
+type Sound = "zap" | "hit" | "throw" | "hurt" | "win" | "lose" | "tick" | "boom" | "right" | "wrong";
 let ctx: AudioContext | undefined;
 const muteKey = "medquest.battle.muted.v1";
 export const isMuted = () => { try { return localStorage.getItem(muteKey) === "1"; } catch { return false; } };
@@ -35,6 +35,10 @@ export function play(sound: Sound) {
     case "throw": tone(c, t, "triangle", 140, 320, 0.18, 0.14); noise(c, t, 0.12, 400, 0.12); break;
     case "hurt": tone(c, t, "square", 380, 110, 0.28, 0.12); noise(c, t, 0.22, 300, 0.4); tone(c, t, "sine", 120, 40, 0.3, 0.3); break;
     case "win": [523, 659, 784, 1047].forEach((f, i) => tone(c, t + i * 0.1, "triangle", f, f, 0.22, 0.12)); break;
+    case "tick": tone(c, t, "square", 1800, 1700, 0.03, 0.05); break;
+    case "right": tone(c, t, "triangle", 660, 990, 0.12, 0.12); break;
+    case "wrong": tone(c, t, "square", 220, 150, 0.2, 0.1); break;
+    case "boom": noise(c, t, 1.2, 120, 0.9); tone(c, t, "sine", 90, 30, 1, 0.6); noise(c, t, 0.4, 900, 0.4); break;
     case "lose": [392, 330, 262, 196].forEach((f, i) => tone(c, t + i * 0.14, "triangle", f, f * 0.97, 0.26, 0.11)); break;
   }
 }

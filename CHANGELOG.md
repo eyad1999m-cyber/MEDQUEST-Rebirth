@@ -52,3 +52,6 @@ src/wallet.ts keeps XP, coins and the questions already answered right in medque
 
 ## Rewards R2 · Monster Battle achievements and Double XP
 src/battle/achievements.ts records battle wins of 5 or more questions (medquest.battle.record.v1): per monster, without helpers, without damage and with one damage at most. Each achievement has three stars (1/50/100 wins per monster, 1/10/25 for the others). Each star is claimed once on the Achievements page for 50 XP + 25 coins, 150 XP + 75 coins, then 400 XP + 200 coins and 30 minutes of Double XP, which doubles first-time question XP and shows in the header with the minutes left.
+
+## Bomb Defusal · timed quiz
+A third Game Arena card opens Bomb Defusal (#bomb-defusal, lazy chunk). The student picks a 2, 4 or 5 minute bomb and the lectures; questions come in random order. Every question has a 45 s fuse, a wrong answer burns 10 s off the bomb, and 3 right answers per minute (6, 12 or 15) defuse it. If a fuse or the bomb timer runs out it explodes with the owner's BOOM art. The countdown is drawn over the bomb's own LCD and blinks with ticking in the last 10 s. Rewards use the wallet: 10 XP per first-time right answer, 5 coins per fresh question when defused. Rules are in src/defuse/bomb.ts with tests/bomb.mjs. vite.config.ts also keeps src/battle/sfx.ts in the up-front chunk because both games use it.

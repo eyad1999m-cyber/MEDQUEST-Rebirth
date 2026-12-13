@@ -747,3 +747,4 @@ dialog::backdrop,
 .battle-card h2 em { color: #ffb347; font-style: normal; }
 .battle-card p { margin: 12px 0 22px; max-width: 380px; }
 .battle-card .action { text-decoration: none; }
+.battle-card h2 em.red { color: #ff4b3e; }
