@@ -15,6 +15,7 @@ import {
   Skull,
 } from "lucide-react";
 import { groups, pages, href } from "./navigation";
+import { level } from "./wallet";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
@@ -135,7 +136,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             <PanelLeft />
           </button>
           <div className="resources row">
-            <b className="badge">LVL 12</b>
+            <b className="badge">LVL {level(demo.xp)}</b>
             <XP xp={demo.xp} />
             <Coins />
             <button

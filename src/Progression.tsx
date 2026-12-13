@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Bar } from "./ui";
 import { nextLevelXP } from "./demo";
+import { level } from "./wallet";
 
 const hours = [1, 2, 1, 0, 2, 1, 2];
 const total = hours.reduce((a, b) => a + b, 0);
@@ -54,7 +55,7 @@ const unlocks = [
   { type: "Shop cosmetic", name: "Midnight Scrubs", icon: Shirt },
 ];
 export function Unlocks({ xp }: { xp: number }) {
-  const progress = (xp / nextLevelXP) * 100;
+  const progress = ((xp % nextLevelXP) / nextLevelXP) * 100, next = level(xp) + 1;
   return (
     <article className="unlock">
       <div className="split">
@@ -65,7 +66,7 @@ export function Unlocks({ xp }: { xp: number }) {
         <small>Preview</small>
       </div>
       <p>
-        Reach Level 13 · {(nextLevelXP - xp).toLocaleString("en-US")} XP to go
+        Reach Level {next} · {(nextLevelXP - (xp % nextLevelXP)).toLocaleString("en-US")} XP to go
       </p>
       <div className="rewards">
         {unlocks.map(({ type, name, icon: Icon }) => (
@@ -77,7 +78,7 @@ export function Unlocks({ xp }: { xp: number }) {
             </div>
             <div className="requirement">
               <div className="split">
-                Level 13 <b>{Math.floor(progress)}%</b>
+                Level {next} <b>{Math.floor(progress)}%</b>
               </div>
               <Bar value={progress} label={name + " level progress"} />
             </div>

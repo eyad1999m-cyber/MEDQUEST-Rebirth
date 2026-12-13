@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { solve, useWallet, xpPerLevel } from "./wallet";
 export const options = [
   "Mitral valve",
   "Tricuspid valve",
@@ -14,7 +15,7 @@ function saved() {
   return "";
 }
 export function useDemo() {
-  const [answer, setAnswer] = useState(saved);
+  const [answer, setAnswer] = useState(saved), wallet = useWallet();
   useEffect(() => {
     const sync = () => setAnswer(saved());
     window.addEventListener("storage", sync);
@@ -26,10 +27,11 @@ export function useDemo() {
     try {
       localStorage.setItem(key, choice);
     } catch {}
+    if (choice === options[0]) solve(localStorage, "dashboard:valve");
     setAnswer(choice);
   }
   const correct = answer === options[0];
-  return { answer, submit, correct, xp: 2450 + (correct ? 50 : 0) };
+  return { answer, submit, correct, xp: wallet.xp, coins: wallet.coins };
 }
 export type Demo = ReturnType<typeof useDemo>;
 const durations = [5400, 1200];
@@ -93,4 +95,4 @@ export function useTimer(
       .join(":"),
   };
 }
-export const nextLevelXP = 4000;
+export const nextLevelXP = xpPerLevel;

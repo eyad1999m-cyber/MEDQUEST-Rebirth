@@ -109,3 +109,5 @@
 .battle-items b{min-width:18px;padding:0 5px;border-radius:9px;background:rgba(255,255,255,.12);font-size:12px}
 .result-actions button.result-back{background:none;border:0;font:inherit;cursor:pointer}
 @media (max-width:640px){.setup-monsters{grid-template-columns:repeat(3,1fr)}.setup-count{grid-template-columns:1fr 70px}.setup-count span{grid-column:1/-1}.progress-bar{display:none}}
+.result-reward{font-weight:800;color:#8ff0a4}
+.result-reward .gold{color:#ffd36b}

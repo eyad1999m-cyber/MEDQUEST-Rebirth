@@ -1,4 +1,5 @@
 import { nextLevelXP } from "./demo";
+import { useWallet } from "./wallet";
 import { type ReactNode, useRef, useEffect } from "react";
 import { X, ArrowRight, LoaderCircle } from "lucide-react";
 import { href } from "./navigation";
@@ -8,16 +9,17 @@ export function Bar({ value, label }: { value: number; label: string }) {
 export function XP({ xp }: { xp: number }) {
   return (
     <div className="xp">
-      <b>{xp.toLocaleString("en-US")}</b> /{" "}
+      <b>{(xp % nextLevelXP).toLocaleString("en-US")}</b> /{" "}
       {nextLevelXP.toLocaleString("en-US")} XP
-      <Bar value={(100 * xp) / nextLevelXP} label="Level progress" />
+      <Bar value={(100 * (xp % nextLevelXP)) / nextLevelXP} label="Level progress" />
     </div>
   );
 }
 export function Coins() {
+  const { coins } = useWallet(), n = coins.toLocaleString("en-US");
   return (
-    <strong className="row gold" aria-label="1,280 coins">
-      <i className="coin">✦</i>1,280
+    <strong className="row gold" aria-label={`${n} coins`}>
+      <i className="coin">✦</i>{n}
     </strong>
   );
 }

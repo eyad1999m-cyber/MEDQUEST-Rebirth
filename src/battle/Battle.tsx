@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Heart, Lightbulb, Lock, Scissors, Shield, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { recordAnswer } from "../stats";
+import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { answer, hearts, hiddenChoices, items, maxQuestions, medal, monsterFor, monsters, nextMedal, readItems, recordDefeat, score, spendItem, startFight, applyItem, type Item, type Monster } from "./fight";
 import { isMuted, play, setMuted } from "./sfx";
 import "./battle.css";
@@ -92,6 +93,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     [fight, setFight] = useState(() => startFight(setup.questions)),
     [owned, setOwned] = useState(() => readItems(localStorage)),
     [removed, setRemoved] = useState(0),
+    [fresh, setFresh] = useState(0), // questions solved for the first time in this fight
     [source, setSource] = useState(false),
     [doctor, setDoctor] = useState("idle"),
     [foe, setFoe] = useState("idle"),
@@ -114,6 +116,8 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     if (busy || fight.result || !ready) return;
     const ok = i === q.correct, next = answer(fight, ok);
     recordAnswer(localStorage, ok);
+    const gained = ok ? solve(localStorage, `${q.citations[0].lectureId}:${q.citations[0].passageId}`) : 0, freshNow = fresh + (gained ? 1 : 0);
+    if (gained) setFresh(freshNow);
     setBusy(true); setPicked(i); setSeq((s) => s + 1);
     if (ok) {
       setDoctor("attack"); await wait(220);
@@ -127,7 +131,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     if (!live.current) return;
     setFx(""); setFight(next); setPicked(null); setRemoved(0); setSource(false); setSeq((s) => s + 1);
     if (next.result) play(next.result === "won" ? "win" : "lose");
-    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); }
+    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); addCoins(localStorage, freshNow * coinsPerFreshWin); }
     else { setFoe("idle"); setDoctor(next.result === "lost" ? "hurt" : "idle"); }
     setBusy(false);
   }
@@ -163,7 +167,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
             : <><span className="heart">♥</span><b>{fight.hearts}/{fight.maxHearts}</b></>}
           {fight.shield && <Shield className="shield-on" />}
         </div>
-        <div className="battle-bar progress-bar">Question {fight.correct}/{setup.questions} hits</div>
+        <div className="battle-bar progress-bar">Hits {fight.correct}/{setup.questions}</div>
         <Sprite key={`f${seq}${foe}`} who={monster.id as "staph"} anim={foe} loop={foe === "idle"} ms={foe === "idle" ? 800 : 380} className="battle-foe" />
         <Sprite key={`d${seq}${doctor}`} who="doctor" anim={doctor} loop={doctor === "idle"} ms={doctor === "idle" ? 800 : 320} className="battle-doctor" />
         {fx && <div className={`battle-flash ${fx}`} aria-hidden="true" />}
@@ -183,6 +187,9 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
                 <div><dt>Accuracy</dt><dd>{Math.round(sc.accuracy * 100)}%</dd></div>
                 <div><dt>Hearts left</dt><dd>{Math.max(0, fight.hearts)}/{fight.maxHearts}</dd></div>
               </dl>
+              <p className="result-reward">
+                {fresh ? <>+{fresh * xpPerQuestion} XP{won && <> · <span className="gold">+{fresh * coinsPerFreshWin} coins</span></>}</> : "No XP: you solved all these questions before"}
+              </p>
               {won && (
                 <div className="result-medal">
                   <span><b className={got?.toLowerCase()}>{got ? `${got} medal` : "No medal yet"}</b> · {wins} {wins === 1 ? "win" : "wins"}</span>
