@@ -34,9 +34,9 @@ const account = lazyFeature(
   () => import("./cloud/Account"),
   (m) => m.Account,
 );
-// Friends talks to Supabase, so it loads with supabase-js on first visit.
+// Friends shares the account chunk, so supabase-js stays in one lazy chunk.
 const friends = lazyFeature(
-  () => import("./cloud/Friends"),
+  () => import("./cloud/Account"),
   (m) => m.Friends,
 );
 const focusLab = lazyFeature(
