@@ -4,6 +4,7 @@ import { LogOut, UserRound } from "lucide-react";
 import { Empty } from "../ui";
 import { supabase } from "./client";
 import { CardSetup } from "./CardSetup";
+import { Brand, GoogleLogo } from "./Brand";
 import "./account.css";
 
 type Mode = "sign-in" | "sign-up" | "reset" | "new-password";
@@ -43,7 +44,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <CardSetup key={session.user.id} userId={session.user.id}>{children}</CardSetup>
       ) : (
         <main className="auth-gate">
-          <h1>MEDQUEST</h1>
+          <Brand />
           <Account />
         </main>
       )}
@@ -173,9 +174,10 @@ export function Account() {
           {busy ? "Please wait…" : actions[mode]}
         </button>
       </form>
+      {(mode === "sign-in" || mode === "sign-up") && <p className="account-or">or</p>}
       {(mode === "sign-in" || mode === "sign-up") && (
         <button
-          className="account-secondary account-google"
+          className="account-google"
           disabled={busy}
           onClick={async () => {
             setError("");
@@ -183,6 +185,7 @@ export function Account() {
             if (error) setError(error.message);
           }}
         >
+          <GoogleLogo />
           Continue with Google
         </button>
       )}

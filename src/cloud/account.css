@@ -10,11 +10,61 @@
 .account-secondary { margin-top: 14px; border: 1px solid var(--line); padding: 8px 14px; }
 .account-error { color: #ff8f8f; }
 .account-links { height: auto; overflow: visible; padding: 0; display: grid; justify-items: start; gap: 2px; margin-top: 14px; color: var(--muted); font-size: 14px; }
-.auth-gate { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; }
-.auth-gate h1 { margin: 0; color: var(--cyan); letter-spacing: 0.06em; }
-.auth-gate .account { width: min(420px, 100%); }
 .account select { background: var(--bg); color: var(--text); font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
 .card-gender { display: flex; gap: 18px; border: 0; padding: 0; margin: 0; color: var(--muted); font-size: 14px; }
 .card-gender legend { padding: 0; margin-bottom: 6px; }
 .card-gender label { display: flex; align-items: center; gap: 6px; color: var(--text); }
-.account-google { width: 100%; justify-content: center; }
+
+/* Sign-in / card-setup screen */
+.auth-gate {
+  position: relative; isolation: isolate; min-height: 100vh; display: grid; place-content: center;
+  grid-template-columns: minmax(0, 430px); justify-items: stretch; gap: 26px; padding: 32px 20px; overflow: hidden;
+  background:
+    radial-gradient(60% 50% at 15% 10%, rgb(56 223 239 / 0.16), transparent 70%),
+    radial-gradient(50% 45% at 90% 90%, rgb(187 154 255 / 0.16), transparent 70%),
+    linear-gradient(180deg, rgb(8 15 32 / 0.78), rgb(8 15 32 / 0.96)),
+    url("/campus.webp") center / cover;
+}
+.auth-brand { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.auth-brand svg { width: 58px; height: 62px; filter: drop-shadow(0 0 18px rgb(41 223 236 / 0.45)); }
+.auth-brand h1 { margin: 6px 0 0; font-size: 34px; font-weight: 850; letter-spacing: 0.08em; }
+.auth-brand em { font-style: normal; color: var(--cyan); }
+.auth-brand p { margin: 0; color: var(--muted); font-size: 15px; }
+.auth-gate .account {
+  width: 100%; max-width: none; padding: 30px 30px 24px; border-radius: 22px;
+  background: linear-gradient(160deg, rgb(26 42 74 / 0.82), rgb(13 23 44 / 0.9));
+  border: 1px solid rgb(56 223 239 / 0.22);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  backdrop-filter: blur(14px);
+}
+.auth-gate .account h2 { font-size: 22px; }
+.auth-gate .account h2 svg { color: var(--cyan); }
+.auth-gate .account input, .auth-gate .account select {
+  padding: 12px 14px; border-radius: 12px; background: rgb(6 12 26 / 0.75);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.auth-gate .account input:focus-visible, .auth-gate .account select:focus-visible {
+  outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgb(56 223 239 / 0.2);
+}
+.auth-gate .account-primary {
+  padding: 13px; border-radius: 12px; color: #04131c; font-weight: 800;
+  background: linear-gradient(90deg, var(--cyan), var(--blue));
+  box-shadow: 0 8px 24px rgb(56 223 239 / 0.25); transition: filter 0.15s, transform 0.15s;
+}
+.auth-gate .account-primary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.account-or {
+  display: flex; align-items: center; gap: 12px; margin: 18px 0 0; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em;
+}
+.account-or::before, .account-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.account-google {
+  width: 100%; justify-content: center; gap: 12px; margin-top: 14px; padding: 12px; border-radius: 12px;
+  background: #fff; color: #1f1f1f; font-weight: 700; transition: background 0.15s, transform 0.15s;
+}
+.account-google:hover:not(:disabled) { background: #eef3fb; transform: translateY(-1px); }
+.account-google svg { width: 20px; height: 20px; }
+.auth-gate .account-links { margin-top: 18px; justify-items: center; }
+.auth-gate .account-links button { color: var(--muted); }
+.auth-gate .account-links button:hover { color: var(--cyan); }
+@media (prefers-reduced-motion: reduce) {
+  .auth-gate .account-primary, .account-google { transition: none; transform: none !important; }
+}

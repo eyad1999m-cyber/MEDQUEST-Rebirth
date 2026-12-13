@@ -1,3 +1,4 @@
+import { Brand } from "./Brand";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { IdCard } from "lucide-react";
 import { Empty } from "../ui";
@@ -62,7 +63,7 @@ export function CardSetup({ userId, children }: { userId: string; children: Reac
     );
   return (
     <main className="auth-gate">
-      <h1>MEDQUEST</h1>
+      <Brand />
       <article className="account">
         {state === "loading" ? (
           <Empty>Loading your student card…</Empty>
