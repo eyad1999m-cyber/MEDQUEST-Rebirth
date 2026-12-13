@@ -64,6 +64,8 @@ export type Care = {
   previous?: (typeof patients)[number];
   /** Days missed in a row before today. A transfusion can be given on the day the player comes back. */
   missed: number;
+  /** Day the patient died or was discharged (start of day), null while in care. */
+  end: number | null;
   /** A blood transfusion was already given to this patient. */
   transfused: boolean;
   /** A transfusion can be given today: the player is back after a missed day and has not used it yet. */
@@ -74,8 +76,8 @@ function run(w: Ward, completed: number[], now: number) {
   const length = w.length ?? DEFAULT_LENGTH, studied = new Set(completed.filter(t => t >= w.since).map(key)), today = startOfDay(now);
   const visits = new Set([...(w.visits ?? []), key(w.since)]); // arriving counts as a visit
   const transfusion = w.transfusion !== undefined && w.transfusion >= w.since ? startOfDay(w.transfusion) : null;
-  let done = 0, blood = FULL, missed = 0, lastCare = -1, caredToday = false, away = 0, died = false;
-  for (let d = startOfDay(w.since); d <= today && done < length; d = addDays(d, 1)) {
+  let done = 0, blood = FULL, missed = 0, lastCare = -1, caredToday = false, away = 0, died = false, d = startOfDay(w.since);
+  for (; d <= today && done < length; d = addDays(d, 1)) {
     if (d === today) away = missed; // missed days before today, kept after today's visit
     const cared = studied.has(key(d));
     if (cared) {
@@ -89,7 +91,8 @@ function run(w: Ward, completed: number[], now: number) {
     }
     if (d === transfusion) { blood = Math.min(FULL, blood + 1); missed = 0; } // gives back 25% and forgives the absence
   }
-  return { length, done, blood, died, missed, away, lastCare, caredToday, visitedToday: caredToday || visits.has(key(today)) };
+  const end = died ? d : done >= length ? lastCare : null; // day of death or discharge
+  return { length, done, blood, died, end, missed, away, lastCare, caredToday, visitedToday: caredToday || visits.has(key(today)) };
 }
 
 /** Works out the patient's state; starts the first patient, or the next one the day after a discharge. */
@@ -105,13 +108,41 @@ export function care(ward: Ward | null, completed: number[], now: number): Care 
   const transfused = w.transfusion !== undefined && w.transfusion >= w.since;
   return {
     ward: w, patient: at(w.patient), length: r.length, done: r.done, caredToday: r.caredToday, visitedToday: r.visitedToday,
-    complete, died: r.died, blood: r.died ? 0 : r.blood * 25,
+    complete, died: r.died, end: r.end, blood: r.died ? 0 : r.blood * 25,
     condition: conditions[complete ? RECOVERED : r.died ? 0 : r.blood],
     // Without a visit the blood drops at the end of the first day that has none.
     declineAt: complete || r.died ? null : addDays(startOfDay(now), r.visitedToday ? 2 : 1),
     missed: r.away, transfused, canTransfuse: !complete && !r.died && !transfused && r.away >= 1,
     ...(w.patient > 0 && r.done === 0 && r.missed === 0 && !r.died ? { previous: at(w.patient - 1) } : {}),
   };
+}
+
+// Patients who left the ward, for Statistics. The ward itself only keeps the current patient.
+export type Outcome = { patient: number; since: number; end: number; died: boolean };
+const HISTORY = "medquest.hospital.history.v1";
+export function readHistory(storage: Pick<Storage, "getItem">): Outcome[] {
+  try {
+    const h = JSON.parse(storage.getItem(HISTORY) ?? "[]");
+    if (Array.isArray(h)) return h.filter(o => Number.isSafeInteger(o?.patient) && Number.isFinite(o.since) && Number.isFinite(o.end) && typeof o.died === "boolean");
+  } catch { /* damaged history: start again */ }
+  return [];
+}
+/** Logs how `prev` left the ward, once, when the ward moves on to another patient. */
+export function logOutcome(storage: Pick<Storage, "getItem" | "setItem">, prev: Ward, completed: number[], now: number) {
+  const h = readHistory(storage), r = run(prev, completed, now);
+  if (r.end === null || h.some(o => o.patient === prev.patient)) return;
+  try { storage.setItem(HISTORY, JSON.stringify([...h, { patient: prev.patient, since: prev.since, end: r.end, died: r.died }])); } catch { /* storage blocked */ }
+}
+const daysIn = (since: number, end: number) => Math.round((startOfDay(end) - startOfDay(since)) / 86_400_000) + 1;
+/** Days with a patient in the ward, patients discharged and patients died; `current` is the patient in the ward now, if any. */
+export function hospitalStats(history: Outcome[], current: Care | null, now: number) {
+  let days = 0, discharged = 0, died = 0;
+  for (const o of history) { days += daysIn(o.since, o.end); o.died ? died++ : discharged++; }
+  if (current && current.ward.since <= now) {
+    days += daysIn(current.ward.since, current.end ?? now);
+    if (current.died) died++; else if (current.complete) discharged++;
+  }
+  return { days, discharged, died };
 }
 
 /** Study time a transfusion needs, from sample tubes completed today. */
