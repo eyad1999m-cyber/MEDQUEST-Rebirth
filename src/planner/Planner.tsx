@@ -373,12 +373,21 @@ function Overview({ plan, days, now, show, focusByDay }: { plan: Plan; days: str
       </div>
       <div className="pl-chart" role="img" aria-label={`Minutes planned per day, up to ${hours(plan.dailyMinutes)} a day`}>
         <span className="pl-limit" style={{ bottom: Math.round(PLOT * plan.dailyMinutes / top) }}><small>{hours(plan.dailyMinutes)}</small></span>
-        {days.map(d => {
+        {days.map((d, i) => {
           const list = plan.tasks.filter(t => t.day === d), all = list.reduce((a, t) => a + t.minutes, 0);
           const spent = focusByDay[d] ?? 0;
           const tip = `${label(d)}: ${hours(all)} planned · ${hours(spent)} in Focus Lab` + order.map(k => { const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0); return m ? ` · ${kinds[k]} ${hours(m)}` : ""; }).join("") + ` · ${list.filter(t => t.done).length}/${list.length} done`;
+          const met = all > 0 && spent >= all, pct = all ? Math.min(100, Math.round(spent / all * 100)) : 0;
           return (
-            <button key={d} className={"pl-col" + (d === now ? " today" : "") + (d < now ? " past" : "")} title={tip} aria-label={tip} onClick={() => show(d)}>
+            <button key={d} className={"pl-col" + (d === now ? " today" : "") + (d < now ? " past" : "") + (met ? " met" : "")} aria-label={tip} onClick={() => show(d)}>
+              <span className={"pl-tip" + (i > days.length / 2 ? " right" : "")} aria-hidden="true">
+                <b>{label(d)}</b>
+                {all ? <><span><em>Focus Lab</em> {hours(spent)} <em>of</em> {hours(all)}</span>
+                <span className="pl-tipbar"><i style={{ width: pct + "%" }} /></span></> : <span><em>Nothing planned{spent ? ` · ${hours(spent)} in Focus Lab` : ""}</em></span>}
+                {order.map(k => { const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0); return m ? <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]} {hours(m)}</span> : null; })}
+                {list.length > 0 && <span><em>{list.filter(t => t.done).length}/{list.length} tasks done</em></span>}
+                {met && <strong>✓ Day goal reached</strong>}
+              </span>
               <span className="pl-pair"><span className="pl-stack">
                 {order.map(k => {
                   const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0);
@@ -391,7 +400,7 @@ function Overview({ plan, days, now, show, focusByDay }: { plan: Plan; days: str
           );
         })}
       </div>
-      <p className="pl-legend">{order.map(k => <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]}</span>)}<span><i className="pl-swatch pl-focus" />Focus Lab time</span><span><i className="pl-swatch pl-line" />Daily time</span> <small>Click a day to open it.</small></p>
+      <p className="pl-legend">{order.map(k => <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]}</span>)}<span><i className="pl-swatch pl-focus" />Focus Lab time</span><span><i className="pl-swatch pl-met" />Day goal reached</span><span><i className="pl-swatch pl-line" />Daily time</span> <small>Click a day to open it.</small></p>
     </section>
   );
 }
