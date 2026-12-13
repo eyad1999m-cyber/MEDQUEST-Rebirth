@@ -14,3 +14,8 @@ s.setItem('medquest.bestiary.v1','{bad');assert.deepEqual(readDefeats(s),{},'dam
 s.setItem('medquest.bestiary.v1','{"staph":-3,"x":"a","y":4}');assert.deepEqual(readDefeats(s),{y:4})
 assert.deepEqual([0,1,4,5,14,15,99].map(medal),[null,'Bronze','Bronze','Silver','Silver','Gold','Gold'])
 assert.deepEqual(nextMedal(0),['Bronze',1]);assert.deepEqual(nextMedal(5),['Gold',15]);assert.equal(nextMedal(15),null)
+import {score} from '../src/battle/fight.ts'
+let w=startFight(staph);for(const ok of [true,true,true])w=answer(w,ok);assert.deepEqual(score(w,staph),{correct:3,answered:3,accuracy:1,stars:3})
+w=startFight(staph);for(const ok of [true,false,true,true])w=answer(w,ok);assert.equal(score(w,staph).stars,2)
+w=startFight(staph);for(const ok of [false,true,false,true,true])w=answer(w,ok);assert.equal(score(w,staph).stars,1)
+assert.equal(score(g,staph).stars,0)

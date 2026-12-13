@@ -47,3 +47,31 @@
 .battle-sound{top:4%;left:calc(4% + 110px);border:0;cursor:pointer;padding:8px 10px}
 .battle-sound svg{width:20px;height:20px}
 @media (prefers-reduced-motion:reduce){.battle-bg,.battle-sparks i,.battle-stage::after,.battle-stage.hurt,.battle-stage.hit .battle-foe{animation:none}}
+/* Result screen */
+.battle-result{backdrop-filter:blur(2px)}
+.battle-result.victory{background:radial-gradient(ellipse at 50% 40%,rgba(255,196,80,.28),rgba(5,8,18,.75) 70%)}
+.battle-result.defeat{background:radial-gradient(ellipse at 50% 40%,rgba(120,10,30,.35),rgba(5,8,18,.8) 70%)}
+.battle-result>*{animation:rise .4s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.result-kicker{letter-spacing:.3em;text-transform:uppercase;font-weight:800;color:#ffd36b}
+.defeat .result-kicker{color:#ff7a8a}
+.stars{display:flex;gap:10px;font-size:clamp(30px,5vw,52px);line-height:1}
+.stars span{color:rgba(255,255,255,.18)}
+.stars .on{color:#ffd36b;text-shadow:0 0 18px rgba(255,200,80,.8);animation:star-pop .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes star-pop{from{transform:scale(0) rotate(-40deg);opacity:0}}
+.result-stats{display:flex;gap:10px;margin:0}
+.result-stats div{min-width:92px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.08)}
+.result-stats dt{font-size:12px;opacity:.7}
+.result-stats dd{margin:2px 0 0;font-size:20px;font-weight:800}
+.result-medal{display:grid;justify-items:center;gap:6px;min-width:240px}
+.result-medal .beast-next{width:100%}
+.result-medal small{text-transform:none;opacity:.75}
+.result-medal .bronze{color:#e09a5a}.result-medal .silver{color:#dfe6ee}.result-medal .gold{color:#f2c14e}
+.result-actions{display:flex;gap:14px;align-items:center}
+.result-back{color:#fff;opacity:.8}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;animation:none}
+.confetti i{position:absolute;top:-4%;width:8px;height:14px;border-radius:2px;background:#ffd36b;animation:fall 2.4s ease-in forwards}
+.confetti i:nth-child(3n){background:#2fd3e6}.confetti i:nth-child(3n+1){background:#ff7a8a}
+@keyframes fall{to{transform:translate(20px,110cqh) rotate(540deg);opacity:.2}}
+@media (max-width:640px){.battle-stage:has(.battle-result){aspect-ratio:auto;min-height:480px}.result-stats div{min-width:0}.result-stats dd{font-size:16px}.stars{font-size:28px}}
+@media (prefers-reduced-motion:reduce){.battle-result>*,.stars .on,.confetti i{animation:none}}

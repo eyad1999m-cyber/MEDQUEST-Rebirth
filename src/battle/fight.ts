@@ -30,3 +30,9 @@ export function recordDefeat(storage: Pick<Storage, "getItem" | "setItem">, id: 
 }
 export const medal = (wins: number) => medals.filter(([, n]) => wins >= n).at(-1)?.[0] ?? null;
 export const nextMedal = (wins: number) => medals.find(([, n]) => wins < n) ?? null;
+
+// Result screen numbers. Stars: 3 at 90% accuracy, 2 at 70%, otherwise 1 for a win; 0 for a loss.
+export function score(f: Fight, m: Monster) {
+  const correct = m.hp - f.monsterHp, accuracy = f.answered ? correct / f.answered : 0;
+  return { correct, answered: f.answered, accuracy, stars: f.result !== "won" ? 0 : accuracy >= 0.9 ? 3 : accuracy >= 0.7 ? 2 : 1 };
+}

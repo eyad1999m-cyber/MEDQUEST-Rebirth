@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { recordAnswer } from "../stats";
-import { answer, hearts as maxHearts, medal, monsters, recordDefeat, startFight, type Monster } from "./fight";
+import { answer, hearts as maxHearts, medal, monsters, nextMedal, recordDefeat, score, startFight, type Monster } from "./fight";
 import { isMuted, play, setMuted } from "./sfx";
 import "./battle.css";
 
@@ -108,13 +108,35 @@ export default function Battle() {
         <Sprite key={`d${seq}${doctor}`} who="doctor" anim={doctor} loop={doctor === "idle"} ms={doctor === "idle" ? 800 : 320} className="battle-doctor" />
         {fx && <div className={`battle-flash ${fx}`} aria-hidden="true" />}
         {shot && <div className={`battle-shot ${shot}`} style={{ backgroundImage: `url(./battle/${shot === "bolt" ? "pen-bolt" : "staph-projectile"}.webp)` }} />}
-        {fight.result && (
-          <div className="battle-result" role="status">
-            <h2>{fight.result === "won" ? `${monster.name} defeated!` : "You fainted…"}</h2>
-            {fight.result === "won" && <p>Wins: {wins}{medal(wins) ? ` · ${medal(wins)} medal` : ""} · see your Bestiary on Profile</p>}
-            <button className="action" onClick={again}>{fight.result === "won" ? "Fight again" : "Try again"}</button>
-          </div>
-        )}
+        {fight.result && (() => {
+          const sc = score(fight, monster), won = fight.result === "won", got = medal(wins), next = nextMedal(wins);
+          return (
+            <div className={`battle-result ${won ? "victory" : "defeat"}`} role="status">
+              {won && <div className="confetti" aria-hidden="true">{sparks.map((p, i) => <i key={i} style={{ left: `${p.left}%`, animationDelay: `${(i % 8) * 0.08}s` }} />)}</div>}
+              <small className="result-kicker">{won ? "Victory" : "Defeat"}</small>
+              <h2>{won ? `${monster.name} defeated!` : "You fainted…"}</h2>
+              <div className="stars" aria-label={`${sc.stars} of 3 stars`}>
+                {[1, 2, 3].map((n) => <span key={n} className={n <= sc.stars ? "on" : ""} style={{ animationDelay: `${0.25 + n * 0.18}s` }}>★</span>)}
+              </div>
+              <dl className="result-stats">
+                <div><dt>Correct</dt><dd>{sc.correct}/{sc.answered}</dd></div>
+                <div><dt>Accuracy</dt><dd>{Math.round(sc.accuracy * 100)}%</dd></div>
+                <div><dt>Hearts left</dt><dd>{Math.max(0, fight.hearts)}/{maxHearts}</dd></div>
+              </dl>
+              {won && (
+                <div className="result-medal">
+                  <span><b className={got?.toLowerCase()}>{got ? `${got} medal` : "No medal yet"}</b> · {wins} {wins === 1 ? "win" : "wins"}</span>
+                  {next && <span className="beast-next"><i style={{ width: `${(100 * wins) / next[1]}%` }} /></span>}
+                  <small>{next ? `${next[1] - wins} more for ${next[0]}` : "All medals earned"}</small>
+                </div>
+              )}
+              <div className="result-actions">
+                <button className="action" onClick={again}>{won ? "Fight again" : "Try again"}</button>
+                <a className="result-back" href="#game-arena">Back to Game Arena</a>
+              </div>
+            </div>
+          );
+        })()}
       </div>
       {!fight.result && (
         <div className="battle-question">
