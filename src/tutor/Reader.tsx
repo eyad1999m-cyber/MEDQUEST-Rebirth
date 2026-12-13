@@ -1,4 +1,4 @@
-import { OPEN_BOOK, readShelf, shelve } from "../library/shelf";
+import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
@@ -32,7 +32,7 @@ const noDraft: TopicDraft = { title: "", from: "", to: "" };
 
 
 export default function Reader({
-  side, swap, ask, level, jump, initialFile, remember, chat, toggleChat, children,
+  side, swap, ask, level, jump, initialFile, initialPage, remember, chat, toggleChat, children,
 }: {
   side: "left" | "right";
   swap: () => void;
@@ -40,6 +40,7 @@ export default function Reader({
   level: Level;
   jump?: { page: number; n: number };
   initialFile?: string;
+  initialPage?: number;
   remember: (fileId: string, name: string) => void;
   /** Whether the chat column is shown beside the book. */
   chat: boolean;
@@ -94,7 +95,7 @@ export default function Reader({
   async function refreshFiles() {
     try { setFiles(await listFiles()); } catch { setFiles([]); }
   }
-  async function show(id: string, name: string, bytes: ArrayBuffer) {
+  async function show(id: string, name: string, bytes: ArrayBuffer, at?: number) {
     setError("");
     try {
       const doc = await openPdf(bytes);
@@ -102,9 +103,9 @@ export default function Reader({
       current.current = doc;
       const state = readState(id);
       setFile({ id, name, doc });
-      setPage(Math.min(state?.page ?? 1, doc.numPages));
+      setPage(Math.min(at ?? state?.page ?? 1, doc.numPages));
       setZoom(state?.zoom ?? 1);
-      restoreScroll.current = state?.scroll ?? 0;
+      restoreScroll.current = at ? 0 : state?.scroll ?? 0;
       needsFit.current = !state;
       setSelection(null);
       setQueue([]);
@@ -138,10 +139,10 @@ export default function Reader({
       await show(SAMPLE.id, SAMPLE.name, bytes);
     } catch { setError("The sample lecture could not be loaded."); }
   }
-  async function openStored(id: string) {
+  async function openStored(id: string, at?: number) {
     if (id === SAMPLE.id) return openSample();
     const f = await loadFile(id).catch(() => undefined);
-    if (f) await show(f.id, f.name, f.bytes);
+    if (f) await show(f.id, f.name, f.bytes, at);
     else setError("That file is no longer saved in this browser.");
   }
   async function upload(f: File) {
@@ -160,11 +161,11 @@ export default function Reader({
   }
   useEffect(() => {
     refreshFiles();
-    if (initialFile) openStored(initialFile); else openSample();
+    if (initialFile) openStored(initialFile, initialPage); else openSample();
     return () => { current.current?.loadingTask.destroy(); };
   }, []);
   useEffect(() => {
-    const open = (e: Event) => { openStored((e as CustomEvent<string>).detail); refreshFiles(); };
+    const open = (e: Event) => { const r = bookRequest((e as CustomEvent<OpenBook>).detail); openStored(r.id, r.page); refreshFiles(); };
     window.addEventListener(OPEN_BOOK, open);
     return () => window.removeEventListener(OPEN_BOOK, open);
   });
