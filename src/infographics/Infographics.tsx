@@ -102,14 +102,13 @@ export default function Infographics() {
     [bookId, setBookId] = useState(""),
     [topic, setTopic] = useState(""),
     [style, setStyle] = useState(styles[0]),
-    [edited, setEdited] = useState<string | null>(null), // student's own changes to the prompt
     [notice, setNotice] = useState(""),
     [saved, setSaved] = useState<Saved[]>([]);
   const refresh = () => listSaved().then(setSaved, () => setSaved([]));
   useEffect(() => { refresh(); }, []);
   const book = books.find(b => b.fileId === bookId),
-    prompt = edited ?? buildPrompt(topic, style);
-  const reset = (fn: () => void) => { fn(); setEdited(null); setNotice(""); };
+    prompt = buildPrompt(topic, style);
+  const reset = (fn: () => void) => { fn(); setNotice(""); };
 
   function copy() {
     navigator.clipboard?.writeText(prompt).then(() => setNotice("Prompt copied. Paste it in your AI."), () => setNotice("Copy blocked by the browser: select the text and copy it."));
@@ -156,7 +155,7 @@ export default function Infographics() {
 
       <section className="ig-step">
         <h3><span>3</span> Copy the prompt and make it in your AI</h3>
-        <textarea aria-label="Prompt" value={prompt} rows={9} onChange={e => setEdited(e.target.value)} />
+        <textarea aria-label="Prompt" value={prompt} rows={9} readOnly />
         <div className="ig-actions">
           <button className="ig-copy" onClick={copy}>{notice.startsWith("Prompt copied") ? <Check /> : <Copy />} Copy prompt</button>
           {sites.map(s => <button key={s} onClick={() => open(s)}><ExternalLink /> {s}</button>)}
