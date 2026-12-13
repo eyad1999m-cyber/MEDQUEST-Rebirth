@@ -12,6 +12,7 @@ import {
   Zap,
   ChevronDown,
   X,
+  Skull,
 } from "lucide-react";
 import { groups, pages, href } from "./navigation";
 import { useDemo, useTimer } from "./demo";
@@ -192,7 +193,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">Question battle · New</small><h2>MONSTER <em>BATTLE</em></h2><p>Answer right to strike with your pen. Answer wrong and the monster strikes back.</p><a className="action" href="#monster-battle"><Skull />Fight Staph Slime</a></article></>:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>

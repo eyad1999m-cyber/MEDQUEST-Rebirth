@@ -26,6 +26,13 @@ function Sprite({ who, anim, loop, ms, className }: Pose & { ms: number; classNa
 }
 
 const lectures = Object.values(subjects).flat();
+const sheets = [
+  ...Object.entries(art).flatMap(([who, a]) => Object.keys(a).filter((k) => k !== "aspect").map((anim) => `${who}-${anim}`)),
+  "pen-bolt", "staph-projectile",
+];
+// Decode every strip before the fight so the first attack does not stall on a download.
+const preload = (names: string[]) => Promise.all(names.map((n) => { const i = new Image(); i.src = `./battle/${n}.webp`; return i.decode().catch(() => {}); }));
+const sparks = Array.from({ length: 16 }, (_, i) => ({ left: (i * 37) % 100, delay: -((i * 1.7) % 9), size: 4 + ((i * 7) % 9), dur: 7 + ((i * 3) % 6) }));
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export default function Battle() {
@@ -38,27 +45,32 @@ export default function Battle() {
     [busy, setBusy] = useState(false),
     [picked, setPicked] = useState<number | null>(null),
     [wins, setWins] = useState(0),
+    [ready, setReady] = useState(false),
+    [fx, setFx] = useState(""),
     [seq, setSeq] = useState(0); // restarts one-shot animations
   const live = useRef(true);
-  useEffect(() => () => { live.current = false; }, []);
+  useEffect(() => {
+    preload([...sheets, monster.background]).then(() => live.current && setReady(true));
+    return () => { live.current = false; };
+  }, [monster.background]);
   const q = deck[fight.answered % deck.length];
 
   async function choose(i: number) {
-    if (busy || fight.result) return;
+    if (busy || fight.result || !ready) return;
     const ok = i === q.correct, next = answer(fight, ok);
     recordAnswer(localStorage, ok);
     setBusy(true); setPicked(i); setSeq((s) => s + 1);
     if (ok) {
-      setDoctor("attack"); await wait(350);
-      setShot("bolt"); await wait(450);
-      setShot(null); setFoe("hit"); await wait(450);
+      setDoctor("attack"); await wait(220);
+      setShot("bolt"); await wait(330);
+      setShot(null); setFoe("hit"); setFx("hit"); await wait(380);
     } else {
-      setFoe("attack"); await wait(350);
-      setShot("blob"); await wait(450);
-      setShot(null); setDoctor("hurt"); await wait(450);
+      setFoe("attack"); await wait(220);
+      setShot("blob"); await wait(330);
+      setShot(null); setDoctor("hurt"); setFx("hurt"); await wait(380);
     }
     if (!live.current) return;
-    setFight(next); setPicked(null); setSeq((s) => s + 1);
+    setFx(""); setFight(next); setPicked(null); setSeq((s) => s + 1);
     if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); }
     else { setFoe("idle"); setDoctor(next.result === "lost" ? "hurt" : "idle"); }
     setBusy(false);
@@ -70,7 +82,12 @@ export default function Battle() {
 
   return (
     <section className="battle" aria-label={`Battle with ${monster.name}`}>
-      <div className="battle-stage" style={{ backgroundImage: `url(./battle/${monster.background}.webp)` }}>
+      <div className={`battle-stage ${fx}`}>
+        <div className="battle-bg" style={{ backgroundImage: `url(./battle/${monster.background}.webp)` }} />
+        <div className="battle-sparks" aria-hidden="true">
+          {sparks.map((p, i) => <i key={i} style={{ left: `${p.left}%`, width: p.size, height: p.size, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s` }} />)}
+        </div>
+        {!ready && <div className="battle-result" role="status"><p>Loading the battle…</p></div>}
         <div className="battle-bar foe-bar">
           <b>{monster.name}</b> <small>{monster.rank}</small>
           <span className="hp" role="meter" aria-label="Monster health" aria-valuemin={0} aria-valuemax={monster.hp} aria-valuenow={fight.monsterHp}>
@@ -80,8 +97,9 @@ export default function Battle() {
         <div className="battle-bar you-bar" aria-label={`${fight.hearts} of ${maxHearts} hearts left`}>
           {Array.from({ length: maxHearts }, (_, i) => <span key={i} className={i < fight.hearts ? "heart" : "heart lost"}>♥</span>)}
         </div>
-        <Sprite key={`f${seq}${foe}`} who="staph" anim={foe} loop={foe === "idle"} ms={foe === "idle" ? 900 : 450} className="battle-foe" />
-        <Sprite key={`d${seq}${doctor}`} who="doctor" anim={doctor} loop={doctor === "idle"} ms={doctor === "idle" ? 900 : 400} className="battle-doctor" />
+        <Sprite key={`f${seq}${foe}`} who="staph" anim={foe} loop={foe === "idle"} ms={foe === "idle" ? 800 : 380} className="battle-foe" />
+        <Sprite key={`d${seq}${doctor}`} who="doctor" anim={doctor} loop={doctor === "idle"} ms={doctor === "idle" ? 800 : 320} className="battle-doctor" />
+        {fx && <div className={`battle-flash ${fx}`} aria-hidden="true" />}
         {shot && <div className={`battle-shot ${shot}`} style={{ backgroundImage: `url(./battle/${shot === "bolt" ? "pen-bolt" : "staph-projectile"}.webp)` }} />}
         {fight.result && (
           <div className="battle-result" role="status">
@@ -96,7 +114,7 @@ export default function Battle() {
           <p>{q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => (
-              <button key={i} disabled={busy} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>
+              <button key={i} disabled={busy || !ready} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>
                 {c}
               </button>
             ))}
