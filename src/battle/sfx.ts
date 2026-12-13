@@ -182,3 +182,13 @@ export function playDrink(drink: DrinkSound) {
     case "monster": noise(c, t, 0.2, 4200, 0.55); tone(c, t, "square", 900, 300, 0.08, 0.06); fizz(t + 0.1, 1); sip(t + 0.6); tone(c, t + 1.05, "sawtooth", 90, 60, 0.8, 0.12); tone(c, t + 1.05, "sawtooth", 135, 80, 0.8, 0.08); noise(c, t + 1.05, 0.7, 250, 0.35); powerUp(t + 1.3, 2093); sparkle(c, t + 1.5, 16, 0.8); break;
   }
 }
+// Pills earned: a little rattle of tablets, then a bright shimmering chord.
+export function playPills() {
+  const c = isMuted() ? undefined : audio();
+  if (!c) return;
+  const t = c.currentTime;
+  for (let i = 0; i < 7; i++) { const f = 2600 + Math.random() * 1800; tone(c, t + i * 0.045 + Math.random() * 0.02, "square", f, f * 0.8, 0.03, 0.025); }
+  notes(c, t + 0.35, [880, 1109, 1319, 1760], 0.07, "sine", 0.9, 0.08);
+  tone(c, t + 0.35, "triangle", 440, 440, 1.1, 0.04);
+  sparkle(c, t + 0.5, 14, 0.9);
+}

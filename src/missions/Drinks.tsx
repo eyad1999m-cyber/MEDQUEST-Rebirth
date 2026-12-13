@@ -1,7 +1,7 @@
-import { useEffect, useState, type CSSProperties } from "react";
-import { CircleAlert, Coffee, CupSoda, Flame, Leaf, Pill, Zap, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { CircleAlert, Coffee, CupSoda, Flame, Leaf, Zap, type LucideIcon } from "lucide-react";
 import { buy, drink, drinks, grant, prices, useWallet, type DrinkId } from "../wallet";
-import { playDrink, playReveal } from "../battle/sfx";
+import { playDrink, playPills, playReveal } from "../battle/sfx";
 import { href } from "../navigation";
 import { claimPlanDay, drops, planDrops } from "./missions";
 import { countdown } from "./useMissions";
@@ -71,7 +71,7 @@ export default function Inventory() {
     <div className="drinks-page">
       <div className="drink-head">
         <p className="mp-intro">Drink one when you are ready to study: the boost starts right away.</p>
-        <span className="pill-balance"><Pill />{w.pills} pills</span>
+        <span className="pill-balance"><PillIcon />{w.pills} pills</span>
         <button className={`drink-help${help ? " on" : ""}`} aria-expanded={help} aria-label="How to get drinks" onClick={() => setHelp(!help)}><CircleAlert /></button>
       </div>
       {help && <HowToGet />}
@@ -181,7 +181,7 @@ export function Shop() {
     <div className="drinks-page">
       <div className="drink-head">
         <p className="mp-intro">Earn pills from achievement stars and trade them for the drink you want.</p>
-        <span className="pill-balance"><Pill />{w.pills} pills</span>
+        <span className="pill-balance"><PillIcon />{w.pills} pills</span>
       </div>
       <div className="drink-grid">
         {ids.map((id) => {
@@ -192,7 +192,7 @@ export function Shop() {
               <DrinkIcon id={id} />
               <b>{drinks[id].name}</b>
               <small>{effect(id)}</small>
-              <strong className="drink-count"><Pill /> {prices[id]}</strong>
+              <strong className="drink-count"><PillIcon /> {prices[id]}</strong>
               <button className="mp-claim" disabled={short > 0} onClick={() => buy(localStorage, id) && setGot(id)}>{short > 0 ? `${short} more pills` : "Buy"}</button>
             </article>
           );
@@ -201,5 +201,31 @@ export function Shop() {
       {got && <DrinkReveal id={got} close={() => setGot(null)} />}
       <p className="avatar-note">You own {ids.reduce((n, d) => n + (w.drinks[d] ?? 0), 0)} drinks. They wait in the Inventory until you drink them.</p>
     </div>
+  );
+}
+
+export const PillIcon = () => <img className="pill-img" src="./pill.webp" alt="" />;
+
+// Header pill balance. Whenever pills go up (achievement stars, anywhere), a premium gain animation plays once.
+export function PillChip() {
+  const { pills } = useWallet(), last = useRef(pills), [gain, setGain] = useState(0);
+  useEffect(() => {
+    if (pills > last.current) { setGain(pills - last.current); playPills(); }
+    last.current = pills;
+  }, [pills]);
+  useEffect(() => { if (!gain) return; const t = setTimeout(() => setGain(0), 2600); return () => clearTimeout(t); }, [gain]);
+  return (
+    <>
+      <a className={`pill-chip${gain ? " bump" : ""}`} href={href("Shop")} aria-label={`${pills} pills, open the Shop`}><PillIcon />{pills}</a>
+      {gain > 0 && (
+        <div className="pill-gain" role="status" aria-label={`+${gain} pills`} onClick={() => setGain(0)}>
+          <span className="pill-rays" aria-hidden="true" />
+          <span className="pill-ring" />
+          <img className="pill-hero" src="./pill.webp" alt="" />
+          {Array.from({ length: 10 }, (_, i) => <img key={i} className="pill-fly" src="./pill.webp" alt="" style={{ "--a": `${i * 36 + 10}deg`, "--d": `${0.55 + (i % 5) * 0.05}s` } as CSSProperties} />)}
+          <strong>+{gain} pills</strong>
+        </div>
+      )}
+    </>
   );
 }
