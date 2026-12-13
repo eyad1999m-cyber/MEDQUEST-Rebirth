@@ -3,7 +3,16 @@ import { drawDoctor } from "./Profile";
 import type { Look } from "./colors";
 import { code39 } from "../focus/samples";
 import { playerId, type Card, type CardDetails as Details } from "../cloud/card";
+import { level, readWallet } from "../wallet";
 import "./card.css";
+
+// Card looks from the owner's three designs; the better ones unlock with level.
+const tiers = { standard: { label: "Standard", level: 1 }, plus: { label: "Plus", level: 25 }, premium: { label: "Premium", level: 75 } } as const;
+type Tier = keyof typeof tiers;
+const tierKey = "medquest.card.v1";
+const savedTier = (lvl: number): Tier => {
+  try { const t = localStorage.getItem(tierKey) as Tier; return t in tiers && lvl >= tiers[t].level ? t : "standard"; } catch { return "standard"; }
+};
 
 // Bust crop of the 1024px front art (eyes sit near y 307).
 const bust = [272, 100, 480, 560] as const;
@@ -15,6 +24,7 @@ const specializations = ["Internal Medicine", "General Surgery", "Pediatrics", "
 // With save (signed in), an Edit button under the card makes specialization and university editable in place.
 export function StudentCard({ card, look, onEdit, save }: { card: Card | null; look: Look; onEdit: () => void; save?: (details: Details) => Promise<string | null> }) {
   const portrait = useRef<HTMLCanvasElement>(null),
+    lvl = level(readWallet(localStorage).xp), [tier, setTier] = useState(() => savedTier(lvl)), [preview, setPreview] = useState<Tier | null>(null),
     [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [note, setNote] = useState("");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -47,7 +57,7 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
     </div>
   );
   return (
-    <section className="student-card" aria-label="Student ID card">
+    <section className={`student-card ${preview ?? tier}`} aria-label="Student ID card">
       <div className="card-top">
         <div>
           <strong>MEDQUEST</strong>
@@ -55,7 +65,7 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
         </div>
         <div className="card-kind">
           <strong>Student ID / Access card</strong>
-          <small>Official member card</small>
+          <small>Official member card{(preview ?? tier) !== "standard" && ` // ${tiers[preview ?? tier].label} access`}</small>
         </div>
       </div>
       <div className="card-body">
@@ -78,7 +88,7 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
           </div>
           {field("Academic year", card ? `Year ${card.academic_year}` : "—")}
           {field("Rank", "—")}
-          {field("Level", "—")}
+          {field("Level", String(lvl))}
           {editing && card ? (
             <>
               <label className="card-field wide">
@@ -104,19 +114,33 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
           )}
         </div>
       </div>
-      {card && save && (
-        <form id="card-edit" className="card-actions" onSubmit={submit}>
-          {note && <p role="alert">{note}</p>}
-          {editing ? (
-            <>
-              <button type="button" onClick={() => { setEditing(false); setNote(""); }}>Cancel</button>
-              <button className="on" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-            </>
-          ) : (
-            <button type="button" onClick={() => setEditing(true)}>Edit</button>
-          )}
-        </form>
-      )}
+      <form id="card-edit" className="card-actions" onSubmit={submit}>
+        {note && <p role="alert">{note}</p>}
+        {!editing && (Object.entries(tiers) as [Tier, (typeof tiers)[Tier]][]).map(([id, t]) => {
+          const locked = lvl < t.level;
+          return (
+            <button key={id} type="button" className={(preview ?? tier) === id ? "on" : ""} aria-pressed={(preview ?? tier) === id}
+              title={locked ? `Unlocks at level ${t.level}` : undefined}
+              onClick={() => {
+                setNote(locked ? `${t.label} unlocks at level ${t.level}. Preview only.` : "");
+                if (locked) return setPreview(id);
+                setPreview(null);
+                setTier(id);
+                try { localStorage.setItem(tierKey, id); } catch { /* storage blocked: lasts until reload */ }
+              }}>
+              {t.label}{locked && " 🔒"}
+            </button>
+          );
+        })}
+        {card && save && (editing ? (
+          <>
+            <button type="button" onClick={() => { setEditing(false); setNote(""); }}>Cancel</button>
+            <button className="on" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+          </>
+        ) : (
+          <button type="button" onClick={() => { setEditing(true); setPreview(null); setNote(""); }}>Edit</button>
+        ))}
+      </form>
       <div className="card-foot">MEDQUEST medical RPG · Official student identity card</div>
     </section>
   );
