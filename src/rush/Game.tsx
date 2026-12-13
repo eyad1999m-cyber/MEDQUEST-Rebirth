@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { recordAnswer } from "../stats";
+import { setVolumes, volumes } from "../sound";
 import {
   Pause,
   Play,
@@ -152,8 +153,8 @@ function Game({ exit }: { exit: () => void }) {
             min="0"
             max="1"
             step=".01"
-            defaultValue={audio[k]}
-            onChange={(e) => (audio[k] = +e.target.value)}
+            defaultValue={volumes()[k === "sfx" ? "effects" : "music"]}
+            onChange={(e) => setVolumes({ ...volumes(), [k === "sfx" ? "effects" : "music"]: +e.target.value })}
           />
         </label>
       ))}

@@ -73,3 +73,6 @@ Revenge Mode has its own soundscape: a slow breathing drone with stray chimes un
 
 ## Bomb Defusal sounds
 A low pulsing drone and a quiet clock tick play under every round. A right answer snips the wire with a chime, a wrong one sounds a two-tone alarm with a thud (the 45 s penalty), each of the last 10 seconds gives a loud beep with a heartbeat thump, and defusing powers the bomb down before a short fanfare. The sound button silences everything.
+
+## Volume settings
+Settings now has Sound effects and Background music sliders (medquest.sound.v1, src/sound.ts). Every game uses them: battle, bomb and revenge sounds run through an effects bus and a music bus in src/battle/sfx.ts, and the Desk Rush / My Hospital AudioBus scales by the same values. Desk Rush's own sliders now change these shared settings.

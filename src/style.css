@@ -749,3 +749,10 @@ dialog::backdrop,
 .battle-card .action { text-decoration: none; }
 .battle-card h2 em.red { color: #ff4b3e; }
 .battle-card h2 em.glass { color: #8fe6ff; text-shadow: 0 0 18px rgba(143, 230, 255, .6); }
+.settings-sound { display: grid; gap: 18px; max-width: 560px; padding: 20px; border-radius: 18px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); }
+.settings-sound h3 { margin: 0; }
+.settings-sound label { display: grid; gap: 8px; }
+.settings-sound label span { gap: 8px; }
+.settings-sound label b { margin-left: auto; color: #29dfec; }
+.settings-sound input { width: 100%; accent-color: #29dfec; }
+.settings-sound svg { width: 18px; height: 18px; }

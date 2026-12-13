@@ -1,11 +1,24 @@
 // Battle sounds, synthesized with Web Audio so no sound files ship.
 type Sound = "zap" | "hit" | "throw" | "hurt" | "win" | "lose" | "tick" | "boom" | "right" | "wrong" | "chime" | "crack" | "shatter" | "restore" | "snip" | "alarm" | "beep" | "defused";
+import { volumes } from "../sound";
+
 let ctx: AudioContext | undefined;
+// Every sound goes through one of two buses so the Settings volume sliders reach all games.
+let fxBus: GainNode | undefined, musicBus: GainNode | undefined;
+function buses(c: AudioContext) {
+  if (!fxBus || !musicBus) {
+    fxBus = c.createGain(); musicBus = c.createGain();
+    fxBus.connect(c.destination); musicBus.connect(c.destination);
+    const apply = () => { const v = volumes(); fxBus!.gain.value = v.effects; musicBus!.gain.value = v.music; };
+    apply(); addEventListener("medquest:sound", apply);
+  }
+  return { fx: fxBus, music: musicBus };
+}
 const muteKey = "medquest.battle.muted.v1";
 export const isMuted = () => { try { return localStorage.getItem(muteKey) === "1"; } catch { return false; } };
 export const setMuted = (m: boolean) => { try { localStorage.setItem(muteKey, m ? "1" : "0"); } catch { /* storage blocked */ } };
 
-function tone(c: AudioContext, t: number, type: OscillatorType, from: number, to: number, dur: number, vol: number, out: AudioNode = c.destination) {
+function tone(c: AudioContext, t: number, type: OscillatorType, from: number, to: number, dur: number, vol: number, out: AudioNode = buses(c).fx) {
   const o = c.createOscillator(), g = c.createGain();
   o.type = type;
   o.frequency.setValueAtTime(from, t);
@@ -15,7 +28,7 @@ function tone(c: AudioContext, t: number, type: OscillatorType, from: number, to
   o.connect(g).connect(out);
   o.start(t); o.stop(t + dur);
 }
-function noise(c: AudioContext, t: number, dur: number, freq: number, vol: number, out: AudioNode = c.destination) {
+function noise(c: AudioContext, t: number, dur: number, freq: number, vol: number, out: AudioNode = buses(c).fx) {
   const b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
@@ -31,7 +44,8 @@ function echo(c: AudioContext) {
   if (hall) return hall;
   const input = c.createGain(), delay = c.createDelay(2), back = c.createGain(), tone = c.createBiquadFilter();
   delay.delayTime.value = 0.42; back.gain.value = 0.55; tone.type = "lowpass"; tone.frequency.value = 2200;
-  input.connect(c.destination); input.connect(delay).connect(tone).connect(back).connect(delay); tone.connect(c.destination);
+  const fx = buses(c).fx;
+  input.connect(fx); input.connect(delay).connect(tone).connect(back).connect(delay); tone.connect(fx);
   return (hall = input);
 }
 const audio = () => { try { ctx ??= new AudioContext(); void ctx.resume(); return ctx; } catch { return undefined; } };
@@ -45,9 +59,9 @@ export function startAmbient() {
   out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.05, t + 3);
   lfo.frequency.value = 0.08; depth.gain.value = 0.025; lfo.connect(depth).connect(out.gain); lfo.start();
   const voices = [110, 164.8, 220.6, 329.2].map((f, i) => { const o = c.createOscillator(); o.type = i % 2 ? "triangle" : "sine"; o.frequency.value = f; o.detune.value = i * 4 - 6; o.connect(lp); o.start(); return o; });
-  lp.connect(out).connect(echo(c));
+  lp.connect(out).connect(buses(c).music);
   const notes = [880, 988, 1175, 1319, 1568];
-  const twinkle = setInterval(() => { const n = notes[Math.floor(Math.random() * notes.length)]; tone(c, c.currentTime, "sine", n, n, 2.2, 0.018, echo(c)); }, 3200);
+  const twinkle = setInterval(() => { const n = notes[Math.floor(Math.random() * notes.length)]; tone(c, c.currentTime, "sine", n, n, 2.2, 0.018, buses(c).music); }, 3200);
   return () => {
     clearInterval(twinkle);
     const now = c.currentTime;
@@ -65,9 +79,9 @@ export function startTension() {
   out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.06, t + 1.5);
   drone.type = "sawtooth"; drone.frequency.value = 55; sub.type = "sine"; sub.frequency.value = 41.2;
   lfo.frequency.value = 1.6; depth.gain.value = 0.035; lfo.connect(depth).connect(out.gain);
-  drone.connect(lp); sub.connect(lp); lp.connect(out).connect(c.destination);
+  drone.connect(lp); sub.connect(lp); lp.connect(out).connect(buses(c).music);
   [drone, sub, lfo].forEach((o) => o.start());
-  const clock = setInterval(() => { const n = c.currentTime; tone(c, n, "square", 2600, 2500, 0.015, 0.02); tone(c, n + 0.5, "square", 2100, 2000, 0.015, 0.014); }, 1000);
+  const m = buses(c).music, clock = setInterval(() => { const n = c.currentTime; tone(c, n, "square", 2600, 2500, 0.015, 0.02, m); tone(c, n + 0.5, "square", 2100, 2000, 0.015, 0.014, m); }, 1000);
   return () => {
     clearInterval(clock);
     const now = c.currentTime;
