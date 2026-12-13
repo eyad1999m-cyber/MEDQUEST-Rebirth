@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { BookCheck, Check, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
-import { addQuestion, MAX_CHOICES, MIN_CHOICES, newId, outline, readBank, removeQuestion, select, shuffle, type Question } from "./bank";
+import { useRef, useState } from "react";
+import { BookCheck, Check, Highlighter, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
+import { addQuestion, MAX_CHOICES, MIN_CHOICES, marked, newId, outline, toggleHighlight, readBank, removeQuestion, select, shuffle, type Question } from "./bank";
 import "./practice.css";
 
 type Tab = "solve" | "solved" | "add";
@@ -56,14 +56,14 @@ export default function Practice() {
           <button className="pr-main" onClick={() => setTab("add")}><Plus /> Add question</button>
         </div>
       ))}
-      {tab === "solve" && chosen.length > 0 && <Solve key={current!.subject + "|" + topic} questions={chosen} />}
+      {tab === "solve" && chosen.length > 0 && <Solve key={current!.subject + "|" + topic} questions={chosen} changed={refresh} />}
       {tab === "solved" && chosen.length > 0 && <Solved bank={bank} questions={chosen} changed={refresh} />}
       {tab === "add" && <QuestionForm bank={bank} saved={(s, t) => { refresh(); setSubject(s); setTopic(t); }} />}
     </article>
   );
 }
 
-function Solve({ questions }: { questions: Question[] }) {
+function Solve({ questions, changed }: { questions: Question[]; changed: () => void }) {
   const [deck, setDeck] = useState(() => shuffle(questions)),
     [at, setAt] = useState(0),
     [picked, setPicked] = useState<number | null>(null),
@@ -80,20 +80,20 @@ function Solve({ questions }: { questions: Question[] }) {
         </div>
       </section>
     );
-  const q = deck[at];
+  const q = questions.find(x => x.id === deck[at].id) ?? deck[at]; // live copy, so new highlights show at once
   function pick(i: number) {
     if (picked !== null) return;
     setPicked(i);
     if (i === q.correct) setScore(s => s + 1);
   }
   return (
-    <section className="pr-card">
+    <Highlightable as="section" q={q} changed={changed} off={picked === null}>
       <div className="pr-head row">
         <span className="pr-tag">{q.topic}</span>
         <small>Question <b>{at + 1}</b> / {deck.length} · <b className="pr-ok">{score}</b> correct</small>
       </div>
       <div className="pr-bar"><i style={{ width: `${((at + (picked === null ? 0 : 1)) / deck.length) * 100}%` }} /></div>
-      <h3 className="pr-stem">{q.stem}</h3>
+      <h3 className="pr-stem">{picked === null ? q.stem : <Marked text={q.stem} q={q} />}</h3>
       <ol className="pr-choices">
         {q.choices.map((c, i) => {
           const state = picked === null ? "" : i === q.correct ? "right" : i === picked ? "wrong" : "dim";
@@ -110,14 +110,14 @@ function Solve({ questions }: { questions: Question[] }) {
         <>
           <div className={"pr-why " + (picked === q.correct ? "right" : "wrong")}>
             <b>{picked === q.correct ? "Correct!" : `Not quite. The answer is ${letter(q.correct)}.`}</b>
-            {q.explanation && <p>{q.explanation}</p>}
+            {q.explanation && <p><Marked text={q.explanation} q={q} /></p>}
           </div>
           <button className="pr-main" autoFocus onClick={() => { setAt(at + 1); setPicked(null); }}>
             {at + 1 < deck.length ? "Next question" : "See result"}
           </button>
         </>
       )}
-    </section>
+    </Highlightable>
   );
 }
 
@@ -128,7 +128,7 @@ function Solved({ bank, questions, changed }: { bank: Question[]; questions: Que
       {questions.map((q, n) => editing === q.id ? (
         <li key={q.id}><QuestionForm bank={bank} initial={q} saved={() => { setEditing(""); changed(); }} cancel={() => setEditing("")} /></li>
       ) : (
-        <li key={q.id} className="pr-card">
+        <Highlightable key={q.id} as="li" q={q} changed={changed}>
           <div className="pr-head row">
             <span className="pr-tag">{n + 1} · {q.topic}</span>
             <span className="row">
@@ -136,18 +136,52 @@ function Solved({ bank, questions, changed }: { bank: Question[]; questions: Que
               <button className="pr-icon danger" title="Delete question" onClick={() => { if (confirmDelete(q)) { removeQuestion(localStorage, q.id); changed(); } }}><Trash2 /></button>
             </span>
           </div>
-          <h3 className="pr-stem">{q.stem}</h3>
+          <h3 className="pr-stem"><Marked text={q.stem} q={q} /></h3>
           <ol className="pr-choices">
             {q.choices.map((c, i) => (
               <li key={i}><div className={i === q.correct ? "right" : "dim"}><b>{letter(i)}</b><span>{c}</span>{i === q.correct && <em>Key</em>}</div></li>
             ))}
           </ol>
-          {q.explanation && <div className="pr-why"><p>{q.explanation}</p></div>}
-        </li>
+          {q.explanation && <div className="pr-why"><p><Marked text={q.explanation} q={q} /></p></div>}
+        </Highlightable>
       ))}
     </ol>
   );
 }
+const Marked = ({ text, q }: { text: string; q: Question }) =>
+  <>{marked(text, q.highlights).map((p, i) => (p.mark ? <mark key={i} className="pr-cue">{p.text}</mark> : p.text))}</>;
+
+/** A question card where selected text in the question or explanation can be highlighted in yellow (Revenge Mode style). */
+function Highlightable({ as: Tag, q, changed, off, children }: { as: "li" | "section"; q: Question; changed: () => void; off?: boolean; children: React.ReactNode }) {
+  const box = useRef<HTMLElement>(null),
+    [pick, setPick] = useState<{ text: string; x: number; y: number } | null>(null);
+  function check() {
+    const sel = getSelection(), text = sel?.toString().trim() ?? "", el = box.current;
+    const inText = (n: Node | null | undefined) => !!n && !!(n.nodeType === 1 ? n as Element : n.parentElement)?.closest(".pr-stem, .pr-why p");
+    if (off || !el || !sel?.rangeCount || !text || !inText(sel.anchorNode) || !inText(sel.focusNode)) return setPick(null);
+    const r = sel.getRangeAt(0).getBoundingClientRect(), b = el.getBoundingClientRect();
+    setPick({ text, x: r.left + r.width / 2 - b.left, y: r.top - b.top });
+  }
+  function apply() {
+    if (!pick) return;
+    addQuestion(localStorage, { ...q, highlights: toggleHighlight(q.highlights, pick.text) });
+    getSelection()?.removeAllRanges();
+    setPick(null);
+    changed();
+  }
+  const removing = !!pick && toggleHighlight(q.highlights, pick.text).length < q.highlights.length;
+  return (
+    <Tag ref={box as never} className="pr-card" onMouseUp={check} onKeyUp={check}>
+      {children}
+      {pick && (
+        <button className="pr-hl-pop" style={{ left: pick.x, top: pick.y }} onMouseDown={e => e.preventDefault()} onClick={apply}>
+          <Highlighter /> {removing ? "Remove highlight" : "Highlight"}
+        </button>
+      )}
+    </Tag>
+  );
+}
+
 // shortcut: native confirm dialog, swap for the app Modal if the owner wants a styled one.
 const confirmDelete = (q: Question) => window.confirm(`Delete this question?\n\n${q.stem.slice(0, 120)}`);
 
@@ -165,7 +199,7 @@ function QuestionForm({ bank, initial, saved, cancel }: FormProps) {
     topics = subjects.find(s => s.subject.toLowerCase() === subject.trim().toLowerCase())?.topics ?? [];
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!addQuestion(localStorage, { id: initial?.id ?? newId(), subject, topic, stem, choices, correct, explanation }))
+    if (!addQuestion(localStorage, { id: initial?.id ?? newId(), subject, topic, stem, choices, correct, explanation, highlights: initial?.highlights }))
       return setNotice("Could not save. Fill every field (explanation is optional), or the browser storage is full.");
     if (initial) return saved(subject.trim(), topic.trim());
     setStem(""); setChoices(choices.map(() => "")); setCorrect(0); setExplanation("");

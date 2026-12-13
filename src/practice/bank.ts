@@ -1,5 +1,5 @@
 // Practice question bank, saved on this device. Practice gives no XP or coins.
-export type Question = { id: string; subject: string; topic: string; stem: string; choices: string[]; correct: number; explanation: string };
+export type Question = { id: string; subject: string; topic: string; stem: string; choices: string[]; correct: number; explanation: string; highlights: string[] };
 type Store = Pick<Storage, "getItem" | "setItem">;
 const KEY = "medquest.practice.v1";
 export const MIN_CHOICES = 2, MAX_CHOICES = 6;
@@ -11,7 +11,8 @@ export function clean(q: Partial<Question>): Question | null {
   const subject = text(q.subject, 60), topic = text(q.topic, 80), stem = text(q.stem, 2000);
   if (!subject || !topic || !stem || choices.length < MIN_CHOICES || choices.length > MAX_CHOICES || choices.some(c => !c)) return null;
   if (!Number.isInteger(q.correct) || q.correct! < 0 || q.correct! >= choices.length) return null;
-  return { id: text(q.id, 40) || newId(), subject, topic, stem, choices, correct: q.correct!, explanation: text(q.explanation, 3000) };
+  const highlights = Array.isArray(q.highlights) ? [...new Set(q.highlights.map(h => text(h, 300)).filter(Boolean))].slice(0, 30) : [];
+  return { id: text(q.id, 40) || newId(), subject, topic, stem, choices, correct: q.correct!, explanation: text(q.explanation, 3000), highlights };
 }
 export const newId = () => "Q-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -52,4 +53,22 @@ export function shuffle<T>(items: T[], random = Math.random) {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
+}
+/** Splits text into plain and highlighted parts (longest highlight wins where two overlap). */
+export function marked(textIn: string, highlights: string[]) {
+  const hit = new Array<boolean>(textIn.length).fill(false), lower = textIn.toLowerCase();
+  for (const h of highlights) for (let at = lower.indexOf(h.toLowerCase()); h && at >= 0; at = lower.indexOf(h.toLowerCase(), at + h.length)) hit.fill(true, at, at + h.length);
+  const parts: { text: string; mark: boolean }[] = [];
+  for (let i = 0; i < textIn.length; i++) {
+    const last = parts.at(-1);
+    if (last && last.mark === hit[i]) last.text += textIn[i]; else parts.push({ text: textIn[i], mark: hit[i] });
+  }
+  return parts;
+}
+/** Adds a highlight, or removes every highlight inside the chosen text when it is already highlighted. */
+export function toggleHighlight(highlights: string[], chosen: string) {
+  const c = chosen.trim().toLowerCase();
+  if (!c) return highlights;
+  const inside = highlights.filter(h => c.includes(h.toLowerCase()) || h.toLowerCase().includes(c));
+  return inside.length ? highlights.filter(h => !inside.includes(h)) : [...highlights, chosen.trim()];
 }

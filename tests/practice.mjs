@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { addQuestion, clean, outline, readBank, removeQuestion, select, shuffle } from "../src/practice/bank.ts";
+import { addQuestion, clean, marked, toggleHighlight, outline, readBank, removeQuestion, select, shuffle } from "../src/practice/bank.ts";
 
 const store = new Map();
 const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
@@ -30,4 +30,10 @@ store.set("medquest.practice.v1", "{bad json");
 assert.deepEqual(readBank(storage), []);
 const s = shuffle([1, 2, 3, 4, 5]);
 assert.deepEqual([...s].sort(), [1, 2, 3, 4, 5]);
+assert.deepEqual(clean({ ...q, highlights: [" AV valve ", "AV valve", "", 3] }).highlights, ["AV valve"]);
+assert.deepEqual(clean(q).highlights, []);
+assert.deepEqual(marked("S1 closes AV valves", ["av valve"]), [{ text: "S1 closes ", mark: false }, { text: "AV valve", mark: true }, { text: "s", mark: false }]);
+assert.deepEqual(marked("abc", []), [{ text: "abc", mark: false }]);
+assert.deepEqual(toggleHighlight([], " closes "), ["closes"]);
+assert.deepEqual(toggleHighlight(["closes"], "S1 closes"), []);
 console.log("practice ok");

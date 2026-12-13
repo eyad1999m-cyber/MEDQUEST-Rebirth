@@ -121,3 +121,15 @@
   .pr-done { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .pr-done > div { justify-items: center; }
 }
+
+/* Yellow highlight, same look as Revenge Mode cues */
+.pr-cue { background: none; color: #fff6c7; text-shadow: 0 0 10px rgba(255, 214, 107, .7); background-image: linear-gradient(90deg, #ffd36b, #ffefa8); background-repeat: no-repeat; background-position: 0 100%;
+  background-size: 100% 3px; padding-bottom: 2px; border-radius: 2px; animation: pr-cue-draw .9s ease-out both, pr-cue-glow 2.4s ease-in-out 1s infinite alternate; }
+@keyframes pr-cue-draw { from { background-size: 0 3px; } }
+@keyframes pr-cue-glow { to { text-shadow: 0 0 16px rgba(255, 214, 107, 1); filter: brightness(1.15); } }
+.pr-stem, .pr-why p { cursor: text; }
+.pr-stem::selection, .pr-stem *::selection, .pr-why p::selection, .pr-why p *::selection { background: #ffd36b55; }
+.pr-hl-pop { position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 8px)); display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 10px; white-space: nowrap;
+  background: linear-gradient(135deg, #ffd36b, #ffefa8); color: #2a1d00; font-size: 13px; font-weight: 800; box-shadow: 0 10px 24px -10px #ffd36b; animation: pr-in .15s ease-out; }
+.pr-hl-pop::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: #ffe48a; transform: translateX(-50%) rotate(45deg); }
+.practice .pr-hl-pop svg { width: 15px; height: 15px; }
