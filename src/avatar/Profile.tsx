@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, bodyMaskAt, unlockedOutfits, original, originalSwatch, gradientMap, loadLook, saveLook, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit } from "./colors";
 import { StudentCard } from "./StudentCard";
 import { StudyStats } from "./StudyStats";
-import { StudyCharts } from "./StudyCharts";
+import { Action } from "../ui";
 import { CardContext } from "../cloud/card";
 import "./profile.css";
 
@@ -141,8 +141,7 @@ export function Profile() {
     return (
       <>
         <StudentCard card={account?.card ?? null} look={look} onEdit={() => setEditing(true)} />
-        <StudyStats />
-        <StudyCharts />
+        <StudyStats><div className="stats-more"><Action to="Statistics">Streaks, charts and heatmap</Action></div></StudyStats>
       </>
     );
   return (

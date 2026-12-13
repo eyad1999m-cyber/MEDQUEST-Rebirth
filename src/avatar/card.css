@@ -52,3 +52,7 @@ g:hover .chart-bar{fill:#8ff1f7}
 .heat-3{background:rgba(41,223,236,.7)}
 .heat-4{background:#29dfec}
 .heat-future{visibility:hidden}
+.stats-range{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);margin-bottom:12px}
+.stats-range button{padding:6px 16px;border-radius:9px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;opacity:.75}
+.stats-range button[aria-pressed="true"],.stats-range button[aria-pressed="true"]:hover:not(:disabled){background:#29dfec;color:#04202a;opacity:1;font-weight:600}
+.stats-more{margin-top:12px}

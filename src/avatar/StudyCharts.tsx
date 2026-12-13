@@ -27,7 +27,8 @@ function Bars({ title, data }: { title: string; data: { label: string; tip: stri
 
 const level = (m: number | null) => (m === null ? "future" : m === 0 ? 0 : m < 30 ? 1 : m < 60 ? 2 : m < 120 ? 3 : 4);
 
-export function StudyCharts() {
+export type Range = "week" | "month" | "year";
+export function StudyCharts({ range }: { range: Range }) {
   const a = studyAnalytics(readSamples(localStorage));
   const tiles: [string, string, string][] = [
     ["Current study streak", `${a.current} day${a.current === 1 ? "" : "s"}`, "Days in a row, up to today"],
@@ -48,8 +49,9 @@ export function StudyCharts() {
         ))}
       </div>
       <div className="study-charts">
-        <Bars title="This week" data={a.week.map((d) => ({ label: short(d.date, { weekday: "narrow" }), tip: short(d.date, { weekday: "long", day: "numeric", month: "short" }), minutes: d.minutes }))} />
-        <Bars title="Last 12 months" data={a.year.map((d) => ({ label: short(d.month, { month: "narrow" }), tip: short(d.month, { month: "long", year: "numeric" }), minutes: d.minutes }))} />
+        {range === "week" && <Bars title="This week" data={a.week.map((d) => ({ label: short(d.date, { weekday: "narrow" }), tip: short(d.date, { weekday: "long", day: "numeric", month: "short" }), minutes: d.minutes }))} />}
+        {range === "month" && <Bars title="Last 30 days" data={a.month.map((d, i) => ({ label: i % 5 === 4 ? String(d.date.getDate()) : "", tip: short(d.date, { weekday: "long", day: "numeric", month: "short" }), minutes: d.minutes }))} />}
+        {range === "year" && <Bars title="Last 12 months" data={a.year.map((d) => ({ label: short(d.month, { month: "narrow" }), tip: short(d.month, { month: "long", year: "numeric" }), minutes: d.minutes }))} />}
       </div>
       <figure className="study-chart heatmap">
         <figcaption>Study heatmap · last 12 months</figcaption>

@@ -47,6 +47,7 @@ export function studyAnalytics(samples: Pick<Sample, "minutes" | "completedAt">[
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()),
     minutesOn = (d: Date) => byDay.get(dayKey(d)) ?? 0;
   const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i - 6); return { date: d, minutes: minutesOn(d) }; });
+  const month = Array.from({ length: 30 }, (_, i) => { const d = addDays(today, i - 29); return { date: d, minutes: minutesOn(d) }; });
   const year = Array.from({ length: 12 }, (_, i) => {
     const m = new Date(today.getFullYear(), today.getMonth() - 11 + i, 1);
     let minutes = 0;
@@ -63,5 +64,5 @@ export function studyAnalytics(samples: Pick<Sample, "minutes" | "completedAt">[
   let longest = 0, run = 0;
   days.forEach((t, i) => { run = i && addDays(new Date(days[i - 1]), 1).getTime() === t ? run + 1 : 1; longest = Math.max(longest, run); });
   const top = (a: number[]) => (a.some(Boolean) ? a.indexOf(Math.max(...a)) : null);
-  return { week, year, heatmap, current, longest, bestDay: top(byWeekday), bestHour: top(byHour) };
+  return { week, month, year, heatmap, current, longest, bestDay: top(byWeekday), bestHour: top(byHour) };
 }
