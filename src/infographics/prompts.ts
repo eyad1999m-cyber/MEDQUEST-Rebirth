@@ -15,10 +15,14 @@ export const styles: Style[] = [
     ask: "a mnemonic infographic: one easy-to-remember mnemonic, each letter on its own row with an icon and a short explanation" },
 ];
 
-/** The full prompt for one topic in one style. */
+/** The full prompt in one style. With no topic, it works on whatever book text or screenshot the student adds. */
 export function buildPrompt(topic: string, style: Style) {
-  return `Create ${style.ask}, about "${topic.trim()}" for a medical student revising for exams.
+  const about = topic.trim() ? `"${topic.trim()}"` : "the topic in the book text or screenshot I send with this message";
+  return `Create ${style.ask}, about ${about}, for a medical student revising for exams.
 Portrait layout (3:4), clear headings, simple icons, high contrast colours, short bullet text, and every word spelled correctly in English.
-If I attached pages from my book, use only their content.
-Generate it as an image. If you cannot make images, make it as one SVG file I can download.`;
+Use only the content of the book text or screenshot I send with this message.
+Generate it as an image. If you cannot make images, make it as one SVG file I can download.
+
+Book text / screenshot:
+`;
 }

@@ -108,7 +108,7 @@ export default function Infographics() {
   const refresh = () => listSaved().then(setSaved, () => setSaved([]));
   useEffect(() => { refresh(); }, []);
   const book = books.find(b => b.fileId === bookId),
-    prompt = edited ?? (topic.trim() ? buildPrompt(topic, style) : "");
+    prompt = edited ?? buildPrompt(topic, style);
   const reset = (fn: () => void) => { fn(); setEdited(null); setNotice(""); };
 
   function copy() {
@@ -122,7 +122,7 @@ export default function Infographics() {
   return (
     <article className="infographics">
       <section className="ig-step">
-        <h3><span>1</span> Choose a topic</h3>
+        <h3><span>1</span> Choose a topic <small>(optional)</small></h3>
         {books.length ? <div className="ig-row">
           <label>Book
             <select value={bookId} onChange={e => reset(() => { setBookId(e.target.value); setTopic(""); })}>
@@ -156,14 +156,13 @@ export default function Infographics() {
 
       <section className="ig-step">
         <h3><span>3</span> Copy the prompt and make it in your AI</h3>
-        <textarea aria-label="Prompt" value={prompt} rows={7} disabled={!prompt}
-          placeholder="Choose a topic to get its prompt." onChange={e => setEdited(e.target.value)} />
+        <textarea aria-label="Prompt" value={prompt} rows={9} onChange={e => setEdited(e.target.value)} />
         <div className="ig-actions">
-          <button className="ig-copy" disabled={!prompt} onClick={copy}>{notice.startsWith("Prompt copied") ? <Check /> : <Copy />} Copy prompt</button>
-          {sites.map(s => <button key={s} disabled={!prompt} onClick={() => open(s)}><ExternalLink /> {s}</button>)}
+          <button className="ig-copy" onClick={copy}>{notice.startsWith("Prompt copied") ? <Check /> : <Copy />} Copy prompt</button>
+          {sites.map(s => <button key={s} onClick={() => open(s)}><ExternalLink /> {s}</button>)}
         </div>
         <p role="status" className="ig-muted">{notice}</p>
-        <p className="ig-muted"><Sparkles /> Opens in your own account, so it is free. Tip: attach the book pages of this topic so the AI uses your book.</p>
+        <p className="ig-muted"><Sparkles /> Opens in your own account, so it is free. Then paste the text from your book or attach a screenshot of the pages, and send.</p>
       </section>
 
       <SaveForm books={books} bookId={bookId} topicTitle={topic} saved={refresh} />
