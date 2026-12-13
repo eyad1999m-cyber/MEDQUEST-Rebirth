@@ -215,3 +215,10 @@
 .pl-kind.pl-study { background: #86b4ff24; color: #b9d3ff; box-shadow: inset 0 0 0 1px #86b4ff40; }
 .pl-kind.pl-review { background: #f2a7b924; color: #f6c4d0; box-shadow: inset 0 0 0 1px #f2a7b940; }
 .pl-kind.pl-revision { background: #ecd39324; color: #f0dca8; box-shadow: inset 0 0 0 1px #ecd39340; }
+/* Thin inset edge in the panel colour so bars read as set into the card */
+.pl-stack, .pl-focusbar { outline: 1px solid #070d1a; outline-offset: 0; border-radius: 7px 7px 2px 2px; }
+.pl-stack { gap: 0; overflow: hidden; }
+.pl-stack i + i { border-top: 1px solid #070d1a; }
+.pl-stack i:last-child { border-radius: 0; }
+.pl-swatch:not(.pl-line) { box-shadow: 0 0 0 1px #070d1a, 0 0 0 2px #ffffff1f; }
+.pl-stack:not(:has(i)), .pl-focusbar[style*="height: 0"] { outline: none; }
