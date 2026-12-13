@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CircleAlert, Coffee, CupSoda, Flame, Leaf, Zap, type LucideIcon } from "lucide-react";
 import { buy, drink, drinks, grant, prices, useWallet, type DrinkId } from "../wallet";
-import { playDrink, playPills, playReveal } from "../battle/sfx";
+import { playCoins, playDrink, playPills, playReveal } from "../battle/sfx";
 import { href } from "../navigation";
 import { claimPlanDay, drops, planDrops } from "./missions";
 import { countdown } from "./useMissions";
@@ -111,6 +111,7 @@ export default function Inventory() {
             <small>Finish a plan day of:</small>
             {[1, 3, 5, 7].map((h) => <button key={h} className="drink-keep" onClick={() => { const d = claimPlanDay(localStorage, `test-${Date.now()}`, h * 60); if (d) { grant(localStorage, { xp: 0, coins: 0, drink: d }); setReveal(d); } }}>{h} h</button>)}
             <button className="drink-keep" onClick={() => grant(localStorage, { xp: 0, coins: 0, pills: 50 })}>+50 pills</button>
+            <button className="drink-keep" onClick={() => grant(localStorage, { xp: 0, coins: 100 })}>+100 coins</button>
           </div>
           <div className="row">
             <small>Win a drink:</small>
@@ -206,26 +207,42 @@ export function Shop() {
 
 export const PillIcon = () => <img className="pill-img" src="./pill.webp" alt="" />;
 
-// Header pill balance. Whenever pills go up (achievement stars, anywhere), a premium gain animation plays once.
-export function PillChip() {
-  const { pills } = useWallet(), last = useRef(pills), [gain, setGain] = useState(0);
+// A premium gain burst (pills or coins): rays, a spinning hero, a ring, small copies flying out, "+N".
+function GainBurst({ amount, label, art, kind, close }: { amount: number; label: string; art: (cls: string, style?: CSSProperties) => ReactNode; kind: string; close: () => void }) {
+  useEffect(() => { const t = setTimeout(close, 2600); return () => clearTimeout(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className={`pill-gain ${kind}`} role="status" aria-label={`+${amount} ${label}`} onClick={close}>
+      <span className="pill-rays" aria-hidden="true" />
+      <span className="pill-ring" />
+      {art("pill-hero")}
+      {Array.from({ length: 10 }, (_, i) => <span key={i}>{art("pill-fly", { "--a": `${i * 36 + 10}deg`, "--d": `${0.55 + (i % 5) * 0.05}s` } as CSSProperties)}</span>)}
+      <strong>+{amount.toLocaleString("en-US")} {label}</strong>
+    </div>
+  );
+}
+// Plays its sound and returns how much a value just went up (0 when it did not).
+function useGain(value: number, sound: () => void) {
+  const last = useRef(value), [gain, setGain] = useState(0);
   useEffect(() => {
-    if (pills > last.current) { setGain(pills - last.current); playPills(); }
-    last.current = pills;
-  }, [pills]);
-  useEffect(() => { if (!gain) return; const t = setTimeout(() => setGain(0), 2600); return () => clearTimeout(t); }, [gain]);
+    if (value > last.current) { setGain(value - last.current); sound(); }
+    last.current = value;
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [gain, () => setGain(0)] as const;
+}
+const pillArt = (cls: string, style?: CSSProperties) => <img className={cls} style={style} src="./pill.webp" alt="" />;
+const coinArt = (cls: string, style?: CSSProperties) => <i className={`${cls} big-coin`} style={style}>✦</i>;
+
+// Header balances. Whenever pills or coins go up, from anywhere, the gain burst plays once.
+export function PillChip() {
+  const { pills } = useWallet(), [gain, done] = useGain(pills, playPills);
   return (
     <>
       <a className={`pill-chip${gain ? " bump" : ""}`} href={href("Shop")} aria-label={`${pills} pills, open the Shop`}><PillIcon />{pills}</a>
-      {gain > 0 && (
-        <div className="pill-gain" role="status" aria-label={`+${gain} pills`} onClick={() => setGain(0)}>
-          <span className="pill-rays" aria-hidden="true" />
-          <span className="pill-ring" />
-          <img className="pill-hero" src="./pill.webp" alt="" />
-          {Array.from({ length: 10 }, (_, i) => <img key={i} className="pill-fly" src="./pill.webp" alt="" style={{ "--a": `${i * 36 + 10}deg`, "--d": `${0.55 + (i % 5) * 0.05}s` } as CSSProperties} />)}
-          <strong>+{gain} pills</strong>
-        </div>
-      )}
+      {gain > 0 && <GainBurst amount={gain} label="pills" art={pillArt} kind="pills" close={done} />}
     </>
   );
+}
+export function CoinGain() {
+  const { coins } = useWallet(), [gain, done] = useGain(coins, playCoins);
+  return gain > 0 ? <GainBurst amount={gain} label="coins" art={coinArt} kind="coins" close={done} /> : null;
 }

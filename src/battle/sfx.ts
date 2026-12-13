@@ -192,3 +192,12 @@ export function playPills() {
   tone(c, t + 0.35, "triangle", 440, 440, 1.1, 0.04);
   sparkle(c, t + 0.5, 14, 0.9);
 }
+// Coins earned: a cascade of coin clinks, then a warm bell.
+export function playCoins() {
+  const c = isMuted() ? undefined : audio();
+  if (!c) return;
+  const t = c.currentTime;
+  for (let i = 0; i < 6; i++) { const f = 1900 + (i % 3) * 420; tone(c, t + i * 0.06, "triangle", f, f * 1.01, 0.18, 0.05); tone(c, t + i * 0.06, "sine", f * 2.7, f * 2.7, 0.12, 0.02); }
+  notes(c, t + 0.4, [659, 988, 1319], 0.08, "triangle", 0.9, 0.08);
+  sparkle(c, t + 0.5, 10, 0.8);
+}
