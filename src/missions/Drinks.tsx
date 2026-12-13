@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CardContext } from "../cloud/card";
 import { CircleAlert, Coffee, CupSoda, Flame, Leaf, Zap, type LucideIcon } from "lucide-react";
 import { buy, drink, drinks, grant, prices, useWallet, type DrinkId } from "../wallet";
 import { playCoins, playDrink, playPills, playReveal } from "../battle/sfx";
@@ -16,7 +17,9 @@ const looks: Record<DrinkId, { icon: LucideIcon; rarity: string }> = {
   monster: { icon: Flame, rarity: "Legendary" },
 };
 const ids = Object.keys(drinks) as DrinkId[];
-const testTools = import.meta.env.DEV || import.meta.env.MODE === "preview";
+const testBuild = import.meta.env.DEV || import.meta.env.MODE === "preview";
+// Test tools: test builds only, and only for admin accounts (profiles.is_admin, migration 0003).
+const useTestTools = () => testBuild && !!(useContext(CardContext)?.card as { is_admin?: boolean } | undefined)?.is_admin;
 // preview/all: one click gives this browser a rich test account (device-only localStorage).
 function fillTestAccount() {
   grant(localStorage, { xp: 200000, coins: 100000, pills: 5000 });
@@ -74,7 +77,7 @@ export function DrinkChip() {
 
 // Inventory page: drinks the student owns, drunk one at a time.
 export default function Inventory() {
-  const w = useWallet(), now = useNow(), running = w.drink && now < w.drink.until ? w.drink : null;
+  const w = useWallet(), now = useNow(), running = w.drink && now < w.drink.until ? w.drink : null, testTools = useTestTools();
   const sip = useDrinking(), [reveal, setReveal] = useState<DrinkId | null>(null), [help, setHelp] = useState(false);
   return (
     <div className="drinks-page">
