@@ -58,3 +58,6 @@ A third Game Arena card opens Bomb Defusal (#bomb-defusal, lazy chunk). The stud
 
 ## Bomb Defusal · realistic explosion
 The boom now plays in stages: a white flash, a fireball, two shockwave rings, drifting smoke, flying debris and rising embers, with the screen shaking, before the BOOM art punches in. The result panel waits one second so the blast reads first. The boom sound is deeper, with a crack, a long low rumble and trailing debris noise. Reduced motion skips the animation.
+
+## Faster images on return
+src/keepImages.ts keeps a decoded copy of every image the app shows, plus the large CSS backgrounds, so pages paint at once when you come back instead of loading again.

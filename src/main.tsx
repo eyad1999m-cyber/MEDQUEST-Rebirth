@@ -26,6 +26,7 @@ import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
 import "./tokens.css";
 import "./style.css";
+import "./keepImages";
 
 // Desk Rush and Focus Lab load as separate chunks so the dashboard paints first.
 // LazyBoundary retries failed downloads and keeps the rest of the app usable.
