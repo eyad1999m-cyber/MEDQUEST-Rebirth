@@ -47,7 +47,6 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
     </div>
   );
   return (
-    <>
     <section className="student-card" aria-label="Student ID card">
       <div className="card-top">
         <div>
@@ -105,22 +104,21 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
           )}
         </div>
       </div>
+      {card && save && (
+        <form id="card-edit" className="card-actions" onSubmit={submit}>
+          {note && <p role="alert">{note}</p>}
+          {editing ? (
+            <>
+              <button type="button" onClick={() => { setEditing(false); setNote(""); }}>Cancel</button>
+              <button className="on" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setEditing(true)}>Edit</button>
+          )}
+        </form>
+      )}
       <div className="card-foot">MEDQUEST medical RPG · Official student identity card</div>
     </section>
-    {card && save && (
-      <form id="card-edit" className="card-actions" onSubmit={submit}>
-        {note && <p role="alert" className="avatar-note">{note}</p>}
-        {editing ? (
-          <>
-            <button type="button" className="swatch" onClick={() => { setEditing(false); setNote(""); }}>Cancel</button>
-            <button className="swatch on" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-          </>
-        ) : (
-          <button type="button" className="swatch" onClick={() => setEditing(true)}>Edit</button>
-        )}
-      </form>
-    )}
-    </>
   );
 }
 
