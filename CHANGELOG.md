@@ -31,3 +31,6 @@ Merged the doctor editor (PR 10). Profile now opens on the student ID card from 
 
 ## Student card Phase P5 · Study statistics
 Profile shows Study statistics under the student card: total study hours, study days, longest session and average daily study from this browser's Focus Lab samples, plus total questions, correct answers and accuracy from a new answer log (`medquest.answers.v1`) that Desk Rush fills on every answered gate, counted from now on. Total lectures shows a dash until Book topics (PR 8) is merged. Tested in tests/stats.mjs and in a production build with sample data.
+
+## Student card Phase P6 · Visual analytics
+Profile adds Visual analytics: current and longest study streak, best study day, most productive hour, a this-week bar chart, a last-12-months bar chart and a GitHub-style study heatmap for the past year (shows the newest weeks first on narrow screens). A session counts on the day and hour it started. Plain SVG and CSS, no chart library; each bar and heatmap cell has a hover tooltip. Logic tested in tests/stats.mjs (streak across days, yesterday keeping a streak alive, late-night starts, empty history).

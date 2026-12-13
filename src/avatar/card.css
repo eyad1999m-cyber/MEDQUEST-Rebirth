@@ -30,3 +30,25 @@
 .stat-tile span{font-size:13px;opacity:.75}
 .stat-tile b{font-size:24px;color:#29dfec}
 .stat-tile small{font-size:12px;opacity:.6;text-transform:none;letter-spacing:0;font-weight:400}
+.study-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px}
+.study-chart{margin:0;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.study-chart figcaption{font-size:13px;opacity:.75;margin-bottom:8px}
+.study-chart svg{display:block;width:100%;height:120px;overflow:visible}
+.chart-base{stroke:rgba(255,255,255,.15);stroke-width:.4;vector-effect:non-scaling-stroke}
+.chart-hit{fill:transparent}
+.chart-bar{fill:#29dfec}
+g:hover .chart-bar{fill:#8ff1f7}
+.chart-labels{display:flex;font-size:11px;opacity:.6}
+.chart-labels span{flex:1;text-align:center}
+.heatmap{margin-top:12px}
+.heatmap-scroll{overflow-x:auto;direction:rtl}
+.heatmap-grid{direction:ltr}
+.heatmap-grid{display:grid;grid-template-rows:repeat(7,11px);grid-auto-flow:column;grid-auto-columns:11px;gap:3px;width:max-content}
+.heatmap-grid i,.heatmap-key i{display:block;width:11px;height:11px;border-radius:2px}
+.heatmap-key{display:flex;align-items:center;gap:3px;justify-content:flex-end;margin-top:8px;font-size:11px;opacity:.7}
+.heat-0{background:rgba(255,255,255,.07)}
+.heat-1{background:rgba(41,223,236,.25)}
+.heat-2{background:rgba(41,223,236,.45)}
+.heat-3{background:rgba(41,223,236,.7)}
+.heat-4{background:#29dfec}
+.heat-future{visibility:hidden}
