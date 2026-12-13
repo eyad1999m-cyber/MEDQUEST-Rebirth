@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 // The student's XP and coins on this device, plus the questions already answered right.
 // A question pays XP only the first time it is answered right, so replaying the same questions earns nothing.
-const key = "medquest.rewards.v1", changed = "medquest:wallet"; // same event as the Focus Lab coin wallet in PR 6
+const key = "medquest.rewards.v1", changed = "medquest:wallet"; // same event as the Focus Lab coin wallet (src/economy/wallet.ts, PR 8)
 export const xpPerQuestion = 10, coinsPerFreshWin = 5;
 export const xpPerLevel = 4000; // shortcut: flat levels until the level system is designed
 export type Wallet = { xp: number; coins: number; solved: string[] };
