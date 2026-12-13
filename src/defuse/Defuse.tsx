@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Bomb as BombIcon, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { recordAnswer } from "../stats";
@@ -10,6 +10,10 @@ import "./defuse.css";
 
 const allLectures = Object.values(subjects).flat();
 type Setup = { minutes: number; lectures: string[] };
+// Debris and smoke for the explosion: fixed pseudo-random spreads so each render is identical.
+const debris = Array.from({ length: 28 }, (_, i) => ({ a: (i * 137.5) % 360, d: 28 + ((i * 53) % 40), s: 4 + ((i * 7) % 9), r: (i * 97) % 720 - 360, t: 0.7 + ((i * 13) % 6) / 10 }));
+const smoke = Array.from({ length: 9 }, (_, i) => ({ a: i * 40, d: 10 + ((i * 17) % 14), s: 22 + ((i * 11) % 16), t: 1.6 + (i % 3) * 0.3 }));
+const embers = Array.from({ length: 18 }, (_, i) => ({ x: (i * 41) % 100, delay: 0.6 + ((i * 7) % 10) / 10, t: 2 + (i % 4) * 0.5 }));
 const shuffled = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map(([, x]) => x);
 
 export default function Defuse() {
@@ -57,6 +61,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
     [muted, mute] = useState(isMuted);
   const bombRef = useRef(bomb); bombRef.current = bomb;
   const lastSecond = useRef(-1);
+  useEffect(() => { new Image().src = "./defuse/boom.webp"; }, []); // ready before the bomb blows
   useEffect(() => {
     const id = setInterval(() => {
       const t = Date.now(), b = tick(bombRef.current, t);
@@ -85,7 +90,19 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
   const boom = bomb.result === "boom", defused = bomb.result === "defused";
   return (
     <section className="defuse" aria-label="Bomb Defusal">
-      <div className={`defuse-stage${boom ? " exploded" : ""}${!bomb.result && fuseLeft < 10000 ? " urgent" : ""}`} style={{ backgroundImage: `url(./defuse/${boom ? "boom" : "bomb"}.webp)` }}>
+      <div className={`defuse-stage${boom ? " exploded" : ""}${!bomb.result && fuseLeft < 10000 ? " urgent" : ""}`} style={{ backgroundImage: "url(./defuse/bomb.webp)" }}>
+        {boom && (
+          <div className="blast" aria-hidden="true">
+            <div className="blast-scene" style={{ backgroundImage: "url(./defuse/boom.webp)" }} />
+            <div className="blast-fireball" />
+            <div className="blast-ring" />
+            <div className="blast-ring late" />
+            {smoke.map((p, i) => <i key={`s${i}`} className="smoke" style={{ "--a": `${p.a}deg`, "--d": `${p.d}cqw`, "--s": `${p.s}cqw`, animationDuration: `${p.t}s` } as CSSProperties} />)}
+            {debris.map((p, i) => <i key={`d${i}`} className="debris" style={{ "--a": `${p.a}deg`, "--d": `${p.d}cqw`, "--r": `${p.r}deg`, width: p.s, height: p.s * 0.7, animationDuration: `${p.t}s` } as CSSProperties} />)}
+            {embers.map((p, i) => <i key={`e${i}`} className="ember" style={{ left: `${p.x}%`, animationDelay: `${p.delay}s`, animationDuration: `${p.t}s` }} />)}
+            <div className="blast-flash" />
+          </div>
+        )}
         {!bomb.result && <div className="lcd" role="timer" aria-label="Bomb timer">{clock(bombLeft)}</div>}
         <div className="defuse-bar">Defused wires {bomb.right}/{bomb.goal}</div>
         <button className="defuse-bar defuse-sound" aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>

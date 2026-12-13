@@ -55,3 +55,6 @@ src/battle/achievements.ts records battle wins of 5 or more questions (medquest.
 
 ## Bomb Defusal · timed quiz
 A third Game Arena card opens Bomb Defusal (#bomb-defusal, lazy chunk). The student picks a 2, 4 or 5 minute bomb and the lectures; questions come in random order. Every question has a 45 s fuse, a wrong answer burns 45 s off the bomb, and 3 right answers per minute (6, 12 or 15) defuse it. If a fuse or the bomb timer runs out it explodes with the owner's BOOM art. The countdown is drawn over the bomb's own LCD and blinks with ticking in the last 10 s. Rewards use the wallet: 10 XP per first-time right answer, 5 coins per fresh question when defused. Rules are in src/defuse/bomb.ts with tests/bomb.mjs. vite.config.ts also keeps src/battle/sfx.ts in the up-front chunk because both games use it.
+
+## Bomb Defusal · realistic explosion
+The boom now plays in stages: a white flash, a fireball, two shockwave rings, drifting smoke, flying debris and rising embers, with the screen shaking, before the BOOM art punches in. The result panel waits one second so the blast reads first. The boom sound is deeper, with a crack, a long low rumble and trailing debris noise. Reduced motion skips the animation.

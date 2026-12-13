@@ -5,7 +5,26 @@
 .urgent .lcd{animation:lcd-blink .5s steps(2) infinite}
 .urgent{animation:shake 320ms ease-out infinite}
 @keyframes lcd-blink{50%{opacity:.35}}
-.exploded{animation:shake 500ms ease-out 2}
+/* Explosion: white flash, fireball, two shockwaves, smoke, debris, then the BOOM art punches in and embers rise. */
+.exploded{animation:blast-shake 900ms cubic-bezier(.2,.8,.3,1)}
+@keyframes blast-shake{0%{translate:0 0}8%{translate:-18px 10px}16%{translate:16px -12px}26%{translate:-12px 8px}38%{translate:9px -6px}52%{translate:-5px 4px}70%{translate:3px -2px}100%{translate:0 0}}
+.blast{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.blast>*{position:absolute}
+.blast-scene{inset:0;background:center/cover no-repeat;animation:scene-in 900ms cubic-bezier(.15,.9,.25,1) both}
+@keyframes scene-in{0%{opacity:0;transform:scale(1.25);filter:brightness(3) saturate(.4)}25%{opacity:1}100%{opacity:1;transform:scale(1);filter:brightness(1) saturate(1)}}
+.blast-fireball{left:50%;top:55%;width:60cqw;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,#fff 0 8%,#fff3b0 14%,#ffb020 28%,#ff5a10 44%,rgba(180,30,0,.6) 58%,transparent 70%);mix-blend-mode:screen;animation:fireball 1100ms ease-out both}
+@keyframes fireball{0%{transform:scale(.05);opacity:1}35%{transform:scale(1);opacity:1}100%{transform:scale(1.5);opacity:0}}
+.blast-ring{left:50%;top:55%;width:20cqw;aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:6px solid rgba(255,240,210,.85);box-shadow:0 0 30px rgba(255,200,120,.7),inset 0 0 30px rgba(255,200,120,.5);animation:ring 700ms ease-out both}
+.blast-ring.late{animation-delay:120ms;border-width:3px}
+@keyframes ring{0%{transform:scale(.1);opacity:1}100%{transform:scale(6);opacity:0}}
+.smoke{left:50%;top:55%;width:var(--s);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(95,80,72,.6),rgba(50,40,38,.35) 50%,transparent 70%);filter:blur(4px);animation:smoke ease-out both}
+@keyframes smoke{0%{transform:rotate(var(--a)) translateX(0) scale(.2);opacity:0}15%{opacity:.9}100%{transform:rotate(var(--a)) translateX(var(--d)) scale(1.6);opacity:0}}
+.debris{left:50%;top:55%;background:#2a1a14;border-radius:2px;box-shadow:0 0 6px #ff7a2a;animation:debris cubic-bezier(.1,.7,.3,1) both}
+@keyframes debris{0%{transform:rotate(var(--a)) translateX(0) rotate(0);opacity:1}100%{transform:rotate(var(--a)) translateX(var(--d)) rotate(var(--r));opacity:0}}
+.ember{bottom:-2%;width:4px;height:4px;border-radius:50%;background:#ffb347;box-shadow:0 0 8px #ff7a2a;animation:ember ease-out infinite both}
+@keyframes ember{0%{transform:translate(0,0);opacity:0}20%{opacity:1}100%{transform:translate(20px,-70cqh);opacity:0}}
+.blast-flash{inset:0;background:#fff;animation:flash 450ms ease-out both}
+.defuse-result.lost>*{animation-delay:1s}
 .defuse-bar{position:absolute;top:4%;left:4%;padding:8px 12px;border-radius:12px;background:rgba(8,12,24,.72);color:#fff;font-weight:700;z-index:2}
 .defuse-sound{left:auto;right:4%;border:0;cursor:pointer;display:grid;place-items:center}
 .defuse-sound svg{width:20px;height:20px}
@@ -28,4 +47,4 @@
 .defuse-setup .action{justify-self:start}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:640px){.defuse-stage:has(.defuse-result){aspect-ratio:auto;min-height:480px}.defuse-modes button b{font-size:22px}}
-@media (prefers-reduced-motion:reduce){.urgent,.exploded,.urgent .lcd{animation:none}}
+@media (prefers-reduced-motion:reduce){.urgent,.exploded,.urgent .lcd,.blast>*{animation:none}.blast>:not(.blast-scene){display:none}}
