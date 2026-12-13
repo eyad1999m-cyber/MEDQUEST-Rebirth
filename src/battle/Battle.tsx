@@ -6,6 +6,9 @@ import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { answer, hearts, hiddenChoices, items, maxQuestions, medal, monsterFor, monsters, nextMedal, readItems, recordDefeat, score, spendItem, startFight, applyItem, type Item, type Monster } from "./fight";
 import { isMuted, play, setMuted, startTheme } from "./sfx";
 import { recordWin } from "./achievements";
+import { loadLook } from "../avatar/colors";
+import { recolored } from "../avatar/recolor";
+import { Portrait } from "../avatar/Portrait";
 import "./battle.css";
 
 // Sprite strips from scripts/battle-art.py: frames side by side, aspect = one frame's width / height.
@@ -21,7 +24,7 @@ function Sprite({ who, anim, loop, ms, className }: Pose & { ms: number; classNa
       className={`sprite ${className}`}
       style={{
         aspectRatio: art[who].aspect,
-        backgroundImage: `url(./battle/${who}-${anim}.webp)`,
+        backgroundImage: `url(${dressed[`${who}-${anim}`] ?? `./battle/${who}-${anim}.webp`})`,
         backgroundSize: `${n * 100}% 100%`,
         animation: `sprite-play ${ms}ms steps(${n}, jump-none) ${loop ? "infinite" : "forwards"}`,
       }}
@@ -34,7 +37,15 @@ const sheets = [
   "pen-bolt", "staph-projectile",
 ];
 // Decode every strip before the fight so the first attack does not stall on a download.
-const preload = (names: string[]) => Promise.all(names.map((n) => { const i = new Image(); i.src = `./battle/${n}.webp`; return i.decode().catch(() => {}); }));
+// Doctor strips wear the player's skin tone and hair color from the Profile editor.
+const dressed: Record<string, string> = {};
+const preload = (names: string[]) => {
+  const look = loadLook(localStorage);
+  return Promise.all(names.map((n) => {
+    if (n.startsWith("doctor-")) return recolored(`./battle/${n}.webp`, look).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
+    const i = new Image(); i.src = `./battle/${n}.webp`; return i.decode().catch(() => {});
+  }));
+};
 const sparks = Array.from({ length: 16 }, (_, i) => ({ left: (i * 37) % 100, delay: -((i * 1.7) % 9), size: 4 + ((i * 7) % 9), dur: 7 + ((i * 3) % 6) }));
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -180,6 +191,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
           return (
             <div className={`battle-result ${won ? "victory" : "defeat"}`} role="status">
               {won && <div className="confetti" aria-hidden="true">{sparks.map((p, i) => <i key={i} style={{ left: `${p.left}%`, animationDelay: `${(i % 8) * 0.08}s` }} />)}</div>}
+              <Portrait />
               <small className="result-kicker">{won ? "Victory" : "Defeat"}</small>
               <h2>{won ? `${monster.name} defeated!` : "You fainted…"}</h2>
               <div className="stars" aria-label={`${sc.stars} of 3 stars`}>

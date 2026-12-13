@@ -5,6 +5,7 @@ import { recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { isMuted, play, setMuted, startTension } from "../battle/sfx";
 import { answer, arm, clock, goalFor, modes, penaltySeconds, questionSeconds, tick, type Bomb } from "./bomb";
+import { Portrait } from "../avatar/Portrait";
 import "../battle/battle.css";
 import "./defuse.css";
 
@@ -109,6 +110,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
         <button className="defuse-bar defuse-sound" aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>
         {bomb.result && (
           <div className={`defuse-result ${defused ? "won" : "lost"}`} role="status">
+            <Portrait />
             {defused ? <h2>Bomb defused!</h2> : <h2 className="sr-only">Boom! {bomb.cause === "fuse" ? "The question fuse ran out" : "The bomb timer ran out"}</h2>}
             {boom && <p>{bomb.cause === "fuse" ? `You took longer than ${questionSeconds} s on one question.` : "The bomb timer hit zero."}</p>}
             <dl className="result-stats">

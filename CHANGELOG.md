@@ -91,3 +91,6 @@ Setup has a new Answer style: Classic (stop and choose from four) or Pick by lan
 
 ## Desk Rush: mixed gates
 The Answer style option is gone. Each gate now picks at random between the classic stop-and-choose question and pick-by-lane, so both appear in one run.
+
+## Your doctor in the games
+Desk Rush and Monster Battle sprites now wear the skin tone and hair color picked in the Profile doctor editor. The sprites have no layers, so src/avatar/classify.ts finds skin and hair by color (warm red-brown masses are hair, bright peach is skin, unsure pixels follow their neighbors, small hair-colored patches such as shaded hands go to skin) and src/avatar/recolor.ts gradient-maps them once per sheet into a cached blob URL. Default colors skip the work. The full front doctor (hairstyle, facial hair, outfit) shows on the Monster Battle, Bomb Defusal and Desk Rush result screens. Hairstyles and outfits do not reach the in-game rear sprites yet: that needs back-view art.

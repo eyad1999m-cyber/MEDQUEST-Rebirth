@@ -20,6 +20,7 @@ import { render } from "./render";
 import { rearStates, type RearState } from "../sprites/deskRush";
 import type { Character } from "../sprites/engine";
 import "./rush.css";
+import { Portrait } from "../avatar/Portrait";
 const developer =
   import.meta.env.DEV && new URLSearchParams(location.search).has("rushDev");
 function Game({ exit }: { exit: () => void }) {
@@ -500,6 +501,7 @@ function Game({ exit }: { exit: () => void }) {
                       </>
                     ) : (
                       <>
+                        <Portrait />
                         <small>Session results · Demo rewards</small>
                         <h2>
                           <Flag />

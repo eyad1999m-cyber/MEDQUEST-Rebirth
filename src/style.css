@@ -756,3 +756,6 @@ dialog::backdrop,
 .settings-sound label b { margin-left: auto; color: #29dfec; }
 .settings-sound input { width: 100%; accent-color: #29dfec; }
 .settings-sound svg { width: 18px; height: 18px; }
+
+/* The player's doctor on game result screens. */
+.player-portrait { display: block; height: 128px; aspect-ratio: 424 / 912; margin: 0 auto 4px; image-rendering: pixelated; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35)); }
