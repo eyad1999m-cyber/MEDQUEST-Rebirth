@@ -1,0 +1,22 @@
+.friends { display: grid; gap: var(--gap); max-width: 760px; }
+.friends section { display: grid; gap: 10px; }
+.friends-add { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--pad); }
+.friends-add form { display: flex; gap: 10px; flex-wrap: wrap; }
+.friends-add input {
+  flex: 1 1 240px; background: var(--bg); color: var(--text); font: inherit;
+  padding: 10px; border: 1px solid var(--line); border-radius: 8px;
+}
+.friends-add form button { padding: 10px 16px; background: #14383f; color: var(--cyan); font-weight: 700; }
+.friend {
+  display: flex; align-items: center; gap: 14px; padding: 10px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.friend > canvas, .friend-unknown {
+  width: 52px; height: 60px; flex: none; border-radius: 10px; background: var(--rail); object-fit: cover;
+}
+.friend-unknown { display: grid; place-items: center; color: var(--muted); font-size: 22px; }
+.friend > div:nth-child(2) { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.friend-actions { display: flex; gap: 8px; }
+.friend-actions button { border: 1px solid var(--line); padding: 6px 12px; }
+.friend-actions .friend-yes { background: #14383f; color: var(--cyan); }
+.friend-id { color: var(--cyan); font-weight: 700; letter-spacing: 0.04em; }

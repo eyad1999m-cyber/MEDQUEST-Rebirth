@@ -20,22 +20,9 @@ const bust = [272, 100, 480, 560] as const;
 // Suggestions only: students can type any specialization.
 const specializations = ["Internal Medicine", "General Surgery", "Pediatrics", "Obstetrics & Gynecology", "Cardiology", "Neurology", "Orthopedics", "Dermatology", "Ophthalmology", "ENT", "Psychiatry", "Radiology", "Anesthesia", "Emergency Medicine", "Family Medicine"];
 
-// Student ID card from the owner's "standard id card" design. Plus and Premium looks come with levels.
-// With save (signed in), an Edit button under the card makes specialization and university editable in place.
-export function StudentCard({ card, look, onEdit, save }: { card: Card | null; look: Look; onEdit: () => void; save?: (details: Details) => Promise<string | null> }) {
-  const portrait = useRef<HTMLCanvasElement>(null),
-    lvl = level(readWallet(localStorage).xp), [tier, setTier] = useState(() => savedTier(lvl)), [preview, setPreview] = useState<Tier | null>(null),
-    [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [note, setNote] = useState("");
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget), text = (n: string) => String(form.get(n) ?? "").trim() || null;
-    setBusy(true);
-    setNote("");
-    const error = await save!({ specialization: text("specialization"), university: text("university") });
-    setBusy(false);
-    if (error) setNote(error);
-    else setEditing(false);
-  }
+// Draws the doctor's bust for a look into the returned canvas ref (student card, friends list).
+export function useBust(look: Look) {
+  const portrait = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let live = true;
     const full = document.createElement("canvas");
@@ -48,6 +35,25 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
     }, () => {});
     return () => { live = false; };
   }, [look]);
+  return portrait;
+}
+
+// Student ID card from the owner's "standard id card" design. Plus and Premium looks come with levels.
+// With save (signed in), an Edit button under the card makes specialization and university editable in place.
+export function StudentCard({ card, look, onEdit, save }: { card: Card | null; look: Look; onEdit: () => void; save?: (details: Details) => Promise<string | null> }) {
+  const portrait = useBust(look),
+    lvl = level(readWallet(localStorage).xp), [tier, setTier] = useState(() => savedTier(lvl)), [preview, setPreview] = useState<Tier | null>(null),
+    [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [note, setNote] = useState("");
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget), text = (n: string) => String(form.get(n) ?? "").trim() || null;
+    setBusy(true);
+    setNote("");
+    const error = await save!({ specialization: text("specialization"), university: text("university") });
+    setBusy(false);
+    if (error) setNote(error);
+    else setEditing(false);
+  }
   const id = card ? playerId(card.student_no) : null,
     bars = id && code39(id);
   const field = (label: string, value: string, wide = false) => (
