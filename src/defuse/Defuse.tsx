@@ -79,7 +79,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
   function choose(i: number) {
     if (bomb.result || picked !== null) return;
     const ok = i === q.correct, t = Date.now(), next = answer(bomb, ok, t);
-    recordAnswer(localStorage, ok);
+    recordAnswer(localStorage, ok, `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
     if (ok && solve(localStorage, `${q.citations[0].lectureId}:${q.citations[0].passageId}`)) setFresh((f) => f + 1);
     setPicked(i);
     play(next.result === "boom" ? "boom" : ok ? "right" : "wrong");

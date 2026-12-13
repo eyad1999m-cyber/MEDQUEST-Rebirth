@@ -14,7 +14,7 @@ assert.deepEqual(claim(s,'defeat-staph',monsters),rewards[0]);assert.equal(claim
 for(let i=0;i<9;i++)recordWin(s,{monster:'knight',questions:70,damage:0,usedItems:false})
 assert.equal(achievements(readRecord(s),monsters).find(x=>x.id==='flawless').stars,2)
 assert.deepEqual(claim(s,'flawless',monsters),rewards[0]);assert.deepEqual(claim(s,'flawless',monsters),rewards[1]);assert.equal(claim(s,'flawless',monsters),null)
-s.setItem('medquest.battle.record.v1','{bad');assert.deepEqual(readRecord(s),{wins:{},noHelp:0,flawless:0,oneHit:0,claimed:{}})
+s.setItem('medquest.battle.record.v1','{bad');assert.deepEqual(readRecord(s),{wins:{},noHelp:0,flawless:0,oneHit:0,restored:0,claimed:{}})
 // rewards and Double XP
 const w=mem();grant(w,{xp:400,coins:200,boost:true},1000);let x=readWallet(w);assert.deepEqual([x.xp,x.coins,x.boostUntil],[400,200,1000+30*60000])
 assert.equal(solve(w,'q1',2000),20,'double XP while boosted');assert.equal(solve(w,'q2',1000+30*60000),10,'normal after it ends')

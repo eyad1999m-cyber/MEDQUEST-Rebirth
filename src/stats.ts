@@ -10,10 +10,22 @@ export function readAnswers(storage: Pick<Storage, "getItem">): Answers {
   } catch { /* damaged record: start again */ }
   return { total: 0, correct: 0 };
 }
-export function recordAnswer(storage: Pick<Storage, "getItem" | "setItem"> | undefined, correct: boolean) {
+// id ("lecture:passage") feeds Revenge Mode: a miss joins the list, a later right answer anywhere takes it off.
+export function recordAnswer(storage: Pick<Storage, "getItem" | "setItem"> | undefined, correct: boolean, id?: string) {
   if (!storage) return;
   const a = readAnswers(storage);
   try { storage.setItem(answerKey, JSON.stringify({ total: a.total + 1, correct: a.correct + (correct ? 1 : 0) })); } catch { /* storage blocked */ }
+  if (!id) return;
+  const misses = readMisses(storage).filter((m) => m !== id);
+  try { storage.setItem(missKey, JSON.stringify(correct ? misses : [...misses, id])); } catch { /* storage blocked */ }
+}
+const missKey = "medquest.revenge.v1";
+export function readMisses(storage: Pick<Storage, "getItem">): string[] {
+  try {
+    const m = JSON.parse(storage.getItem(missKey) ?? "[]");
+    if (Array.isArray(m)) return m.filter((x) => typeof x === "string");
+  } catch { /* damaged list: start again */ }
+  return [];
 }
 
 const day = (t: number) => new Date(t).toDateString();

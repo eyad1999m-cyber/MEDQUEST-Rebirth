@@ -61,3 +61,6 @@ The boom now plays in stages: a white flash, a fireball, two shockwave rings, dr
 
 ## Faster images on return
 src/keepImages.ts keeps a decoded copy of every image the app shows, plus the large CSS backgrounds, so pages paint at once when you come back instead of loading again.
+
+## Revenge Mode
+New Game Arena card, #revenge-mode. Every question answered wrong in Desk Rush, Monster Battle or Bomb Defusal is kept in medquest.revenge.v1 (recordAnswer now takes the question id); a later right answer anywhere takes it off. Pick lectures, then Review the answers (answer key marked plus the explanation) or Memory Fragments: 15 glass shards float around the owner's mirror frame and each right answer flies one into the memory picture. A wrong answer cracks and shakes the mirror and costs one of 3 hearts; losing the last heart shatters every placed shard in slow motion before "You lost". A restored memory counts toward the new "Memory restorer" achievement (1 / 10 / 25) and pays coins like the other modes. Shards are cut in code (src/revenge/revenge.ts, 3 rings of 3/5/7 cells) so they always fit; art keyed by scripts/revenge-art.py into public/revenge.

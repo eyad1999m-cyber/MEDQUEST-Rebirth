@@ -35,12 +35,17 @@ function Game({ exit }: { exit: () => void }) {
     [reduced, reduce] = useState(
       matchMedia("(prefers-reduced-motion:reduce)").matches,
     );
-  const make = () =>
-    new Session(demo.deck(ids, count, hard), (s, b) => {
-      // The session emits "correct"/"wrong" once per answered question: count it for Study statistics.
-      if (s === "correct" || s === "wrong") recordAnswer(localStorage, s === "correct");
+  const make = () => {
+    const session: Session = new Session(demo.deck(ids, count, hard), (s, b) => {
+      // The session emits "correct"/"wrong" once per answered question: count it for Study statistics and Revenge Mode.
+      if (s === "correct" || s === "wrong") {
+        const c = session.deck[session.answers.length - 1]?.citations[0];
+        recordAnswer(localStorage, s === "correct", c && `${c.lectureId}:${c.passageId}`);
+      }
       audio.play(s, b);
     });
+    return session;
+  };
   const [g, reset] = useState(make),
     [setup, configure] = useState(!developer),
     [review, mistakes] = useState(false),

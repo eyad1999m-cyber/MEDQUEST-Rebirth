@@ -117,7 +117,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
   async function choose(i: number) {
     if (busy || fight.result || !ready) return;
     const ok = i === q.correct, next = answer(fight, ok);
-    recordAnswer(localStorage, ok);
+    recordAnswer(localStorage, ok, `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
     const gained = ok ? solve(localStorage, `${q.citations[0].lectureId}:${q.citations[0].passageId}`) : 0, freshNow = fresh + (gained ? 1 : 0);
     if (gained) setFresh(freshNow);
     setBusy(true); setPicked(i); setSeq((s) => s + 1);

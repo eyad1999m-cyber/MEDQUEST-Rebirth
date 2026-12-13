@@ -1,0 +1,65 @@
+.revenge,.revenge-review{max-width:1100px;margin:auto}
+.revenge-setup{display:grid;gap:16px;padding:20px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.revenge-setup h2{margin:0}
+.revenge-setup .empty{opacity:.45}
+.revenge-paths{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.revenge-paths button{display:grid;gap:6px;justify-items:start;padding:16px;border-radius:14px;border:2px solid rgba(110,220,255,.25);background:linear-gradient(135deg,rgba(40,90,130,.25),rgba(10,14,30,.6));color:inherit;font:inherit;text-align:left;cursor:pointer;transition:.2s}
+.revenge-paths button:hover:not(:disabled){border-color:#7fe3ff;box-shadow:0 0 22px rgba(127,227,255,.25);transform:translateY(-2px)}
+.revenge-paths button:disabled{opacity:.45;cursor:not-allowed}
+.revenge-paths svg{width:26px;height:26px;color:#7fe3ff}
+.revenge-paths small{opacity:.75;text-transform:none}
+.revenge-review{display:grid;gap:12px}
+.revenge-review .row{justify-content:space-between}
+.revenge-review .battle-choices div{padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);opacity:.7}
+.revenge-review .battle-choices .right{opacity:1}
+.revenge-review .right b{color:#3ddc84}
+.revenge-why{margin:12px 0 0!important;font-weight:400!important;font-size:15px!important;opacity:.9}
+.battle-question>small{opacity:.6}
+@media (max-width:640px){.revenge-paths{grid-template-columns:1fr}}
+
+.revenge-stage{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#05070c center/cover no-repeat;box-shadow:0 18px 40px rgba(0,0,0,.4);container-type:size}
+.revenge-stage::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(110,200,255,.12),transparent 45%);animation:breathe 5s ease-in-out infinite}
+/* The frame's hole spans 25%..75% of the frame art; the memory square fills exactly that. */
+.mirror{position:absolute;left:50%;top:50%;height:86cqh;aspect-ratio:1;translate:-50% -50%}
+@keyframes breathe{50%{opacity:.55}}
+.mirror-frame,.mirror-glass,.shard,.seams{position:absolute;pointer-events:none}
+.mirror-frame{inset:0;background:center/contain no-repeat;filter:drop-shadow(0 0 18px rgba(110,220,255,.35))}
+.mirror-glass,.shard,.seams{left:25%;top:25%;width:50%;height:50%}
+.mirror-glass{border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(140,220,255,.18),rgba(8,14,26,.95) 70%)}
+.shard{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.72);transition:transform .8s cubic-bezier(.3,1.3,.5,1),filter .8s;filter:drop-shadow(0 0 6px rgba(150,230,255,.9)) brightness(1.15) saturate(.7)}
+.shard i{position:absolute;inset:0;background:center/cover no-repeat;animation:bob var(--t) ease-in-out infinite alternate}
+.shard i::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.45),transparent 40%,rgba(160,230,255,.25))}
+.shard.placed{transform:none;filter:none}
+.shard.placed i{animation:settle .8s ease-out}
+.shard.placed i::after{opacity:.25}
+@keyframes bob{to{translate:0 -4%;rotate:6deg}}
+@keyframes settle{0%{filter:brightness(2.4)}100%{filter:none}}
+.seams{overflow:visible}
+.seams polygon{fill:none;stroke:rgba(220,245,255,.55);stroke-width:.35;vector-effect:non-scaling-stroke}
+/* Shatter strip: 6 frames; frame 3 is the spiderweb crack. The glass disc spans 70.8% of a frame cell. */
+.mirror-crack,.mirror-shatter{position:absolute;left:14.6%;top:14.6%;width:70.8%;height:70.8%;background:0 0/600% 100% no-repeat;pointer-events:none;mix-blend-mode:screen}
+.mirror-crack{background-position:40% 0;animation:crack .9s ease-out forwards}
+@keyframes crack{0%{opacity:0}15%{opacity:.75}100%{opacity:0}}
+.mirror-shatter{animation:shatter 1.8s steps(1) forwards}
+@keyframes shatter{0%{background-position:20% 0;opacity:.8}20%{background-position:40% 0}45%{background-position:60% 0}65%{background-position:80% 0}85%{background-position:100% 0}100%{background-position:100% 0;opacity:0}}
+.shattered .shard.placed{transform:translate(var(--fx),var(--fy)) rotate(calc(var(--r) * 3)) scale(.6);opacity:0;transition:transform 1.9s cubic-bezier(.2,.6,.3,1) .45s,opacity 1.4s ease-in .9s}
+.shattered .seams{opacity:0;transition:opacity .3s .4s}
+.shattered .shard:not(.placed){opacity:0;transition:opacity .8s}
+.restored .mirror-frame{animation:restored-glow 1.6s ease-in-out infinite alternate}
+.restored .seams{opacity:0;transition:opacity 1.2s .4s}
+@keyframes restored-glow{to{filter:drop-shadow(0 0 40px rgba(255,220,140,.9)) brightness(1.15)}}
+.revenge-hearts{position:absolute;top:4%;left:50%;translate:-50%;display:flex;gap:8px}
+.revenge-hearts img{width:clamp(26px,5cqh,44px);filter:drop-shadow(0 0 8px rgba(110,220,255,.6))}
+.revenge-hearts .lost{opacity:.6;animation:heart-break .5s ease-out}
+@keyframes heart-break{0%{transform:scale(1.4)}100%{transform:none}}
+.revenge-result.won{background:radial-gradient(ellipse at 50% 50%,rgba(60,45,10,.55),rgba(5,8,18,.88) 70%)}
+.revenge-result.lost{place-content:center;background:radial-gradient(ellipse at 50% 50%,rgba(40,10,20,.7),rgba(5,8,18,.92) 70%)}
+@media (prefers-reduced-motion:reduce){.shard,.shard i,.mirror,.mirror-crack,.mirror-shatter,.revenge-stage::before{animation:none!important;transition:none!important}}
+@media (max-width:640px){.revenge-stage:has(.revenge-result){aspect-ratio:auto;min-height:480px}}
+.revenge-bar{position:absolute;top:4%;left:4%;padding:8px 12px;border-radius:12px;background:rgba(8,12,24,.72);color:#fff;font-weight:700;z-index:2}
+.revenge-sound{left:auto;right:4%;border:0;cursor:pointer;display:grid;place-items:center}
+.revenge-sound svg{width:20px;height:20px}
+.revenge-result{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;color:#fff;text-align:center;z-index:3}
+.revenge-result h2{margin:0;font-size:clamp(24px,5vw,48px)}
+.revenge-result p{margin:0}
+.revenge-result>*{animation:rise .4s ease-out both}

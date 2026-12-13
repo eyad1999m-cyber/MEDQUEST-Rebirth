@@ -11,4 +11,4 @@ document.addEventListener("load", (event) => {
   if (event.target instanceof HTMLImageElement) keep(event.target.currentSrc || event.target.src);
 }, true);
 // CSS backgrounds fire no load event; keep the large ones up front.
-["./campus.webp", "./defuse/bomb.webp", "./defuse/boom.webp", "./battle/bg-staph.webp"].forEach(keep);
+["./campus.webp", "./defuse/bomb.webp", "./defuse/boom.webp", "./battle/bg-staph.webp", "./revenge/card.webp"].forEach(keep);

@@ -18,7 +18,7 @@ export function BattleAchievements() {
   }
   return (
     <article className="battle-achievements">
-      <h3 className="row"><Swords /> Monster Battle achievements</h3>
+      <h3 className="row"><Swords /> Game achievements</h3>
       {boostLeft > 0 && <p className="boost-on">Double XP active · {boostLeft} min left</p>}
       {note && <p className="claim-note" role="status">{note}</p>}
       <div className="ach-grid">
@@ -44,7 +44,7 @@ export function BattleAchievements() {
           );
         })}
       </div>
-      <p className="avatar-note">Wins count from {minQuestions} questions up. Counted on this device.</p>
+      <p className="avatar-note">Battle wins count from {minQuestions} questions up. Counted on this device.</p>
     </article>
   );
 }
