@@ -237,33 +237,50 @@ function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => v
     setAdding("");
   }
   const row = (t: Task) => (
-    <li key={t.id} className={t.done ? "done" : ""}>
-      <input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} />
-      <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>
-      <span>{name(t.topicId)}</span>
-      <small>{hours(t.minutes)}</small>
-      {fileOf(t) && <button title="Open the book in Professor AI" aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!)}><BookOpen /></button>}
-      {!t.done && <button title="Start in Focus Lab" aria-label={`Start ${name(t.topicId)} in Focus Lab`} onClick={() => start(t)}><Play /></button>}
-      <input type="date" aria-label="Move to day" value={t.day} min={plan.start} max={plan.examDate} onChange={e => e.target.value && setTask(t.id, { day: e.target.value })} />
-      <button aria-label={`Delete task ${name(t.topicId)}`} onClick={() => update({ ...plan, tasks: plan.tasks.filter(x => x.id !== t.id) })}><Trash2 /></button>
-    </li>
+    <tr key={t.id} className={t.done ? "done" : ""}>
+      <td><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
+      <td><b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b></td>
+      <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}</td>
+      <td className="pl-min">{hours(t.minutes)}</td>
+      <td className="pl-acts">
+        {fileOf(t) && <button title="Open the book in Professor AI" aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!)}><BookOpen /></button>}
+        {!t.done && <button title="Start in Focus Lab" aria-label={`Start ${name(t.topicId)} in Focus Lab`} onClick={() => start(t)}><Play /></button>}
+        <input type="date" aria-label="Move to day" value={t.day} min={plan.start} max={plan.examDate} onChange={e => e.target.value && setTask(t.id, { day: e.target.value })} />
+        <button aria-label={`Delete task ${name(t.topicId)}`} onClick={() => update({ ...plan, tasks: plan.tasks.filter(x => x.id !== t.id) })}><Trash2 /></button>
+      </td>
+    </tr>
   );
-  const day = (d: string) => (
-    <section key={d} className={"pl-day" + (d === now ? " today" : "")}>
-      <h4>{d === now ? "Today · " : ""}{label(d)} <small>{hours(byDay(d).reduce((a, t) => a + t.minutes, 0))} / {hours(plan.dailyMinutes)}</small>
-        <button aria-label={`Add a task on ${label(d)}`} onClick={() => setAdding(adding === d ? "" : d)}><Plus /></button></h4>
-      <ul>{byDay(d).map(row)}</ul>
-      {adding === d && (
-        <div className="pl-row">
-          <select aria-label="Topic" value={draft.topicId} onChange={e => setDraft({ ...draft, topicId: e.target.value })}>
-            {plan.topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
-          </select>
-          <input aria-label="Minutes" type="number" min="1" value={draft.minutes} onChange={e => setDraft({ ...draft, minutes: e.target.value })} />
-          <button onClick={() => addTask(d)}>Add</button>
-        </div>
-      )}
-    </section>
-  );
+  // A day is one collapsible row: today starts open, the rest show only their summary.
+  const day = (d: string) => {
+    const list = byDay(d), total = list.reduce((a, t) => a + t.minutes, 0), done = list.filter(t => t.done).length;
+    return (
+      <details key={d} id={"pl-day-" + d} className={"pl-day" + (d === now ? " today" : "")} open={d === now}>
+        <summary>
+          <b>{d === now ? "Today · " : ""}{label(d)}</b>
+          <span className="pl-chips">{(Object.keys(kinds) as Task["kind"][]).map(k => {
+            const n = list.filter(t => t.kind === k).length;
+            return n ? <i key={k} className={"pl-kind pl-" + k}>{n} {kinds[k]}</i> : null;
+          })}</span>
+          <small>{list.length ? `${done}/${list.length} done · ` : ""}{hours(total)} / {hours(plan.dailyMinutes)}</small>
+          <progress max={Math.max(1, list.length)} value={done} aria-label={`${label(d)} tasks done`} />
+        </summary>
+        {!!list.length && <table className="pl-table"><tbody>{list.map(row)}</tbody></table>}
+        {adding === d ? (
+          <div className="pl-row">
+            <select aria-label="Topic" value={draft.topicId} onChange={e => setDraft({ ...draft, topicId: e.target.value })}>
+              {plan.topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </select>
+            <input aria-label="Minutes" type="number" min="1" value={draft.minutes} onChange={e => setDraft({ ...draft, minutes: e.target.value })} />
+            <button onClick={() => addTask(d)}>Add</button>
+          </div>
+        ) : <button className="pl-add" onClick={() => setAdding(d)}><Plus /> Add a task</button>}
+      </details>
+    );
+  };
+  const showDay = (d: string) => {
+    const el = document.getElementById("pl-day-" + d) as HTMLDetailsElement | null;
+    if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  };
 
   return (
     <div className="pl-view">
@@ -281,10 +298,11 @@ function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => v
 
       <div className="pl-grid">
         <div className="pl-agenda">
-          {days.some(d => d < now) && <details><summary>Earlier days</summary>{days.filter(d => d < now).map(day)}</details>}
+          {days.some(d => d < now) && <details className="pl-earlier"><summary>Earlier days</summary>{days.filter(d => d < now).map(day)}</details>}
           {days.filter(d => d >= now).map(day)}
           {!days.some(d => d >= now) && <p className="pl-hint">No study days left before the exam.</p>}
         </div>
+        <Overview plan={plan} days={days} now={now} show={showDay} />
         <section className="pl-card" aria-label="Topics">
           <h3>Topics</h3>
           <ul className="pl-progress">
@@ -303,5 +321,43 @@ function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => v
         </section>
       </div>
     </div>
+  );
+}
+
+const PLOT = 160; // chart height in px
+/** The whole plan at a glance: totals, then one stacked column per day (study, review, revision) against the daily time. */
+function Overview({ plan, days, now, show }: { plan: Plan; days: string[]; now: string; show: (d: string) => void }) {
+  const sum = (f: (t: Task) => boolean) => plan.tasks.filter(f).reduce((a, t) => a + t.minutes, 0);
+  const total = sum(() => true), done = sum(t => !!t.done);
+  const top = Math.max(plan.dailyMinutes, ...days.map(d => sum(t => t.day === d)), 1);
+  const order = Object.keys(kinds) as Task["kind"][];
+  return (
+    <section className="pl-card pl-overview" aria-label="Plan overview">
+      <h3>Plan at a glance</h3>
+      <div className="pl-stats">
+        <div><b>{hours(total)}</b><small>planned</small></div>
+        <div><b>{hours(done)}</b><small>done ({total ? Math.round(100 * done / total) : 0}%)</small></div>
+        {order.map(k => <div key={k}><b>{hours(sum(t => t.kind === k))}</b><small><i className={"pl-swatch pl-" + k} />{kinds[k]}</small></div>)}
+      </div>
+      <div className="pl-chart" role="img" aria-label={`Minutes planned per day, up to ${hours(plan.dailyMinutes)} a day`}>
+        <span className="pl-limit" style={{ bottom: Math.round(PLOT * plan.dailyMinutes / top) }}><small>{hours(plan.dailyMinutes)}</small></span>
+        {days.map(d => {
+          const list = plan.tasks.filter(t => t.day === d), all = list.reduce((a, t) => a + t.minutes, 0);
+          const tip = `${label(d)}: ${hours(all)}` + order.map(k => { const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0); return m ? ` · ${kinds[k]} ${hours(m)}` : ""; }).join("") + ` · ${list.filter(t => t.done).length}/${list.length} done`;
+          return (
+            <button key={d} className={"pl-col" + (d === now ? " today" : "") + (d < now ? " past" : "")} title={tip} aria-label={tip} onClick={() => show(d)}>
+              <span className="pl-stack">
+                {order.map(k => {
+                  const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0);
+                  return m ? <i key={k} className={"pl-" + k} style={{ height: Math.max(2, Math.round(PLOT * m / top)) }} /> : null;
+                })}
+              </span>
+              <small>{parseDay(d).getDate()}</small>
+            </button>
+          );
+        })}
+      </div>
+      <p className="pl-legend">{order.map(k => <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]}</span>)}<span><i className="pl-swatch pl-line" />Daily time</span> <small>Click a day to open it.</small></p>
+    </section>
   );
 }
