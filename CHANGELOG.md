@@ -85,3 +85,6 @@ Desk Rush now has a background groove synced to the run (kick, hats, snare, bass
 
 ## Desk Rush pace
 The runner is about 30% faster (base 0.125, top 0.17; the layout test now guarantees 1.5 s between obstacle rows at top boosted speed). Approaching a question gate is real slow motion: it starts earlier and slows the world to a tenth, while the screen edges darken and cool. Book stacks are no longer lane obstacles; books stay on the side shelves.
+
+## Desk Rush: pick by lane
+Setup has a new Answer style: Classic (stop and choose from four) or Pick by lane. In Pick by lane the question appears over the track once the gate comes into view, slow motion starts earlier, and each of the three lanes carries a glowing answer sign (the correct choice plus two random wrong ones, in random lanes). The lane you are in when you reach the gate is your answer; your current lane's sign is highlighted. Signs are drawn in code, no new art.

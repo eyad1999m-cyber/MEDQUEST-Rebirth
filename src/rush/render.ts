@@ -150,7 +150,31 @@ export function render(
         const height = size * p * (high ? 1.08 : 0.34);
         shadow(x, y, width * 0.49);
         sprite(kind === "barrier" ? "traffic" : kind, x, y, width, height);
-        if (g.z < 0.94) sprite("gate", x, y - height - p * 5, width * 0.27);
+        if (g.laneMode && g.phase === "running" && g.z >= trackRules.laneQuestionAt) {
+          // Answer sign over the lane: a glowing board with the choice text, wrapped to two lines.
+          const q = g.deck[g.index], text = q?.choices[g.laneChoices[i]] ?? "", sw = width * 0.92, top = y - height - p * 8 - size * p * 0.42,
+            mine = g.lane === i - 1, font = Math.max(10 * d, Math.min(18 * d, sw / 9));
+          c.save();
+          c.font = `700 ${font}px sans-serif`;
+          const words = text.split(" "), lines = [""];
+          for (const word of words) { const t = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (c.measureText(t).width > sw - 12 * d && lines.at(-1)) lines.push(word); else lines[lines.length - 1] = t; }
+          const shown = lines.slice(0, 3), bh = shown.length * font * 1.2 + 14 * d;
+          c.shadowColor = mine ? "#29dfec" : "#000";
+          c.shadowBlur = (mine ? 18 : 8) * d;
+          c.fillStyle = mine ? "rgba(8,40,60,.94)" : "rgba(10,16,34,.9)";
+          c.strokeStyle = mine ? "#7ff4ff" : "rgba(160,200,255,.5)";
+          c.lineWidth = (mine ? 3 : 1.5) * d;
+          c.beginPath();
+          c.roundRect(x - sw / 2, top - bh, sw, bh, 10 * d);
+          c.fill();
+          c.stroke();
+          c.shadowBlur = 0;
+          c.fillStyle = "#fff";
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          shown.forEach((l, k) => c.fillText(l, x, top - bh + 7 * d + font * 0.6 + k * font * 1.2));
+          c.restore();
+        } else if (g.z < 0.94) sprite("gate", x, y - height - p * 5, width * 0.27);
       },
     });
   }
@@ -281,8 +305,9 @@ export function render(
   c.restore();
   for (const o of objects) if (o.z < g.z) o.draw();
   // Slow motion before a question gate: the edges darken and the scene cools as time slows.
-  if (g.phase === "running" && g.z > trackRules.slowStart) {
-    const t = Math.min(1, (g.z - trackRules.slowStart) / (trackRules.gateStop - trackRules.slowStart)),
+  const slowStart = g.laneMode ? trackRules.laneSlowStart : trackRules.slowStart;
+  if (g.phase === "running" && g.z > slowStart) {
+    const t = Math.min(1, (g.z - slowStart) / (trackRules.gateStop - slowStart)),
       v = c.createRadialGradient(cx, h * 0.62, h * 0.12, cx, h * 0.62, Math.max(w, h) * 0.62);
     v.addColorStop(0, "rgba(10,30,60,0)");
     v.addColorStop(1, `rgba(4,10,30,${0.85 * t})`);

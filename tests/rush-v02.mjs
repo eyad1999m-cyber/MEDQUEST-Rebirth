@@ -87,3 +87,20 @@ const stopped = pace.z;
 pace.tick(120);
 assert.equal(pace.phase, "question");
 assert.equal(pace.z, stopped);
+// Pick-by-lane: three choices including the correct one, and the lane run through is the answer.
+{
+  const g = make();
+  g.laneMode = true;
+  const q = g.deck[0];
+  assert.equal(new Set(g.laneChoices).size, 3);
+  assert(g.laneChoices.includes(q.correct));
+  g.set("running");
+  g.normals = [];
+  g.items = [];
+  g.lane = g.laneChoices.indexOf(q.correct) - 1;
+  g.x = g.lane;
+  while (g.phase === "running") g.tick(1 / 60);
+  assert.equal(g.answers[0], q.correct);
+  assert.equal(g.phase, "action");
+  console.log("pick-by-lane answers by lane");
+}

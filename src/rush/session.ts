@@ -29,6 +29,9 @@ export const trackRules = {
   gateStop: 0.86,
   slowStart: 0.7,
   slowFloor: 0.1,
+  // Pick-by-lane: the question shows from laneQuestionAt and slow motion starts earlier so there is time to read.
+  laneQuestionAt: 0.4,
+  laneSlowStart: 0.56,
   laneSpeed: 5,
 };
 export type NormalKind = "books" | "crate" | "ruler" | "desk";
@@ -95,6 +98,9 @@ export class Session {
   protectedHit = false;
   resolved = false;
   answers: number[] = [];
+  // Pick-by-lane mode: three choices (indices into the question's choices) shown over lanes -1, 0, 1.
+  laneMode = false;
+  laneChoices = [0, 1, 2];
   normals: NormalRow[] = [];
   gate: QuestionGate = {
     kind: "Question Gate",
@@ -172,6 +178,11 @@ export class Session {
         passed: false,
       };
     });
+    const q = this.deck[this.index];
+    if (q) {
+      const wrong = [0, 1, 2, 3].filter((i) => i !== q.correct).sort(() => Math.random() - 0.5).slice(0, 2);
+      this.laneChoices = [q.correct, ...wrong].sort(() => Math.random() - 0.5);
+    }
     const cycle = ["ruler", "desk", "barrier", "bar"] as const;
     this.gate = {
       kind: "Question Gate",
@@ -277,8 +288,9 @@ export class Session {
       this.elapsed += dt;
     if (this.phase === "question" || this.phase === "feedback") return;
     // Keep study time in real seconds. Slow the world, strides, footsteps and effects together.
-    if (this.phase === "running" && this.z > trackRules.slowStart) {
-      const t = Math.min(1, (this.z - trackRules.slowStart) / (trackRules.gateStop - trackRules.slowStart));
+    const slowStart = this.laneMode ? trackRules.laneSlowStart : trackRules.slowStart;
+    if (this.phase === "running" && this.z > slowStart) {
+      const t = Math.min(1, (this.z - slowStart) / (trackRules.gateStop - slowStart));
       dt *= 1 - (1 - trackRules.slowFloor) * t * t * (3 - 2 * t);
     }
     const before = this.age;
@@ -339,6 +351,8 @@ export class Session {
         this.obstacle = this.gate.lanes[this.lane + 1];
         this.set("question");
         this.animate("Rear Idle");
+        // Pick-by-lane: the lane you run through is your answer.
+        if (this.laneMode) this.answer(this.laneChoices[this.lane + 1]);
       }
     } else if (this.phase === "action") {
       const prev = this.z;

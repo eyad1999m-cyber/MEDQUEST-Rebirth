@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { loadArt, type Art } from "./assets";
 import { subjects, demo } from "./questions";
-import { Session, obstacles, pickups } from "./session";
+import { Session, obstacles, pickups, trackRules } from "./session";
 import { AudioBus } from "./audio";
 import { render } from "./render";
 import { rearStates, type RearState } from "../sprites/deskRush";
@@ -29,7 +29,8 @@ function Game({ exit }: { exit: () => void }) {
   const [subject, setSubject] = useState<keyof typeof subjects>("Cardiology"),
     [ids, lectures] = useState(subjects.Cardiology),
     [count, amount] = useState(5),
-    [hard, difficulty] = useState(false);
+    [hard, difficulty] = useState(false),
+    [byLane, pickByLane] = useState(false);
   const [gender, choose] = useState<Character>(
       location.search.includes("Female") ? "Female" : "Male",
     ),
@@ -45,6 +46,7 @@ function Game({ exit }: { exit: () => void }) {
       }
       audio.play(s, b);
     });
+    session.laneMode = byLane;
     return session;
   };
   const [g, reset] = useState(make),
@@ -300,7 +302,7 @@ function Game({ exit }: { exit: () => void }) {
                     >
                       <ArrowLeft />
                     </button>
-                    {g.z >= 0.79 && <b>Question ahead</b>}
+                    {g.z >= 0.79 && <b>{g.laneMode ? "Run into your answer" : "Question ahead"}</b>}
                     <button
                       title="Move right"
                       disabled={!g.changeLane || g.lane === 1}
@@ -379,6 +381,13 @@ function Game({ exit }: { exit: () => void }) {
                     <option value="1">Applied first</option>
                   </select>
                 </label>
+                <label>
+                  Answer style
+                  <select value={+byLane} onChange={(e) => pickByLane(!!+e.target.value)}>
+                    <option value="0">Classic: stop and choose</option>
+                    <option value="1">Pick by lane: run into your answer</option>
+                  </select>
+                </label>
               </div>
               <label>Doctor{doctor}</label>
               {settings}
@@ -392,6 +401,12 @@ function Game({ exit }: { exit: () => void }) {
             </section>
           ) : (
             <>
+              {g.laneMode && p === "running" && g.z >= trackRules.laneQuestionAt && g.deck[g.index] && (
+                <div className="lane-question" role="status">
+                  <small>Question {g.index + 1} / {count} · steer into the right answer</small>
+                  <h2>{g.deck[g.index].stem}</h2>
+                </div>
+              )}
               {!g.paused && ["countdown", "victory", "defeat"].includes(p) && (
                 <div className="count">
                   {p === "countdown"
