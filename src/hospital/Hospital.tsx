@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { markUsed, readSamples, readUsed } from "../focus/samples";
-import { care, LENGTHS, nextPatient, readWard, TRANSFUSION_MINUTES, transfusionTubes, visit, writeWard, type Condition } from "./care";
+import { care, LENGTHS, logOutcome, nextPatient, readWard, TRANSFUSION_MINUTES, transfusionTubes, visit, writeWard, type Condition } from "./care";
 import { useBalance } from "../ui";
 import HospitalMap from "./HospitalMap";
 import "./hospital.css";
@@ -68,7 +68,11 @@ function PatientRoom() {
       ? `Available today: ${tubes!.minutes} of ${TRANSFUSION_MINUTES} min from today's samples.`
       : c.complete ? "Not needed: the care cycle is complete."
         : "Opens on a day you come back after missing a day.";
-  useEffect(() => writeWard(localStorage, c.ward), [c.ward.patient, c.ward.since, c.ward.length, c.ward.transfusion, c.ward.visits?.length]);
+  useEffect(() => {
+    const prev = readWard(localStorage);
+    if (prev && prev.patient !== c.ward.patient) logOutcome(localStorage, prev, done.map(s => s.completedAt), Date.now());
+    writeWard(localStorage, c.ward);
+  }, [c.ward.patient, c.ward.since, c.ward.length, c.ward.transfusion, c.ward.visits?.length]);
 
   const [title, text] = c.complete
     ? ["Ready to go home", `${p.first} recovered after ${c.length} care days. Your next patient arrives tomorrow.`]
