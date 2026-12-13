@@ -1,6 +1,6 @@
 // Bomb Defusal rules: the bomb runs for the chosen minutes, each question has its own 45 s fuse,
-// a wrong answer burns 10 s off the bomb, and enough right answers defuse it.
-export const questionSeconds = 45, penaltySeconds = 10, modes = [2, 4, 5] as const;
+// a wrong answer burns 45 s off the bomb, and enough right answers defuse it.
+export const questionSeconds = 45, penaltySeconds = 45, modes = [2, 4, 5] as const;
 export const goalFor = (minutes: number) => minutes * 3;
 export type Bomb = { endsAt: number; fuseAt: number; goal: number; right: number; wrong: number; result: "defused" | "boom" | null; cause?: "fuse" | "bomb"; stoppedAt?: number };
 export function arm(minutes: number, now: number): Bomb {
