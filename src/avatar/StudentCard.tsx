@@ -8,9 +8,24 @@ import "./card.css";
 // Bust crop of the 1024px front art (eyes sit near y 307).
 const bust = [272, 100, 480, 560] as const;
 
+// Suggestions only: students can type any specialization.
+const specializations = ["Internal Medicine", "General Surgery", "Pediatrics", "Obstetrics & Gynecology", "Cardiology", "Neurology", "Orthopedics", "Dermatology", "Ophthalmology", "ENT", "Psychiatry", "Radiology", "Anesthesia", "Emergency Medicine", "Family Medicine"];
+
 // Student ID card from the owner's "standard id card" design. Plus and Premium looks come with levels.
-export function StudentCard({ card, look, onEdit }: { card: Card | null; look: Look; onEdit: () => void }) {
-  const portrait = useRef<HTMLCanvasElement>(null);
+// With save (signed in), an Edit button under the card makes specialization and university editable in place.
+export function StudentCard({ card, look, onEdit, save }: { card: Card | null; look: Look; onEdit: () => void; save?: (details: Details) => Promise<string | null> }) {
+  const portrait = useRef<HTMLCanvasElement>(null),
+    [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [note, setNote] = useState("");
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget), text = (n: string) => String(form.get(n) ?? "").trim() || null;
+    setBusy(true);
+    setNote("");
+    const error = await save!({ specialization: text("specialization"), university: text("university") });
+    setBusy(false);
+    if (error) setNote(error);
+    else setEditing(false);
+  }
   useEffect(() => {
     let live = true;
     const full = document.createElement("canvas");
@@ -32,6 +47,7 @@ export function StudentCard({ card, look, onEdit }: { card: Card | null; look: L
     </div>
   );
   return (
+    <>
     <section className="student-card" aria-label="Student ID card">
       <div className="card-top">
         <div>
@@ -64,8 +80,24 @@ export function StudentCard({ card, look, onEdit }: { card: Card | null; look: L
           {field("Academic year", card ? `Year ${card.academic_year}` : "—")}
           {field("Rank", "—")}
           {field("Level", "—")}
-          {field("Specialization", card?.specialization ?? "Not selected", true)}
-          {field("University", card?.university ?? "Not specified", true)}
+          {editing && card ? (
+            <>
+              <label className="card-field wide">
+                <span>Specialization</span>
+                <input form="card-edit" name="specialization" list="specializations" maxLength={80} defaultValue={card.specialization ?? ""} placeholder="Pick or type your own" autoFocus />
+                <datalist id="specializations">{specializations.map((o) => <option key={o} value={o} />)}</datalist>
+              </label>
+              <label className="card-field wide">
+                <span>University</span>
+                <input form="card-edit" name="university" maxLength={120} defaultValue={card.university ?? ""} placeholder="Type your university" />
+              </label>
+            </>
+          ) : (
+            <>
+              {field("Specialization", card?.specialization ?? "Not selected", true)}
+              {field("University", card?.university ?? "Not specified", true)}
+            </>
+          )}
           {bars && (
             <svg className="card-barcode" viewBox={`0 0 ${bars.width + 20} 10`} preserveAspectRatio="none" shapeRendering="crispEdges" role="img" aria-label={`Code 39 barcode ${id}`}>
               {bars.bars.map(([x, w]) => <rect key={x} x={x + 10} width={w} height="10" />)}
@@ -75,44 +107,20 @@ export function StudentCard({ card, look, onEdit }: { card: Card | null; look: L
       </div>
       <div className="card-foot">MEDQUEST medical RPG · Official student identity card</div>
     </section>
+    {card && save && (
+      <form id="card-edit" className="card-actions" onSubmit={submit}>
+        {note && <p role="alert" className="avatar-note">{note}</p>}
+        {editing ? (
+          <>
+            <button type="button" className="swatch" onClick={() => { setEditing(false); setNote(""); }}>Cancel</button>
+            <button className="swatch on" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+          </>
+        ) : (
+          <button type="button" className="swatch" onClick={() => setEditing(true)}>Edit</button>
+        )}
+      </form>
+    )}
+    </>
   );
 }
 
-// Suggestions only: students can type any specialization or university.
-const specializations = ["Internal Medicine", "General Surgery", "Pediatrics", "Obstetrics & Gynecology", "Cardiology", "Neurology", "Orthopedics", "Dermatology", "Ophthalmology", "ENT", "Psychiatry", "Radiology", "Anesthesia", "Emergency Medicine", "Family Medicine"];
-
-/** Editable optional card fields, beside the card. */
-export function CardDetails({ card, save }: { card: Card; save: (details: Details) => Promise<string | null> }) {
-  const [busy, setBusy] = useState(false), [note, setNote] = useState("");
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget), text = (n: string) => String(form.get(n) ?? "").trim() || null;
-    setBusy(true);
-    setNote("");
-    const error = await save({ academic_year: Number(form.get("academic_year")), specialization: text("specialization"), university: text("university") });
-    setBusy(false);
-    setNote(error ?? "Saved to your card.");
-  }
-  return (
-    <form className="card-details" onSubmit={submit}>
-      <h2>Card details</h2>
-      <label>
-        Academic year
-        <select name="academic_year" defaultValue={card.academic_year}>
-          {[1, 2, 3, 4, 5, 6, 7].map((y) => <option key={y} value={y}>Year {y}</option>)}
-        </select>
-      </label>
-      <label>
-        Specialization (optional)
-        <input name="specialization" list="specializations" maxLength={80} defaultValue={card.specialization ?? ""} placeholder="Pick or type your own" />
-        <datalist id="specializations">{specializations.map((s) => <option key={s} value={s} />)}</datalist>
-      </label>
-      <label>
-        University (optional)
-        <input name="university" maxLength={120} defaultValue={card.university ?? ""} placeholder="Type your university" />
-      </label>
-      <button className="account-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-      {note && <p className="avatar-note" role="status">{note}</p>}
-    </form>
-  );
-}

@@ -13,7 +13,7 @@ export type Card = {
   created_at: string;
 };
 export const cardColumns = "student_no, full_name, gender, academic_year, university, specialization, avatar, created_at";
-export type CardDetails = Pick<Card, "academic_year" | "specialization" | "university">;
+export type CardDetails = Pick<Card, "specialization" | "university">;
 export const CardContext = createContext<{
   card: Card;
   saveAvatar: (avatar: object) => void;
