@@ -127,8 +127,9 @@ export default function Reader({
         if (!readBook(id)?.topics.length && entries.length) saveBook({ fileId: id, fileName: name, read: saved?.read ?? [], topics: topicsFromOutline(entries, doc.numPages) });
       }, () => setOutline([]));
       setNotes(await listAnnotations(id).catch(() => []));
-    } catch {
-      setError("This file could not be opened as a PDF.");
+    } catch (e) {
+      console.error("Reader: PDF open failed", e);
+      setError("This file could not be opened as a PDF." + (e instanceof Error && e.message ? ` (${e.message})` : ""));
     }
   }
   async function openSample() {
