@@ -4,7 +4,7 @@ import { demo, subjects } from "../rush/questions";
 import { recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { answer, hearts, hiddenChoices, items, maxQuestions, medal, monsterFor, monsters, nextMedal, readItems, recordDefeat, score, spendItem, startFight, applyItem, type Item, type Monster } from "./fight";
-import { isMuted, play, setMuted } from "./sfx";
+import { isMuted, play, setMuted, startTheme } from "./sfx";
 import { recordWin } from "./achievements";
 import "./battle.css";
 
@@ -112,6 +112,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     preload([...sheets, monster.background]).then(() => live.current && setReady(true));
     return () => { live.current = false; };
   }, [monster.background]);
+  useEffect(() => (muted || fight.result || !ready ? undefined : startTheme(monster.theme)), [muted, !!fight.result, ready, monster]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = deck[fight.answered % deck.length];
 
   async function choose(i: number) {

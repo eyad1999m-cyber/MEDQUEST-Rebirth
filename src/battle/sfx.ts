@@ -90,6 +90,42 @@ export function startTension() {
   };
 }
 
+// A monster's battle music, as data so each new monster only needs one line in fight.ts.
+// Steps are eighth notes; numbers are semitones above root, null is a rest.
+export type Theme = {
+  bpm: number; root: number; bass: number[]; arp: (number | null)[];
+  lead: OscillatorType; drone: OscillatorType; cutoff: number; bubble?: boolean;
+};
+const pitch = (root: number, semis: number) => root * 2 ** (semis / 12);
+export function startTheme(theme: Theme) {
+  const c = isMuted() ? undefined : audio();
+  if (!c) return () => {};
+  const m = buses(c).music, out = c.createGain(), lp = c.createBiquadFilter(), drone = c.createOscillator(), t0 = c.currentTime;
+  lp.type = "lowpass"; lp.frequency.value = theme.cutoff;
+  out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(1, t0 + 2);
+  out.connect(m); lp.connect(out);
+  const dg = c.createGain(); dg.gain.value = 0.03; drone.type = theme.drone; drone.frequency.value = theme.root / 2; drone.connect(dg).connect(lp); drone.start();
+  const step = 30 / theme.bpm;
+  let next = t0 + 0.1, n = 0;
+  const schedule = () => {
+    while (next < c.currentTime + 0.25) {
+      const i = n % theme.arp.length, bar = Math.floor(n / 8) % theme.bass.length, note = theme.arp[i];
+      if (n % 8 === 0) tone(c, next, "triangle", pitch(theme.root, theme.bass[bar]), pitch(theme.root, theme.bass[bar]) * 0.99, step * 7.5, 0.12, lp);
+      if (note !== null) { const f = pitch(theme.root * 4, note + theme.bass[bar]); tone(c, next, theme.lead, theme.bubble ? f * 1.6 : f, f, step * (theme.bubble ? 0.7 : 0.9), 0.035, lp); }
+      if (theme.bubble && Math.random() < 0.12) { const f = 300 + Math.random() * 500; tone(c, next + step / 2, "sine", f, f * 2.2, 0.08, 0.025, out); }
+      next += step; n++;
+    }
+  };
+  schedule();
+  const timer = setInterval(schedule, 100);
+  return () => {
+    clearInterval(timer);
+    const now = c.currentTime;
+    out.gain.cancelScheduledValues(now); out.gain.setValueAtTime(out.gain.value, now); out.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+    drone.stop(now + 0.9);
+  };
+}
+
 export function play(sound: Sound) {
   const c = isMuted() ? undefined : audio();
   if (!c) return;

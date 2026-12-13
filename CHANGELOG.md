@@ -76,3 +76,6 @@ A low pulsing drone and a quiet clock tick play under every round. A right answe
 
 ## Volume settings
 Settings now has Sound effects and Background music sliders (medquest.sound.v1, src/sound.ts). Every game uses them: battle, bomb and revenge sounds run through an effects bus and a music bus in src/battle/sfx.ts, and the Desk Rush / My Hospital AudioBus scales by the same values. Desk Rush's own sliders now change these shared settings.
+
+## Monster battle music
+Each monster has its own background music, described as data (tempo, root note, bass line, arpeggio, sound colour) in its fight.ts entry and played by startTheme in src/battle/sfx.ts through the music volume. Staph Slime gets a bubbly D minor cave groove with dripping slides and stray bubble pops; the four monsters without art already have themes (mechanical Phage, skipping-beat Wraith, marching Knight, fast heavy Cyst Lord). Music starts once the arena has loaded and fades out at the result.

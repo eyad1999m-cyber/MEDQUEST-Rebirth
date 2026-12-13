@@ -1,12 +1,21 @@
 // Monster battle rules: a correct answer is the doctor's hit, a wrong one is the monster's.
 // The question count picks the monster and is its HP: every right answer is one hit. Always 3 hearts.
-export type Monster = { id: string; name: string; rank: "Normal" | "Mini boss" | "Boss"; upTo: number; background: string; art: boolean };
+import type { Theme } from "./sfx";
+export type Monster = { id: string; name: string; rank: "Normal" | "Mini boss" | "Boss"; upTo: number; background: string; art: boolean; theme: Theme };
+const _ = null;
 export const monsters: Monster[] = [
-  { id: "staph", name: "Staph Slime", rank: "Normal", upTo: 20, background: "bg-staph", art: true },
-  { id: "phage", name: "Phage Titan", rank: "Normal", upTo: 40, background: "bg-phage", art: false },
-  { id: "wraith", name: "Arrhythmia Wraith", rank: "Mini boss", upTo: 60, background: "bg-wraith", art: false },
-  { id: "knight", name: "Tubercle Knight", rank: "Mini boss", upTo: 80, background: "bg-knight", art: false },
-  { id: "cyst", name: "Cerebral Cyst Lord", rank: "Boss", upTo: 100, background: "bg-cyst", art: false },
+  { id: "staph", name: "Staph Slime", rank: "Normal", upTo: 20, background: "bg-staph", art: true,
+    // Bubbly, sticky cave groove in D minor: plucks that slide down like dripping slime.
+    theme: { bpm: 96, root: 73.4, bass: [0, 0, -2, -4], arp: [0, _, 3, _, 7, 5, _, 3], lead: "triangle", drone: "sine", cutoff: 1400, bubble: true } },
+  { id: "phage", name: "Phage Titan", rank: "Normal", upTo: 40, background: "bg-phage", art: false,
+    theme: { bpm: 112, root: 55, bass: [0, 0, 1, 0], arp: [0, 0, 12, _, 0, 7, _, 6], lead: "square", drone: "sawtooth", cutoff: 1100 } },
+  { id: "wraith", name: "Arrhythmia Wraith", rank: "Mini boss", upTo: 60, background: "bg-wraith", art: false,
+    // Skipped and doubled beats, like an arrhythmia.
+    theme: { bpm: 72, root: 82.4, bass: [0, -1, 0, 3], arp: [0, _, _, 0, 0, _, 11, _], lead: "sine", drone: "sine", cutoff: 900 } },
+  { id: "knight", name: "Tubercle Knight", rank: "Mini boss", upTo: 80, background: "bg-knight", art: false,
+    theme: { bpm: 84, root: 65.4, bass: [0, 0, -4, -2], arp: [0, _, 0, 3, 7, _, 3, _], lead: "sawtooth", drone: "triangle", cutoff: 1000 } },
+  { id: "cyst", name: "Cerebral Cyst Lord", rank: "Boss", upTo: 100, background: "bg-cyst", art: false,
+    theme: { bpm: 124, root: 61.7, bass: [0, 1, 0, -1], arp: [0, 12, 0, 13, 0, 7, 6, _], lead: "sawtooth", drone: "sawtooth", cutoff: 1600 } },
 ];
 export const maxQuestions = 100;
 export const monsterFor = (questions: number) => monsters.find((m) => questions <= m.upTo) ?? monsters[monsters.length - 1];
