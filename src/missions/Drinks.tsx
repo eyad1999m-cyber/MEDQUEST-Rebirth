@@ -5,6 +5,7 @@ import { playCoins, playDrink, playPills, playReveal } from "../battle/sfx";
 import { href } from "../navigation";
 import { claimPlanDay, drops, planDrops } from "./missions";
 import { countdown } from "./useMissions";
+import { departments, MAX_LEVEL, writeLevels } from "../hospital/departments";
 
 // Boost drinks. Icons stand in if a drink picture fails to load.
 const looks: Record<DrinkId, { icon: LucideIcon; rarity: string }> = {
@@ -16,6 +17,14 @@ const looks: Record<DrinkId, { icon: LucideIcon; rarity: string }> = {
 };
 const ids = Object.keys(drinks) as DrinkId[];
 const testTools = import.meta.env.DEV || import.meta.env.MODE === "preview";
+// preview/all: one click gives this browser a rich test account (device-only localStorage).
+function fillTestAccount() {
+  grant(localStorage, { xp: 200000, coins: 100000, pills: 5000 });
+  for (let i = 0; i < 20; i++) ids.forEach((id) => grant(localStorage, { xp: 0, coins: 0, drink: id }));
+  localStorage.setItem("medquest.items.v1", JSON.stringify({ hint: 99, fifty: 99, shield: 99, heart: 99 }));
+  writeLevels(localStorage, Object.fromEntries(departments.map((d) => [d.id, MAX_LEVEL])) as Parameters<typeof writeLevels>[1]);
+  dispatchEvent(new Event("medquest:wallet"));
+}
 export function effect(id: DrinkId) {
   const d = drinks[id], what = d.xp > 1 && d.coins > 1 ? `${d.xp}× XP & coins` : d.xp > 1 ? `${d.xp}× XP` : `${d.coins}× coins`;
   return `${what} · ${d.minutes} min`;
@@ -103,6 +112,10 @@ export default function Inventory() {
       {testTools && (
         <section className="drink-test">
           <b>Test tools (preview only)</b>
+          <div className="row">
+            <button className="drink-keep" onClick={fillTestAccount}>Fill test account</button>
+            <small>Level 51, 100,000 coins, 5,000 pills, 20 of every drink, 99 battle items, every hospital department at level {MAX_LEVEL}</small>
+          </div>
           <div className="row">
             <button className="drink-keep" onClick={() => ids.forEach((id) => grant(localStorage, { xp: 0, coins: 0, drink: id }))}>+1 of every drink</button>
             <button className="drink-keep" disabled={!running} onClick={() => { const x = JSON.parse(localStorage.getItem("medquest.rewards.v1") ?? "{}"); x.drink = null; localStorage.setItem("medquest.rewards.v1", JSON.stringify(x)); dispatchEvent(new Event("medquest:wallet")); }}>End the running drink</button>
