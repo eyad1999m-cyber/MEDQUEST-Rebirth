@@ -18,6 +18,7 @@ import {
 } from "./samples";
 import { machineLayers } from "./calibration";
 import { listBooks, PAGE_READ, type Book } from "../bookTopics";
+import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import "./focus.css";
 
 const art = (name: string) => "/focus/" + name + ".webp";
@@ -129,6 +130,23 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     };
     window.addEventListener(PAGE_READ, onRead);
     return () => window.removeEventListener(PAGE_READ, onRead);
+  }, []);
+  // Start on a study planner task: set the book, topic and duration (never while a session runs).
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  useEffect(() => {
+    const onPlan = (e: Event) => {
+      if (sessionRef.current) return;
+      const p = (e as CustomEvent<PlanFocus>).detail, all = listBooks(), b = all.find(x => x.fileId === p.fileId);
+      setBooks(all);
+      setBookId(b ? b.fileId : "");
+      setTopicId(b?.topics.some(t => t.id === p.ref) ? p.ref! : "");
+      subjectSet(p.subject.slice(0, 80));
+      topicSet(p.topic.slice(0, 120));
+      duration(String(Math.min(720, Math.max(1, Math.round(p.minutes)))));
+    };
+    window.addEventListener(PLAN_FOCUS, onPlan);
+    return () => window.removeEventListener(PLAN_FOCUS, onPlan);
   }, []);
   useEffect(() => {
     refresh();

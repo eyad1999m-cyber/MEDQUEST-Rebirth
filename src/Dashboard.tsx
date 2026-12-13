@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo, options } from "./demo";
+import { PlanCard } from "./planner/Planner";
 
 function Player({ xp }: { xp: number }) {
   return (
@@ -167,6 +168,7 @@ export default function Dashboard({
       <Player xp={demo.xp} />
       <Learning show={show} />
       <Patient />
+      <PlanCard />
       <StudyActivity />
       <Question demo={demo} />
       <Unlocks xp={demo.xp} />

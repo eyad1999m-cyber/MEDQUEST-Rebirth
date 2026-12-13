@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, FileQuestion, Plus, Trash2 } from "lucide-react";
-import { listFiles, saveFile, type FileInfo } from "../tutor/readerStore";
+import { listFiles, loadFile, saveFile, type FileInfo } from "../tutor/readerStore";
+import { scanBook } from "../tutor/pdf";
 import { bySubject, OPEN_BOOK, readShelf, shelve, unshelve, type Shelf } from "./shelf";
 import "./library.css";
 
@@ -35,6 +36,8 @@ export default function Library() {
       try { ids.push((await saveFile(f)).id); } catch { failed++; }
     }
     shelve(localStorage, ids, { subject, shelf });
+    // Read each book's topics now, so Study Plan and Focus Lab can use it before it is opened in Professor AI.
+    for (const id of ids) loadFile(id).then(f => f && scanBook(f.id, f.name, f.bytes)).catch(() => { /* not a readable PDF: topics can be added in the reader */ });
     setAdding(false);
     setPicked([]);
     setChosen([]);

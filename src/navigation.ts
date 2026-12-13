@@ -1,5 +1,6 @@
 import {FlaskConical} from "lucide-react";import {
   LayoutGrid,
+  CalendarDays,
   BrainCircuit,
   BookOpen,
   Library,
@@ -27,6 +28,7 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
     Library,
     Practice: Target,
     Infographics: Shapes,
+    "Study Plan": CalendarDays,
   },
   Gaming: {
     "Game Arena": Gamepad2,
