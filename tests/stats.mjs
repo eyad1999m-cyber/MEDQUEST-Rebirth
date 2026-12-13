@@ -23,3 +23,13 @@ const none=studyAnalytics([],new Date(2026,11,13));assert.equal(none.current,0);
 const y=studyAnalytics([{minutes:30,completedAt:end(12,9,0)}],new Date(2026,11,13,8));assert.equal(y.current,1,'yesterday keeps the streak until today ends')
 const late=studyAnalytics([{minutes:30,completedAt:end(11,0,10)}],new Date(2026,11,13));assert.equal(late.week[3].minutes,30,'a 23:40 start counts on the 10th')
 assert.equal(a.month.length,30);assert.equal(a.month.at(-1).minutes,60);assert.equal(a.month.reduce((m,d)=>m+d.minutes,0),160)
+{
+  const {motivation}=await import('../src/stats.ts')
+  const wk=(t)=>Array.from({length:7},(_,i)=>({minutes:i===6?t:30}))
+  assert.equal(motivation({week:wk(0),prevWeek:0,current:0,longest:0},null).title,'Your journey starts with one sample')
+  assert.equal(motivation({week:wk(30),prevWeek:100,current:5,longest:5},null).title,'New record: 5 days in a row!')
+  assert.equal(motivation({week:wk(30),prevWeek:105,current:5,longest:5},null).line,'You studied 100% more than last week.')
+  assert.equal(motivation({week:wk(0),prevWeek:0,current:4,longest:9},null).title,'Your 4-day streak needs you today')
+  assert.match(motivation({week:wk(0),prevWeek:300,current:0,longest:9},null).line,/to match last week/)
+  assert.equal(a.prevWeek,0);assert.equal(studyAnalytics([{minutes:30,completedAt:end(6,9,0)}],new Date(2026,11,13,15)).prevWeek,30)
+}
