@@ -11,8 +11,9 @@ export type Card = {
   specialization: string | null;
   avatar: Record<string, unknown>;
   created_at: string;
+  is_admin: boolean; // migration 0003; set by SQL only, unlocks test tools
 };
-export const cardColumns = "student_no, full_name, gender, academic_year, university, specialization, avatar, created_at";
+export const cardColumns = "student_no, full_name, gender, academic_year, university, specialization, avatar, created_at, is_admin";
 export const CardContext = createContext<{ card: Card; saveAvatar: (avatar: object) => void } | null>(null);
 // Player ID as on the owner's card design: MQ-000001.
 export const playerId = (no: number) => `MQ-${String(no).padStart(6, "0")}`;

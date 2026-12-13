@@ -33,6 +33,11 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    update public.profiles set is_admin = true;
+    raise exception 'A made themselves admin';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     update public.profiles set gender = 'other';
     raise exception 'gender outside male/female accepted';
   exception when check_violation then null;
