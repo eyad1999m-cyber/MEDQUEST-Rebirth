@@ -21,6 +21,7 @@ import { Profile } from "./avatar/Profile";
 import Achievements from "./Achievements";
 import Library from "./library/Library";
 import Infographics from "./infographics/Infographics";
+import Practice from "./practice/Practice";
 import Hospital from "./hospital/Hospital";
 import Planner from "./planner/Planner";
 import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
@@ -197,7 +198,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
