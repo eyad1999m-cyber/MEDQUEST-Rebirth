@@ -8,8 +8,8 @@ import "./card.css";
 // Bust crop of the 1024px front art (eyes sit near y 307).
 const bust = [272, 100, 480, 560] as const;
 
-// Student ID card from the owner's "standard id card" design. Plus and Premium looks come with levels.
-export function StudentCard({ card, look, onEdit }: { card: Card | null; look: Look; onEdit: () => void }) {
+// Draws the doctor's bust for a look into the returned canvas ref (student card, friends list).
+export function useBust(look: Look) {
   const portrait = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let live = true;
@@ -23,6 +23,12 @@ export function StudentCard({ card, look, onEdit }: { card: Card | null; look: L
     }, () => {});
     return () => { live = false; };
   }, [look]);
+  return portrait;
+}
+
+// Student ID card from the owner's "standard id card" design. Plus and Premium looks come with levels.
+export function StudentCard({ card, look, onEdit }: { card: Card | null; look: Look; onEdit: () => void }) {
+  const portrait = useBust(look);
   const id = card ? playerId(card.student_no) : null,
     bars = id && code39(id);
   const field = (label: string, value: string, wide = false) => (
