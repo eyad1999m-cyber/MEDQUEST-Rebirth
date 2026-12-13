@@ -22,7 +22,7 @@ const testBuild = import.meta.env.DEV || import.meta.env.MODE === "preview";
 const useTestTools = () => testBuild && !!(useContext(CardContext)?.card as { is_admin?: boolean } | undefined)?.is_admin;
 // preview/all: one click gives this browser a rich test account (device-only localStorage).
 function fillTestAccount() {
-  grant(localStorage, { xp: 200000, coins: 100000, pills: 5000 });
+  grant(localStorage, { xp: 400000, coins: 100000, pills: 5000 });
   for (let i = 0; i < 20; i++) ids.forEach((id) => grant(localStorage, { xp: 0, coins: 0, drink: id }));
   localStorage.setItem("medquest.items.v1", JSON.stringify({ hint: 99, fifty: 99, shield: 99, heart: 99 }));
   writeLevels(localStorage, Object.fromEntries(departments.map((d) => [d.id, MAX_LEVEL])) as Parameters<typeof writeLevels>[1]);
@@ -117,7 +117,7 @@ export default function Inventory() {
           <b>Test tools (preview only)</b>
           <div className="row">
             <button className="drink-keep" onClick={fillTestAccount}>Fill test account</button>
-            <small>Level 51, 100,000 coins, 5,000 pills, 20 of every drink, 99 battle items, every hospital department at level {MAX_LEVEL}</small>
+            <small>Level 101, 100,000 coins, 5,000 pills, 20 of every drink, 99 battle items, every hospital department at level {MAX_LEVEL}</small>
           </div>
           <div className="row">
             <button className="drink-keep" onClick={() => ids.forEach((id) => grant(localStorage, { xp: 0, coins: 0, drink: id }))}>+1 of every drink</button>
