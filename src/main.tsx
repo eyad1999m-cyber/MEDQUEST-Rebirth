@@ -17,6 +17,7 @@ import { groups, pages, href } from "./navigation";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
+import { Profile } from "./avatar/Profile";
 import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
 import "./tokens.css";
@@ -187,7 +188,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Profile"?<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
@@ -216,6 +217,12 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
 const root = createRoot(document.getElementById("root")!);
 if (import.meta.env.DEV && location.pathname === "/character-lab") {
   import("./lab/Lab").then(({ default: Lab }) => root.render(<Lab />));
+} else if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
+  // Accounts are required whenever Supabase is configured; without it (local dev) the app opens as before.
+  import("./cloud/Account").then(
+    ({ AuthGate }) => root.render(<AuthGate><App /></AuthGate>),
+    () => root.render(<LoadFailure label="MEDQUEST" retry={() => location.reload()} />),
+  );
 } else root.render(<App />);
 import "./dashboard.css";
 

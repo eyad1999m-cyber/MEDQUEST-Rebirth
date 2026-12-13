@@ -9,4 +9,11 @@
 .account-primary { justify-content: center; padding: 10px; background: #14383f; color: var(--cyan); font-weight: 700; }
 .account-secondary { margin-top: 14px; border: 1px solid var(--line); padding: 8px 14px; }
 .account-error { color: #ff8f8f; }
-.account-links { display: grid; justify-items: start; gap: 2px; margin-top: 14px; color: var(--muted); font-size: 14px; }
+.account-links { height: auto; overflow: visible; padding: 0; display: grid; justify-items: start; gap: 2px; margin-top: 14px; color: var(--muted); font-size: 14px; }
+.auth-gate { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; }
+.auth-gate h1 { margin: 0; color: var(--cyan); letter-spacing: 0.06em; }
+.auth-gate .account { width: min(420px, 100%); }
+.account select { background: var(--bg); color: var(--text); font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.card-gender { display: flex; gap: 18px; border: 0; padding: 0; margin: 0; color: var(--muted); font-size: 14px; }
+.card-gender legend { padding: 0; margin-bottom: 6px; }
+.card-gender label { display: flex; align-items: center; gap: 6px; color: var(--text); }

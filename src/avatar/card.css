@@ -1,0 +1,54 @@
+.student-card{max-width:860px;margin-bottom:28px;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#f4f8fc,#dde7f1);color:#13233d;box-shadow:0 18px 40px rgba(0,0,0,.35);text-transform:uppercase}
+.student-card .card-top{display:flex;justify-content:space-between;gap:16px;padding:18px 26px;background:linear-gradient(90deg,#173a63,#24557f);color:#fff;border-bottom:4px solid #4aa9d6}
+.student-card .card-top strong{display:block;font-size:clamp(20px,3.4vw,34px);letter-spacing:.04em;line-height:1.1}
+.student-card .card-top small{display:block;opacity:.75;font-size:12px;letter-spacing:.06em}
+.student-card .card-kind{text-align:right}
+.student-card .card-kind strong{font-size:clamp(13px,1.8vw,20px)}
+.card-body{display:grid;grid-template-columns:minmax(150px,240px) 1fr;gap:26px;padding:22px 26px}
+.card-body figure{margin:0}
+.card-body figcaption{font-size:11px;text-align:center;letter-spacing:.08em;margin-bottom:6px}
+.card-portrait{display:block;width:100%;padding:6px;border:2px solid #9fb6cc;border-radius:12px;background:#cfdceb;cursor:pointer}
+.card-portrait:hover,.card-portrait:focus-visible{border-color:#24557f;outline:none;box-shadow:0 0 0 3px rgba(36,85,127,.35)}
+.card-portrait canvas{display:block;width:100%;aspect-ratio:480/560;image-rendering:pixelated}
+.card-body figure p{margin:10px 0 0;font-size:12px;line-height:1.5}
+.card-fields{display:grid;grid-template-columns:repeat(3,auto);gap:12px 22px;align-content:start}
+.card-field span{display:block;font-size:11px;letter-spacing:.06em;opacity:.75}
+.card-field b{font-size:clamp(14px,1.8vw,20px)}
+.card-field.wide{grid-column:1/-1}
+.card-field.wide:first-child b{font-size:clamp(20px,3vw,32px)}
+.card-id{display:inline-block;margin-top:4px;padding:4px 12px;border:2px solid #9fb6cc;border-radius:8px;background:#fff}
+.card-barcode{grid-column:1/-1;width:min(260px,100%);height:38px;fill:#13233d}
+.student-card .card-foot{padding:8px 26px;background:#cbd8e6;font-size:11px;letter-spacing:.06em;text-align:center}
+@media (max-width:640px){.card-body{grid-template-columns:1fr}.card-body figure{max-width:220px;margin:auto}.student-card .card-top{flex-direction:column}.student-card .card-kind{text-align:left}}
+.student-card small,.student-card p,.student-card span{color:inherit}
+.student-card .card-top small{color:#c9dcf0}
+.student-card,.profile-editor{margin-top:20px}
+.study-stats{max-width:860px;margin-top:8px}
+.study-stats h2{margin:0 0 12px}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.stat-tile{display:grid;gap:4px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.stat-tile span{font-size:13px;opacity:.75}
+.stat-tile b{font-size:24px;color:#29dfec}
+.stat-tile small{font-size:12px;opacity:.6;text-transform:none;letter-spacing:0;font-weight:400}
+.study-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px}
+.study-chart{margin:0;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.study-chart figcaption{font-size:13px;opacity:.75;margin-bottom:8px}
+.study-chart svg{display:block;width:100%;height:120px;overflow:visible}
+.chart-base{stroke:rgba(255,255,255,.15);stroke-width:.4;vector-effect:non-scaling-stroke}
+.chart-hit{fill:transparent}
+.chart-bar{fill:#29dfec}
+g:hover .chart-bar{fill:#8ff1f7}
+.chart-labels{display:flex;font-size:11px;opacity:.6}
+.chart-labels span{flex:1;text-align:center}
+.heatmap{margin-top:12px}
+.heatmap-scroll{overflow-x:auto;direction:rtl}
+.heatmap-grid{direction:ltr}
+.heatmap-grid{display:grid;grid-template-rows:repeat(7,11px);grid-auto-flow:column;grid-auto-columns:11px;gap:3px;width:max-content}
+.heatmap-grid i,.heatmap-key i{display:block;width:11px;height:11px;border-radius:2px}
+.heatmap-key{display:flex;align-items:center;gap:3px;justify-content:flex-end;margin-top:8px;font-size:11px;opacity:.7}
+.heat-0{background:rgba(255,255,255,.07)}
+.heat-1{background:rgba(41,223,236,.25)}
+.heat-2{background:rgba(41,223,236,.45)}
+.heat-3{background:rgba(41,223,236,.7)}
+.heat-4{background:#29dfec}
+.heat-future{visibility:hidden}

@@ -16,3 +16,21 @@ Added the Supabase migration for profiles, Focus Lab samples, cabinet positions 
 
 ## Cloud sync Phases C1–C2 · Student accounts
 Profile now hosts email and password accounts on the new medquest-rebirth Supabase project: sign in, create account, forgot password, set new password and sign out, with the session kept across reloads. supabase-js loads only on the Profile route; without VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY the app stays local-only. The build fails if a secret Supabase key reaches dist. Tested with mocked Auth in Chromium at 1280×720 and 390×844 (validation, wrong password, sign-up notice, reload, sign-out, reset). Focus Lab storage and all other features are unchanged; no progress syncs yet.
+
+## Student card Phase P1 · Supabase schema
+Migration 0002 adds the student ID card fields to profiles: a registration-order student number (identity column, shown as 00001), full name, male/female, academic year, university, specialization, and the character editor choices as JSON. Students can update only their card fields; the student number cannot be changed, including by `set student_no = default`. Added rollback and RLS checks, verified on local Postgres 16 including an existing profile being numbered, rollback and re-apply. Not applied to any Supabase project. No application code changed.
+
+## Student card Phase P2 · Required sign-in
+When Supabase is configured, MEDQUEST shows only the sign-in, create account and reset password form until the student is signed in; signing out returns to it. The Profile account panel now reads the same session. Sign out also ends the session on the device when the server cannot be reached. Local development without Supabase variables is unchanged. Checked in a production build with test variables: signed-out gate, signed-in app with Profile, sign-out back to the gate, and the create-account form on a phone screen.
+
+## Student card Phase P3 · First card setup
+After the first sign-in the student fills in the card fields (full name, male/female, academic year, optional university and specialization) before the app opens; they are saved to their profile and Profile opens next. A load failure shows Retry. Checked in a production build with a mocked database: load failure and retry, saved values (trimmed, empty optional fields stored as empty), and the app opening on Profile afterwards. Requires migration 0002.
+
+## Student card Phase P4 · Student ID card on Profile
+Merged the doctor editor (PR 10). Profile now opens on the student ID card from the owner's Standard design, with the student's own doctor as the portrait; clicking it opens the editor and Back returns to the card. Doctor choices save to the account as well as the browser, and the account copy is used on load. The drawing code moved into drawDoctor so the card and the editor share it. Checked in a production build with a mocked database on desktop and phone widths, including an editor change saved to the account.
+
+## Student card Phase P5 · Study statistics
+Profile shows Study statistics under the student card: total study hours, study days, longest session and average daily study from this browser's Focus Lab samples, plus total questions, correct answers and accuracy from a new answer log (`medquest.answers.v1`) that Desk Rush fills on every answered gate, counted from now on. Total lectures shows a dash until Book topics (PR 8) is merged. Tested in tests/stats.mjs and in a production build with sample data.
+
+## Student card Phase P6 · Visual analytics
+Profile adds Visual analytics: current and longest study streak, best study day, most productive hour, a this-week bar chart, a last-12-months bar chart and a GitHub-style study heatmap for the past year (shows the newest weeks first on narrow screens). A session counts on the day and hour it started. Plain SVG and CSS, no chart library; each bar and heatmap cell has a hover tooltip. Logic tested in tests/stats.mjs (streak across days, yesterday keeping a streak alive, late-night starts, empty history).
