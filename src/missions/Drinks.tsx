@@ -6,7 +6,7 @@ import { href } from "../navigation";
 import { drops } from "./missions";
 import { countdown } from "./useMissions";
 
-// Boost drinks: placeholder icons until the drink art arrives (prompts in project files missions/DRINK_ART_PROMPTS.md).
+// Boost drinks. Icons stand in if a drink picture fails to load.
 const looks: Record<DrinkId, { icon: LucideIcon; rarity: string }> = {
   tea: { icon: Leaf, rarity: "Common" },
   coffee: { icon: Coffee, rarity: "Uncommon" },
@@ -26,10 +26,11 @@ function useNow() {
   useEffect(() => { const t = setInterval(() => set(Date.now()), 1000); return () => clearInterval(t); }, []);
   return now;
 }
-const art: Partial<Record<DrinkId, string>> = {}; // filled when public/drinks/<id>.webp exists
+const art = (id: DrinkId) => `./drinks/${id}.webp`; // owner art, cut by scripts/drink-art.py
 export function DrinkIcon({ id }: { id: DrinkId }) {
   const Icon = looks[id].icon;
-  return <span className={`drink-icon ${id}${art[id] ? " art" : ""}`}>{art[id] ? <img src={art[id]} alt="" /> : <Icon />}</span>;
+  const [broken, setBroken] = useState(false);
+  return <span className={`drink-icon ${id}${broken ? "" : " has-art"}`}>{broken ? <Icon /> : <img src={art(id)} alt="" onError={() => setBroken(true)} />}</span>;
 }
 
 // Drinking: the drink tilts to the mouth, empties, then bursts into a ring of its colour while the boost text rises.
