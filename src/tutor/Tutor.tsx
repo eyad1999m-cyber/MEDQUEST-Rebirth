@@ -31,7 +31,7 @@ import {
 import Reader from "./Reader";
 import { contextPrompt, levels, tools, type Level, type ReaderContext, type Tool } from "./annotations";
 import { readLayout, writeLayout, type Layout } from "./readerStore";
-import { OPEN_BOOK } from "../library/shelf";
+import { bookRequest, OPEN_BOOK, type OpenBook } from "../library/shelf";
 import { LIMIT_MESSAGE, openIn, sites } from "./aiAccount";
 import { sitePrompt } from "./service";
 
@@ -72,6 +72,7 @@ export default function Tutor({
   const [layout, setLayout] = useState<Layout>(readLayout),
     [level, setLevel] = useState<Level>("Medical Student"),
     [jump, setJump] = useState<{ page: number; n: number }>(),
+    [startPage, setStartPage] = useState<number>(), // page asked for when the reader was closed
     [book, setBook] = useState("Cardiac Cycle (sample).pdf"),
     [tab, setTab] = useState<"book" | "chat">("book"),
     [card, setCard] = useState(false),
@@ -85,7 +86,7 @@ export default function Tutor({
   }
   // A book opened from the Library: show the reader with that file.
   useEffect(() => {
-    const open = (e: Event) => { arrange({ open: true, lastFile: (e as CustomEvent<string>).detail }); setTab("book"); };
+    const open = (e: Event) => { const r = bookRequest((e as CustomEvent<OpenBook>).detail); setStartPage(r.page); arrange({ open: true, lastFile: r.id }); setTab("book"); };
     window.addEventListener(OPEN_BOOK, open);
     return () => window.removeEventListener(OPEN_BOOK, open);
   }, []);
@@ -196,6 +197,7 @@ export default function Tutor({
                 <button role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}><MessageSquare /> Chat</button>
               </div>
               <Reader
+                initialPage={startPage}
                 side={layout.side}
                 swap={() => arrange({ side: layout.side === "left" ? "right" : "left" })}
                 ask={ask}

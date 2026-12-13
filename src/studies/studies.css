@@ -1,0 +1,31 @@
+.my-studies { display: grid; gap: 14px; }
+.my-studies small { text-transform: none; letter-spacing: normal; font-weight: 400; color: var(--muted); font-size: 12px; }
+.ms-resume { display: grid; gap: 6px; justify-items: start; padding: 18px 20px; border: 1px solid #38dfef55; border-radius: var(--radius);
+  background: linear-gradient(135deg, #0f2a48 0%, #121b3a 55%, #1e1640 100%); box-shadow: 0 0 24px #38dfef1a; }
+.ms-resume h3 { font-size: 22px; }
+.ms-resume p { color: var(--muted); font-size: 13px; }
+.ms-resume progress { width: min(360px, 100%); }
+.ms-resume button { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 9px 18px; border-radius: 9px; background: var(--cyan); color: #04121f; font-weight: 700; }
+.ms-resume button svg { width: 17px; height: 17px; }
+.ms-subject { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.ms-subject summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; }
+.ms-book { margin-top: 12px; }
+.ms-book-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ms-open { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; text-align: left; }
+.ms-open:hover, .ms-open:focus-visible { background: #00d9ff14; color: var(--cyan); }
+.ms-book svg { flex: none; width: 16px; height: 16px; }
+.ms-book ol { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ms-lecture { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 160px) 56px; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 8px; text-align: left; }
+.ms-lecture span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-lecture progress { width: 100%; }
+.ms-lecture small { text-align: right; }
+.ms-lecture:hover, .ms-lecture:focus-visible { background: #00d9ff10; }
+.ms-lecture.new svg { color: var(--muted); }
+.ms-lecture.started svg { color: var(--cyan); }
+.ms-lecture.done svg { color: var(--mint); }
+.ms-empty-book { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0 8px; color: var(--muted); font-size: 13px; }
+.ms-empty-book button { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--cyan); }
+.ms-empty { color: var(--muted); padding: 24px; border: 1px dashed var(--line); border-radius: 12px; }
+.ms-empty a { color: var(--cyan); }
+@media (max-width: 640px) { .ms-lecture { grid-template-columns: auto minmax(0, 1fr) 56px; } .ms-lecture progress { display: none; } }

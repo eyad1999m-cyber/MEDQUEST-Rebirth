@@ -15,6 +15,9 @@ import {
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo, options } from "./demo";
 import { PlanCard } from "./planner/Planner";
+import { useStudies } from "./studies/Studies";
+import { percent } from "./studies/progress";
+import { openBook } from "./library/shelf";
 
 function Player({ xp }: { xp: number }) {
   return (
@@ -39,6 +42,7 @@ function Player({ xp }: { xp: number }) {
   );
 }
 function Learning({ show }: { show: (s: string) => void }) {
+  const { stop } = useStudies();
   return (
     <>
       <article className="study art">
@@ -46,14 +50,23 @@ function Learning({ show }: { show: (s: string) => void }) {
           <BookOpen />
           Continue Studying
         </h2>
-        <small className="cyan">Cardiology</small>
-        <h3>Cardiac Cycle</h3>
-        <p>Lecture 4 of 12</p>
-        <div className="row lecture">
-          <Bar value={65} label="Lecture progress" />
-          65%
-        </div>
-        <Action to="My Studies">Continue Study</Action>
+        {stop ? (
+          <>
+            <small className="cyan">{stop.subject ?? stop.file.name.replace(/\.pdf$/i, "")}</small>
+            <h3>{stop.lecture?.title ?? `Page ${stop.page}`}</h3>
+            {stop.lecture && <p>Lecture {stop.number} of {stop.total}</p>}
+            {stop.lecture && <div className="row lecture">
+              <Bar value={percent(stop.lecture.read, stop.lecture.pages)} label="Lecture progress" />
+              {percent(stop.lecture.read, stop.lecture.pages)}%
+            </div>}
+            <button className="action row" onClick={() => openBook(stop.file.id, stop.page)}>Continue Study</button>
+          </>
+        ) : (
+          <>
+            <p>Add your books in the Library, then pick up from the last page you read.</p>
+            <Action to="My Studies">My Studies</Action>
+          </>
+        )}
       </article>
       <article className="ai art">
         <h2>

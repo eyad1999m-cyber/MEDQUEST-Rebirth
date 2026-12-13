@@ -5,6 +5,14 @@ export type Entry = { subject: string; shelf: Shelf };
 const KEY = "medquest.library.v1";
 /** Opens a saved file in Professor AI's reader. */
 export const OPEN_BOOK = "medquest:open-book";
+/** OPEN_BOOK detail: a file id, or a file id with the page to open it at. */
+export type OpenBook = string | { id: string; page?: number };
+export const bookRequest = (d: OpenBook) => (typeof d === "string" ? { id: d, page: undefined } : d);
+/** Opens a saved file in Professor AI's reader, at a page if given. */
+export function openBook(id: string, page?: number) {
+  window.dispatchEvent(new CustomEvent<OpenBook>(OPEN_BOOK, { detail: page ? { id, page } : id }));
+  location.hash = "#professor-ai";
+}
 
 export function readShelf(storage: Storage): Record<string, Entry> {
   try {
