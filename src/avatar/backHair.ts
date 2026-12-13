@@ -31,7 +31,7 @@ export async function swapHair(ctx: CanvasRenderingContext2D, mask: Uint8Array, 
       else { b[0] = Math.min(b[0], x); b[2] = Math.max(b[2], x); b[3] = y; }
     }
   // Erase the hair, plus what classify leaves around it: the outline, dark nape shading and faded edge pixels.
-  // Blue/teal (hood, scrubs), the white coat and skin next to the hair stay; the dark blue-purple outline goes.
+  // Blue/teal (hood, scrubs), the white coat and skin next to the hair stay; the hair's dark purple outline (green below red) goes.
   const R = Math.max(3, Math.round(cw / 25));
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
@@ -40,7 +40,7 @@ export async function swapHair(ctx: CanvasRenderingContext2D, mask: Uint8Array, 
       const box = boxes.get(Math.floor(y / ch) * cols + Math.floor(x / cw));
       // White low on the head is the coat collar; white up top is a hair highlight.
       const coat = Math.min(r, g, b) > 170 && !!box && y > (box[1] + box[3]) / 2;
-      if (!a || mask[p] === 1 || (a > 200 && ((b > r + 10 && b > 90) || coat))) continue;
+      if (!a || mask[p] === 1 || (a > 200 && ((b > r + 10 && (b > 90 || g >= r)) || coat))) continue;
       search: for (let dy = -R; dy <= R; dy++)
         for (let dx = -R; dx <= R; dx++) {
           const X = x + dx, Y = y + dy;
