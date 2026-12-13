@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, CalendarDays, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve } from "../library/shelf";
@@ -362,8 +362,34 @@ function Overview({ plan, days, now, show, focusByDay }: { plan: Plan; days: str
   const top = Math.max(plan.dailyMinutes, ...days.map(d => Math.max(sum(t => t.day === d), focusByDay[d] ?? 0)), 1);
   const focusAll = Object.values(focusByDay).reduce((a, m) => a + m, 0);
   const order = Object.keys(kinds) as Task["kind"][];
+  const [hover, setHover] = useState<{ d: string; x: number; y: number } | null>(null), box = useRef<HTMLElement>(null);
+  // The day card sits on the section, beside the hovered column, so the scrolling chart cannot clip it.
+  const hoverDay = (d: string, el: HTMLElement) => {
+    const s = box.current!.getBoundingClientRect(), r = el.getBoundingClientRect(), w = 270;
+    const right = r.right - s.left + 10, x = right + w < s.width - 8 ? right : r.left - s.left - w - 10;
+    setHover({ d, x: Math.max(8, x), y: r.top - s.top - 6 });
+  };
+  const dayTip = () => {
+    if (!hover) return null;
+    const d = hover.d, list = plan.tasks.filter(t => t.day === d), all = list.reduce((a, t) => a + t.minutes, 0), spent = focusByDay[d] ?? 0;
+    const met = all > 0 && spent >= all, pct = all ? Math.min(100, Math.round(spent / all * 100)) : 0;
+    return (
+              <div className={"pl-tip" + (met ? " met" : "")} aria-hidden="true" style={{ left: hover.x, top: hover.y }}>
+                <b>{label(d)}</b>
+                {all ? <><span><em>Focus Lab</em> {hours(spent)} <em>of</em> {hours(all)}</span>
+                <span className="pl-tipbar"><i style={{ width: pct + "%" }} /></span></> : <span><em>Nothing planned{spent ? ` · ${hours(spent)} in Focus Lab` : ""}</em></span>}
+                {order.map(k => { const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0); return m ? <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]} {hours(m)}</span> : null; })}
+                {list.length > 0 && <span><em>{list.filter(t => t.done).length}/{list.length} tasks done</em></span>}
+                {list.length > 0 && <ul className="pl-tiplist">{list.slice(0, 6).map(t => (
+                  <li key={t.id} className={t.done ? "done" : ""}><i className={"pl-swatch pl-" + t.kind} /><span>{plan.topics.find(x => x.id === t.topicId)?.title ?? "Task"}</span><em>{t.done ? "✓" : hours(t.minutes)}</em></li>
+                ))}{list.length > 6 && <li><em>+{list.length - 6} more</em></li>}</ul>}
+                {met && <strong>✓ Day goal reached</strong>}
+              </div>
+    );
+  };
   return (
-    <section className="pl-card pl-overview" aria-label="Plan overview">
+    <section ref={box} className="pl-card pl-overview" aria-label="Plan overview">
+      {dayTip()}
       <h3>Plan at a glance</h3>
       <div className="pl-stats">
         <div><b>{hours(total)}</b><small>planned</small></div>
@@ -373,21 +399,14 @@ function Overview({ plan, days, now, show, focusByDay }: { plan: Plan; days: str
       </div>
       <div className="pl-chart" role="img" aria-label={`Minutes planned per day, up to ${hours(plan.dailyMinutes)} a day`}>
         <span className="pl-limit" style={{ bottom: Math.round(PLOT * plan.dailyMinutes / top) }}><small>{hours(plan.dailyMinutes)}</small></span>
-        {days.map((d, i) => {
+        {days.map(d => {
           const list = plan.tasks.filter(t => t.day === d), all = list.reduce((a, t) => a + t.minutes, 0);
           const spent = focusByDay[d] ?? 0;
           const tip = `${label(d)}: ${hours(all)} planned · ${hours(spent)} in Focus Lab` + order.map(k => { const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0); return m ? ` · ${kinds[k]} ${hours(m)}` : ""; }).join("") + ` · ${list.filter(t => t.done).length}/${list.length} done`;
-          const met = all > 0 && spent >= all, pct = all ? Math.min(100, Math.round(spent / all * 100)) : 0;
+          const met = all > 0 && spent >= all;
           return (
-            <button key={d} className={"pl-col" + (d === now ? " today" : "") + (d < now ? " past" : "") + (met ? " met" : "")} aria-label={tip} onClick={() => show(d)}>
-              <span className={"pl-tip" + (i > days.length / 2 ? " right" : "")} aria-hidden="true">
-                <b>{label(d)}</b>
-                {all ? <><span><em>Focus Lab</em> {hours(spent)} <em>of</em> {hours(all)}</span>
-                <span className="pl-tipbar"><i style={{ width: pct + "%" }} /></span></> : <span><em>Nothing planned{spent ? ` · ${hours(spent)} in Focus Lab` : ""}</em></span>}
-                {order.map(k => { const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0); return m ? <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]} {hours(m)}</span> : null; })}
-                {list.length > 0 && <span><em>{list.filter(t => t.done).length}/{list.length} tasks done</em></span>}
-                {met && <strong>✓ Day goal reached</strong>}
-              </span>
+            <button key={d} className={"pl-col" + (d === now ? " today" : "") + (d < now ? " past" : "") + (met ? " met" : "")} aria-label={tip} onClick={() => show(d)}
+              onMouseEnter={e => hoverDay(d, e.currentTarget)} onFocus={e => hoverDay(d, e.currentTarget)} onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)}>
               <span className="pl-pair"><span className="pl-stack">
                 {order.map(k => {
                   const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0);
