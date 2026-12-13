@@ -2,7 +2,7 @@ import { OPEN_BOOK, readShelf, shelve } from "../library/shelf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Eye, EyeOff, FolderOpen,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
   Layers, ListTree, MessageSquare, MessageSquarePlus, PenLine, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
@@ -64,6 +64,9 @@ export default function Reader({
     [ink, setInk] = useState(inks[0]),
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Kind | "all">("all"),
+    [colors, setColors] = useState<Set<Category>>(new Set()), // empty: every highlight colour
+    [menu, setMenu] = useState<"" | "tools" | "colors">(""),
+    [dragging, setDragging] = useState(false),
     [size, setSize] = useState({ w: 0, h: 0 }),
     [notice, setNotice] = useState(""),
     [book, setBook] = useState<Book | null>(null),
@@ -79,6 +82,13 @@ export default function Reader({
     current = useRef<PDFDocumentProxy | null>(null),
     needsFit = useRef(false);
   const [live, setLive] = useState<[number, number][]>([]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => { if (!(e.target as Element).closest(".bar-menu")) setMenu(""); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menu]);
 
   // ---- files ----
   async function refreshFiles() {
@@ -349,7 +359,8 @@ export default function Reader({
     setEditing(null);
   }
   const onPage = notes.filter(a => a.page === page && shown.has(a.kind));
-  const listed = sortForList(notes.filter(a => filter === "all" || a.kind === filter));
+  const listed = sortForList(notes.filter(a => (filter === "all" || a.kind === filter) && !(a.kind === "highlight" && colors.size && !colors.has(a.category))));
+  const countOf = (c: Category) => notes.filter(a => a.kind === "highlight" && a.category === c).length;
 
   // ---- drawing ----
   function point(e: React.PointerEvent): [number, number] {
@@ -395,26 +406,39 @@ export default function Reader({
         <button title="Files" aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
         <b className="reader-name" title={file?.name}>{file?.name ?? "No file"}</b>
         <span className="reader-spacer" />
-        <button title="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
-        <label className="page-box">
-          <input aria-label="Page" inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
-          <span>/ {pages || "–"}</span>
-        </label>
-        <button title="Next page" disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
-        <span className="reader-sep" />
-        <button title="Zoom out" onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
-        <button className="zoom-label" title="Fit width" onClick={fit}>{Math.round(zoom * 100)}%</button>
-        <button title="Zoom in" onClick={() => zoomBy(1.2)}><ZoomIn /></button>
-        <span className="reader-sep" />
-        <button title="Search in file" aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
-        <button title="Bookmark this page" onClick={addBookmark}><BookmarkPlus /></button>
-        <button title="Add a page note" onClick={() => addNote()}><StickyNote /></button>
-        <button title="Draw on the page" aria-pressed={draw} onClick={() => { setDraw(!draw); clearSelection(); }}><PenLine /></button>
-        <button title="Book topics" aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
-        <button title="Annotations" aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
-        <button title="Ask Professor AI about this page" onClick={() => send("Explain", "page", [])}><Sparkles /></button>
-        {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
-        <button title={chat ? "Hide chat" : "Show chat beside the book"} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
+        <div className="bar-group">
+          <button title="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
+          <label className="page-box">
+            <input aria-label="Page" inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
+            <span>/ {pages || "–"}</span>
+          </label>
+          <button title="Next page" disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
+        </div>
+        <div className="bar-group">
+          <button title="Zoom out" onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
+          <button className="zoom-label" title="Fit width" onClick={fit}>{Math.round(zoom * 100)}%</button>
+          <button title="Zoom in" onClick={() => zoomBy(1.2)}><ZoomIn /></button>
+        </div>
+        <div className="bar-group">
+          <button title="Search in file" aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
+          <span className="bar-menu">
+            <button title="Page tools" aria-haspopup="menu" aria-expanded={menu === "tools"} aria-pressed={draw} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><PencilRuler /><ChevronDown className="caret" /></button>
+            {menu === "tools" && (
+              <div className="menu-pop" role="menu">
+                <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> Bookmark this page</button>
+                <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> Add a page note</button>
+                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); clearSelection(); setMenu(""); }}><PenLine /> {draw ? "Stop drawing" : "Draw on the page"}</button>
+              </div>
+            )}
+          </span>
+          <button title="Book topics" aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
+          <button title="Annotations" aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
+        </div>
+        <div className="bar-group">
+          <button className="ai-btn" title="Ask Professor AI about this page" onClick={() => send("Explain", "page", [])}><Sparkles /></button>
+          {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
+          <button title={chat ? "Hide chat" : "Show chat beside the book"} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
+        </div>
       </div>
 
       {draw && (
@@ -484,20 +508,40 @@ export default function Reader({
         </div>
 
         {panel === "files" && (
-          <aside className="reader-panel">
-            <div className="split"><h3>Files</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
-            <label className="primary upload">
-              Open a PDF…
+          <aside className="reader-panel files-panel">
+            <div className="split"><h3>Library files</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <label className={"drop-zone" + (dragging ? " over" : "")}
+              onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+              onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) upload(f); }}>
+              <span className="drop-icon"><Upload /></span>
+              <b>Open a PDF</b>
+              <small>Click or drop a file here</small>
               <input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
             </label>
-            <small>Files stay in this browser. Nothing is uploaded.</small>
-            <button className={"file-row" + (file?.id === SAMPLE.id ? " chosen" : "")} onClick={openSample}>{SAMPLE.name}</button>
-            {files.map(f => (
-              <div key={f.id} className="row">
-                <button className={"file-row" + (file?.id === f.id ? " chosen" : "")} onClick={() => openStored(f.id)}>{f.name}</button>
-                <button title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
-              </div>
-            ))}
+            <small className="private-note">Files stay in this browser. Nothing is uploaded.</small>
+            {files.length > 0 && <h4>Your books</h4>}
+            {files.map(f => {
+              const read = readBook(f.id)?.read.length ?? 0;
+              return (
+                <div key={f.id} className={"file-card" + (file?.id === f.id ? " chosen" : "")}>
+                  <button className="file-open" onClick={() => openStored(f.id)}>
+                    <span className="file-icon"><FileText /></span>
+                    <span className="file-info">
+                      <b title={f.name}>{f.name.replace(/\.pdf$/i, "")}</b>
+                      <small>{(f.size / 1048576).toFixed(1)} MB{read ? ` · ${read} page${read > 1 ? "s" : ""} read` : ""}</small>
+                    </span>
+                  </button>
+                  <button className="file-remove" title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
+                </div>
+              );
+            })}
+            <h4>Sample</h4>
+            <div className={"file-card sample" + (file?.id === SAMPLE.id ? " chosen" : "")}>
+              <button className="file-open" onClick={openSample}>
+                <span className="file-icon"><FileText /></span>
+                <span className="file-info"><b>{SAMPLE.name.replace(/\.pdf$/i, "")}</b><small>Try the reader</small></span>
+              </button>
+            </div>
           </aside>
         )}
         {panel === "search" && (
@@ -576,8 +620,25 @@ export default function Reader({
             <div className="chips">
               <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
               {kinds.map(([k, name]) => (
-                <span key={k} className="kind-chip">
-                  <button aria-pressed={filter === k} onClick={() => setFilter(k)}>{name}</button>
+                <span key={k} className="kind-chip bar-menu">
+                  <button aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                    {name}
+                    {k === "highlight" && [...colors].map(c => <i key={c} className="dot" style={{ background: categories[c] }} />)}
+                  </button>
+                  {k === "highlight" && (
+                    <button title="Filter by colour" aria-haspopup="menu" aria-expanded={menu === "colors"} onClick={() => setMenu(menu === "colors" ? "" : "colors")}><ChevronDown /></button>
+                  )}
+                  {k === "highlight" && menu === "colors" && (
+                    <div className="menu-pop" role="menu">
+                      {(Object.keys(categories) as Category[]).map(c => (
+                        <button key={c} role="menuitemcheckbox" aria-checked={colors.has(c)}
+                          onClick={() => { setColors(s => { const n = new Set(s); n.has(c) ? n.delete(c) : n.add(c); return n; }); if (filter !== "all") setFilter("highlight"); }}>
+                          <i className="dot" style={{ background: categories[c] }} /> {c}<span className="reader-spacer" /><small>{countOf(c)}</small>
+                        </button>
+                      ))}
+                      {colors.size > 0 && <button className="menu-clear" onClick={() => { setColors(new Set()); setMenu(""); }}>Show every colour</button>}
+                    </div>
+                  )}
                   <button title={(shown.has(k) ? "Hide " : "Show ") + name.toLowerCase()} aria-pressed={!shown.has(k)}
                     onClick={() => setShown(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })}>
                     {shown.has(k) ? <Eye /> : <EyeOff />}
