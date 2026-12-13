@@ -10,7 +10,7 @@ export function StudyStats() {
     ["Longest session", s.longest ? hours(s.longest) : "—", "Your longest single sample"],
     ["Average daily study", s.days ? hours(s.dailyAverage) : "—", "On the days you studied"],
     ["Total lectures", "—", "Counts book lectures once Book topics is merged"],
-    ["Total questions", String(s.questions), "Answered in Desk Rush"],
+    ["Total questions", String(s.questions), "Desk Rush and Monster Battle"],
     ["Correct answers", String(s.correct), "Answered correctly"],
     ["Accuracy", s.accuracy === null ? "—" : `${Math.round(s.accuracy * 100)}%`, "Correct out of answered"],
   ];
