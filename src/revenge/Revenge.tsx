@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BookOpenCheck, Check, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { question, subjects } from "../rush/questions";
-import { readMisses, recordAnswer } from "../stats";
+import { logActivity, readMisses, recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { recordRestore } from "../battle/achievements";
 import { isMuted, play, setMuted, startAmbient } from "../battle/sfx";
@@ -101,7 +101,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
   useEffect(() => { ["./revenge/memory-1.webp", "./revenge/shatter.webp", "./revenge/heart-cracked.webp"].forEach((s) => { new Image().src = s; }); }, []);
   useEffect(() => {
     if (!run.result) return;
-    if (run.result === "restored") { recordRestore(localStorage); addCoins(localStorage, fresh * coinsPerFreshWin); }
+    if (run.result === "restored") { recordRestore(localStorage); logActivity(localStorage, ["restored"]); addCoins(localStorage, fresh * coinsPerFreshWin); }
     const id = setTimeout(() => show(true), run.result === "shattered" ? 2200 : 1200); // let the shatter or the glow play first
     return () => clearTimeout(id);
   }, [run.result]); // eslint-disable-line react-hooks/exhaustive-deps

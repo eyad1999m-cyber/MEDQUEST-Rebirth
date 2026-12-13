@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Heart, Lightbulb, Lock, Scissors, Shield, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
-import { recordAnswer } from "../stats";
+import { logActivity, recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { answer, hearts, hiddenChoices, items, maxQuestions, medal, monsterFor, monsters, nextMedal, readItems, recordDefeat, score, spendItem, startFight, applyItem, type Item, type Monster } from "./fight";
 import { isMuted, play, setMuted, startTheme } from "./sfx";
-import { recordWin } from "./achievements";
+import { minQuestions, recordWin } from "./achievements";
 import { loadLook } from "../avatar/colors";
 import { recolored } from "../avatar/recolor";
 import { Portrait } from "../avatar/Portrait";
@@ -145,7 +145,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     if (!live.current) return;
     setFx(""); setFight(next); setPicked(null); setRemoved(0); setSource(false); setSeq((s) => s + 1);
     if (next.result) play(next.result === "won" ? "win" : "lose");
-    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); addCoins(localStorage, freshNow * coinsPerFreshWin); recordWin(localStorage, { monster: monster.id, questions: setup.questions, damage: next.damage, usedItems }); }
+    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); addCoins(localStorage, freshNow * coinsPerFreshWin); if (setup.questions >= minQuestions) logActivity(localStorage, ["wins"]); recordWin(localStorage, { monster: monster.id, questions: setup.questions, damage: next.damage, usedItems }); }
     else { setFoe("idle"); setDoctor(next.result === "lost" ? "hurt" : "idle"); }
     setBusy(false);
   }

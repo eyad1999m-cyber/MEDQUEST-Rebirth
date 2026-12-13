@@ -7,46 +7,51 @@ import {
   Lock,
   Sun,
   CalendarDays,
+  ArrowRight,
 } from "lucide-react";
 import { Bar } from "./ui";
+import { href } from "./navigation";
+import { useMissions, countdown } from "./missions/useMissions";
+import { amount } from "./missions/Missions";
+import "./missions/missions.css";
 import { nextLevelXP } from "./demo";
 import { level } from "./wallet";
 
 const hours = [1, 2, 1, 0, 2, 1, 2];
 const total = hours.reduce((a, b) => a + b, 0);
-const missions = [
-  { period: "Daily", goal: "Review flashcards", count: 12, max: 20, icon: Sun },
-  {
-    period: "Weekly",
-    goal: "Focus hours",
-    count: total,
-    max: 12,
-    icon: CalendarDays,
-  },
-];
+// Dashboard card: the first open daily and weekly mission; anywhere on it opens the Missions page.
 export function Missions() {
+  const all = useMissions();
+  const show = (period: "daily" | "weekly") => {
+    const list = all[period], m = list.find((x) => x.done && !x.claimed) ?? list.find((x) => !x.claimed) ?? list[0];
+    return (
+      <section key={period}>
+        <small className="row">
+          {period === "daily" ? <Sun /> : <CalendarDays />}
+          {period === "daily" ? "Daily" : "Weekly"}
+          {list.some((x) => x.done && !x.claimed) && <span className="ready-tag">Claim</span>}
+          <span className="mission-when">{countdown(all.left(period))}</span>
+        </small>
+        <div className="split">
+          {m.title}
+          <b>{amount(m)}</b>
+        </div>
+        <Bar value={(100 * m.progress) / m.goal} label={`${period} ${m.title}`} />
+      </section>
+    );
+  };
   return (
-    <article className="missions">
-      <h2>
-        <Target />
-        Missions
-      </h2>
-      {missions.map(({ period, goal, count, max, icon: Icon }) => (
-        <section key={period}>
-          <small className="row">
-            <Icon />
-            {period}
-          </small>
-          <div className="split">
-            {goal}
-            <b>
-              {count} / {max}
-            </b>
-          </div>
-          <Bar value={(100 * count) / max} label={period + " " + goal} />
-        </section>
-      ))}
-    </article>
+    <a className="missions" href={href("Missions")} aria-label="Open Missions">
+      <article>
+        <h2>
+          <Target />
+          Missions
+        </h2>
+        {show("daily")}
+        {show("weekly")}
+        <span className="see-more">See more <ArrowRight /></span>
+      </article>
+    </a>
   );
 }
 const unlocks = [
