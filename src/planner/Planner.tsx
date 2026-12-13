@@ -394,3 +394,34 @@ function Overview({ plan, days, now, show, focusByDay }: { plan: Plan; days: str
     </section>
   );
 }
+
+/** Dashboard card: the nearest exam's rings and chart, or a prompt to start a plan. */
+export function PlanCard() {
+  const [plans] = useState(() => readPlans()), [sessions] = useState<Sample[]>(() => { try { return readSamples(localStorage); } catch { return []; } });
+  const now = today(), plan = [...plans].sort((a, b) => a.examDate.localeCompare(b.examDate)).find(p => p.examDate >= now) ?? plans[0];
+  const go = () => { location.hash = "#study-plan"; };
+  if (!plan) return (
+    <article className="planner pl-dash pl-empty">
+      <CalendarDays />
+      <div><h2>No study plan yet</h2><p>Add your exam date and your book's lectures, and MEDQUEST builds a day-by-day plan with reviews.</p></div>
+      <button className="pl-primary" onClick={go}>Start your plan now</button>
+    </article>
+  );
+  const fx = focused(plan, sessions), focusTotal = Object.values(fx.byTopic).reduce((a, m) => a + m, 0);
+  const studyTotal = plan.topics.reduce((a, t) => a + t.minutes, 0), span = Math.max(1, daysBetween(plan.start, plan.examDate)), left = daysBetween(now, plan.examDate);
+  const days = [...new Set([...studyDays(plan.start, plan.examDate, plan.offDays), ...plan.tasks.map(t => t.day)])].sort();
+  const todays = plan.tasks.filter(t => t.day === now);
+  return (
+    <article className="planner pl-dash">
+      <div className="pl-card pl-head">
+        <div className="pl-title"><small>Study plan</small><h2>{plan.exam}</h2>
+          <span>{label(plan.examDate)} · today {todays.filter(t => t.done).length}/{todays.length} tasks</span></div>
+        <Ring value={Math.max(0, left) / span} big={String(Math.max(0, left))} small={left === 1 ? "day left" : "days left"} tone="gold" />
+        <Ring value={covered(plan)} big={Math.round(covered(plan) * 100) + "%"} small="tasks done" tone="cyan" />
+        <Ring value={studyTotal ? focusTotal / studyTotal : 0} big={hours(focusTotal)} small="in Focus Lab" tone="mint" />
+        <button onClick={go}><CalendarDays /> Open plan</button>
+      </div>
+      <Overview plan={plan} days={days} now={now} show={go} focusByDay={fx.byDay} />
+    </article>
+  );
+}
