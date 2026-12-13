@@ -23,3 +23,10 @@
 .student-card small,.student-card p,.student-card span{color:inherit}
 .student-card .card-top small{color:#c9dcf0}
 .student-card,.profile-editor{margin-top:20px}
+.study-stats{max-width:860px;margin-top:8px}
+.study-stats h2{margin:0 0 12px}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.stat-tile{display:grid;gap:4px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.stat-tile span{font-size:13px;opacity:.75}
+.stat-tile b{font-size:24px;color:#29dfec}
+.stat-tile small{font-size:12px;opacity:.6;text-transform:none;letter-spacing:0;font-weight:400}

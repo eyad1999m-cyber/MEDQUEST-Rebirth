@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { recordAnswer } from "../stats";
 import {
   Pause,
   Play,
@@ -35,7 +36,11 @@ function Game({ exit }: { exit: () => void }) {
       matchMedia("(prefers-reduced-motion:reduce)").matches,
     );
   const make = () =>
-    new Session(demo.deck(ids, count, hard), (s, b) => audio.play(s, b));
+    new Session(demo.deck(ids, count, hard), (s, b) => {
+      // The session emits "correct"/"wrong" once per answered question: count it for Study statistics.
+      if (s === "correct" || s === "wrong") recordAnswer(localStorage, s === "correct");
+      audio.play(s, b);
+    });
   const [g, reset] = useState(make),
     [setup, configure] = useState(!developer),
     [review, mistakes] = useState(false),

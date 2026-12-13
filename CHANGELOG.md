@@ -28,3 +28,6 @@ After the first sign-in the student fills in the card fields (full name, male/fe
 
 ## Student card Phase P4 · Student ID card on Profile
 Merged the doctor editor (PR 10). Profile now opens on the student ID card from the owner's Standard design, with the student's own doctor as the portrait; clicking it opens the editor and Back returns to the card. Doctor choices save to the account as well as the browser, and the account copy is used on load. The drawing code moved into drawDoctor so the card and the editor share it. Checked in a production build with a mocked database on desktop and phone widths, including an editor change saved to the account.
+
+## Student card Phase P5 · Study statistics
+Profile shows Study statistics under the student card: total study hours, study days, longest session and average daily study from this browser's Focus Lab samples, plus total questions, correct answers and accuracy from a new answer log (`medquest.answers.v1`) that Desk Rush fills on every answered gate, counted from now on. Total lectures shows a dash until Book topics (PR 8) is merged. Tested in tests/stats.mjs and in a production build with sample data.

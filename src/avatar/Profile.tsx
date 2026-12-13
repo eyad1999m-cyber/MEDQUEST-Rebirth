@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, bodyMaskAt, unlockedOutfits, original, originalSwatch, gradientMap, loadLook, saveLook, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit } from "./colors";
 import { StudentCard } from "./StudentCard";
+import { StudyStats } from "./StudyStats";
 import { CardContext } from "../cloud/card";
 import "./profile.css";
 
@@ -135,7 +136,13 @@ export function Profile() {
   );
   const color = (p: Part, legend = "Color") =>
     row(legend, Object.entries(parts[p].options).map(([name, ramp]) => [name, name, ramp ? ramp[1] : originalSwatch[p]]), look[p], (name) => update({ ...look, [p]: name }));
-  if (!editing) return <StudentCard card={account?.card ?? null} look={look} onEdit={() => setEditing(true)} />;
+  if (!editing)
+    return (
+      <>
+        <StudentCard card={account?.card ?? null} look={look} onEdit={() => setEditing(true)} />
+        <StudyStats />
+      </>
+    );
   return (
     <section className="profile-editor">
       <div>
