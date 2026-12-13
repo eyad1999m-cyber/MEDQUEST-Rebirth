@@ -1,4 +1,4 @@
-import { readWallet } from "../wallet";
+import { readWallet } from "../wallet.ts";
 // Coins are earned from completed Focus Lab sessions (owner spec 10.2, plan H2). Earnings are
 // worked out from the stored samples, so a session can never be counted twice; only spending (and dev test coins) is stored.
 export const COINS_PER_MINUTE = 1;

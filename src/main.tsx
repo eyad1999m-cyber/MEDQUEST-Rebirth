@@ -19,7 +19,7 @@ import {
 import { groups, pages, href } from "./navigation";
 import { level } from "./wallet";
 import { BattleAchievements } from "./battle/BattleAchievements";
-import MissionsPage from "./missions/Missions";
+import MissionsPage from "./missions/Missions.tsx";
 import Inventory, { DrinkChip, PillChip, Shop } from "./missions/Drinks";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
@@ -50,7 +50,7 @@ const account = lazyFeature(
   (m) => m.Account,
 );
 const defuse = lazyFeature(() => import("./defuse/Defuse"), (m) => m.default);
-const revenge = lazyFeature(() => import("./revenge/Revenge"), (m) => m.default);
+const revenge = lazyFeature(() => import("./revenge/Revenge.tsx"), (m) => m.default);
 const battle = lazyFeature(
   () => import("./battle/Battle"),
   (m) => m.default,

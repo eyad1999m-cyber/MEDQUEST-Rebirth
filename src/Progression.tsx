@@ -12,7 +12,7 @@ import {
 import { Bar } from "./ui";
 import { href } from "./navigation";
 import { useMissions, countdown } from "./missions/useMissions";
-import { amount } from "./missions/Missions";
+import { amount } from "./missions/Missions.tsx";
 import "./missions/missions.css";
 import { nextLevelXP } from "./demo";
 import { level } from "./wallet";
