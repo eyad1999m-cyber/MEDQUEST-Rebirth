@@ -157,3 +157,16 @@ export function tickFromSessions(plan: Plan, sessions: { topic: string; complete
   }
   return changed ? { ...plan, tasks } : plan;
 }
+
+/** Focus Lab minutes spent on the plan's lectures (session topic = lecture title), per day and per lecture. */
+export function focused(plan: Plan, sessions: { topic: string; minutes: number; completedAt: number }[]) {
+  const byDay: Record<string, number> = {}, byTopic: Record<string, number> = {};
+  const ids = new Map(plan.topics.map(t => [t.title.trim().toLowerCase(), t.id]));
+  for (const s of sessions) {
+    const id = ids.get(s.topic.trim().toLowerCase()), day = dayKey(new Date(s.completedAt));
+    if (!id || day < plan.start || day > plan.examDate || !(s.minutes > 0)) continue;
+    byDay[day] = (byDay[day] ?? 0) + s.minutes;
+    byTopic[id] = (byTopic[id] ?? 0) + s.minutes;
+  }
+  return { byDay, byTopic };
+}

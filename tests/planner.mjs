@@ -69,4 +69,12 @@ const { tickFromSessions } = await import("../src/planner/plan.ts");
   assert.deepEqual(ticked.tasks.map(t => !!t.done), [true, false]);
   assert.equal(tickFromSessions(p, [{ topic: "B", completedAt: at + 864e5 }]), p, "another day ticks nothing");
 }
+{
+  const { focused } = await import("../src/planner/plan.ts");
+  const at = (d, h = 10) => new Date(2027, 0, d, h).getTime();
+  const f = focused(full, [{ topic: "A", minutes: 50, completedAt: at(5) }, { topic: " a ", minutes: 25, completedAt: at(5, 20) },
+    { topic: "B", minutes: 30, completedAt: at(6) }, { topic: "Other", minutes: 90, completedAt: at(6) }, { topic: "A", minutes: 40, completedAt: at(2) }]);
+  assert.deepEqual(f.byDay, { "2027-01-05": 75, "2027-01-06": 30 });
+  assert.deepEqual(f.byTopic, { a: 75, b: 30 });
+}
 console.log("planner ok");

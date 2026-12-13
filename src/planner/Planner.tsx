@@ -4,10 +4,10 @@ import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTop
 import { OPEN_BOOK, readShelf, shelve } from "../library/shelf";
 import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
-import { readSamples } from "../focus/samples";
+import { readSamples, type Sample } from "../focus/samples";
 import {
   buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, parseReviewDays, REVIEW_AFTER, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, focused, parseReviewDays, REVIEW_AFTER, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import "./planner.css";
 
@@ -21,7 +21,8 @@ const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 export default function Planner() {
   const [plans, setPlans] = useState(() => readPlans()),
     [openId, setOpenId] = useState(() => readPlans()[0]?.id ?? ""),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    [sessions, setSessions] = useState<Sample[]>([]);
   const plan = plans.find(p => p.id === openId);
   function save(next: Plan[]) {
     setPlans(next);
@@ -31,8 +32,9 @@ export default function Planner() {
   // Focus Lab sessions finished on a planned topic tick that day's task.
   useEffect(() => {
     const sync = () => {
-      let samples: { topic: string; completedAt: number }[] = [];
+      let samples: Sample[] = [];
       try { samples = readSamples(localStorage); } catch { return; }
+      setSessions(samples);
       const current = readPlans(), next = current.map(p => tickFromSessions(p, samples));
       if (next.some((p, i) => p !== current[i])) writePlans(next);
       setPlans(next);
@@ -53,7 +55,7 @@ export default function Planner() {
       </div>
       <p role="status" className="pl-notice">{notice}</p>
       {plan ? (
-        <PlanView key={plan.id} plan={plan} update={update}
+        <PlanView key={plan.id} plan={plan} sessions={sessions} update={update}
           remove={() => { if (confirm(`Delete the plan for ${plan.exam}?`)) { save(plans.filter(p => p.id !== plan.id)); setOpenId(""); } }} />
       ) : (
         <Setup create={p => { save([...plans, p]); setOpenId(p.id); }} />
@@ -215,7 +217,9 @@ function Setup({ create }: { create: (p: Plan) => void }) {
   );
 }
 
-function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => void; remove: () => void }) {
+function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sample[]; update: (p: Plan) => void; remove: () => void }) {
+  const fx = focused(plan, sessions), focusTotal = Object.values(fx.byTopic).reduce((a, m) => a + m, 0);
+  const studyTotal = plan.topics.reduce((a, t) => a + t.minutes, 0), span = Math.max(1, daysBetween(plan.start, plan.examDate));
   const now = today(), [adding, setAdding] = useState(""), [draft, setDraft] = useState({ topicId: plan.topics[0]?.id ?? "", minutes: "60" });
   const name = (id: string) => plan.topics.find(t => t.id === id)?.title ?? "Removed topic";
   const days = [...new Set([...studyDays(plan.start, plan.examDate, plan.offDays), ...plan.tasks.map(t => t.day)])].sort();
@@ -291,9 +295,10 @@ function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => v
   return (
     <div className="pl-view">
       <section className="pl-card pl-head">
-        <div><h2>{plan.exam}</h2><small>Exam {label(plan.examDate)} · {hours(plan.dailyMinutes)} a day</small></div>
-        <div className="pl-stat"><b>{left > 0 ? left : 0}</b><small>{left === 1 ? "day left" : "days left"}</small></div>
-        <div className="pl-stat"><b>{Math.round(covered(plan) * 100)}%</b><small>studied</small></div>
+        <div className="pl-title"><small>Exam plan</small><h2>{plan.exam}</h2><span>{label(plan.examDate)} · {hours(plan.dailyMinutes)} a day</span></div>
+        <Ring value={Math.max(0, left) / span} big={String(Math.max(0, left))} small={left === 1 ? "day left" : "days left"} tone="gold" />
+        <Ring value={covered(plan)} big={Math.round(covered(plan) * 100) + "%"} small="tasks done" tone="cyan" />
+        <Ring value={studyTotal ? focusTotal / studyTotal : 0} big={hours(focusTotal)} small="in Focus Lab" tone="mint" />
         <label className="pl-review-days">Review after (days)
           <input defaultValue={(plan.reviewAfter ?? REVIEW_AFTER).join(", ")} placeholder="none"
             onBlur={e => { const n = parseReviewDays(e.target.value); e.target.value = n.join(", "); if (n.join() !== (plan.reviewAfter ?? REVIEW_AFTER).join()) update({ ...plan, reviewAfter: n }); }} />
@@ -313,18 +318,18 @@ function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => v
           {days.filter(d => d >= now).map(day)}
           {!days.some(d => d >= now) && <p className="pl-hint">No study days left before the exam.</p>}
         </div>
-        <Overview plan={plan} days={days} now={now} show={showDay} />
+        <Overview plan={plan} days={days} now={now} show={showDay} focusByDay={fx.byDay} />
         <section className="pl-card" aria-label="Topics">
           <h3>Topics</h3>
           <ul className="pl-progress">
             {plan.topics.map(t => {
               const book = t.fileId && t.from && t.to ? readBook(t.fileId) : null;
-              const done = plan.tasks.filter(k => k.topicId === t.id && k.kind === "study" && k.done).reduce((a, k) => a + k.minutes, 0);
+              const spent = fx.byTopic[t.id] ?? 0;
               return (
                 <li key={t.id}>
-                  <span>{t.title}</span>
-                  <progress max={t.minutes} value={Math.min(done, t.minutes)} aria-label={`${t.title} studied`} />
-                  <small>{book ? `${book.read.filter(n => n >= t.from! && n <= t.to!).length} / ${t.to! - t.from! + 1} pages read` : hours(t.minutes)}</small>
+                  <span title={t.title}>{t.title}</span>
+                  <progress max={t.minutes} value={Math.min(spent, t.minutes)} aria-label={`${t.title}: focus minutes of planned`} />
+                  <small>{hours(spent)} focused of {hours(t.minutes)}{book ? ` · ${book.read.filter(n => n >= t.from! && n <= t.to!).length}/${t.to! - t.from! + 1} pages` : ""}</small>
                 </li>
               );
             })}
@@ -336,39 +341,56 @@ function PlanView({ plan, update, remove }: { plan: Plan; update: (p: Plan) => v
 }
 
 const PLOT = 160; // chart height in px
+/** A progress ring with its figure in the middle. */
+function Ring({ value, big, small, tone }: { value: number; big: string; small: string; tone: string }) {
+  const r = 30, c = 2 * Math.PI * r, v = Math.min(1, Math.max(0, value));
+  return (
+    <div className={"pl-ring " + tone}>
+      <svg viewBox="0 0 72 72" aria-hidden="true">
+        <circle cx="36" cy="36" r={r} className="track" />
+        <circle cx="36" cy="36" r={r} className="fill" strokeDasharray={c} strokeDashoffset={c * (1 - v)} />
+      </svg>
+      <b>{big}</b><small>{small}</small>
+    </div>
+  );
+}
 /** The whole plan at a glance: totals, then one stacked column per day (study, review, revision) against the daily time. */
-function Overview({ plan, days, now, show }: { plan: Plan; days: string[]; now: string; show: (d: string) => void }) {
+function Overview({ plan, days, now, show, focusByDay }: { plan: Plan; days: string[]; now: string; show: (d: string) => void; focusByDay: Record<string, number> }) {
   const sum = (f: (t: Task) => boolean) => plan.tasks.filter(f).reduce((a, t) => a + t.minutes, 0);
   const total = sum(() => true), done = sum(t => !!t.done);
-  const top = Math.max(plan.dailyMinutes, ...days.map(d => sum(t => t.day === d)), 1);
+  const top = Math.max(plan.dailyMinutes, ...days.map(d => Math.max(sum(t => t.day === d), focusByDay[d] ?? 0)), 1);
+  const focusAll = Object.values(focusByDay).reduce((a, m) => a + m, 0);
   const order = Object.keys(kinds) as Task["kind"][];
   return (
     <section className="pl-card pl-overview" aria-label="Plan overview">
       <h3>Plan at a glance</h3>
       <div className="pl-stats">
         <div><b>{hours(total)}</b><small>planned</small></div>
-        <div><b>{hours(done)}</b><small>done ({total ? Math.round(100 * done / total) : 0}%)</small></div>
+        <div><b>{hours(done)}</b><small>ticked done ({total ? Math.round(100 * done / total) : 0}%)</small></div>
+        <div><b>{hours(focusAll)}</b><small><i className="pl-swatch pl-focus" />Focus Lab</small></div>
         {order.map(k => <div key={k}><b>{hours(sum(t => t.kind === k))}</b><small><i className={"pl-swatch pl-" + k} />{kinds[k]}</small></div>)}
       </div>
       <div className="pl-chart" role="img" aria-label={`Minutes planned per day, up to ${hours(plan.dailyMinutes)} a day`}>
         <span className="pl-limit" style={{ bottom: Math.round(PLOT * plan.dailyMinutes / top) }}><small>{hours(plan.dailyMinutes)}</small></span>
         {days.map(d => {
           const list = plan.tasks.filter(t => t.day === d), all = list.reduce((a, t) => a + t.minutes, 0);
-          const tip = `${label(d)}: ${hours(all)}` + order.map(k => { const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0); return m ? ` · ${kinds[k]} ${hours(m)}` : ""; }).join("") + ` · ${list.filter(t => t.done).length}/${list.length} done`;
+          const spent = focusByDay[d] ?? 0;
+          const tip = `${label(d)}: ${hours(all)} planned · ${hours(spent)} in Focus Lab` + order.map(k => { const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0); return m ? ` · ${kinds[k]} ${hours(m)}` : ""; }).join("") + ` · ${list.filter(t => t.done).length}/${list.length} done`;
           return (
             <button key={d} className={"pl-col" + (d === now ? " today" : "") + (d < now ? " past" : "")} title={tip} aria-label={tip} onClick={() => show(d)}>
-              <span className="pl-stack">
+              <span className="pl-pair"><span className="pl-stack">
                 {order.map(k => {
                   const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0);
                   return m ? <i key={k} className={"pl-" + k} style={{ height: Math.max(2, Math.round(PLOT * m / top)) }} /> : null;
                 })}
               </span>
+              <i className="pl-focusbar" style={{ height: spent ? Math.max(2, Math.round(PLOT * spent / top)) : 0 }} /></span>
               <small>{parseDay(d).getDate()}</small>
             </button>
           );
         })}
       </div>
-      <p className="pl-legend">{order.map(k => <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]}</span>)}<span><i className="pl-swatch pl-line" />Daily time</span> <small>Click a day to open it.</small></p>
+      <p className="pl-legend">{order.map(k => <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]}</span>)}<span><i className="pl-swatch pl-focus" />Focus Lab time</span><span><i className="pl-swatch pl-line" />Daily time</span> <small>Click a day to open it.</small></p>
     </section>
   );
 }
