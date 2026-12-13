@@ -40,7 +40,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <Empty>Loading MEDQUEST…</Empty>
         </main>
       ) : session && mode !== "new-password" ? (
-        <CardSetup key={session.user.id} userId={session.user.id}>{children}</CardSetup>
+        <CardSetup key={session.user.id} userId={session.user.id} email={session.user.email ?? ""}>{children}</CardSetup>
       ) : (
         <main className="auth-gate">
           <h1>MEDQUEST</h1>

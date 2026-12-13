@@ -5,7 +5,7 @@ import { supabase } from "./client";
 import { CardContext, cardColumns, type Card } from "./card";
 
 // First sign-in: the student fills the ID card fields (migration 0002) before the app opens.
-export function CardSetup({ userId, children }: { userId: string; children: ReactNode }) {
+export function CardSetup({ userId, email, children }: { userId: string; email: string; children: ReactNode }) {
   const [state, setState] = useState<"loading" | "missing" | "done" | "error">("loading"),
     [card, setCard] = useState<Card | null>(null),
     [busy, setBusy] = useState(false),
@@ -57,6 +57,9 @@ export function CardSetup({ userId, children }: { userId: string; children: Reac
       <CardContext.Provider
         value={{
           card,
+          email,
+          // Offline, the server sign-out fails; still end the session on this device.
+          signOut: () => void supabase!.auth.signOut().then(({ error }) => error && supabase!.auth.signOut({ scope: "local" })),
           saveAvatar: (avatar) => {
             setCard({ ...card, avatar: avatar as Card["avatar"] });
             void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();

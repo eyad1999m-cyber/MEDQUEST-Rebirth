@@ -1,5 +1,6 @@
 import Tutor from "./tutor/Tutor";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useContext } from "react";
+import { CardContext } from "./cloud/card";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -11,6 +12,7 @@ import {
   Timer,
   Zap,
   ChevronDown,
+  LogOut,
   X,
   Skull,
   Bomb,
@@ -37,11 +39,6 @@ const arena = lazyFeature(
   () => import("./rush/Game"),
   (m) => m.default,
 );
-// Loads supabase-js only when a student opens Profile.
-const account = lazyFeature(
-  () => import("./cloud/Account"),
-  (m) => m.Account,
-);
 const defuse = lazyFeature(() => import("./defuse/Defuse"), (m) => m.default);
 const revenge = lazyFeature(() => import("./revenge/Revenge"), (m) => m.default);
 const battle = lazyFeature(
@@ -60,7 +57,8 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
     [compact, collapse] = useState(false),
     [drawer, open] = useState(false),
     [modal, show] = useState(""),
-    userMenu = useRef<HTMLDetailsElement>(null);
+    userMenu = useRef<HTMLDetailsElement>(null),
+    signedIn = useContext(CardContext);
   const [page, Icon] = pages.find(([name]) => href(name) === hash) || pages[0];
   useEffect(() => {
     function change() {
@@ -192,6 +190,16 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                   {name}
                 </a>
               ))}
+              {signedIn && (
+                <>
+                  <hr />
+                  <small title={signedIn.email}>{signedIn.email}</small>
+                  <button className="row" onClick={signedIn.signOut}>
+                    <LogOut />
+                    Sign out
+                  </button>
+                </>
+              )}
             </nav>
           </details>
         </header>
@@ -213,7 +221,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Settings"?<Settings />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">Question battle · New</small><h2>MONSTER <em>BATTLE</em></h2><p>Answer right to strike with your pen. Answer wrong and the monster strikes back.</p><a className="action" href="#monster-battle"><Skull />Fight Staph Slime</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">Timed quiz · New</small><h2>BOMB <em className="red">DEFUSAL</em></h2><p>Every question has a 45 second fuse. Answer fast and right before the bomb blows.</p><a className="action" href="#bomb-defusal"><Bomb />Defuse the bomb</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">Your wrong answers · New</small><h2>REVENGE <em className="glass">MODE</em></h2><p>Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.</p><a className="action" href="#revenge-mode"><Gem />Take revenge</a></article></>:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Empty>Loading your memories…</Empty>} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Empty>Loading the bomb…</Empty>} render={() => <defuse.current />} />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Achievements"?<BattleAchievements />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Settings"?<Settings />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">Question battle · New</small><h2>MONSTER <em>BATTLE</em></h2><p>Answer right to strike with your pen. Answer wrong and the monster strikes back.</p><a className="action" href="#monster-battle"><Skull />Fight Staph Slime</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">Timed quiz · New</small><h2>BOMB <em className="red">DEFUSAL</em></h2><p>Every question has a 45 second fuse. Answer fast and right before the bomb blows.</p><a className="action" href="#bomb-defusal"><Bomb />Defuse the bomb</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">Your wrong answers · New</small><h2>REVENGE <em className="glass">MODE</em></h2><p>Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.</p><a className="action" href="#revenge-mode"><Gem />Take revenge</a></article></>:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Empty>Loading your memories…</Empty>} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Empty>Loading the bomb…</Empty>} render={() => <defuse.current />} />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Achievements"?<BattleAchievements />:page==="Profile"?<Profile/>:<article className="placeholder">
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>

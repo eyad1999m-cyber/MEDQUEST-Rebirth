@@ -16,6 +16,8 @@ export const cardColumns = "student_no, full_name, gender, academic_year, univer
 export type CardDetails = Pick<Card, "specialization" | "university">;
 export const CardContext = createContext<{
   card: Card;
+  email: string;
+  signOut: () => void;
   saveAvatar: (avatar: object) => void;
   /** Resolves to an error message, or null once saved. */
   saveDetails: (details: CardDetails) => Promise<string | null>;
