@@ -20,15 +20,15 @@ export const rules = {
   comboScore: 10,
 };
 export const trackRules = {
-  baseSpeed: 0.095,
-  maxSpeed: 0.134,
+  baseSpeed: 0.125,
+  maxSpeed: 0.17,
   speedStep: 0.003,
   normalSpacing: 0.34,
   firstNormal: 0.3,
   gateDepth: 1,
   gateStop: 0.86,
-  slowStart: 0.745,
-  slowFloor: 0.24,
+  slowStart: 0.7,
+  slowFloor: 0.1,
   laneSpeed: 5,
 };
 export type NormalKind = "books" | "crate" | "ruler" | "desk";
@@ -160,14 +160,15 @@ export class Session {
     this.gateLane = this.lane;
     const pick = (n: number) => Math.floor(Math.random() * n);
     const sides = [-1, 0, 1];
-    const types: NormalKind[] = ["books", "crate", "ruler", "desk"];
+    // Books stay on the side shelves only; they are not lane obstacles.
+    const types: NormalKind[] = ["crate", "ruler", "desk"];
     this.normals = [0, 1].map((_, i) => {
       const safe = sides[pick(3)],
         blocked = sides.filter((l) => l !== safe);
       return {
         at: trackRules.firstNormal + trackRules.normalSpacing * i,
         lanes: pick(2) ? blocked : [blocked[pick(2)]],
-        kind: types[pick(4)],
+        kind: types[pick(types.length)],
         passed: false,
       };
     });

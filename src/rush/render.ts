@@ -1,6 +1,6 @@
 import type { Art } from "./assets";
 import type { Character } from "../sprites/engine";
-import { Session } from "./session";
+import { Session, trackRules } from "./session";
 export function render(
   el: HTMLCanvasElement,
   a: Art,
@@ -280,6 +280,17 @@ export function render(
   }
   c.restore();
   for (const o of objects) if (o.z < g.z) o.draw();
+  // Slow motion before a question gate: the edges darken and the scene cools as time slows.
+  if (g.phase === "running" && g.z > trackRules.slowStart) {
+    const t = Math.min(1, (g.z - trackRules.slowStart) / (trackRules.gateStop - trackRules.slowStart)),
+      v = c.createRadialGradient(cx, h * 0.62, h * 0.12, cx, h * 0.62, Math.max(w, h) * 0.62);
+    v.addColorStop(0, "rgba(10,30,60,0)");
+    v.addColorStop(1, `rgba(4,10,30,${0.85 * t})`);
+    c.fillStyle = v;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = `rgba(60,140,255,${0.16 * t})`;
+    c.fillRect(0, 0, w, h);
+  }
   if (reduced) return;
   for (const event of g.events) {
     const u = (g.clock - event.time) / (event.name === "victory" ? 1.6 : 0.65),

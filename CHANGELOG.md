@@ -82,3 +82,6 @@ Each monster has its own background music, described as data (tempo, root note, 
 
 ## Desk Rush sound and shield
 Desk Rush now has a background groove synced to the run (kick, hats, snare, bass and a pluck over Am-F-C-G) and richer layered effects: noise whooshes for jumps, slides and dodges, a heavier hit, a chime for right answers, coin sparkle, a power-on hum when the shield goes up and a glass crack with sparkles when it breaks. The shield is now an energy bubble: breathing glow, drifting hex lattice, two spinning arcs, a shine and a glowing ring on the floor (static with reduced motion). My Hospital uses the same sounds.
+
+## Desk Rush pace
+The runner is about 30% faster (base 0.125, top 0.17; the layout test now guarantees 1.5 s between obstacle rows at top boosted speed). Approaching a question gate is real slow motion: it starts earlier and slows the world to a tenth, while the screen edges darken and cool. Book stacks are no longer lane obstacles; books stay on the side shelves.

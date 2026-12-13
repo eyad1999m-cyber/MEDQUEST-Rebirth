@@ -11,7 +11,8 @@ for (let i = 0; i < 1000; i++) {
         r.at < trackRules.gateStop - 0.12,
     );
   assert(
-    (g.normals[1].at - g.normals[0].at) / (trackRules.maxSpeed * 1.25) > 2,
+    // at top boosted speed there is still 1.5 s between obstacle rows
+    (g.normals[1].at - g.normals[0].at) / (trackRules.maxSpeed * 1.25) > 1.5,
   );
 }
 for (const shield of [false, true]) {
@@ -73,7 +74,7 @@ const pace = make();
 pace.set("running");
 pace.items = [];
 pace.normals = [];
-for (const [position, min, max] of [[0.2, 0.99, 1.01], [0.8, 0.6, 0.7], [0.859, 0.24, 0.25]]) {
+for (const [position, min, max] of [[0.2, 0.99, 1.01], [0.8, 0.37, 0.4], [0.859, 0.1, 0.11]]) {
   pace.z = position;
   const before = pace.anim;
   pace.tick(0.01);
