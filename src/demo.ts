@@ -35,6 +35,7 @@ export type Demo = ReturnType<typeof useDemo>;
 const durations = [5400, 1200];
 export function useTimer(
   onFinish?: (phase: number, completedAt: number) => void,
+  breakMs = durations[1] * 1000,
 ) {
   const callback = useRef(onFinish);
   callback.current = onFinish;
@@ -59,8 +60,9 @@ export function useTimer(
   function reset(p = phase) {
     deadline(0);
     setPhase(p);
-    set(durations[p] * 1000);
-    setTotal(durations[p] * 1000);
+    const ms = p ? breakMs : durations[0] * 1000;
+    set(ms);
+    setTotal(ms);
   }
   useEffect(() => {
     if (!end) return;
