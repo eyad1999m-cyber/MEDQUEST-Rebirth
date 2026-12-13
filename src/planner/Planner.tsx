@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, CalendarDays, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve } from "../library/shelf";
 import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
@@ -402,24 +402,32 @@ export function PlanCard() {
   const go = () => { location.hash = "#study-plan"; };
   if (!plan) return (
     <article className="planner pl-dash pl-empty">
-      <CalendarDays />
-      <div><h2>No study plan yet</h2><p>Add your exam date and your book's lectures, and MEDQUEST builds a day-by-day plan with reviews.</p></div>
-      <button className="pl-primary" onClick={go}>Start your plan now</button>
+      <span className="pl-dash-icon"><CalendarDays /></span>
+      <div className="pl-dash-copy">
+        <small className="pl-badge"><Sparkles /> Study Plan</small>
+        <h2>Your exam deserves a plan</h2>
+        <p>Add your exam date and your book's lectures, and MEDQUEST builds a day-by-day plan with reviews.</p>
+        <ol className="pl-steps"><li><b>1</b> Exam date</li><li><b>2</b> Your lectures</li><li><b>3</b> Daily plan + reviews</li></ol>
+      </div>
+      <button className="pl-primary pl-cta" onClick={go}>Start your plan now <ArrowRight /></button>
     </article>
   );
   const fx = focused(plan, sessions), focusTotal = Object.values(fx.byTopic).reduce((a, m) => a + m, 0);
   const studyTotal = plan.topics.reduce((a, t) => a + t.minutes, 0), span = Math.max(1, daysBetween(plan.start, plan.examDate)), left = daysBetween(now, plan.examDate);
   const days = [...new Set([...studyDays(plan.start, plan.examDate, plan.offDays), ...plan.tasks.map(t => t.day)])].sort();
   const todays = plan.tasks.filter(t => t.day === now);
+  const next = plan.tasks.filter(t => !t.done && t.day >= now).sort((a, b) => a.day.localeCompare(b.day))[0];
+  const nextTopic = next && plan.topics.find(t => t.id === next.topicId);
   return (
     <article className="planner pl-dash">
       <div className="pl-card pl-head">
         <div className="pl-title"><small>Study plan</small><h2>{plan.exam}</h2>
-          <span>{label(plan.examDate)} · today {todays.filter(t => t.done).length}/{todays.length} tasks</span></div>
+          <span>{label(plan.examDate)} · today {todays.filter(t => t.done).length}/{todays.length} tasks</span>
+          {next && nextTopic && <span className="pl-next"><Play /> Next{next.day === now ? "" : " · " + label(next.day)}: <b>{nextTopic.title}</b> <em>{next.minutes} min</em></span>}</div>
         <Ring value={Math.max(0, left) / span} big={String(Math.max(0, left))} small={left === 1 ? "day left" : "days left"} tone="gold" />
         <Ring value={covered(plan)} big={Math.round(covered(plan) * 100) + "%"} small="tasks done" tone="cyan" />
         <Ring value={studyTotal ? focusTotal / studyTotal : 0} big={hours(focusTotal)} small="in Focus Lab" tone="mint" />
-        <button onClick={go}><CalendarDays /> Open plan</button>
+        <button className="pl-primary pl-cta" onClick={go}>Open plan <ArrowRight /></button>
       </div>
       <Overview plan={plan} days={days} now={now} show={go} focusByDay={fx.byDay} />
     </article>
