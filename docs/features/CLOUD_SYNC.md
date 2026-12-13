@@ -47,7 +47,7 @@ P4 (card): CardSetup shares the loaded row through `CardContext` (`src/cloud/car
 ## Applying the schema
 
 1. Create a free Supabase project. Keep a second one for tests.
-2. Run the files in `supabase/migrations/` in order in the SQL editor (or `supabase db push`). 0002 (student card) is not applied to `medquest-rebirth` yet; apply it only with owner approval.
+2. Run the files in `supabase/migrations/` in order in the SQL editor (or `supabase db push`). 0002 (student card) applied to `medquest-rebirth` 2026-12-13 with owner approval; Security Advisor clean. Email confirmation is off there until custom SMTP works.
 3. Check Advisors > Security shows no RLS warnings.
 
 Rollback runs in reverse order. `supabase/rollback/0002_student_card.sql` drops the card fields and student numbers. `supabase/rollback/0001_init.sql` drops the tables and triggers and deletes all cloud data. Take a dump first (`pg_dump` or `supabase db dump --data-only`). Students' local data is untouched.
