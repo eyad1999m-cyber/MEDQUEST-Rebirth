@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, bodyMaskAt, unlockedOutfits, original, originalSwatch, gradientMap, loadLook, saveLook, playerLook, LOOK_EVENT, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit } from "./colors";
-import { StudentCard, CardDetails } from "./StudentCard";
+import { StudentCard } from "./StudentCard";
 import { StudyStats } from "./StudyStats";
 import { StudyCharts } from "./StudyCharts";
 import { Bestiary } from "../battle/Bestiary";
@@ -140,10 +140,7 @@ export function Profile() {
   if (!editing)
     return (
       <>
-        <div className="card-row">
-          <StudentCard card={account?.card ?? null} look={look} onEdit={() => setEditing(true)} />
-          {account && <CardDetails key={account.card.student_no} card={account.card} save={account.saveDetails} />}
-        </div>
+        <StudentCard card={account?.card ?? null} look={look} onEdit={() => setEditing(true)} save={account?.saveDetails} />
         <StudyStats />
         <StudyCharts />
         <Bestiary />
