@@ -67,3 +67,6 @@ New Game Arena card, #revenge-mode. Every question answered wrong in Desk Rush, 
 
 ## Revenge Mode polish
 The void now lives: drifting dust motes and slowly swaying light rays. Floating shards are see-through glass and burst into full colour as they lock into the picture. Losing breaks the mirror frame itself into ten wedges that fall away (the glass shatter strip plays only if shards were placed). Review marks the answer key with a green badge, border and glow.
+
+## Revenge Mode sound and question cues
+Revenge Mode has its own soundscape: a slow breathing drone with stray chimes under a long dark echo, as if in an empty hall, plus glass chimes when a shard locks in, a ringing crack on a wrong answer, a long shatter on losing and a rising chord on a restored memory. The echo and new sounds live in src/battle/sfx.ts (startAmbient). Review now underlines the words in each question that unlock the answer with a glowing gold line (cue per demo question in src/rush/questions.ts).

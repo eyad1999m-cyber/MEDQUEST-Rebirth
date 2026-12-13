@@ -1,34 +1,65 @@
 // Battle sounds, synthesized with Web Audio so no sound files ship.
-type Sound = "zap" | "hit" | "throw" | "hurt" | "win" | "lose" | "tick" | "boom" | "right" | "wrong";
+type Sound = "zap" | "hit" | "throw" | "hurt" | "win" | "lose" | "tick" | "boom" | "right" | "wrong" | "chime" | "crack" | "shatter" | "restore";
 let ctx: AudioContext | undefined;
 const muteKey = "medquest.battle.muted.v1";
 export const isMuted = () => { try { return localStorage.getItem(muteKey) === "1"; } catch { return false; } };
 export const setMuted = (m: boolean) => { try { localStorage.setItem(muteKey, m ? "1" : "0"); } catch { /* storage blocked */ } };
 
-function tone(c: AudioContext, t: number, type: OscillatorType, from: number, to: number, dur: number, vol: number) {
+function tone(c: AudioContext, t: number, type: OscillatorType, from: number, to: number, dur: number, vol: number, out: AudioNode = c.destination) {
   const o = c.createOscillator(), g = c.createGain();
   o.type = type;
   o.frequency.setValueAtTime(from, t);
   o.frequency.exponentialRampToValueAtTime(to, t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(c.destination);
+  o.connect(g).connect(out);
   o.start(t); o.stop(t + dur);
 }
-function noise(c: AudioContext, t: number, dur: number, freq: number, vol: number) {
+function noise(c: AudioContext, t: number, dur: number, freq: number, vol: number, out: AudioNode = c.destination) {
   const b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = b; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 0.8;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(c.destination);
+  s.connect(f).connect(g).connect(out);
   s.start(t);
 }
 
+// A long, darkened echo: makes Revenge Mode sounds ring out as if in an empty hall.
+let hall: AudioNode | undefined;
+function echo(c: AudioContext) {
+  if (hall) return hall;
+  const input = c.createGain(), delay = c.createDelay(2), back = c.createGain(), tone = c.createBiquadFilter();
+  delay.delayTime.value = 0.42; back.gain.value = 0.55; tone.type = "lowpass"; tone.frequency.value = 2200;
+  input.connect(c.destination); input.connect(delay).connect(tone).connect(back).connect(delay); tone.connect(c.destination);
+  return (hall = input);
+}
+const audio = () => { try { ctx ??= new AudioContext(); void ctx.resume(); return ctx; } catch { return undefined; } };
+
+// Revenge Mode backdrop: a slow, breathing low drone with stray memory chimes. Returns a stop function.
+export function startAmbient() {
+  const c = isMuted() ? undefined : audio();
+  if (!c) return () => {};
+  const out = c.createGain(), lp = c.createBiquadFilter(), lfo = c.createOscillator(), depth = c.createGain(), t = c.currentTime;
+  lp.type = "lowpass"; lp.frequency.value = 700;
+  out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.05, t + 3);
+  lfo.frequency.value = 0.08; depth.gain.value = 0.025; lfo.connect(depth).connect(out.gain); lfo.start();
+  const voices = [110, 164.8, 220.6, 329.2].map((f, i) => { const o = c.createOscillator(); o.type = i % 2 ? "triangle" : "sine"; o.frequency.value = f; o.detune.value = i * 4 - 6; o.connect(lp); o.start(); return o; });
+  lp.connect(out).connect(echo(c));
+  const notes = [880, 988, 1175, 1319, 1568];
+  const twinkle = setInterval(() => { const n = notes[Math.floor(Math.random() * notes.length)]; tone(c, c.currentTime, "sine", n, n, 2.2, 0.018, echo(c)); }, 3200);
+  return () => {
+    clearInterval(twinkle);
+    const now = c.currentTime;
+    out.gain.cancelScheduledValues(now); out.gain.setValueAtTime(out.gain.value, now); out.gain.exponentialRampToValueAtTime(0.0001, now + 1);
+    [...voices, lfo].forEach((o) => o.stop(now + 1.1));
+  };
+}
+
 export function play(sound: Sound) {
-  if (isMuted()) return;
-  try { ctx ??= new AudioContext(); void ctx.resume(); } catch { return; }
-  const c = ctx, t = c.currentTime;
+  const c = isMuted() ? undefined : audio();
+  if (!c) return;
+  const t = c.currentTime;
   switch (sound) {
     case "zap": tone(c, t, "sawtooth", 500, 1600, 0.16, 0.08); tone(c, t, "sine", 900, 2400, 0.2, 0.06); break;
     case "hit": tone(c, t, "sine", 180, 50, 0.22, 0.35); noise(c, t, 0.18, 900, 0.35); tone(c, t + 0.04, "triangle", 420, 160, 0.16, 0.12); break;
@@ -39,6 +70,10 @@ export function play(sound: Sound) {
     case "right": tone(c, t, "triangle", 660, 990, 0.12, 0.12); break;
     case "wrong": tone(c, t, "square", 220, 150, 0.2, 0.1); break;
     case "boom": noise(c, t, 0.25, 2500, 0.7); noise(c, t, 2.2, 90, 1); tone(c, t, "sine", 110, 25, 1.8, 0.8); noise(c, t + 0.15, 1.6, 300, 0.45); noise(c, t + 0.4, 1.4, 160, 0.3); break;
+    case "chime": { const h = echo(c); [1568, 2349, 3136].forEach((f, i) => tone(c, t + i * 0.03, "sine", f, f, 1.4 - i * 0.3, 0.09 / (i + 1), h)); tone(c, t, "triangle", 784, 1568, 0.25, 0.04, h); break; }
+    case "crack": { const h = echo(c); noise(c, t, 0.07, 4200, 0.5, h); noise(c, t + 0.05, 0.12, 2600, 0.35, h); tone(c, t, "sine", 160, 60, 0.4, 0.25, h); tone(c, t + 0.02, "square", 2900, 1700, 0.08, 0.03, h); break; }
+    case "shatter": { const h = echo(c); noise(c, t, 0.5, 3800, 0.6, h); noise(c, t, 1.6, 1200, 0.3, h); tone(c, t, "sine", 90, 30, 1.4, 0.4, h); for (let i = 0; i < 14; i++) { const f = 2200 + Math.random() * 3000, at = t + 0.05 + Math.random() * 1.3; tone(c, at, "sine", f, f * 0.98, 0.35, 0.035, h); } break; }
+    case "restore": { const h = echo(c); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(c, t + i * 0.12, "sine", f, f, 2.4, 0.07, h)); tone(c, t, "triangle", 262, 262, 2.6, 0.05, h); break; }
     case "lose": [392, 330, 262, 196].forEach((f, i) => tone(c, t + i * 0.14, "triangle", f, f * 0.97, 0.26, 0.11)); break;
   }
 }

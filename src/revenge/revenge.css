@@ -77,3 +77,6 @@
 @media (prefers-reduced-motion:reduce){.motes,.revenge-stage::after{display:none}.frame-piece{animation:none;opacity:0}}
 .shattered .mirror-glass{animation:glass-gone 1.2s ease-in 1s forwards}
 @keyframes glass-gone{to{opacity:0;transform:scale(.6)}}
+.cue{background:none;color:#fff6c7;text-shadow:0 0 10px rgba(255,214,107,.7);background-image:linear-gradient(90deg,#ffd36b,#ffefa8);background-repeat:no-repeat;background-position:0 100%;background-size:100% 3px;padding-bottom:2px;border-radius:2px;animation:cue-draw .9s ease-out both,cue-glow 2.4s ease-in-out 1s infinite alternate}
+@keyframes cue-draw{from{background-size:0 3px}}
+@keyframes cue-glow{to{text-shadow:0 0 16px rgba(255,214,107,1);filter:brightness(1.15)}}

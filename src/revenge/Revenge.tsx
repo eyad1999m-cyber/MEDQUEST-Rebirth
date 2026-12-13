@@ -4,7 +4,7 @@ import { question, subjects } from "../rush/questions";
 import { readMisses, recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { recordRestore } from "../battle/achievements";
-import { isMuted, play, setMuted } from "../battle/sfx";
+import { isMuted, play, setMuted, startAmbient } from "../battle/sfx";
 import { answer, begin, frameShards, hearts, shardCount, shards, type Run } from "./revenge";
 import type { LectureMCQ } from "../sprites/deskRush";
 import "../battle/battle.css";
@@ -73,7 +73,7 @@ function Review({ questions, back }: { questions: LectureMCQ[]; back: () => void
       {questions.map((q, n) => (
         <article key={idOf(q)} className="battle-question">
           <small>{q.citations[0].lectureId}</small>
-          <p>{n + 1}. {q.stem}</p>
+          <p>{n + 1}. <Cued stem={q.stem} cue={(q as { cue?: string }).cue} /></p>
           <div className="battle-choices">
             {q.choices.map((c, i) => <div key={i} className={i === q.correct ? "right key" : ""}>{i === q.correct && <span className="key-badge"><Check /> Answer key</span>}{c}</div>)}
           </div>
@@ -84,12 +84,20 @@ function Review({ questions, back }: { questions: LectureMCQ[]; back: () => void
   );
 }
 
+// The words that unlock the answer, underlined with a glowing line so they come back to mind.
+function Cued({ stem, cue }: { stem: string; cue?: string }) {
+  const at = cue ? stem.indexOf(cue) : -1;
+  if (!cue || at < 0) return <>{stem}</>;
+  return <>{stem.slice(0, at)}<mark className="cue">{cue}</mark>{stem.slice(at + cue.length)}</>;
+}
+
 function Fragments({ questions, again, change }: { questions: LectureMCQ[]; again: () => void; change: () => void }) {
   const [deck] = useState(() => shuffled(questions)), [order] = useState(() => shuffled(shards.map((_, i) => i))),
     [run, setRun] = useState<Run>(begin), [index, setIndex] = useState(0), [picked, setPicked] = useState<number | null>(null),
     [crack, setCrack] = useState(0), [fresh, setFresh] = useState(0), [shown, show] = useState(false), [muted, mute] = useState(isMuted);
   const mirror = useRef<HTMLDivElement>(null);
   const q = deck[index % deck.length], placed = new Set(order.slice(0, run.placed));
+  useEffect(() => (muted || run.result ? undefined : startAmbient()), [muted, !!run.result]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { ["./revenge/memory-1.webp", "./revenge/shatter.webp", "./revenge/heart-cracked.webp"].forEach((s) => { new Image().src = s; }); }, []);
   useEffect(() => {
     if (!run.result) return;
@@ -107,7 +115,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
       setCrack((c) => c + 1);
       if (!matchMedia("(prefers-reduced-motion:reduce)").matches) mirror.current?.animate([{ transform: "none" }, { transform: "translate(-1.2%,.5%)" }, { transform: "translate(1%,-.5%)" }, { transform: "translate(-.6%,.3%)" }, { transform: "none" }], 400);
     }
-    play(nextRun.result === "shattered" ? "lose" : nextRun.result === "restored" ? "win" : ok ? "right" : "hurt");
+    play(nextRun.result === "shattered" ? "shatter" : nextRun.result === "restored" ? "restore" : ok ? "chime" : "crack");
     setPicked(i); setRun(nextRun);
     setTimeout(() => { setPicked(null); setIndex((n) => n + 1); }, 450);
   }
