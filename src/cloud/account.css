@@ -1,0 +1,12 @@
+.account { max-width: 420px; }
+.account form, .account label { display: grid; gap: 6px; }
+.account form { gap: 14px; margin-top: 16px; }
+.account label { color: var(--muted); font-size: 14px; }
+.account input {
+  background: var(--bg); color: var(--text); font: inherit;
+  padding: 10px; border: 1px solid var(--line); border-radius: 8px;
+}
+.account-primary { justify-content: center; padding: 10px; background: #14383f; color: var(--cyan); font-weight: 700; }
+.account-secondary { margin-top: 14px; border: 1px solid var(--line); padding: 8px 14px; }
+.account-error { color: #ff8f8f; }
+.account-links { display: grid; justify-items: start; gap: 2px; margin-top: 14px; color: var(--muted); font-size: 14px; }
