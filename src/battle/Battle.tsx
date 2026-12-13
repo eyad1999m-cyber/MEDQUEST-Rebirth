@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { demo, subjects } from "../rush/questions";
 import { recordAnswer } from "../stats";
-import { answer, hearts as maxHearts, monsters, startFight, type Monster } from "./fight";
+import { answer, hearts as maxHearts, medal, monsters, recordDefeat, startFight, type Monster } from "./fight";
 import "./battle.css";
 
 // Sprite strips from scripts/battle-art.py: frames side by side, aspect = one frame's width / height.
@@ -37,6 +37,7 @@ export default function Battle() {
     [shot, setShot] = useState<"bolt" | "blob" | null>(null),
     [busy, setBusy] = useState(false),
     [picked, setPicked] = useState<number | null>(null),
+    [wins, setWins] = useState(0),
     [seq, setSeq] = useState(0); // restarts one-shot animations
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
@@ -58,7 +59,7 @@ export default function Battle() {
     }
     if (!live.current) return;
     setFight(next); setPicked(null); setSeq((s) => s + 1);
-    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); }
+    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); }
     else { setFoe("idle"); setDoctor(next.result === "lost" ? "hurt" : "idle"); }
     setBusy(false);
   }
@@ -85,6 +86,7 @@ export default function Battle() {
         {fight.result && (
           <div className="battle-result" role="status">
             <h2>{fight.result === "won" ? `${monster.name} defeated!` : "You fainted…"}</h2>
+            {fight.result === "won" && <p>Wins: {wins}{medal(wins) ? ` · ${medal(wins)} medal` : ""} · see your Bestiary on Profile</p>}
             <button className="action" onClick={again}>{fight.result === "won" ? "Fight again" : "Try again"}</button>
           </div>
         )}

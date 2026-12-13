@@ -37,3 +37,6 @@ Profile adds Visual analytics: current and longest study streak, best study day,
 
 ## Monster Battle · M1 art and M2 battle screen
 Added Monster Battle under Gaming (#monster-battle, lazy chunk). The student, seen from behind with the pen, fights Staph Slime (3 HP) with 3 hearts by answering lecture questions: a right answer fires a pen bolt and hurts the monster, a wrong one makes it throw a pus blob and costs a heart. Answers are logged for Study Statistics. scripts/battle-art.py keys the owner's magenta art into webp sprite strips in public/battle (1.2 MB). vite.config.ts now loads src/rush/questions.ts with the icons chunk so Desk Rush and the battle share it without a new lazy dependency. Defeat log and Bestiary come in M3.
+
+## Monster Battle · M3 Bestiary
+Each win is counted per monster on this device (medquest.bestiary.v1). Profile shows a Bestiary under the study charts: an undefeated monster is a dark silhouette named "???", and wins earn Bronze (1), Silver (5) and Gold (15) medals with a progress bar to the next one. The win screen shows the new count and medal.
