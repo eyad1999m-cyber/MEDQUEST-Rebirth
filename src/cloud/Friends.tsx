@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Ban, Check, Copy, Search, Shield, Trophy, UserPlus, Users, X } from "lucide-react";
 import { Teams } from "./Teams";
+import { friendsTabKey } from "./requests";
 import { Privacy } from "./Privacy";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
@@ -55,7 +56,11 @@ const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter
 export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }) {
   const account = useContext(CardContext),
     requests = useContext(RequestsContext),
-    [tab, setTab] = useState<"friends" | "add" | "ranking" | "privacy">(start),
+    [tab, setTab] = useState<"friends" | "add" | "ranking" | "privacy">(() => {
+      const t = sessionStorage.getItem(friendsTabKey);
+      sessionStorage.removeItem(friendsTabKey);
+      return t === "ranking" ? t : start;
+    }),
     [list, setList] = useState<Friend[] | null>(null),
     [found, setFound] = useState<Found | null>(null),
     [open, setOpen] = useState<Friend | null>(null),

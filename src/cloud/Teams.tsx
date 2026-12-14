@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useContext, useEffect, useState, type FormEvent } from "react";
+import { RequestsContext } from "./requests";
 import { supabase } from "./client";
 import { Leaderboard } from "./Leaderboard";
 
@@ -12,7 +13,8 @@ export function Teams() {
     [making, setMaking] = useState(false),
     [inviting, setInviting] = useState(false),
     [friends, setFriends] = useState<Friend[]>([]),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    badges = useContext(RequestsContext);
   const load = useCallback(() => {
     supabase?.rpc("my_teams").then(({ data }) => setTeams((data ?? []) as Team[]));
   }, []);
@@ -31,7 +33,7 @@ export function Teams() {
   async function respond(id: string, accept: boolean) {
     await supabase?.rpc("team_respond", { team: id, accept });
     if (accept) setCurrent(id);
-    load();
+    load(); badges.refresh();
   }
   async function leave() {
     if (!team || !confirmLeave(team)) return;
