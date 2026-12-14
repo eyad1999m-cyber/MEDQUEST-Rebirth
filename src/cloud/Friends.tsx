@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Ban, Check, Copy, Search, Shield, UserPlus, Users, X } from "lucide-react";
+import { Ban, Check, Copy, Search, Shield, Trophy, UserPlus, Users, X } from "lucide-react";
+import { Leaderboard } from "./Leaderboard";
 import { Privacy } from "./Privacy";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
@@ -54,7 +55,7 @@ const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter
 export function Friends() {
   const account = useContext(CardContext),
     requests = useContext(RequestsContext),
-    [tab, setTab] = useState<"friends" | "add" | "privacy">("friends"),
+    [tab, setTab] = useState<"friends" | "add" | "ranking" | "privacy">("friends"),
     [list, setList] = useState<Friend[] | null>(null),
     [found, setFound] = useState<Found | null>(null),
     [open, setOpen] = useState<Friend | null>(null),
@@ -142,6 +143,9 @@ export function Friends() {
         <button role="tab" aria-selected={tab === "add"} onClick={() => setTab("add")}>
           <UserPlus /> Add friend {incoming.length > 0 && <b className="friends-alert">{incoming.length}</b>}
         </button>
+        <button role="tab" aria-selected={tab === "ranking"} onClick={() => setTab("ranking")}>
+          <Trophy /> Leaderboard
+        </button>
         <button role="tab" aria-selected={tab === "privacy"} onClick={() => setTab("privacy")}>
           <Shield /> Privacy
         </button>
@@ -150,7 +154,9 @@ export function Friends() {
       {error && <p className="account-error" role="alert">{error}</p>}
       {notice && <p className="friends-notice" role="status">{notice}</p>}
 
-      {tab === "privacy" ? (
+      {tab === "ranking" ? (
+        <Leaderboard />
+      ) : tab === "privacy" ? (
         <Privacy changed={load} />
       ) : !list ? (
         !error && <Empty>Loading friends…</Empty>
