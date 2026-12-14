@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, FileQuestion, Plus, Trash2 } from "lucide-react";
 import { listFiles, loadFile, saveFile, type FileInfo } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
+import { dropQuestions, readBank, scanQuestions, QBANK_EVENT, toRow } from "../qbook/bank";
 import { bySubject, OPEN_BOOK, readShelf, shelve, unshelve, type Shelf } from "./shelf";
 import "./library.css";
 
@@ -20,6 +21,16 @@ export default function Library() {
   const input = useRef<HTMLInputElement>(null);
   const refresh = () => { listFiles().then(setFiles, () => setFiles([])); setEntries(readShelf(localStorage)); };
   useEffect(refresh, []);
+  const [bank, setBank] = useState(() => readBank());
+  useEffect(() => { const on = () => setBank(readBank()); window.addEventListener(QBANK_EVENT, on); return () => window.removeEventListener(QBANK_EVENT, on); }, []);
+  // Question books shelved before questions were read (or whose reading failed): read them once now.
+  const tried = useRef(new Set<string>());
+  useEffect(() => {
+    for (const f of files) if (entries[f.id]?.shelf === "questions" && !bank[f.id] && !tried.current.has(f.id)) {
+      tried.current.add(f.id);
+      loadFile(f.id).then(x => x && scanQuestions(x.id, x.name, x.bytes, entries[f.id].subject)).catch(() => { /* not a readable PDF */ });
+    }
+  }, [files, entries, bank]);
   const groups = bySubject(files, entries, shelf),
     subjects = [...new Set(Object.values(entries).map(e => e.subject))].sort(),
     loose = files.filter(f => !entries[f.id]),
@@ -37,7 +48,7 @@ export default function Library() {
     }
     shelve(localStorage, ids, { subject, shelf });
     // Read each book's topics now, so Study Plan and Focus Lab can use it before it is opened in Professor AI.
-    for (const id of ids) loadFile(id).then(f => f && scanBook(f.id, f.name, f.bytes)).catch(() => { /* not a readable PDF: topics can be added in the reader */ });
+    for (const id of ids) loadFile(id).then((f): Promise<unknown> | undefined => f && (shelf === "questions" ? scanQuestions(f.id, f.name, f.bytes, subject.trim()) : scanBook(f.id, f.name, f.bytes))).catch(() => { /* not a readable PDF: topics can be added in the reader */ });
     setAdding(false);
     setPicked([]);
     setChosen([]);
@@ -95,7 +106,8 @@ export default function Library() {
                   </button>
                   <small>{size(f.size)}</small>
                   <button className="lib-remove" aria-label={`Remove ${f.name} from the library`} title="Remove from the library (the file stays in Professor AI)"
-                    onClick={() => { unshelve(localStorage, f.id); refresh(); }}><Trash2 /></button>
+                    onClick={() => { unshelve(localStorage, f.id); dropQuestions(f.id); refresh(); }}><Trash2 /></button>
+                  {shelf === "questions" && <Chapters list={bank[f.id]?.chapters} />}
                 </li>
               ))}
             </ul>
@@ -103,5 +115,23 @@ export default function Library() {
         ))}
       </section>
     </article>
+  );
+}
+
+/** Questions found in each chapter of a question book; "playable" ones have a known answer and 4+ choices. */
+function Chapters({ list }: { list?: { title: string; questions: Parameters<typeof toRow>[0][] }[] }) {
+  if (!list) return <p className="lib-chapters">Reading questions…</p>;
+  const total = list.reduce((n, c) => n + c.questions.length, 0);
+  if (!total) return <p className="lib-chapters">No numbered questions found in this book.</p>;
+  return (
+    <details className="lib-chapters">
+      <summary>{total} questions in {list.length} {list.length === 1 ? "chapter" : "chapters"}</summary>
+      <ul>
+        {list.map((c, i) => {
+          const playable = c.questions.filter(q => toRow(q)).length;
+          return <li key={i}><span>{c.title}</span> <small>{c.questions.length} questions{playable < c.questions.length ? ` · ${playable} with an answer` : ""}</small></li>;
+        })}
+      </ul>
+    </details>
   );
 }

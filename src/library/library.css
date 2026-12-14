@@ -35,3 +35,7 @@
 .lib-add .lib-pick { display: flex; align-items: center; gap: 8px; color: inherit; font-size: 13px; cursor: pointer; }
 .lib-add .lib-pick input { width: 15px; height: 15px; accent-color: var(--cyan); }
 .lib-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-shelf li { flex-wrap: wrap; }
+.lib-chapters { flex-basis: 100%; margin: 0 0 6px 26px; color: var(--muted); font-size: .85rem; }
+.lib-chapters summary { cursor: pointer; }
+.lib-chapters li { justify-content: space-between; padding: 2px 0; }

@@ -1,5 +1,6 @@
 import type {LectureMCQ} from '../sprites/deskRush'
-export const subjects={Cardiology:['Cardiac Cycle','Heart Sounds'],Anatomy:['Heart Valves']}
+import {bySubject,QBANK_EVENT,readBank,toRow} from '../qbook/bank.ts'
+export const subjects:Record<string,string[]>={Cardiology:['Cardiac Cycle','Heart Sounds'],Anatomy:['Heart Valves']}
 type Row=[string,string,string,string,string,string]
 const bank:Record<string,Row[]>={
 'Cardiac Cycle':[
@@ -16,6 +17,17 @@ const bank:Record<string,Row[]>={
 ['Which valve guards the right ventricular outlet?','Pulmonary','Aortic','Tricuspid','Mitral','The pulmonary valve opens into the pulmonary trunk.'],
 ['Trace flow from the right atrium toward the lungs. Which valves are crossed in order?','Tricuspid then pulmonary','Pulmonary then tricuspid','Mitral then aortic','Tricuspid then aortic','Blood enters the right ventricle through the tricuspid valve and exits through the pulmonary valve.'],
 ['Which valve prevents backflow from the aorta into the left ventricle?','Aortic','Mitral','Pulmonary','Tricuspid','The aortic valve closes at the left ventricular outlet.']]}
+const demoSubjects={...subjects},demoBank={...bank}
+/** Adds Library question-book chapters (with answered 4+ choice questions) to the demo lectures, in place so open games see them. */
+export function loadBooks(){
+for(const k of Object.keys(subjects))delete subjects[k]
+for(const k of Object.keys(bank))delete bank[k]
+Object.assign(subjects,demoSubjects);Object.assign(bank,demoBank)
+for(const [subject,chs] of Object.entries(bySubject(readBank()))){
+const names=Object.entries(chs).flatMap(([name,qs])=>{const rows=qs.flatMap(q=>{const r=toRow(q);return r?[r]:[]});if(!rows.length)return[];bank[name]=rows;return[name]})
+if(names.length)subjects[subject]=[...(subjects[subject]??[]).filter(n=>!names.includes(n)),...names]
+}}
+if(typeof window!=='undefined'){loadBooks();window.addEventListener(QBANK_EVENT,loadBooks)}
 // One bank question by its "lecture:sample-N" id (the id answers are logged under), choices shuffled.
 export function question(id:string):(LectureMCQ&{cue?:string})|null{
 const [lecture,passage]=id.split(':'),j=Number(passage?.replace('sample-','')),row=bank[lecture]?.[j]
@@ -28,7 +40,9 @@ return {stem,choices,correct,explanation,cue:cues[stem],citations:[{lectureId:le
 const cues:Record<string,string>={"Which valve opens as left ventricular ejection begins?": "ejection begins", "During left ventricular ejection, ventricular volume…": "ejection", "Pressure rises after mitral closure but before aortic opening. Why is volume unchanged?": "after mitral closure but before aortic opening", "A tracing shows rising LV pressure at fixed volume. Which event ends this interval?": "rising LV pressure at fixed volume", "Which sound accompanies closure of the atrioventricular valves?": "atrioventricular valves", "S1 occurs near the start of which phase?": "S1", "A student hears S1. Which pair of valves has just closed?": "hears S1", "Which valve separates the left atrium and left ventricle?": "left atrium and left ventricle", "Which valve guards the right ventricular outlet?": "right ventricular outlet", "Trace flow from the right atrium toward the lungs. Which valves are crossed in order?": "right atrium toward the lungs", "Which valve prevents backflow from the aorta into the left ventricle?": "backflow from the aorta"}
 export interface SessionProvider {deck(lectures:string[],count:number,applied:boolean):LectureMCQ[]}
 export const demo:SessionProvider={deck(ids,count,applied){
-const rows=Array.from({length:4},(_,i)=>ids.flatMap(id=>{const j=applied?bank[id].length-1-i:i;return bank[id][j]?[{id,j,row:bank[id][j]}]:[]})).flat()
+const rows=Array.from({length:Math.max(4,...ids.map(id=>bank[id]?.length??0))},(_,i)=>ids.flatMap(id=>{const n=bank[id]?.length??0,j=applied?n-1-i:i;return bank[id]?.[j]?[{id,j,row:bank[id][j]}]:[]})).flat()
+// Book chapters are long: start each game at a random spot so the same questions do not open every run.
+if(rows.length>16)rows.push(...rows.splice(0,Math.floor(Math.random()*rows.length)))
 return Array.from({length:count},(_,i)=>{
 const {id,j,row:[stem,a,b,c,d,explanation]}=rows[i%rows.length]
 const correct=Math.floor(Math.random()*4) as LectureMCQ['correct'],choices:[string,string,string,string]=[a,b,c,d]
