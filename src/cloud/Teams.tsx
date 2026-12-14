@@ -68,7 +68,7 @@ export function Teams() {
         <button className="team-new" onClick={() => setMaking(!making)}>+ New team</button>
       </div>
       {making && (
-        <form className="team-form" onSubmit={create}>
+        <form className="friends-search team-form" onSubmit={create}>
           <input name="name" maxLength={30} placeholder="Team name, e.g. Night owls" aria-label="Team name" autoFocus required />
           <button className="friends-primary">Create</button>
         </form>

@@ -67,12 +67,13 @@ export function Leaderboard({ team }: { team?: string }) {
           {rows.length < 2 && <small>No friends to choose yet.</small>}
         </div>
       )}
-      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>Loading leaderboard…</Empty> : sorted.length < 2 ? (
-        <Empty>{team ? "Invite friends to this team to start ranking." : "Add friends to see who studies most. Friends who keep statistics private are not ranked."}</Empty>
-      ) : (
-        <ol className="board-list" aria-label={`${label}, ${periods[period].toLowerCase()}`}>
-          {sorted.map((r, i) => <Place key={r.id} row={r} rank={i + 1} value={show(value(r))} title={titles[r.id]} />)}
-        </ol>
+      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>Loading leaderboard…</Empty> : (
+        <>
+          <ol className="board-list" aria-label={`${label}, ${periods[period].toLowerCase()}`}>
+            {sorted.map((r, i) => <Place key={r.id} row={r} rank={i + 1} value={show(value(r))} title={titles[r.id]} />)}
+          </ol>
+          {sorted.length < 2 && <Empty>{team ? "Invited friends show here once they join." : "Add friends to race them here. Friends who hide themselves in Privacy are not shown."}</Empty>}
+        </>
       )}
     </div>
   );

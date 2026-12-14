@@ -7,7 +7,7 @@ import { playerId } from "./card";
 // Privacy choices on the student's own profile row (migration 0006). The database enforces them;
 // this only edits them.
 type Choice = "me" | "friends" | "everyone";
-type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; allow_requests: boolean; show_ranking: boolean };
+type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; allow_requests: boolean; show_ranking: boolean; show_friend_board: boolean };
 type Blocked = { id: string; student_no: number; full_name: string | null };
 const labels: Record<Choice, string> = { me: "Only me", friends: "Friends", everyone: "Everyone" };
 const sections: [keyof Settings, string, string, Choice[]][] = [
@@ -31,7 +31,7 @@ export function Privacy({ changed }: { changed: () => void }) {
       if (!id) return;
       setUserId(id);
       const [own, list] = await Promise.all([
-        db.from("profiles").select("show_stats, show_battles, show_activity, show_online, allow_requests, show_ranking").eq("id", id).single<Settings>(),
+        db.from("profiles").select("show_stats, show_battles, show_activity, show_online, allow_requests, show_ranking, show_friend_board").eq("id", id).single<Settings>(),
         db.rpc("blocked_students"),
       ]);
       if (own.error) setNote("Could not load your privacy settings. Try again.");
@@ -84,6 +84,13 @@ export function Privacy({ changed }: { changed: () => void }) {
         <div className="privacy-choices">
           <button type="button" aria-pressed={settings.show_ranking} onClick={() => save({ show_ranking: true })}>Show me</button>
           <button type="button" aria-pressed={!settings.show_ranking} onClick={() => save({ show_ranking: false })}>Hide me</button>
+        </div>
+      </fieldset>
+      <fieldset className="privacy-row">
+        <legend><b>Friends leaderboard</b><small>Let your friends see your XP and study time on their friends board</small></legend>
+        <div className="privacy-choices">
+          <button type="button" aria-pressed={settings.show_friend_board} onClick={() => save({ show_friend_board: true })}>Show me</button>
+          <button type="button" aria-pressed={!settings.show_friend_board} onClick={() => save({ show_friend_board: false })}>Hide me</button>
         </div>
       </fieldset>
       {note && <p className={note === "Saved." ? "friends-notice" : "account-error"} role="status">{note}</p>}
