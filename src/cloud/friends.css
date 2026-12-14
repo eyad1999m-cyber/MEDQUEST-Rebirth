@@ -120,3 +120,34 @@ dialog .student-card { margin: 14px 0 0; }
 .board-rank { width: 34px; text-align: center; font-size: 20px; }
 .board-who { flex: 1; display: grid; }
 .board-value { font-size: 18px; }
+
+/* Global leaderboard */
+.board.global { max-width: 900px; padding-bottom: 96px; }
+.board-reset { align-self: center; color: var(--muted); }
+.podium { display: grid; grid-template-columns: 1fr 1.2fr 1fr; align-items: end; gap: 14px; margin-top: 8px; }
+.podium-spot { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.podium-spot .friend-portrait { width: 92px; height: 107px; }
+.podium-spot.p1 .friend-portrait { width: 128px; height: 149px; box-shadow: 0 0 0 3px var(--gold), 0 0 30px rgb(255 207 94 / .45); }
+.podium-spot.p2 .friend-portrait { box-shadow: 0 0 0 3px #dce6f0; }
+.podium-spot.p3 .friend-portrait { box-shadow: 0 0 0 3px #e09a5a; }
+.podium-crown { font-size: 30px; }
+.podium-spot.p1 .podium-crown { font-size: 40px; }
+.podium-value { color: var(--cyan); font-size: 18px; }
+.podium-step {
+  width: 100%; margin-top: 8px; display: grid; place-items: center; border-radius: 14px 14px 4px 4px;
+  font-size: 34px; font-weight: 900; color: rgb(255 255 255 / .85); border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1b3158, #0f1b33);
+}
+.p1 .podium-step { height: 120px; background: linear-gradient(180deg, rgb(255 207 94 / .45), #0f1b33); }
+.p2 .podium-step { height: 86px; background: linear-gradient(180deg, rgb(220 230 240 / .3), #0f1b33); }
+.p3 .podium-step { height: 64px; background: linear-gradient(180deg, rgb(224 154 90 / .35), #0f1b33); }
+.podium-spot.me b:first-of-type { color: var(--cyan); }
+.rank-badge { padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--gold); border: 1px solid rgb(255 207 94 / .45); background: rgb(255 207 94 / .08); }
+.rank-badge:empty { display: none; }
+.board-mine {
+  position: sticky; bottom: 12px; z-index: 3; display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 18px;
+  border: 1px solid rgb(56 223 239 / .55); background: linear-gradient(135deg, #17325a, #0e1a32); box-shadow: 0 12px 34px rgb(0 0 0 / .5);
+}
+.board-mine small { color: var(--muted); }
+.board-mine progress { width: 100%; margin-top: 6px; }
+@media (max-width: 640px) { .podium-spot .friend-portrait { width: 64px; height: 75px; } .podium-spot.p1 .friend-portrait { width: 86px; height: 100px; } }

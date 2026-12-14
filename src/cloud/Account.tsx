@@ -9,6 +9,7 @@ import { RequestsContext } from "./requests";
 import { snapshot } from "./statsSync";
 import "./account.css";
 export { Friends } from "./Friends";
+export { GlobalLeaderboard } from "./GlobalLeaderboard";
 
 type Mode = "sign-in" | "sign-up" | "reset" | "new-password";
 // No hash here: Supabase appends #access_token=…, and a second "#" breaks session detection.
