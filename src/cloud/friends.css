@@ -105,3 +105,18 @@ dialog .student-card { margin: 14px 0 0; }
 .friend-compare th:first-child { text-align: left; color: var(--muted); font-weight: 600; }
 .friend-compare thead th { color: var(--cyan); }
 .friend-compare small { color: var(--muted); }
+
+/* S3 leaderboard */
+.board { display: grid; gap: 14px; max-width: 760px; }
+.board-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.board-filters .privacy-choices { flex-wrap: wrap; }
+.board-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.board-row { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(180deg, #14244a, #0f1b33); }
+.board-row .friend-portrait { width: 44px; height: 51px; }
+.board-row.me { border-color: rgb(56 223 239 / .6); box-shadow: 0 0 0 1px rgb(56 223 239 / .25); }
+.board-row.top1 { background: linear-gradient(90deg, rgb(255 207 94 / .18), #0f1b33 60%); }
+.board-row.top2 { background: linear-gradient(90deg, rgb(220 230 240 / .12), #0f1b33 60%); }
+.board-row.top3 { background: linear-gradient(90deg, rgb(224 154 90 / .14), #0f1b33 60%); }
+.board-rank { width: 34px; text-align: center; font-size: 20px; }
+.board-who { flex: 1; display: grid; }
+.board-value { font-size: 18px; }
