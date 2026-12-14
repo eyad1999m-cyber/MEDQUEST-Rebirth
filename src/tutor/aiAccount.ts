@@ -29,7 +29,11 @@ export async function askAI(system: string, prompt: string, signal: AbortSignal)
   if (freeUsed() >= FREE_DAILY) throw new LimitError();
   let res: Response;
   try {
-    res = await fetch("/api/professor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system, prompt }), signal });
+    // The hosted Worker only answers signed-in students; the dev route ignores the header.
+    const token = (await (await import("../cloud/client")).supabase?.auth.getSession())?.data.session?.access_token;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    res = await fetch("/api/professor", { method: "POST", headers, body: JSON.stringify({ system, prompt }), signal });
   } catch {
     if (signal.aborted) throw new Error("Stopped");
     return null;

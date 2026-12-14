@@ -1,0 +1,18 @@
+// Cloudflare Worker for the hosted site. Deploy command: npx wrangler deploy
+// Set GEMINI_API_KEY as a Secret in the Cloudflare dashboard (never here).
+{
+  "name": "medquest-rebirth",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Public values (already shipped in the site's JavaScript). Never put an sb_secret_ key here.
+  "vars": {
+    "SUPABASE_URL": "https://ayezrrsvtqskmgxswanh.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_WJPQeEd1Lk5ttk0uWNnEyQ_6CurUo2t"
+  }
+}
