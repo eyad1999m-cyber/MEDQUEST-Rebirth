@@ -17,7 +17,7 @@ import { groups, pages, href } from "./navigation";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
-import { RequestsContext } from "./cloud/requests";
+import { friendsTabKey, RequestsContext } from "./cloud/requests";
 import { Profile } from "./avatar/Profile";
 import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
@@ -51,7 +51,7 @@ const focusLab = lazyFeature(
 
 function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
-  const requests = useContext(RequestsContext).count;
+  const { count: friendRequests, invites } = useContext(RequestsContext), requests = friendRequests + invites.length;
   const [entry, enter] = useState("");
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
@@ -124,7 +124,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 >
                   <Glyph />
                   <span>{name}</span>
-                  {name === "Friends" && requests > 0 && <b className="nav-badge" aria-label={`${requests} friend requests`}>{requests}</b>}
+                  {name === "Friends" && requests > 0 && <b className="nav-badge" aria-label={`${requests} friend requests and team invitations`}>{requests}</b>}
                 </a>
               ))}
             </section>
@@ -216,7 +216,14 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
           <Empty>
             {modal === "Notifications"
               ? requests > 0
-                ? <a href={href("Friends")}>{requests === 1 ? "1 new friend request." : `${requests} new friend requests.`} Open Friends →</a>
+                ? <span className="notice-list">
+                    {friendRequests > 0 && <a href={href("Friends")}>{friendRequests === 1 ? "1 new friend request." : `${friendRequests} new friend requests.`} Open Friends →</a>}
+                    {invites.map((t) => (
+                      <a key={t.name} href={href("Friends")} onClick={() => sessionStorage.setItem(friendsTabKey, "ranking")}>
+                        {t.invited_by ?? "A friend"} invited you to the team {t.name}. Open →
+                      </a>
+                    ))}
+                  </span>
                 : "No new notifications."
               : modal === "XP booster"
                 ? "Active in the sample profile only. No multiplier is applied."

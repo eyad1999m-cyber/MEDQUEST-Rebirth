@@ -747,3 +747,4 @@ dialog::backdrop,
 .compact .nav-badge { position: absolute; top: 2px; right: 2px; margin: 0; }
 .bell { position: relative; }
 .bell-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #ff5f7a; box-shadow: 0 0 0 2px var(--rail); }
+.notice-list { display: grid; gap: 10px; }

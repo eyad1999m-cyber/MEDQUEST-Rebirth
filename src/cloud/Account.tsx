@@ -6,7 +6,7 @@ import { Empty } from "../ui";
 import { supabase } from "./client";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
-import { RequestsContext } from "./requests";
+import { RequestsContext, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import "./account.css";
 export { Friends } from "./Friends";
@@ -65,10 +65,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
 // shortcut: polls instead of Supabase Realtime; switch when friends get live presence.
 function Requests({ userId, children }: { userId: string; children: ReactNode }) {
   const [count, setCount] = useState(0),
-    [won, setWon] = useState<Award[]>([]);
+    [won, setWon] = useState<Award[]>([]),
+    [invites, setInvites] = useState<TeamInvite[]>([]);
   const refresh = useCallback(() => {
     supabase?.rpc("friends").then(({ data }) => {
       if (Array.isArray(data)) setCount(data.filter((f: { state: string }) => f.state === "incoming").length);
+    });
+    supabase?.rpc("my_teams").then(({ data }) => {
+      if (Array.isArray(data)) setInvites(data.filter((t: { joined: boolean }) => !t.joined));
     });
   }, []);
   useEffect(() => {
@@ -89,7 +93,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     return () => { clearInterval(timer); removeEventListener("focus", tick); };
   }, [refresh, userId]);
   return (
-    <RequestsContext.Provider value={{ count, refresh }}>
+    <RequestsContext.Provider value={{ count, invites, refresh }}>
       {children}
       {won.length > 0 && (
         <div className="award-pop" role="dialog" aria-label="Leaderboard prize">
