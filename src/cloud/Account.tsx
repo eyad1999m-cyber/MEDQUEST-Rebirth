@@ -6,11 +6,12 @@ import { Empty } from "../ui";
 import { supabase } from "./client";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
-import { RequestsContext, type TeamInvite } from "./requests";
+import { RequestsContext, roomStatusKey, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import "./account.css";
 export { Friends } from "./Friends";
 export { GlobalLeaderboard } from "./GlobalLeaderboard";
+export { StudyRoom } from "./StudyRoom";
 
 type Mode = "sign-in" | "sign-up" | "reset" | "new-password";
 // No hash here: Supabase appends #access_token=…, and a second "#" breaks session detection.
@@ -67,7 +68,8 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
   const [count, setCount] = useState(0),
     [won, setWon] = useState<Award[]>([]),
     [invites, setInvites] = useState<TeamInvite[]>([]),
-    [duels, setDuels] = useState<string[]>([]);
+    [duels, setDuels] = useState<string[]>([]),
+    [rooms, setRooms] = useState<RoomInvite[]>([]);
   const refresh = useCallback(() => {
     supabase?.rpc("friends").then(({ data }) => {
       if (Array.isArray(data)) setCount(data.filter((f: { state: string }) => f.state === "incoming").length);
@@ -78,6 +80,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     supabase?.rpc("my_challenges").then(({ data }) => {
       if (Array.isArray(data)) setDuels(data.filter((c: { state: string }) => c.state === "incoming").map((c: { other_name: string }) => c.other_name));
     });
+    supabase?.rpc("my_room_invites").then(({ data }) => { if (Array.isArray(data)) setRooms(data); });
   }, []);
   useEffect(() => {
     const tick = () => {
@@ -93,11 +96,15 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       if (won.length) { creditAwards(localStorage, won); setWon(won); }
     });
     const timer = setInterval(tick, 60_000);
+    // Keeps my study room seat while I study on other pages (seats free after 2 minutes unseen).
+    const beat = () => { const s = localStorage.getItem(roomStatusKey); if (s) supabase?.rpc("room_heartbeat", { my_status: s }).then(() => {}); };
+    beat();
+    const seat = setInterval(beat, 30_000);
     addEventListener("focus", tick);
-    return () => { clearInterval(timer); removeEventListener("focus", tick); };
+    return () => { clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); };
   }, [refresh, userId]);
   return (
-    <RequestsContext.Provider value={{ count, invites, duels, refresh }}>
+    <RequestsContext.Provider value={{ count, invites, duels, rooms, refresh }}>
       {children}
       {won.length > 0 && (
         <div className="award-pop" role="dialog" aria-label="Leaderboard prize">

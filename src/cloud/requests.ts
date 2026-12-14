@@ -5,7 +5,11 @@ import { createContext } from "react";
 // invites: team invitations waiting (migration 0012), shown in the bell's notifications.
 export type TeamInvite = { name: string; invited_by: string | null };
 // duels: names of friends whose challenge waits for my answer (migration 0015).
-export const RequestsContext = createContext<{ count: number; invites: TeamInvite[]; duels: string[]; refresh: () => void }>({ count: 0, invites: [], duels: [], refresh: () => {} });
+// rooms: study room invitations waiting (migration 0016).
+export type RoomInvite = { code: number; room_name: string; invited_by: string };
+export const RequestsContext = createContext<{ count: number; invites: TeamInvite[]; duels: string[]; rooms: RoomInvite[]; refresh: () => void }>({ count: 0, invites: [], duels: [], rooms: [], refresh: () => {} });
+// My chip in a study room (focus or break), sent with each heartbeat so the seat stays mine on other pages.
+export const roomStatusKey = "medquest.room.status";
 // The Friends page opens on this tab once, when a notification sends the student there.
 export const friendsTabKey = "medquest.friends.tab";
 

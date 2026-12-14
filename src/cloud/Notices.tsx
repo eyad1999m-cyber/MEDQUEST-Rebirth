@@ -1,10 +1,10 @@
-import { Swords, UserPlus, Users } from "lucide-react";
+import { DoorOpen, Swords, UserPlus, Users } from "lucide-react";
 import { href } from "../navigation";
-import { friendsTabKey, type TeamInvite } from "./requests";
+import { friendsTabKey, type RoomInvite, type TeamInvite } from "./requests";
 
-// Notification cards for the bell: friend requests and team invitations.
-export function Notices({ requests, invites, duels, close }: { requests: number; invites: TeamInvite[]; duels: string[]; close: () => void }) {
-  if (!requests && !invites.length && !duels.length) return <p className="notice-empty">You are all caught up. 🎉</p>;
+// Notification cards for the bell: friend requests, team and study room invitations, challenges.
+export function Notices({ requests, invites, duels, rooms, close }: { requests: number; invites: TeamInvite[]; duels: string[]; rooms: RoomInvite[]; close: () => void }) {
+  if (!requests && !invites.length && !duels.length && !rooms.length) return <p className="notice-empty">You are all caught up. 🎉</p>;
   return (
     <ul className="notice-list">
       {requests > 0 && (
@@ -19,6 +19,13 @@ export function Notices({ requests, invites, duels, close }: { requests: number;
           <span className="notice-icon"><Users /></span>
           <span className="notice-text"><b>Team invitation</b><small>{t.invited_by ?? "A friend"} invited you to <b>{t.name}</b></small></span>
           <a className="notice-go" href={href("Friends")} onClick={() => { sessionStorage.setItem(friendsTabKey, "ranking"); close(); }}>Open</a>
+        </li>
+      ))}
+      {rooms.map((r) => (
+        <li key={r.code} className="notice room">
+          <span className="notice-icon"><DoorOpen /></span>
+          <span className="notice-text"><b>Study room invitation</b><small>{r.invited_by} invited you to <b>{r.room_name}</b></small></span>
+          <a className="notice-go" href={href("Study Room")} onClick={close}>Open</a>
         </li>
       ))}
       {duels.map((name, i) => (
