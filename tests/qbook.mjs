@@ -52,3 +52,11 @@ c) z`);
   assert.equal(qs.length, 2);
   assert.deepEqual(qs.map((q) => q.answer), [null, null]);
 });
+
+test("dash options, lone answer letters and chapter headings (Gyna style)", async () => {
+  const { chapters } = await import("../src/qbook/bank.ts");
+  const page = `Endocrine\n1- Which feature?\nA- Hirsutism.\nB- Spina bifida.\nC- Absence.\nD- Short.\nE- Cyclic pain\nE\n2- After menopause: Which is true?\nA- one\nB- two\nC- three\nD- four\nE- five\nC\nInfertility\n1- Next step?\nA- a\nB- b\nC- c\nD- d\nB`;
+  const list = chapters([page], [{ id: "x", title: "Blank Page", from: 1, to: 1 }, { id: "y", title: "Blank Page", from: 1, to: 1 }], "Gyna");
+  assert.deepEqual(list.map((c) => [c.title, c.questions.map((q) => q.answer)]), [["Endocrine", [4, 2]], ["Infertility", [1]]]);
+  assert.equal(list[0].questions[1].stem, "After menopause: Which is true?");
+});

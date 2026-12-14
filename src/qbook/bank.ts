@@ -5,7 +5,7 @@ import type { BookTopic } from "../bookTopics";
 export type Chapter = { title: string; questions: BookQuestion[] };
 /** file id -> its subject and chapters. shortcut: localStorage (~5 MB, a few thousand questions); move to IndexedDB if books outgrow it. */
 export type Bank = Record<string, { subject: string; chapters: Chapter[] }>;
-const KEY = "medquest.qbank.v1";
+const KEY = "medquest.qbank.v2";
 /** Fired on window after the bank changes. */
 export const QBANK_EVENT = "medquest:qbank";
 
@@ -16,10 +16,18 @@ export function readBank(storage: Pick<Storage, "getItem"> = localStorage): Bank
 /** Chapter title as a game lecture id: ids are "lecture:sample-N", so no ":" inside. */
 const clean = (s: string) => s.replace(/:/g, " -").replace(/\s+/g, " ").trim().slice(0, 80);
 
-/** Questions per chapter: the book's topics split its pages; without topics the whole book is one chapter. */
-export function chapters(texts: string[], topics: BookTopic[], fallback: string) {
-  const parts = topics.length ? topics : [{ title: fallback, from: 1, to: texts.length } as BookTopic];
-  return parts.map((t) => ({ title: clean(t.title), from: t.from, questions: parseQuestions(texts.slice(t.from - 1, t.to).join("\n")) }));
+/** Questions per chapter. Chapters come from the book's topics when they have real names; otherwise
+ *  (no contents, or bookmarks like "Blank Page") a new chapter starts wherever numbering restarts at 1,
+ *  named by the heading line above question 1. */
+export function chapters(texts: string[], topics: BookTopic[], fallback: string): Chapter[] {
+  const named = new Set(topics.map((t) => t.title.toLowerCase())).size > topics.length / 2;
+  if (named) return topics.map((t) => ({ title: clean(t.title), questions: parseQuestions(texts.slice(t.from - 1, t.to).join("\n")) }));
+  const out: Chapter[] = [];
+  for (const q of parseQuestions(texts.join("\n"))) {
+    if (q.no === 1 || !out.length) out.push({ title: clean(q.heading ?? "") || `${fallback} ${out.length + 1}`, questions: [] });
+    out[out.length - 1].questions.push(q);
+  }
+  return out;
 }
 
 export function saveQuestions(fileId: string, subject: string, list: Chapter[], storage: Storage = localStorage) {

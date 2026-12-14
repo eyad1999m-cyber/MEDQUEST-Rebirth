@@ -6,11 +6,12 @@
 //   or an answer key anywhere in the chapter ("1. b  2. d  3-a" or "1) B").
 // Text after an inline answer, up to the next question, becomes the explanation.
 
-export type BookQuestion = { no: number; stem: string; choices: string[]; answer: number | null; explanation: string };
+/** heading: on a question numbered 1, the short line just above it (usually the chapter name). */
+export type BookQuestion = { no: number; stem: string; choices: string[]; answer: number | null; explanation: string; heading?: string };
 
 const START = /^\s*(?:q(?:uestion)?\s*)?(\d{1,4})\s*[.):\-]\s*(.*)$/i;
-const OPTION = /^\s*\(?([a-e])\s*[.)]\s+(.*)$/i;
-const INLINE_OPTION = /\s\(?([b-e])\s*[.)]\s+/gi;
+const OPTION = /^\s*\(?([a-e])\s*[.)\-]\s*(.+)$/i;
+const INLINE_OPTION = /\s\(?([b-e])\s*[.)\-]\s+/gi;
 const ANSWER = /^\s*(?:ans(?:wer)?|key|correct(?:\s+answer)?)\s*[.:\-]?\s*\(?([a-e])\b\)?[.:\-]?\s*(.*)$/i;
 const KEY_PAIR = /(\d{1,4})\s*[.):\-]?\s*\(?([a-e])\)?(?=[\s,;]|$)/gi;
 const letter = (l: string) => l.toLowerCase().charCodeAt(0) - 97;
@@ -24,7 +25,7 @@ function keyPairs(line: string): [number, number][] | null {
 
 export function parseQuestions(text: string): BookQuestion[] {
   const out: BookQuestion[] = [], key = new Map<number, number>();
-  let q: BookQuestion | null = null, part: "stem" | "options" | "after" = "stem";
+  let q: BookQuestion | null = null, part: "stem" | "options" | "after" = "stem", prev = "";
   const addOptions = (first: string) => {
     // "a) x  b) y  c) z" on one line: split before each later letter.
     const pieces = first.split(INLINE_OPTION).filter((_, i) => i % 2 === 0);
@@ -44,6 +45,13 @@ export function parseQuestions(text: string): BookQuestion[] {
       addOptions(opt[2]);
       continue;
     }
+    // Some books mark the answer with a lone letter after the options ("E").
+    const lone = line.match(/^\(?([a-e])\)?\.?$/i);
+    if (q && lone && part === "options" && letter(lone[1]) < q.choices.length) {
+      q.answer = letter(lone[1]);
+      part = "after";
+      continue;
+    }
     const ans = line.match(ANSWER);
     if (q && ans && part === "options") {
       q.answer = letter(ans[1]);
@@ -54,10 +62,12 @@ export function parseQuestions(text: string): BookQuestion[] {
     const start = line.match(START);
     if (start && start[2] && !(q && part === "stem")) {
       q = { no: Number(start[1]), stem: start[2].trim(), choices: [], answer: null, explanation: "" };
+      if (q.no === 1 && prev && prev.length <= 60 && !/^\d+$/.test(prev)) q.heading = prev;
       out.push(q);
       part = "stem";
       continue;
     }
+    if (!q || part !== "stem") prev = line;
     if (!q) continue;
     if (part === "stem") q.stem += " " + line;
     else if (part === "options") q.choices[q.choices.length - 1] += " " + line;
