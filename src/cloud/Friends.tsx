@@ -3,6 +3,7 @@ import { Check, Copy, Search, UserPlus, Users, X } from "lucide-react";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext, playerId, type Card } from "./card";
+import { RequestsContext } from "./requests";
 import { StudentCard, useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import "./friends.css";
@@ -36,6 +37,7 @@ const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter
 
 export function Friends() {
   const account = useContext(CardContext),
+    requests = useContext(RequestsContext),
     [tab, setTab] = useState<"friends" | "add">("friends"),
     [list, setList] = useState<Friend[] | null>(null),
     [found, setFound] = useState<Found | null>(null),
@@ -50,7 +52,8 @@ export function Friends() {
     const { data, error } = await supabase.rpc("friends");
     if (error) setError("Could not load your friends. Check your connection and try again.");
     else setList(data as Friend[]);
-  }, []);
+    requests.refresh();
+  }, [requests.refresh]);
   useEffect(() => { load(); }, [load]);
 
   if (!supabase || !account)

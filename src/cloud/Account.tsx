@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { LogOut, UserRound } from "lucide-react";
 import { Empty } from "../ui";
 import { supabase } from "./client";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
+import { RequestsContext } from "./requests";
 import "./account.css";
 export { Friends } from "./Friends";
 
@@ -43,7 +44,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <Empty>Loading MEDQUEST…</Empty>
         </main>
       ) : session && mode !== "new-password" ? (
-        <CardSetup key={session.user.id} userId={session.user.id}>{children}</CardSetup>
+        <Requests key={session.user.id}>
+          <CardSetup key={session.user.id} userId={session.user.id}>{children}</CardSetup>
+        </Requests>
       ) : (
         <main className="auth-gate">
           <Brand />
@@ -52,6 +55,24 @@ export function AuthGate({ children }: { children: ReactNode }) {
       )}
     </AuthContext.Provider>
   );
+}
+
+// Counts incoming friend requests (migration 0004) on sign-in, every minute and when the tab regains focus.
+// shortcut: polls instead of Supabase Realtime; switch when friends get live presence.
+function Requests({ children }: { children: ReactNode }) {
+  const [count, setCount] = useState(0);
+  const refresh = useCallback(() => {
+    supabase?.rpc("friends").then(({ data }) => {
+      if (Array.isArray(data)) setCount(data.filter((f: { state: string }) => f.state === "incoming").length);
+    });
+  }, []);
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, 60_000);
+    addEventListener("focus", refresh);
+    return () => { clearInterval(timer); removeEventListener("focus", refresh); };
+  }, [refresh]);
+  return <RequestsContext.Provider value={{ count, refresh }}>{children}</RequestsContext.Provider>;
 }
 
 export function Account() {

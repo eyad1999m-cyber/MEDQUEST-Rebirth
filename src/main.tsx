@@ -1,5 +1,5 @@
 import Tutor from "./tutor/Tutor";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useContext } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -17,6 +17,7 @@ import { groups, pages, href } from "./navigation";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
+import { RequestsContext } from "./cloud/requests";
 import { Profile } from "./avatar/Profile";
 import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
@@ -46,6 +47,7 @@ const focusLab = lazyFeature(
 
 function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
+  const requests = useContext(RequestsContext).count;
   const [entry, enter] = useState("");
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
@@ -118,6 +120,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 >
                   <Glyph />
                   <span>{name}</span>
+                  {name === "Friends" && requests > 0 && <b className="nav-badge" aria-label={`${requests} friend requests`}>{requests}</b>}
                 </a>
               ))}
             </section>
@@ -169,6 +172,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             onClick={() => show("Notifications")}
           >
             <Bell />
+            {requests > 0 && <i className="bell-dot" />}
           </button>
           <a className="row" href="#profile" aria-label="Profile">
             <img className="avatar" src="/doctor.webp" alt="" />
@@ -207,7 +211,9 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
         <Modal title={modal} close={() => show("")}>
           <Empty>
             {modal === "Notifications"
-              ? "No new notifications."
+              ? requests > 0
+                ? <a href={href("Friends")}>{requests === 1 ? "1 new friend request." : `${requests} new friend requests.`} Open Friends →</a>
+                : "No new notifications."
               : modal === "XP booster"
                 ? "Active in the sample profile only. No multiplier is applied."
                 : modal === "About this demo"
