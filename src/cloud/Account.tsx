@@ -66,13 +66,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
 function Requests({ userId, children }: { userId: string; children: ReactNode }) {
   const [count, setCount] = useState(0),
     [won, setWon] = useState<Award[]>([]),
-    [invites, setInvites] = useState<TeamInvite[]>([]);
+    [invites, setInvites] = useState<TeamInvite[]>([]),
+    [duels, setDuels] = useState<string[]>([]);
   const refresh = useCallback(() => {
     supabase?.rpc("friends").then(({ data }) => {
       if (Array.isArray(data)) setCount(data.filter((f: { state: string }) => f.state === "incoming").length);
     });
     supabase?.rpc("my_teams").then(({ data }) => {
       if (Array.isArray(data)) setInvites(data.filter((t: { joined: boolean }) => !t.joined));
+    });
+    supabase?.rpc("my_challenges").then(({ data }) => {
+      if (Array.isArray(data)) setDuels(data.filter((c: { state: string }) => c.state === "incoming").map((c: { other_name: string }) => c.other_name));
     });
   }, []);
   useEffect(() => {
@@ -93,7 +97,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     return () => { clearInterval(timer); removeEventListener("focus", tick); };
   }, [refresh, userId]);
   return (
-    <RequestsContext.Provider value={{ count, invites, refresh }}>
+    <RequestsContext.Provider value={{ count, invites, duels, refresh }}>
       {children}
       {won.length > 0 && (
         <div className="award-pop" role="dialog" aria-label="Leaderboard prize">
