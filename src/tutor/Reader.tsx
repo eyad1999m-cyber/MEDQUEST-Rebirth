@@ -446,7 +446,7 @@ export default function Reader({
       {draw && (
         <div className="reader-strip">
           <span>Draw</span>
-          {inks.map(c => <button key={c} className="swatch" style={{ background: c }} aria-label={"Ink " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
+          {inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Ink " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
           <button onClick={undoStroke}><Undo2 /> Undo</button>
           <button onClick={() => setDraw(false)}><X /> Done</button>
         </div>

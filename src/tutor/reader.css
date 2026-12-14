@@ -85,8 +85,8 @@
 .reader-strip button, .reader-strip span { padding: 4px 8px; gap: 4px; white-space: nowrap; flex: none; }
 .reader-strip.queue { background: #2a1d55; }
 .reader-strip select { padding: 4px 6px; font-size: 12px; min-width: 0; flex: 0 1 auto; }
-.swatch { width: 22px; height: 22px; min-height: 22px !important; padding: 0 !important; border-radius: 50%; border: 2px solid transparent; }
-.swatch[aria-pressed="true"] { border-color: white; }
+.ink-swatch { width: 22px; height: 22px; min-height: 22px !important; padding: 0 !important; border-radius: 50%; border: 2px solid transparent; }
+.ink-swatch[aria-pressed="true"] { border-color: white; }
 
 .reader-body { position: relative; flex: 1; display: flex; min-height: 0; }
 .reader-scroll { flex: 1; overflow: auto; padding: 16px; scrollbar-width: thin; scrollbar-color: #37496a transparent; }
