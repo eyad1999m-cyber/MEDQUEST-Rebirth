@@ -22,6 +22,12 @@ const seats = 4;
 // Seat centers along the desk, in % of the scene width (layers: room, chairs, students, desk, desk items).
 const seatX = [19, 39.7, 60.3, 81];
 const art = (name: string) => `./study-room/${name}.webp`;
+// Laptop, iPad or books go in front of the student; lamp and headphones (or a second front item) to the sides.
+const side = (it: Item) => it.startsWith("lamp") || it.startsWith("headphones");
+function deskSpots(placed: Item[]): [Item, number][] {
+  const list = placed.filter((it) => it in items), front = list.find((it) => !side(it));
+  return list.map((it) => [it, it === front ? 0 : side(it) && list.indexOf(it) === list.findIndex(side) ? 7 : -7]);
+}
 const joinText: Record<string, string> = {
   not_found: "No open room has that code.", full: "That room is full (4 / 4 players).",
   friends_only: "That room is for the host's friends. Ask for an invitation.", already: "You are already in that room.",
@@ -214,9 +220,9 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
           )}
           {people.slice(0, seats).map((x, i) => <Seat key={x.id} person={x} phase={p.phase} left={p.left} x={seatX[i]} />)}
           <img className="room-desk" src={art(`desk-${room.theme}`)} alt="" />
-          {people.slice(0, seats).flatMap((x, i) => x.items.filter((it) => it in items).map((it, k) => (
+          {people.slice(0, seats).flatMap((x, i) => deskSpots(x.items).map(([it, dx]) => (
             <img key={`${x.id}${it}`} className={`room-item ${it.split("-")[0]}`} src={art(it)} alt={items[it].name}
-              style={{ left: `${seatX[i] + (k ? 8.5 : -8.5)}%`, width: `${items[it].width * 0.03}cqw` }} />
+              style={{ left: `${seatX[i] + dx}%`, width: `${items[it].width * 0.04}cqw` }} />
           )))}
           {seatX.slice(people.length).map((x) => (
             <button key={x} className="room-empty-invite" style={{ left: `${x}%` }} onClick={() => setInviting(true)}><Plus /> Invite friend</button>

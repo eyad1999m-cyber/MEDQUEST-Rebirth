@@ -69,6 +69,8 @@
 
 /* Layers, back to front: room, weather, chairs, students, desk, desk items. Desk top sits at 62% of the height. */
 .room-scene > :is(.room-caption, .room-timer, .room-controls) { z-index: 6; }
+/* How far down each desk's top face items stand (in cqw below the desk's back edge). */
+.theme-night { --surface: 3.3cqw; } .theme-cafe { --surface: 2.8cqw; } .theme-rooftop, .theme-lab { --surface: 3.9cqw; }
 .room-chair { position: absolute; z-index: 1; top: 48.5%; width: 14%; translate: -50% 0; pointer-events: none; transition: opacity .4s; }
 .room-chair.empty { opacity: .4; }
 .room-seat { position: absolute; z-index: 2; bottom: 38%; width: 17%; translate: -50% 0; display: grid; justify-items: center; }
@@ -81,7 +83,7 @@
 .room-tag small.break { color: #ffb347; background: rgb(255 179 71 / .14); }
 .room .room-crown { width: 13px; height: 13px; color: var(--gold); fill: var(--gold); }
 .room-desk { position: absolute; z-index: 3; top: 62%; left: 8%; width: 84%; pointer-events: none; filter: drop-shadow(0 10px 16px rgb(0 0 0 / .4)); }
-.room-item { position: absolute; z-index: 4; bottom: 33.3%; translate: -50% 0; pointer-events: none; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .35)); }
+.room-item { position: absolute; z-index: 4; bottom: calc(28.5cqw - var(--surface)); translate: -50% 0; pointer-events: none; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .35)); }
 .room-item.lamp { filter: drop-shadow(0 0 10px rgb(255 200 120 / .55)); }
 .room-empty-invite { position: absolute; z-index: 5; top: 42%; translate: -50% 0; gap: 6px; padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: 1.4cqw; color: var(--cyan); background: rgb(10 20 40 / .9); border: 1px solid var(--cyan); box-shadow: 0 0 14px rgb(56 223 239 / .35); white-space: nowrap; animation: room-glow 2.4s ease-in-out infinite; }
 @keyframes room-glow { 50% { box-shadow: 0 0 26px rgb(56 223 239 / .6); } }
