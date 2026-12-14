@@ -8,12 +8,10 @@ export const items = {
   "laptop-basic": { name: "Laptop", price: 300, width: 308 },
   "tablet-basic": { name: "iPad", price: 250, width: 185 },
   "books-basic": { name: "Medical books", price: 100, width: 231 },
-  "headphones-basic": { name: "Headphones", price: 150, width: 167 },
   "lamp-basic": { name: "Desk lamp", price: 80, width: 165 },
   "laptop-premium": { name: "Gold laptop", price: 1200, width: 309 },
   "tablet-premium": { name: "Neon iPad", price: 1000, width: 187 },
   "books-premium": { name: "Ancient anatomy books", price: 400, width: 231 },
-  "headphones-premium": { name: "Neon headphones", price: 600, width: 168 },
   "lamp-premium": { name: "Lava lamp", price: 320, width: 91 },
 } as const;
 export type Item = keyof typeof items;
@@ -39,11 +37,14 @@ export function buy(s: Store, item: Item) {
   if (typeof window !== "undefined") window.dispatchEvent(new Event("medquest:wallet"));
   return true;
 }
-// Puts an owned item on my desk (the oldest one comes off when both spots are full) or takes it off.
+// A desk holds one study item (laptop, iPad or books) in front of the student and one lamp beside it.
+export const isLamp = (item: Item) => item.startsWith("lamp");
+// Puts an owned item on my desk, replacing the one of its kind, or takes it off.
 export function toggle(s: Store, item: Item) {
   const desk = loadDesk(s);
   if (!desk.owned.includes(item)) return desk.placed;
-  const placed = desk.placed.includes(item) ? desk.placed.filter((i) => i !== item) : [...desk.placed, item].slice(-maxPlaced);
+  const placed = desk.placed.includes(item) ? desk.placed.filter((i) => i !== item)
+    : [...desk.placed.filter((i) => isLamp(i) !== isLamp(item)), item];
   s.setItem(deskKey, JSON.stringify({ ...desk, placed }));
   return placed;
 }

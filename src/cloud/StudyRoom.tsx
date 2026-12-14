@@ -8,7 +8,7 @@ import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
-import { buy, coins, items, loadDesk, maxPlaced, themes, toggle, type Item, type Theme } from "./roomArt";
+import { buy, coins, isLamp, items, loadDesk, themes, toggle, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
@@ -22,11 +22,10 @@ const seats = 4;
 // Seat centers along the desk, in % of the scene width (layers: room, chairs, students, desk, desk items).
 const seatX = [19, 39.7, 60.3, 81];
 const art = (name: string) => `./study-room/${name}.webp`;
-// Laptop, iPad or books go in front of the student; lamp and headphones (or a second front item) to the sides.
-const side = (it: Item) => it.startsWith("lamp") || it.startsWith("headphones");
+// The study item (laptop, iPad or books) stands in front of the student, the lamp beside them.
 function deskSpots(placed: Item[]): [Item, number][] {
-  const list = placed.filter((it) => it in items), front = list.find((it) => !side(it));
-  return list.map((it) => [it, it === front ? 0 : side(it) && list.indexOf(it) === list.findIndex(side) ? 7 : -7]);
+  const study = placed.find((it) => it in items && !isLamp(it)), lamp = placed.find((it) => it in items && isLamp(it));
+  return [...(study ? [[study, 0]] : []), ...(lamp ? [[lamp, 6.5]] : [])] as [Item, number][];
 }
 const joinText: Record<string, string> = {
   not_found: "No open room has that code.", full: "That room is full (4 / 4 players).",
@@ -312,7 +311,7 @@ function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
   return (
     <section className="room-panel">
       <h3>My desk <small className="room-coins"><Coins /> {coins(localStorage).toLocaleString()}</small></h3>
-      <p className="room-goal-text">Buy items with coins. Up to {maxPlaced} sit on your desk for the whole room to see.</p>
+      <p className="room-goal-text">Buy with coins. Put a laptop, iPad or books in front of you and a lamp beside it, for the whole room to see.</p>
       <div className="room-shop">
         {(Object.keys(items) as Item[]).map((it) => {
           const owned = desk.owned.includes(it), on = desk.placed.includes(it);

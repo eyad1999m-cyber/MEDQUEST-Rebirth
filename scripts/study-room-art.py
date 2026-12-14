@@ -34,5 +34,6 @@ for tier in ['basic', 'premium']:
   cols = np.nonzero(fg.any(0))[0]; gaps = np.nonzero(np.diff(cols) > 15)[0]
   spans = np.split(cols, gaps + 1); assert len(spans) == 5, len(spans)
   for name, s in zip(names, spans):
+    if name == 'headphones': continue  # owner dropped headphones
     m = np.zeros_like(fg); m[:, s.min():s.max() + 1] = fg[:, s.min():s.max() + 1]
     save(a, m, f'{name}-{tier}')
