@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Check, ChevronRight, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, UserPlus, Users } from "lucide-react";
+import { Check, ChevronRight, Coins, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, UserPlus, Users } from "lucide-react";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
@@ -8,18 +8,20 @@ import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
+import { buy, coins, items, loadDesk, maxPlaced, themes, toggle, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
 // shortcut: polls every 5 s instead of Supabase Realtime; R3 moves chat, reactions and presence to Realtime.
-type Room = RoomClock & { code: number; name: string; friends_only: boolean; i_am_host: boolean; server_now: string };
+type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string };
 type Person = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; host: boolean; me: boolean;
-  status: "focus" | "break"; online: boolean; level: number | null; today_minutes: number | null };
+  status: "focus" | "break"; items: Item[]; online: boolean; level: number | null; today_minutes: number | null };
 type Invite = { code: number; room_name: string; invited_by: string; players: number };
 type Friend = { id: string; full_name: string; state: string };
 const seats = 4;
-// The owner's night room art (1152x864). The desk is drawn again over the seats, so students sit behind it.
-const art = { backgroundImage: "url(./study-room/night.webp)" };
+// Seat centers along the desk, in % of the scene width (layers: room, chairs, students, desk, desk items).
+const seatX = [19, 39.7, 60.3, 81];
+const art = (name: string) => `./study-room/${name}.webp`;
 const joinText: Record<string, string> = {
   not_found: "No open room has that code.", full: "That room is full (4 / 4 players).",
   friends_only: "That room is for the host's friends. Ask for an invitation.", already: "You are already in that room.",
@@ -149,11 +151,12 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
     today = snapshot(localStorage).study_minutes;
 
   const timer = (action: string) => supabase?.rpc("room_timer", { action }).then(reload);
-  async function setStatus(status: "focus" | "break") {
+  async function setStatus(status: "focus" | "break", placed = loadDesk(localStorage).placed) {
     localStorage.setItem(roomStatusKey, status);
-    await supabase?.rpc("room_heartbeat", { my_status: status });
+    await supabase?.rpc("room_heartbeat", { my_status: status, my_items: placed });
     reload();
   }
+  const theme = (t: Theme) => supabase?.rpc("room_theme", { new_theme: t }).then(reload);
   async function leave() {
     if (!confirm(people.length > 1 && room.i_am_host ? "Leave the room? The next student becomes host." : "Leave the room?")) return;
     await supabase?.rpc("room_leave");
@@ -182,8 +185,10 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
       </header>
 
       <div className="room-body">
-        <section className="room-scene" aria-label="Study room desk">
-          <div className="room-art" style={art} />
+        <section className={`room-scene theme-${room.theme}`} aria-label={`Study room desk, ${themes[room.theme]}`}>
+          <img className="room-art" src={art(room.theme)} alt="" />
+          <Weather theme={room.theme} />
+          {seatX.map((x, i) => <img key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art("chair")} alt="" style={{ left: `${x}%` }} />)}
           <div className="room-caption"><b>{room.name}</b><small>Max {seats} players · one desk</small></div>
           <div className="room-caption right"><b>Everyone focuses together</b>{room.i_am_host && <small className="room-host-chip"><Crown /> Host control</small>}</div>
           <div className={`room-timer ${p.phase}`}>
@@ -207,16 +212,15 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
                   </>}
             </div>
           )}
-          <div className="room-seats">
-            {people.map((x) => <Seat key={x.id} person={x} phase={p.phase} left={p.left} />)}
-            {Array.from({ length: empty }, (_, i) => (
-              <div key={`empty${i}`} className="room-seat empty">
-                <button className="room-empty-invite" onClick={() => setInviting(true)}><Plus /> Invite friend</button>
-                <div className="room-empty-chair" />
-              </div>
-            ))}
-          </div>
-          <div className="room-desk" style={art} />
+          {people.slice(0, seats).map((x, i) => <Seat key={x.id} person={x} phase={p.phase} left={p.left} x={seatX[i]} />)}
+          <img className="room-desk" src={art(`desk-${room.theme}`)} alt="" />
+          {people.slice(0, seats).flatMap((x, i) => x.items.filter((it) => it in items).map((it, k) => (
+            <img key={`${x.id}${it}`} className={`room-item ${it.split("-")[0]}`} src={art(it)} alt={items[it].name}
+              style={{ left: `${seatX[i] + (k ? 8.5 : -8.5)}%`, width: `${items[it].width * 0.03}cqw` }} />
+          )))}
+          {seatX.slice(people.length).map((x) => (
+            <button key={x} className="room-empty-invite" style={{ left: `${x}%` }} onClick={() => setInviting(true)}><Plus /> Invite friend</button>
+          ))}
         </section>
 
         <div className="room-side">
@@ -256,6 +260,19 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
               </div>
             </section>
           )}
+          {room.i_am_host && (
+            <section className="room-panel">
+              <h3>Room design <Crown className="room-crown" /></h3>
+              <div className="room-themes">
+                {(Object.keys(themes) as Theme[]).map((t) => (
+                  <button key={t} aria-pressed={room.theme === t} onClick={() => theme(t)}>
+                    <img src={art(t)} alt="" /><span>{themes[t]}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {me && <MyDesk onChange={(placed) => setStatus(me.status, placed)} />}
         </div>
       </div>
 
@@ -268,12 +285,51 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
   );
 }
 
+// Moving clouds, rain or lights over each theme's window and sky (CSS only).
+function Weather({ theme }: { theme: Theme }) {
+  return <div className={`room-weather ${theme}`} aria-hidden><i /><i /><i /></div>;
+}
+
+// My desk items: buy with coins, then put up to 2 on the desk for everyone in the room to see.
+function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
+  const [desk, setDesk] = useState(() => loadDesk(localStorage)), [notice, setNotice] = useState("");
+  function pick(item: Item) {
+    setNotice("");
+    if (!desk.owned.includes(item)) {
+      if (!buy(localStorage, item)) return setNotice(`You need ${items[item].price - coins(localStorage)} more coins.`);
+      toggle(localStorage, item);
+    } else toggle(localStorage, item);
+    const next = loadDesk(localStorage);
+    setDesk(next);
+    onChange(next.placed);
+  }
+  return (
+    <section className="room-panel">
+      <h3>My desk <small className="room-coins"><Coins /> {coins(localStorage).toLocaleString()}</small></h3>
+      <p className="room-goal-text">Buy items with coins. Up to {maxPlaced} sit on your desk for the whole room to see.</p>
+      <div className="room-shop">
+        {(Object.keys(items) as Item[]).map((it) => {
+          const owned = desk.owned.includes(it), on = desk.placed.includes(it);
+          return (
+            <button key={it} aria-pressed={on} className={owned ? "owned" : ""} onClick={() => pick(it)} title={items[it].name}>
+              <img src={art(it)} alt="" />
+              <span>{items[it].name}</span>
+              <small>{on ? "On desk" : owned ? "Place" : <><Coins /> {items[it].price}</>}</small>
+            </button>
+          );
+        })}
+      </div>
+      {notice && <p className="room-notice">{notice}</p>}
+    </section>
+  );
+}
+
 // One seat: the student's own doctor behind the desk, a name tag and a status chip.
-function Seat({ person, phase, left }: { person: Person; phase: string; left: number }) {
+function Seat({ person, phase, left, x }: { person: Person; phase: string; left: number; x: number }) {
   const bust = useBust(useLook(person.avatar)),
     resting = person.status === "break" || phase === "break";
   return (
-    <div className={`room-seat${person.online ? "" : " away"}`}>
+    <div className={`room-seat${person.online ? "" : " away"}`} style={{ left: `${x}%` }}>
       <div className="room-tag">
         <b>{person.host && <Crown className="room-crown" />}{person.full_name}{person.level != null && <> · LV {person.level}</>}</b>
         <small className={resting ? "break" : "focus"}>{!person.online ? "Away" : resting ? "On break" : "Focusing"}{person.online && (phase === "break" || (phase === "focus" && person.status === "focus")) ? ` ${clock(left)}` : ""}</small>

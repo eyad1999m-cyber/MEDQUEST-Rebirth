@@ -34,7 +34,11 @@ do $$ begin
   assert (select timer_start is not null and not i_am_host from public.my_room()), 'sees shared timer';
   begin perform public.room_timer('pause'); assert false, 'only host controls timer';
   exception when raise_exception then null; end;
-  perform public.room_heartbeat('break');
+  perform public.room_heartbeat('break', array['laptop-premium', 'lamp-basic']);
+  begin perform public.room_heartbeat('focus', array['gold-throne']); assert false, 'unknown item refused';
+  exception when check_violation then null; end;
+  begin perform public.room_theme('cafe'); assert false, 'only host picks theme';
+  exception when raise_exception then null; end;
 end $$;
 -- b3 and b4 fill the room (friends of the host), b5 finds it full.
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}';
@@ -47,7 +51,9 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","r
 do $$ declare p record; begin
   assert (select count(*) from public.room_people()) = 4, 'four people';
   select * into p from public.room_people() where full_name = 'R b2';
-  assert p.status = 'break' and p.level = 9 and p.today_minutes = 42, 'b2 chip, level, today';
+  assert p.status = 'break' and p.level = 9 and p.today_minutes = 42 and p.items = array['laptop-premium', 'lamp-basic'], 'b2 chip, level, today, items';
+  perform public.room_theme('rooftop');
+  assert (select theme from public.my_room()) = 'rooftop', 'host changed theme';
   assert (select host from public.room_people() limit 1), 'host first';
   perform public.room_timer('pause');
   assert (select timer_paused is not null from public.my_room()), 'paused';

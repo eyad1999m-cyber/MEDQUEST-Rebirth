@@ -1,0 +1,38 @@
+# Cuts the owner's study room art (project files study-room/src) into public/study-room.
+# Usage: python3 scripts/study-room-art.py <src dir>
+# Backgrounds are copied as webp; chair, desks and item sheets are keyed off magenta and cropped.
+import sys, numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+src, out = sys.argv[1], 'public/study-room'
+
+def key(a, glow=False):
+  R, G, B = a[..., 0], a[..., 1], a[..., 2]
+  bg = (R - G > 90) & (B - G > 90) & (np.abs(R - B) < 90)
+  if glow: bg |= (R > 225) & (B > 140) & (G < 200) & (B - G > -15)  # the basic lamp's light cone over magenta
+  fg = ~bg
+  for _ in range(3):  # peel JPEG fringe pixels tinted toward magenta
+    fg &= ~(fg & nd.binary_dilation(~fg) & (np.minimum(R, B) - G > 45))
+  l, n = nd.label(fg); sz = nd.sum(fg, l, range(1, n + 1))
+  return np.isin(l, [i + 1 for i, s in enumerate(sz) if s > 400])
+
+def save(a, fg, name):
+  ys, xs = np.nonzero(fg)
+  box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+  rgba = np.dstack([a, fg * 255]).astype(np.uint8)
+  Image.fromarray(rgba).crop(box).save(f'{out}/{name}.webp', lossless=True)
+  print(name, box)
+
+for t in ['night', 'cafe', 'rooftop', 'lab']:
+  Image.open(f'{src}/bg-{t}.jpg').convert('RGB').save(f'{out}/{t}.webp', quality=86, method=6)
+  a = np.array(Image.open(f'{src}/desk-{t}.jpg').convert('RGB')).astype(int); save(a, key(a), f'desk-{t}')
+a = np.array(Image.open(f'{src}/chair.jpg').convert('RGB')).astype(int); save(a, key(a), 'chair')
+names = ['laptop', 'tablet', 'books', 'headphones', 'lamp']
+for tier in ['basic', 'premium']:
+  a = np.array(Image.open(f'{src}/items-{tier}.jpg').convert('RGB')).astype(int); fg = key(a, tier == 'basic')
+  # Items stand in 5 columns; a column's pixels make one item.
+  cols = np.nonzero(fg.any(0))[0]; gaps = np.nonzero(np.diff(cols) > 15)[0]
+  spans = np.split(cols, gaps + 1); assert len(spans) == 5, len(spans)
+  for name, s in zip(names, spans):
+    m = np.zeros_like(fg); m[:, s.min():s.max() + 1] = fg[:, s.min():s.max() + 1]
+    save(a, m, f'{name}-{tier}')

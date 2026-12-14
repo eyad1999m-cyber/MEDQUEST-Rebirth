@@ -6,6 +6,7 @@ import { Empty } from "../ui";
 import { supabase } from "./client";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
+import { loadDesk } from "./roomArt";
 import { RequestsContext, roomStatusKey, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import "./account.css";
@@ -97,7 +98,10 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     });
     const timer = setInterval(tick, 60_000);
     // Keeps my study room seat while I study on other pages (seats free after 2 minutes unseen).
-    const beat = () => { const s = localStorage.getItem(roomStatusKey); if (s) supabase?.rpc("room_heartbeat", { my_status: s }).then(() => {}); };
+    const beat = () => {
+      const s = localStorage.getItem(roomStatusKey);
+      if (s) supabase?.rpc("room_heartbeat", { my_status: s, my_items: loadDesk(localStorage).placed }).then(() => {});
+    };
     beat();
     const seat = setInterval(beat, 30_000);
     addEventListener("focus", tick);

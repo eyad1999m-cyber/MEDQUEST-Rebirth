@@ -2,7 +2,8 @@
 drop function if exists public.room_people();
 drop function if exists public.my_room();
 drop function if exists public.room_timer(text, integer, integer, integer);
-drop function if exists public.room_heartbeat(text);
+drop function if exists public.room_theme(text);
+drop function if exists public.room_heartbeat(text, text[]);
 drop function if exists public.room_decline(integer);
 drop function if exists public.my_room_invites();
 drop function if exists public.room_invite(uuid);

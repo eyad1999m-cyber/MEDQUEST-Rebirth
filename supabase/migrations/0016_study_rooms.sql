@@ -9,6 +9,7 @@ create table public.study_rooms (
   name text not null check (length(btrim(name)) between 1 and 40),
   host uuid not null references public.profiles (id) on delete cascade,
   friends_only boolean not null default true, -- true: only the host's friends or invited students may join
+  theme text not null default 'night' check (theme in ('night', 'cafe', 'rooftop', 'lab')), -- the host picks it
   focus_minutes integer not null default 50 check (focus_minutes between 5 and 120),
   break_minutes integer not null default 10 check (break_minutes between 1 and 60),
   rounds integer not null default 4 check (rounds between 1 and 12),
@@ -20,6 +21,9 @@ create table public.room_members (
   room_id uuid not null references public.study_rooms (id) on delete cascade,
   user_id uuid not null unique references public.profiles (id) on delete cascade, -- one room each
   status text not null default 'focus' check (status in ('focus', 'break')),
+  -- Desk items the student placed (bought in the app, 2 at most). shortcut: purchases live on the device, so
+  -- the server only checks the item names; check ownership here once the wallet moves to the server.
+  items text[] not null default '{}' check (cardinality(items) <= 2 and items <@ array['laptop-basic','tablet-basic','books-basic','headphones-basic','lamp-basic','laptop-premium','tablet-premium','books-premium','headphones-premium','lamp-premium']),
   joined_at timestamptz not null default now(),
   last_seen timestamptz not null default now(),
   primary key (room_id, user_id)
@@ -143,13 +147,14 @@ language sql volatile security definer set search_path = '' as $$
   where i.room_id = s.id and s.code = room_code and i.user_id = auth.uid();
 $$;
 
--- Called every ~30 s while the room is open: keeps my seat, sets my chip (focus or break)
+-- Called every ~30 s while the room is open: keeps my seat, sets my chip (focus or break) and desk items,
 -- and frees seats of members who left without leaving.
-create function public.room_heartbeat(my_status text) returns void
+create function public.room_heartbeat(my_status text, my_items text[] default null) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 declare r uuid;
 begin
-  update public.room_members set last_seen = now(), status = my_status where user_id = auth.uid() returning room_id into r;
+  update public.room_members set last_seen = now(), status = my_status, items = coalesce(my_items, items)
+    where user_id = auth.uid() returning room_id into r;
   if r is not null then perform public.room_sweep(r); end if;
 end $$;
 
@@ -176,12 +181,21 @@ begin
   else raise exception 'unknown action'; end if;
 end $$;
 
+-- Host only: the room's look.
+create function public.room_theme(new_theme text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  update public.study_rooms set theme = new_theme where host = auth.uid()
+    and id = (select room_id from public.room_members where user_id = auth.uid());
+  if not found then raise exception 'host only'; end if;
+end $$;
+
 -- The room I am in (no row when none). server_now lets the app correct its own clock.
 create function public.my_room()
-returns table (code integer, name text, friends_only boolean, i_am_host boolean, focus_minutes integer,
+returns table (code integer, name text, friends_only boolean, theme text, i_am_host boolean, focus_minutes integer,
   break_minutes integer, rounds integer, timer_start timestamptz, timer_paused timestamptz, server_now timestamptz)
 language sql stable security definer set search_path = '' as $$
-  select s.code, s.name, s.friends_only, s.host = auth.uid(), s.focus_minutes, s.break_minutes, s.rounds,
+  select s.code, s.name, s.friends_only, s.theme, s.host = auth.uid(), s.focus_minutes, s.break_minutes, s.rounds,
     s.timer_start, s.timer_paused, now()
   from public.room_members m join public.study_rooms s on s.id = m.room_id
   where m.user_id = auth.uid();
@@ -189,10 +203,10 @@ $$;
 
 -- People in my room, host first. Level and today's study minutes follow each student's show_stats.
 create function public.room_people()
-returns table (id uuid, student_no bigint, full_name text, avatar jsonb, host boolean, me boolean, status text,
+returns table (id uuid, student_no bigint, full_name text, avatar jsonb, host boolean, me boolean, status text, items text[],
   online boolean, level integer, today_minutes integer)
 language sql stable security definer set search_path = '' as $$
-  select p.id, p.student_no, p.full_name, p.avatar, s.host = p.id, p.id = auth.uid(), m.status,
+  select p.id, p.student_no, p.full_name, p.avatar, s.host = p.id, p.id = auth.uid(), m.status, m.items,
     m.last_seen > now() - interval '2 minutes',
     case when st.ok then d.level end,
     case when st.ok then coalesce(d.study_minutes, 0) - coalesce(y.study_minutes, 0) end
@@ -210,8 +224,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke execute on function public.room_leave(), public.room_create(text, boolean), public.room_join(integer),
-  public.room_invite(uuid), public.my_room_invites(), public.room_decline(integer), public.room_heartbeat(text),
+  public.room_invite(uuid), public.my_room_invites(), public.room_decline(integer), public.room_heartbeat(text, text[]), public.room_theme(text),
   public.room_timer(text, integer, integer, integer), public.my_room(), public.room_people() from public, anon;
 grant execute on function public.room_leave(), public.room_create(text, boolean), public.room_join(integer),
-  public.room_invite(uuid), public.my_room_invites(), public.room_decline(integer), public.room_heartbeat(text),
+  public.room_invite(uuid), public.my_room_invites(), public.room_decline(integer), public.room_heartbeat(text, text[]), public.room_theme(text),
   public.room_timer(text, integer, integer, integer), public.my_room(), public.room_people() to authenticated;

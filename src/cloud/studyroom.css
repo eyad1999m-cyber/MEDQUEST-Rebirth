@@ -45,9 +45,9 @@
   border: 1px solid rgb(56 223 239 / .55); box-shadow: 0 0 0 1px rgb(56 223 239 / .15), 0 0 32px rgb(56 223 239 / .18);
   container-type: inline-size;
 }
-.room-art { position: absolute; inset: 0; background: #0b1428 center / cover; }
-.room-caption { position: absolute; top: 18px; left: 20px; z-index: 3; display: grid; gap: 4px; }
-.room-caption.right { left: auto; right: 20px; text-align: right; justify-items: end; }
+.room-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.room-caption { position: absolute; top: 14px; left: 14px; z-index: 3; display: grid; gap: 4px; padding: 8px 12px; border-radius: 12px; background: rgb(10 20 40 / .72); backdrop-filter: blur(4px); }
+.room-caption.right { left: auto; right: 14px; text-align: right; justify-items: end; }
 .room-caption b { font-size: 14px; text-shadow: 0 1px 4px #000; }
 .room-caption small { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .room-host-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 7px; color: var(--gold) !important; background: rgb(255 207 94 / .12); border: 1px solid rgb(255 207 94 / .3); text-transform: none !important; }
@@ -67,11 +67,11 @@
 .room-controls button { gap: 6px; padding: 6px 14px; border-radius: 9px; font-weight: 700; font-size: 13px; color: var(--text); background: rgb(13 27 54 / .85); border: 1px solid rgb(56 223 239 / .45); }
 .room-controls svg { width: 14px; height: 14px; }
 
-/* Seats sit on the art's four chairs (centers measured on the 1152x864 picture). */
-.room-seats { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.room-seat { position: absolute; bottom: 33.4%; width: 17%; translate: -50% 0; display: grid; justify-items: center; pointer-events: auto; }
-.room-seat:nth-child(1) { left: 21.7%; } .room-seat:nth-child(2) { left: 41.2%; }
-.room-seat:nth-child(3) { left: 59%; } .room-seat:nth-child(4) { left: 78.6%; }
+/* Layers, back to front: room, weather, chairs, students, desk, desk items. Desk top sits at 62% of the height. */
+.room-scene > :is(.room-caption, .room-timer, .room-controls) { z-index: 6; }
+.room-chair { position: absolute; z-index: 1; top: 48.5%; width: 14%; translate: -50% 0; pointer-events: none; transition: opacity .4s; }
+.room-chair.empty { opacity: .4; }
+.room-seat { position: absolute; z-index: 2; bottom: 38%; width: 17%; translate: -50% 0; display: grid; justify-items: center; }
 .room-doctor { width: 100%; height: auto; display: block; margin-bottom: -4.5cqw; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .45)); }
 .room-seat.away .room-doctor { filter: grayscale(.7) brightness(.6); }
 .room-tag { display: grid; justify-items: center; gap: 3px; margin-bottom: 4px; padding: 5px 10px; border-radius: 10px; background: rgb(10 20 40 / .85); border: 1px solid rgb(56 223 239 / .3); white-space: nowrap; }
@@ -80,15 +80,47 @@
 .room-tag small.focus { color: var(--cyan); background: rgb(56 223 239 / .12); }
 .room-tag small.break { color: #ffb347; background: rgb(255 179 71 / .14); }
 .room .room-crown { width: 13px; height: 13px; color: var(--gold); fill: var(--gold); }
+.room-desk { position: absolute; z-index: 3; top: 62%; left: 8%; width: 84%; pointer-events: none; filter: drop-shadow(0 10px 16px rgb(0 0 0 / .4)); }
+.room-item { position: absolute; z-index: 4; bottom: 33.3%; translate: -50% 0; pointer-events: none; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .35)); }
+.room-item.lamp { filter: drop-shadow(0 0 10px rgb(255 200 120 / .55)); }
+.room-empty-invite { position: absolute; z-index: 5; top: 42%; translate: -50% 0; gap: 6px; padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: 1.4cqw; color: var(--cyan); background: rgb(10 20 40 / .9); border: 1px solid var(--cyan); box-shadow: 0 0 14px rgb(56 223 239 / .35); white-space: nowrap; animation: room-glow 2.4s ease-in-out infinite; }
+@keyframes room-glow { 50% { box-shadow: 0 0 26px rgb(56 223 239 / .6); } }
 
-.room-seat.empty { bottom: 32.6%; }
-.room-empty-chair { width: 10cqw; height: 10.5cqw; border: 2px dashed rgb(56 223 239 / .7); border-radius: 22px 22px 8px 8px; box-shadow: 0 0 18px rgb(56 223 239 / .3), inset 0 0 18px rgb(56 223 239 / .2); animation: room-glow 2.4s ease-in-out infinite; }
-.room-empty-invite { position: absolute; z-index: 3; top: -4.2cqw; gap: 6px; padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: 1.4cqw; color: var(--cyan); background: rgb(10 20 40 / .9); border: 1px solid var(--cyan); box-shadow: 0 0 14px rgb(56 223 239 / .35); white-space: nowrap; }
-@keyframes room-glow { 50% { box-shadow: 0 0 28px rgb(56 223 239 / .5), inset 0 0 22px rgb(56 223 239 / .3); } }
-@media (prefers-reduced-motion: reduce) { .room-empty-chair { animation: none; } }
+/* Weather over each theme's window or sky. */
+.room-weather { position: absolute; z-index: 0; inset: 0; pointer-events: none; }
+.room-weather i { position: absolute; inset: 0; }
+.room-weather.night i { inset: 24% 30.5% 39.5% 30.5%; overflow: hidden; }
+.room-weather.night i:nth-child(1) { background: repeating-linear-gradient(100deg, transparent 0 14px, rgb(190 220 255 / .35) 14px 15px, transparent 15px 31px); background-size: 120px 120px; animation: room-rain .5s linear infinite; }
+.room-weather.night i:nth-child(2) { background: repeating-linear-gradient(104deg, transparent 0 22px, rgb(190 220 255 / .22) 22px 23px, transparent 23px 45px); background-size: 90px 90px; animation: room-rain .8s linear infinite; }
+.room-weather.night i:nth-child(3) { background: rgb(220 235 255); opacity: 0; animation: room-flash 11s infinite; }
+@keyframes room-rain { to { background-position: -30px 120px; } }
+@keyframes room-flash { 0%, 91%, 93%, 95%, 100% { opacity: 0; } 92%, 94% { opacity: .35; } }
+.room-weather.cafe i:nth-child(1) { inset: 18% 20% 20% 20%; background: linear-gradient(115deg, transparent 20%, rgb(255 240 190 / .28) 30%, transparent 40%, rgb(255 240 190 / .2) 52%, transparent 62%); animation: room-beam 7s ease-in-out infinite; mix-blend-mode: screen; }
+.room-weather.cafe i:nth-child(2), .room-weather.lab i:nth-child(2) { background-image: radial-gradient(circle, rgb(255 250 220 / .8) 0 1.5px, transparent 2px), radial-gradient(circle, rgb(255 250 220 / .6) 0 1px, transparent 1.5px); background-size: 140px 110px, 90px 130px; animation: room-dust 18s linear infinite; inset: 15% 15% 35% 15%; }
+@keyframes room-beam { 50% { opacity: .45; translate: 2% 0; } }
+@keyframes room-dust { to { background-position: 40px -220px, -30px -260px; } }
+.room-weather.rooftop i:nth-child(1), .room-weather.lab i:nth-child(1) { background: radial-gradient(28% 9% at 20% 30%, rgb(255 210 190 / .5), transparent), radial-gradient(22% 7% at 70% 22%, rgb(255 200 180 / .45), transparent); animation: room-clouds 40s linear infinite; }
+.room-weather.rooftop i:nth-child(1) { inset: 0 0 55% 0; }
+.room-weather.lab i:nth-child(1) { inset: 28% 32.5% 50% 32.5%; overflow: hidden; background: radial-gradient(30% 25% at 20% 40%, rgb(255 255 255 / .7), transparent), radial-gradient(25% 20% at 75% 30%, rgb(255 255 255 / .6), transparent); background-size: 200% 100%; }
+.room-weather.rooftop i:nth-child(2) { inset: 0 0 50% 0; background: radial-gradient(60% 40% at 50% 0%, rgb(255 214 140 / .25), transparent 70%); animation: room-twinkle 3s ease-in-out infinite; }
+.room-weather.lab i:nth-child(3) { background: rgb(230 255 255 / .06); animation: room-twinkle 5s steps(2) infinite; }
+@keyframes room-clouds { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@keyframes room-twinkle { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .room-weather i, .room-empty-invite { animation: none !important; } }
 
-/* The art's desk again, cut out and laid over the seats so students sit behind it. */
-.room-desk { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: center / cover; clip-path: polygon(7.2% 66.6%, 92.9% 66.6%, 92.9% 93.5%, 7.2% 93.5%); }
+/* Host's room design picker and my desk shop. */
+.room-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.room-themes button, .room-shop button { display: grid; gap: 4px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: #0a1428; color: var(--text); font-size: 12px; text-align: center; }
+.room-themes img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+.room-themes button[aria-pressed="true"], .room-shop button[aria-pressed="true"] { border-color: var(--cyan); box-shadow: 0 0 12px rgb(56 223 239 / .35); }
+.room-shop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.room-shop button { padding: 6px 2px; font-size: 10px; }
+.room-shop img { height: 34px; width: 100%; object-fit: contain; }
+.room-shop span { line-height: 1.15; }
+.room-shop small { display: inline-flex; align-items: center; justify-content: center; gap: 2px; color: var(--gold); font-size: 10px; }
+.room-shop .owned small { color: var(--cyan); }
+.room .room-shop svg, .room .room-coins svg { width: 11px; height: 11px; }
+.room-coins { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-size: 13px; }
 
 /* Right column */
 .room-side { display: grid; gap: 14px; }
