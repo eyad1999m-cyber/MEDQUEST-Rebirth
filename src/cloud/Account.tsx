@@ -1,3 +1,4 @@
+import { creditAwards, month, titleText, type Award } from "./awards";
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { LogOut, UserRound } from "lucide-react";
@@ -63,7 +64,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
 // on sign-in, every minute and when the tab regains focus.
 // shortcut: polls instead of Supabase Realtime; switch when friends get live presence.
 function Requests({ userId, children }: { userId: string; children: ReactNode }) {
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(0),
+    [won, setWon] = useState<Award[]>([]);
   const refresh = useCallback(() => {
     supabase?.rpc("friends").then(({ data }) => {
       if (Array.isArray(data)) setCount(data.filter((f: { state: string }) => f.state === "incoming").length);
@@ -77,11 +79,36 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       supabase.from("profiles").update({ last_active: new Date().toISOString() }).eq("id", userId).then(() => {});
     };
     tick();
+    // Prizes of the last finished week and month, once per app open (migration 0011).
+    supabase?.rpc("claim_leaderboard_awards").then(({ data }) => {
+      const won = (data ?? []) as Award[];
+      if (won.length) { creditAwards(localStorage, won); setWon(won); }
+    });
     const timer = setInterval(tick, 60_000);
     addEventListener("focus", tick);
     return () => { clearInterval(timer); removeEventListener("focus", tick); };
   }, [refresh, userId]);
-  return <RequestsContext.Provider value={{ count, refresh }}>{children}</RequestsContext.Provider>;
+  return (
+    <RequestsContext.Provider value={{ count, refresh }}>
+      {children}
+      {won.length > 0 && (
+        <div className="award-pop" role="dialog" aria-label="Leaderboard prize">
+          <div className="award-card">
+            <span className="award-trophy">🏆</span>
+            {won.map((a) => (
+              <p key={a.kind}>
+                <b>#{a.rank} {a.kind === "week" ? "last week" : `in ${month(a.period_start)}`}</b>
+                {a.coins > 0 && <span> +{a.coins.toLocaleString()} coins</span>}
+                {a.pills > 0 && <span> +{a.pills} pills</span>}
+                {a.title && <span className="award-title">New title: {titleText(a.title, a.period_start)}</span>}
+              </p>
+            ))}
+            <button className="account-primary" onClick={() => setWon([])}>Collect</button>
+          </div>
+        </div>
+      )}
+    </RequestsContext.Provider>
+  );
 }
 
 export function Account() {

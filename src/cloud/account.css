@@ -93,3 +93,14 @@
   .auth-gate::before, .auth-gate::after, .auth-brand svg, .auth-ecg { animation: none; }
   .auth-gate .account-primary, .account-google { transition: none; transform: none !important; }
 }
+
+/* Leaderboard prize popup (migration 0011) */
+.award-pop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgb(3 8 20 / .7); backdrop-filter: blur(4px); }
+.award-card { display: grid; justify-items: center; gap: 10px; min-width: 300px; max-width: 420px; padding: 28px 32px; text-align: center;
+  border-radius: 22px; border: 1px solid rgb(255 207 94 / .5); background: linear-gradient(160deg, #24305a, #0b1428);
+  box-shadow: 0 0 60px rgb(255 207 94 / .25); animation: award-in .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+.award-card p { display: grid; gap: 2px; margin: 0; }
+.award-card p span { color: var(--gold); font-weight: 700; }
+.award-card .award-title { color: #d9c6ff; }
+.award-trophy { font-size: 54px; filter: drop-shadow(0 0 16px rgb(255 207 94 / .6)); }
+@keyframes award-in { from { opacity: 0; transform: scale(.7); } }
