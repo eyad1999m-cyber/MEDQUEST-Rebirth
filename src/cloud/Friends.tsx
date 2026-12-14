@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Check, Copy, Search, UserPlus, Users, X } from "lucide-react";
+import { Ban, Check, Copy, Search, Shield, UserPlus, Users, X } from "lucide-react";
+import { Privacy } from "./Privacy";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext, playerId, type Card } from "./card";
@@ -29,6 +30,7 @@ const results: Record<string, string> = {
   exists: "You are already friends or a request is waiting.",
   not_found: "No student has that Player ID.",
   self: "That is your own Player ID.",
+  closed: "This student is not taking friend requests right now.",
   limit: "You have 20 requests waiting. Wait for answers or cancel some first.",
 };
 const toCard = (s: Student): Card => ({ ...s, created_at: s.member_since, is_admin: false });
@@ -38,7 +40,7 @@ const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter
 export function Friends() {
   const account = useContext(CardContext),
     requests = useContext(RequestsContext),
-    [tab, setTab] = useState<"friends" | "add">("friends"),
+    [tab, setTab] = useState<"friends" | "add" | "privacy">("friends"),
     [list, setList] = useState<Friend[] | null>(null),
     [found, setFound] = useState<Found | null>(null),
     [open, setOpen] = useState<Friend | null>(null),
@@ -94,6 +96,7 @@ export function Friends() {
       return results[r as string] ?? "Done.";
     });
   const remove = (f: Student) => act(() => db.rpc("friend_remove", { other: f.id }));
+  const block = (f: Student) => act(() => db.rpc("block_student", { other: f.id }), () => `${f.full_name} is blocked. Unblock them in Privacy.`);
   const accept = (f: Student) => act(() => db.rpc("friend_accept", { other: f.id }));
 
   const group = (state: Friend["state"]) => list?.filter((f) => f.state === state) ?? [];
@@ -123,12 +126,17 @@ export function Friends() {
         <button role="tab" aria-selected={tab === "add"} onClick={() => setTab("add")}>
           <UserPlus /> Add friend {incoming.length > 0 && <b className="friends-alert">{incoming.length}</b>}
         </button>
+        <button role="tab" aria-selected={tab === "privacy"} onClick={() => setTab("privacy")}>
+          <Shield /> Privacy
+        </button>
       </div>
 
       {error && <p className="account-error" role="alert">{error}</p>}
       {notice && <p className="friends-notice" role="status">{notice}</p>}
 
-      {!list ? (
+      {tab === "privacy" ? (
+        <Privacy changed={load} />
+      ) : !list ? (
         !error && <Empty>Loading friends…</Empty>
       ) : tab === "friends" ? (
         friends.length ? (
@@ -173,6 +181,7 @@ export function Friends() {
                 <Row key={f.id} student={f} onOpen={() => setOpen(f)}>
                   <button className="friends-primary" disabled={busy} onClick={() => accept(f)}><Check /> Accept</button>
                   <button disabled={busy} onClick={() => remove(f)}><X /> Decline</button>
+                  <button disabled={busy} onClick={() => block(f)} title="Block: they can no longer find or request you"><Ban /> Block</button>
                 </Row>
               ))}
             </section>
@@ -197,7 +206,10 @@ export function Friends() {
           {open.state === "friend" && open.since && (
             <div className="split friends-card-foot">
               <small>Friends since {new Date(open.since).toLocaleDateString()}</small>
-              <button disabled={busy} onClick={() => remove(open).then(() => setOpen(null))}><X /> Remove friend</button>
+              <span className="friend-actions">
+                <button disabled={busy} onClick={() => block(open).then(() => setOpen(null))} title="Block: they can no longer find or request you"><Ban /> Block</button>
+                <button disabled={busy} onClick={() => remove(open).then(() => setOpen(null))}><X /> Remove friend</button>
+              </span>
             </div>
           )}
         </Modal>

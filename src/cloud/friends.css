@@ -78,3 +78,16 @@
 dialog:has(.student-card) { width: min(900px, 94vw); }
 dialog .student-card { margin: 14px 0 0; }
 .friends-card-foot { margin-top: 14px; }
+
+/* Privacy tab */
+.privacy { display: grid; gap: 12px; max-width: 760px; }
+.privacy-lead { margin: 0; color: var(--muted); }
+.privacy-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 0;
+  padding: 14px 18px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(180deg, #14244a, #0f1b33);
+}
+.privacy-row legend { float: left; display: grid; gap: 2px; padding: 0; }
+.privacy-row legend small { color: var(--muted); }
+.privacy-choices { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--rail); border: 1px solid var(--line); }
+.privacy-choices button { padding: 7px 14px; border-radius: 9px; color: var(--muted); font-weight: 700; }
+.privacy-choices button[aria-pressed="true"] { color: #04121d; background: linear-gradient(135deg, var(--cyan), #6fb6ff); }
