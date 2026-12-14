@@ -8,7 +8,7 @@ import "./card.css";
 
 // Card looks from the owner's three designs; the better ones unlock with level.
 const tiers = { standard: { label: "Standard", level: 1 }, plus: { label: "Plus", level: 25 }, premium: { label: "Premium", level: 75 } } as const;
-type Tier = keyof typeof tiers;
+export type Tier = keyof typeof tiers;
 const tierKey = "medquest.card.v1";
 const savedTier = (lvl: number): Tier => {
   try { const t = localStorage.getItem(tierKey) as Tier; return t in tiers && lvl >= tiers[t].level ? t : "standard"; } catch { return "standard"; }
@@ -40,9 +40,14 @@ export function useBust(look: Look) {
 
 // Student ID card from the owner's "standard id card" design. Plus and Premium looks come with levels.
 // With save (signed in), an Edit button under the card makes specialization and university editable in place.
-export function StudentCard({ card, look, onEdit, save }: { card: Card | null; look: Look; onEdit?: () => void; save?: (details: Details) => Promise<string | null> }) {
+// Without onEdit it is someone else's card (Friends): no tier buttons, and level/tier come from props, not this browser.
+export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier: shownTier }: {
+  card: Card | null; look: Look; onEdit?: () => void; save?: (details: Details) => Promise<string | null>; level?: number; tier?: Tier;
+}) {
   const portrait = useBust(look),
-    lvl = level(readWallet(localStorage).xp), [tier, setTier] = useState(() => savedTier(lvl)), [preview, setPreview] = useState<Tier | null>(null),
+    own = !!onEdit,
+    lvl = own ? level(readWallet(localStorage).xp) : shownLevel ?? null,
+    [tier, setTier] = useState<Tier>(() => (own ? savedTier(lvl!) : shownTier ?? "standard")), [preview, setPreview] = useState<Tier | null>(null),
     [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [note, setNote] = useState("");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -77,8 +82,8 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
       <div className="card-body">
         <figure>
           <figcaption>Student ID portrait</figcaption>
-          <button className="card-portrait" onClick={onEdit} disabled={!onEdit} title={onEdit && "Customize your doctor"}>
-            <canvas ref={portrait} role="img" aria-label={onEdit ? "Your doctor. Opens the doctor editor." : "Their doctor"} />
+          <button className="card-portrait" onClick={onEdit} disabled={!own} title={own ? "Customize your doctor" : undefined}>
+            <canvas ref={portrait} role="img" aria-label={own ? "Your doctor. Opens the doctor editor." : "Student portrait"} />
           </button>
           <p>
             Member since <b>{card ? new Date(card.created_at).getFullYear() : "—"}</b>
@@ -94,7 +99,7 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
           </div>
           {field("Academic year", card ? `Year ${card.academic_year}` : "—")}
           {field("Rank", "—")}
-          {field("Level", String(lvl))}
+          {field("Level", lvl === null ? "—" : String(lvl))}
           {editing && card ? (
             <>
               <label className="card-field wide">
@@ -120,10 +125,10 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
           )}
         </div>
       </div>
-      <form id="card-edit" className="card-actions" onSubmit={submit}>
+      {own && <form id="card-edit" className="card-actions" onSubmit={submit}>
         {note && <p role="alert">{note}</p>}
         {!editing && (Object.entries(tiers) as [Tier, (typeof tiers)[Tier]][]).map(([id, t]) => {
-          const locked = lvl < t.level;
+          const locked = lvl! < t.level;
           return (
             <button key={id} type="button" className={(preview ?? tier) === id ? "on" : ""} aria-pressed={(preview ?? tier) === id}
               title={locked ? `Unlocks at level ${t.level}` : undefined}
@@ -146,7 +151,7 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
         ) : (
           <button type="button" onClick={() => { setEditing(true); setPreview(null); setNote(""); }}>Edit</button>
         ))}
-      </form>
+      </form>}
       <div className="card-foot">MEDQUEST medical RPG · Official student identity card</div>
     </section>
   );
