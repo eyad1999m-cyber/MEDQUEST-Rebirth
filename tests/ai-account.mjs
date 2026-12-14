@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { freeUsed, askAI, FREE_DAILY, LimitError, siteUrl } from "../src/tutor/aiAccount.ts";
+import { freeUsed, askAI, FREE_DAILY, LimitError, siteUrl, accessToken } from "../src/tutor/aiAccount.ts";
 
 const m = new Map();
 const store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
@@ -13,6 +13,13 @@ assert.equal(freeUsed(store, "2026-12-12"), 0);
 globalThis.localStorage = store;
 m.set("medquest.ai.free-usage.v1", JSON.stringify({ day: new Date().toISOString().slice(0, 10), count: FREE_DAILY }));
 await assert.rejects(askAI("s", "p", new AbortController().signal), LimitError);
+
+// The Supabase session token is read straight from storage (the PKCE verifier key is not it).
+const keys = ["sb-ref-auth-token-code-verifier", "sb-ref-auth-token"];
+const vals = { "sb-ref-auth-token-code-verifier": '"v"', "sb-ref-auth-token": JSON.stringify({ access_token: "jwt" }) };
+const sb = { length: 2, key: (i) => keys[i], getItem: (k) => vals[k] ?? null };
+assert.equal(accessToken(sb), "jwt");
+assert.equal(accessToken({ length: 0, key: () => null, getItem: () => null }), undefined);
 
 assert.equal(siteUrl("ChatGPT", "a b"), "https://chatgpt.com/?q=a%20b");
 assert.equal(siteUrl("Claude", "x".repeat(7000)), "https://claude.ai/new"); // too long for a URL: home page, prompt copied

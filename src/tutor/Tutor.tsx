@@ -219,7 +219,7 @@ export default function Tutor({
                     </div>
                     <div className="ai-card-body">
                       {pending?.turn === last.id ? (
-                        <p role="status">Preparing scripted response…</p>
+                        <p role="status">Professor AI is thinking…</p>
                       ) : last.status ? (
                         <div role="alert">
                           {last.status}
@@ -319,7 +319,7 @@ export default function Tutor({
                       {t.prompt}
                     </div>
                     {pending?.turn === t.id ? (
-                      <p role="status">Preparing scripted response…</p>
+                      <p role="status">Professor AI is thinking…</p>
                     ) : (
                       <>
                         {t.status && (
