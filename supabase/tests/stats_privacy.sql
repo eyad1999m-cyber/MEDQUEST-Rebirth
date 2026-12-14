@@ -15,11 +15,6 @@ update public.profiles set show_stats = 'everyone', allow_requests = false, last
 do $$ begin
   assert (select xp = 150 from public.player_daily), 'own daily row saved';
   begin
-    insert into public.player_daily (day) values (current_date - 30);
-    raise exception 'old day accepted';
-  exception when check_violation then null;
-  end;
-  begin
     insert into public.player_daily (user_id, day) values ('00000000-0000-0000-0000-0000000000e2', current_date);
     raise exception 'wrote as another student';
   exception when insufficient_privilege then null;

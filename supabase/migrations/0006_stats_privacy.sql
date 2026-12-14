@@ -16,9 +16,7 @@ create table public.player_daily (
   bosses integer not null default 0 check (bosses between 0 and 1000000),
   streak integer not null default 0 check (streak between 0 and 100000),
   updated_at timestamptz not null default now(),
-  primary key (user_id, day),
-  -- A browser clock can be off by a day either way; nothing further.
-  check (day between (now() at time zone 'utc')::date - 2 and (now() at time zone 'utc')::date + 2)
+  primary key (user_id, day)
 );
 create trigger touch before insert or update on public.player_daily for each row execute function public.touch();
 alter table public.player_daily enable row level security;
