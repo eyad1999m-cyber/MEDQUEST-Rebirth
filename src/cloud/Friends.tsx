@@ -1,5 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Ban, Check, Copy, Search, Shield, Trophy, UserPlus, Users, X } from "lucide-react";
+import { Activity as Pulse, Ban, Check, Copy, Search, Shield, Trophy, UserPlus, Users, X } from "lucide-react";
+import { Activity } from "./Activity";
+import { useTitles } from "./awards";
 import { Teams } from "./Teams";
 import { friendsTabKey } from "./requests";
 import { Privacy } from "./Privacy";
@@ -56,7 +58,7 @@ const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter
 export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }) {
   const account = useContext(CardContext),
     requests = useContext(RequestsContext),
-    [tab, setTab] = useState<"friends" | "add" | "ranking" | "privacy">(() => {
+    [tab, setTab] = useState<"friends" | "add" | "feed" | "ranking" | "privacy">(() => {
       const t = sessionStorage.getItem(friendsTabKey);
       sessionStorage.removeItem(friendsTabKey);
       return t === "ranking" ? t : start;
@@ -80,6 +82,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
   }, [requests.refresh]);
   useEffect(() => { load(); }, [load]);
 
+  const titles = useTitles((list ?? []).filter((f) => f.state === "friend").map((f) => f.id));
   if (!supabase || !account)
     return <Empty>Friends need a student account. Sign in to add friends by Player ID.</Empty>;
   const db = supabase, myId = playerId(account.card.student_no);
@@ -148,6 +151,9 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
         <button role="tab" aria-selected={tab === "add"} onClick={() => setTab("add")}>
           <UserPlus /> Add friend {incoming.length > 0 && <b className="friends-alert">{incoming.length}</b>}
         </button>
+        <button role="tab" aria-selected={tab === "feed"} onClick={() => setTab("feed")}>
+          <Pulse /> Activity
+        </button>
         <button role="tab" aria-selected={tab === "ranking"} onClick={() => setTab("ranking")}>
           <Trophy /> Leaderboard
         </button>
@@ -161,6 +167,8 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
 
       {tab === "ranking" ? (
         <Teams />
+      ) : tab === "feed" ? (
+        <Activity />
       ) : tab === "privacy" ? (
         <Privacy changed={load} />
       ) : !list ? (
@@ -176,6 +184,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
                   {online(stats.get(f.id)) && <i className="friend-online" aria-label="Online" />}
                 </span>
                 <b>{f.full_name}</b>
+                {titles[f.id] && <small className="student-title">🏆 {titles[f.id]}</small>}
                 <span className="friend-id">{playerId(f.student_no)}</span>
                 <small>{details(f)}</small>
                 <span className="friend-meta">
