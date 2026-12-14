@@ -154,3 +154,8 @@
 .room-invite-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .room small { text-transform: none; letter-spacing: normal; }
 .room .room-crumb, .room .room-caption small { text-transform: uppercase; letter-spacing: .08em; }
+.room-themes button:disabled { opacity: .55; cursor: not-allowed; }
+.room-themes span { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.room .room-themes svg { width: 12px; height: 12px; }
+.room-shop-link { justify-self: start; display: inline-flex; align-items: center; gap: 6px; color: var(--gold); font-size: 13px; font-weight: 700; text-decoration: none; }
+.room .room-shop-link svg { width: 14px; height: 14px; }

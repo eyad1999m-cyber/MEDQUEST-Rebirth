@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Check, ChevronRight, Coins, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, UserPlus, Users } from "lucide-react";
+import { Check, ChevronRight, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
@@ -8,7 +8,7 @@ import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
-import { buy, coins, isLamp, items, loadDesk, themes, toggle, type Item, type Theme } from "./roomArt";
+import { isLamp, items, loadDesk, themes, toggle, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
@@ -269,12 +269,16 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
             <section className="room-panel">
               <h3>Room design <Crown className="room-crown" /></h3>
               <div className="room-themes">
-                {(Object.keys(themes) as Theme[]).map((t) => (
-                  <button key={t} aria-pressed={room.theme === t} onClick={() => theme(t)}>
-                    <img src={art(t)} alt="" /><span>{themes[t]}</span>
-                  </button>
-                ))}
+                {(Object.keys(themes) as Theme[]).map((t) => {
+                  const owned = loadDesk(localStorage).themes.includes(t);
+                  return (
+                    <button key={t} aria-pressed={room.theme === t} disabled={!owned} onClick={() => theme(t)} title={owned ? themes[t] : "Buy it in the Shop"}>
+                      <img src={art(t)} alt="" /><span>{owned ? themes[t] : <><Lock /> {themes[t]}</>}</span>
+                    </button>
+                  );
+                })}
               </div>
+              <a className="room-shop-link" href="#shop"><Store /> More designs in the Shop</a>
             </section>
           )}
           {me && <MyDesk onChange={(placed) => setStatus(me.status, placed)} />}
@@ -295,36 +299,33 @@ function Weather({ theme }: { theme: Theme }) {
   return <div className={`room-weather ${theme}`} aria-hidden><i /><i /><i /></div>;
 }
 
-// My desk items: buy with coins, then put up to 2 on the desk for everyone in the room to see.
+// My desk: put items bought in the Shop on the desk (one study item and one lamp) for the whole room to see.
 function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
-  const [desk, setDesk] = useState(() => loadDesk(localStorage)), [notice, setNotice] = useState("");
+  const [desk, setDesk] = useState(() => loadDesk(localStorage));
   function pick(item: Item) {
-    setNotice("");
-    if (!desk.owned.includes(item)) {
-      if (!buy(localStorage, item)) return setNotice(`You need ${items[item].price - coins(localStorage)} more coins.`);
-      toggle(localStorage, item);
-    } else toggle(localStorage, item);
+    toggle(localStorage, item);
     const next = loadDesk(localStorage);
     setDesk(next);
     onChange(next.placed);
   }
   return (
     <section className="room-panel">
-      <h3>My desk <small className="room-coins"><Coins /> {coins(localStorage).toLocaleString()}</small></h3>
-      <p className="room-goal-text">Buy with coins. Put a laptop, iPad or books in front of you and a lamp beside it, for the whole room to see.</p>
-      <div className="room-shop">
-        {(Object.keys(items) as Item[]).map((it) => {
-          const owned = desk.owned.includes(it), on = desk.placed.includes(it);
-          return (
-            <button key={it} aria-pressed={on} className={owned ? "owned" : ""} onClick={() => pick(it)} title={items[it].name}>
-              <img src={art(it)} alt="" />
-              <span>{items[it].name}</span>
-              <small>{on ? "On desk" : owned ? "Place" : <><Coins /> {items[it].price}</>}</small>
-            </button>
-          );
-        })}
-      </div>
-      {notice && <p className="room-notice">{notice}</p>}
+      <h3>My desk</h3>
+      {desk.owned.length ? (
+        <div className="room-shop">
+          {desk.owned.map((it) => {
+            const on = desk.placed.includes(it);
+            return (
+              <button key={it} aria-pressed={on} className="owned" onClick={() => pick(it)} title={items[it].name}>
+                <img src={art(it)} alt="" />
+                <span>{items[it].name}</span>
+                <small>{on ? "On desk" : "Place"}</small>
+              </button>
+            );
+          })}
+        </div>
+      ) : <p className="room-goal-text">Your desk is empty. Get a laptop, iPad, books or a lamp in the Shop.</p>}
+      <a className="room-shop-link" href="#shop"><Store /> Shop desk items</a>
     </section>
   );
 }

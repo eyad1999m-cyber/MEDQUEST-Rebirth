@@ -1,6 +1,10 @@
-// Study room art (public/study-room, cut by scripts/study-room-art.py) and desk items bought with coins.
+import { balance, spend } from "../economy/wallet";
+import { readSamples } from "../focus/samples";
+// Study room art (public/study-room, cut by scripts/study-room-art.py): room designs and desk items sold in the Shop.
 export const themes = { night: "Night owls", cafe: "Morning café", rooftop: "Hospital rooftop", lab: "Anatomy lab" } as const;
 export type Theme = keyof typeof themes;
+// Night owls comes free; a host can pick only designs they bought.
+export const themePrices: Record<Theme, number> = { night: 0, cafe: 500, rooftop: 800, lab: 800 };
 
 // Width is the item's pixel width in the 2048-wide item sheet, so every item keeps the same scale.
 // shortcut: prices are a first guess until the owner sets the economy.
@@ -16,25 +20,27 @@ export const items = {
 } as const;
 export type Item = keyof typeof items;
 export const maxPlaced = 2;
+export type Product = Item | Theme;
+export const price = (p: Product) => (p in items ? items[p as Item].price : themePrices[p as Theme]);
 
-const deskKey = "medquest.desk.v1", walletKey = "medquest.rewards.v1";
+const deskKey = "medquest.desk.v1";
 type Store = Pick<Storage, "getItem" | "setItem">;
 const read = (s: Store, key: string) => { try { return JSON.parse(s.getItem(key) ?? "{}") ?? {}; } catch { return {}; } };
 const known = (v: unknown): Item[] => (Array.isArray(v) ? v.filter((i): i is Item => i in items) : []);
 
 export function loadDesk(s: Store) {
-  const d = read(s, deskKey), owned = known(d.owned);
-  return { owned, placed: known(d.placed).filter((i) => owned.includes(i)).slice(0, maxPlaced) };
+  const d = read(s, deskKey), owned = known(d.owned),
+    rooms = (Array.isArray(d.owned) ? d.owned : []).filter((t: unknown): t is Theme => typeof t === "string" && t in themes && t !== "night");
+  return { owned, themes: ["night", ...rooms] as Theme[], placed: known(d.placed).filter((i) => owned.includes(i)).slice(0, maxPlaced) };
 }
-export const coins = (s: Store) => { const c = read(s, walletKey).coins; return Number.isInteger(c) && c > 0 ? c : 0; };
+// One balance with the header and hospital: Focus Lab minutes + game coins - spending (src/economy/wallet.ts).
+export const coins = (s: Storage) => balance(s, readSamples(s));
 
 // Pays from the same device wallet as the games and leaderboard prizes. Returns false when coins are short.
-export function buy(s: Store, item: Item) {
-  const desk = loadDesk(s), w = read(s, walletKey), price = items[item].price;
-  if (desk.owned.includes(item) || coins(s) < price) return false;
-  s.setItem(walletKey, JSON.stringify({ ...w, coins: coins(s) - price }));
-  s.setItem(deskKey, JSON.stringify({ ...desk, owned: [...desk.owned, item] }));
-  if (typeof window !== "undefined") window.dispatchEvent(new Event("medquest:wallet"));
+export function buy(s: Storage, product: Product) {
+  const desk = loadDesk(s), mine: string[] = [...desk.owned, ...desk.themes];
+  if (mine.includes(product) || !spend(s, readSamples(s), price(product))) return false;
+  s.setItem(deskKey, JSON.stringify({ owned: [...mine.filter((p) => p !== "night"), product], placed: desk.placed }));
   return true;
 }
 // A desk holds one study item (laptop, iPad or books) in front of the student and one lamp beside it.
@@ -45,6 +51,6 @@ export function toggle(s: Store, item: Item) {
   if (!desk.owned.includes(item)) return desk.placed;
   const placed = desk.placed.includes(item) ? desk.placed.filter((i) => i !== item)
     : [...desk.placed.filter((i) => isLamp(i) !== isLamp(item)), item];
-  s.setItem(deskKey, JSON.stringify({ ...desk, placed }));
+  s.setItem(deskKey, JSON.stringify({ owned: [...desk.owned, ...desk.themes.slice(1)], placed }));
   return placed;
 }
