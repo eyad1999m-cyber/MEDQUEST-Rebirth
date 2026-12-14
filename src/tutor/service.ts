@@ -98,7 +98,7 @@ function readerRefs(c: ReaderContext): Source[] {
 
 /** The user message sent to a live model for a reader request. */
 export function livePrompt(c: ReaderContext) {
-  const quotes = c.quotes.map((q, i) => `[${i + 1}] (page ${q.page}${q.category ? ", marked " + q.category : ""}): ${q.text.replace(/\s+/g, " ")}`).join("\n");
+  const quotes = c.quotes.map((q, i) => `[${i + 1}] (page ${q.page}${q.category ? ", marked " + q.category : ""}): ${q.image ? "an area of the page, attached as an image. Read the text and figures in the image first, then explain them." : q.text.replace(/\s+/g, " ")}`).join("\n");
   return [
     `Tool: ${c.tool}. Level: ${c.level}. File: ${c.fileName}.`,
     c.lecture ? `Lecture (from the book's index): ${c.lecture}. Explain within this lecture.` : "",
@@ -119,7 +119,8 @@ export function sitePrompt(c: ReaderContext) {
 }
 
 async function liveReply(c: ReaderContext, signal: AbortSignal): Promise<Reply | null> {
-  const text = await askAI(professorGuidelines, livePrompt(c), signal);
+  const images = c.quotes.flatMap(q => q.image ? [q.image] : []);
+  const text = await askAI(professorGuidelines, livePrompt(c), signal, images);
   return text ? { text: `### ${c.tool}\n\n${text}`, refs: readerRefs(c), live: true } : null;
 }
 

@@ -1,5 +1,5 @@
 // Professor AI core, shared by the dev route (dev/professorApi.ts) and the hosted Worker (worker/index.ts).
-// Takes the raw JSON body { system, prompt } and returns the HTTP status and JSON reply { text } or { error }.
+// Takes the raw JSON body { system, prompt, images? } (images: base64 JPEGs of areas of scanned pages) and returns the HTTP status and JSON reply { text } or { error }.
 
 const endpoint = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -8,17 +8,20 @@ const FALLBACK = "gemini-flash-lite-latest";
 
 export async function professor(raw: string, key: string, model = "gemini-flash-latest"): Promise<{ status: number; body: object }> {
   const reply = (status: number, body: object) => ({ status, body });
-  let body: { system?: unknown; prompt?: unknown };
+  let body: { system?: unknown; prompt?: unknown; images?: unknown };
   try { body = JSON.parse(raw); } catch { return reply(400, { error: "Invalid JSON" }); }
   if (typeof body.system !== "string" || typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 60_000)
     return reply(400, { error: "system and prompt must be strings (prompt up to 60k characters)" });
+  const images = body.images ?? [];
+  if (!Array.isArray(images) || images.length > 4 || images.some((i) => typeof i !== "string" || !/^[A-Za-z0-9+/=]{1,2000000}$/.test(i)))
+    return reply(400, { error: "images must be up to 4 base64 JPEGs (about 1.5 MB each)" });
   const call = (m: string) =>
     fetch(endpoint(m), {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: body.system }] },
-        contents: [{ role: "user", parts: [{ text: body.prompt }] }],
+        contents: [{ role: "user", parts: [...images.map((data: string) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: body.prompt }] }],
       }),
       signal: AbortSignal.timeout(45_000), // never leave the student waiting forever
     });
