@@ -7,3 +7,19 @@ export type TeamInvite = { name: string; invited_by: string | null };
 export const RequestsContext = createContext<{ count: number; invites: TeamInvite[]; refresh: () => void }>({ count: 0, invites: [], refresh: () => {} });
 // The Friends page opens on this tab once, when a notification sends the student there.
 export const friendsTabKey = "medquest.friends.tab";
+
+// Soft two-note chime for a new notification, made with Web Audio so no sound file ships.
+export function playChime() {
+  try {
+    const ctx = new AudioContext(), now = ctx.currentTime;
+    [[880, 0], [1320, 0.12]].forEach(([f, t]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, now + t);
+      g.gain.exponentialRampToValueAtTime(0.18, now + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.45);
+      o.connect(g).connect(ctx.destination); o.start(now + t); o.stop(now + t + 0.5);
+    });
+    setTimeout(() => ctx.close(), 900);
+  } catch { /* no audio: stay silent */ }
+}
