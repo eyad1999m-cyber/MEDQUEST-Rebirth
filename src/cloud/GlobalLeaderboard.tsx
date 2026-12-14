@@ -4,6 +4,7 @@ import { supabase } from "./client";
 import { playerId } from "./card";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
+import { usePrizes, useTitles } from "./awards";
 import "./friends.css";
 
 // Global leaderboard (migration 0009): top 50 students by XP or study time, plus your own place.
@@ -35,6 +36,7 @@ export function GlobalLeaderboard() {
       else { setError(""); setRows(data as Row[]); }
     });
   }, [period]);
+  const titles = useTitles((rows ?? []).map((r) => r.id)), prizes = usePrizes();
   if (!supabase) return <Empty>The leaderboard needs a student account.</Empty>;
 
   const ranked = (rows ?? []).filter((r) => r.rank > 0),
@@ -62,18 +64,26 @@ export function GlobalLeaderboard() {
           {Object.entries(periods).map(([k, l]) => <button key={k} aria-pressed={period === k} onClick={() => setPeriod(k as keyof typeof periods)}>{l}</button>)}
         </div>
       </div>
+      {(period === "week" || period === "month") && prizes.some((p) => p.kind === period) && (
+        <div className="board-prizes" aria-label="Prizes">
+          {prizes.filter((p) => p.kind === period).map((p, i, all) => (
+            <span key={p.max_rank}><b>{i && all[i - 1].max_rank + 1 < p.max_rank ? `#${all[i - 1].max_rank + 1}–${p.max_rank}` : `#${p.max_rank}`}</b>
+              {[p.coins && `${p.coins.toLocaleString()} coins`, p.pills && `${p.pills} pills`, p.title].filter(Boolean).join(" + ")}</span>
+          ))}
+        </div>
+      )}
       {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>Loading leaderboard…</Empty> : !ranked.length ? (
         <Empty>Nobody has scored in this period yet. Study or answer questions to take first place.</Empty>
       ) : (
         <>
           <div className="podium">
             {[2, 1, 3].map((place) => podium.filter((r) => r.rank === place).slice(0, 1).map((r) => (
-              <Podium key={r.id} row={r} />
+              <Podium key={r.id} row={r} title={titles[r.id]} />
             )))}
           </div>
           {rest.length > 0 && (
             <ol className="board-list">
-              {rest.map((r) => <Place key={r.id} row={r} />)}
+              {rest.map((r) => <Place key={r.id} row={r} title={titles[r.id]} />)}
             </ol>
           )}
         </>
@@ -97,12 +107,13 @@ export function GlobalLeaderboard() {
 function useLook(row: Row) {
   return useMemo(() => loadLook({ getItem: () => JSON.stringify(row.avatar ?? {}) }), [row.avatar]);
 }
-function Podium({ row }: { row: Row }) {
+function Podium({ row, title }: { row: Row; title?: string }) {
   return (
     <div className={`podium-spot p${row.rank}${row.me ? " me" : ""}`}>
       <span className="podium-crown">{["🥇", "🥈", "🥉"][row.rank - 1]}</span>
       <canvas className="friend-portrait" ref={useBust(useLook(row))} role="img" aria-label="" />
       <b>{row.me ? "You" : row.full_name}</b>
+      {title && <small className="student-title">🏆 {title}</small>}
       <small className="friend-id">{playerId(row.student_no)} · LV {row.level}</small>
       <b className="podium-value">{xp(row.value)}</b>
       <small className="podium-study">⏱ {study(row.study_minutes)} studied</small>
@@ -111,12 +122,12 @@ function Podium({ row }: { row: Row }) {
     </div>
   );
 }
-function Place({ row }: { row: Row }) {
+function Place({ row, title }: { row: Row; title?: string }) {
   return (
     <li className={`board-row${row.me ? " me" : ""}`}>
       <b className="board-rank">{row.rank}</b>
       <canvas className="friend-portrait" ref={useBust(useLook(row))} role="img" aria-label="" />
-      <span className="board-who"><b>{row.me ? "You" : row.full_name}</b><small><span className="friend-id">{playerId(row.student_no)}</span> · LV {row.level}</small></span>
+      <span className="board-who"><b>{row.me ? "You" : row.full_name}</b>{title && <small className="student-title">🏆 {title}</small>}<small><span className="friend-id">{playerId(row.student_no)}</span> · LV {row.level}</small></span>
       {badge(row.rank) && <span className="rank-badge">{badge(row.rank)}</span>}
       <span className="board-score"><b>{xp(row.value)}</b><small>⏱ {study(row.study_minutes)}</small></span>
     </li>
