@@ -151,3 +151,32 @@ dialog .student-card { margin: 14px 0 0; }
 .board-mine small { color: var(--muted); }
 .board-mine progress { width: 100%; margin-top: 6px; }
 @media (max-width: 640px) { .podium-spot .friend-portrait { width: 64px; height: 75px; } .podium-spot.p1 .friend-portrait { width: 86px; height: 100px; } }
+
+/* Global leaderboard v2: hero, clock, score column */
+.board-hero {
+  position: relative; overflow: hidden; min-height: max-content; display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 24px 28px; border-radius: 22px; border: 1px solid rgb(255 207 94 / .35);
+  background:
+    radial-gradient(50% 140% at 50% -20%, rgb(255 207 94 / .28), transparent 60%),
+    radial-gradient(40% 120% at 100% 100%, rgb(187 154 255 / .2), transparent 60%),
+    linear-gradient(135deg, #1a2546, #0b1428);
+  box-shadow: 0 18px 40px rgb(0 0 0 / .35);
+}
+.board-hero small { color: var(--gold); letter-spacing: .14em; text-transform: uppercase; font-size: 11px; font-weight: 800; }
+.board-hero h2 { margin: 4px 0; font-size: 28px; }
+.board-hero p { margin: 0; color: var(--muted); }
+.board-clock { display: grid; justify-items: center; gap: 2px; padding: 12px 20px; border-radius: 16px; background: rgb(8 15 32 / .6); border: 1px solid var(--line); }
+.board-clock b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.board-clock small:last-child { color: var(--muted); letter-spacing: 0; text-transform: none; font-weight: 500; }
+.podium-study { color: var(--muted); }
+.podium-spot.p1 .podium-value { font-size: 22px; color: var(--gold); text-shadow: 0 0 18px rgb(255 207 94 / .5); }
+.podium-spot { animation: board-rise .5s ease-out both; }
+.podium-spot.p1 { animation-delay: .15s; }
+.podium-spot.p3 { animation-delay: .3s; }
+@keyframes board-rise { from { opacity: 0; transform: translateY(16px); } }
+.board-score { display: grid; justify-items: end; }
+.board-score b { font-size: 18px; }
+.board-score small { color: var(--muted); }
+.board-row { transition: transform .15s ease, border-color .15s ease; }
+.board-row:hover { transform: translateX(4px); border-color: rgb(56 223 239 / .45); }
+@media (prefers-reduced-motion: reduce) { .podium-spot { animation: none; } .board-row { transition: none; } }
