@@ -5,7 +5,7 @@ import type { BookTopic } from "../bookTopics";
 export type Chapter = { title: string; questions: BookQuestion[] };
 /** file id -> its subject and chapters. shortcut: localStorage (~5 MB, a few thousand questions); move to IndexedDB if books outgrow it. */
 export type Bank = Record<string, { subject: string; chapters: Chapter[] }>;
-const KEY = "medquest.qbank.v2";
+const KEY = "medquest.qbank.v3";
 /** Fired on window after the bank changes. */
 export const QBANK_EVENT = "medquest:qbank";
 
@@ -23,9 +23,13 @@ export function chapters(texts: string[], topics: BookTopic[], fallback: string)
   const named = new Set(topics.map((t) => t.title.toLowerCase())).size > topics.length / 2;
   if (named) return topics.map((t) => ({ title: clean(t.title), questions: parseQuestions(texts.slice(t.from - 1, t.to).join("\n")) }));
   const out: Chapter[] = [];
+  let at: Chapter | undefined;
   for (const q of parseQuestions(texts.join("\n"))) {
-    if (q.no === 1 || !out.length) out.push({ title: clean(q.heading ?? "") || `${fallback} ${out.length + 1}`, questions: [] });
-    out[out.length - 1].questions.push(q);
+    // A new chapter needs a heading; numbering that restarts without one stays in the same chapter.
+    // A heading seen before (e.g. "Endocrine" again later in the book) joins its first chapter, keeping book order.
+    const title = q.heading ? clean(q.heading) : at ? "" : fallback;
+    if (title) at = out.find((c) => c.title.toLowerCase() === title.toLowerCase()) ?? out[out.push({ title, questions: [] }) - 1];
+    at!.questions.push(q);
   }
   return out;
 }
@@ -66,12 +70,37 @@ export function toRow(q: BookQuestion): [string, string, string, string, string,
   return [q.stem, q.choices[q.answer], wrong[0], wrong[1], wrong[2], q.explanation || "Answer from the question book."];
 }
 
-/** Reads a question book: its chapters (by the study-book index rules) and the questions in each. */
+type Item = { str?: string; hasEOL?: boolean; transform?: number[] };
+type Annot = { subtype?: string; contents?: string; contentsObj?: { str?: string }; rect?: number[] };
+/** A page's text with answer letters that were added as notes in the margin (FreeText annotations,
+ *  e.g. a red "E") put on their own line under the option line just above them. */
+export function pageWithAnswers(items: Item[], annots: Annot[]) {
+  const lines: { text: string; y: number }[] = [];
+  let cur: { text: string; y: number } | null = null;
+  for (const it of items) {
+    if (!cur) lines.push(cur = { text: "", y: it.transform?.[5] ?? 0 });
+    cur.text += it.str ?? "";
+    if (it.hasEOL) cur = null;
+  }
+  for (const a of annots) {
+    const letter = (a.contentsObj?.str ?? a.contents ?? "").trim();
+    if (a.subtype !== "FreeText" || !/^[a-e]$/i.test(letter) || !a.rect) continue;
+    const y = (a.rect[1] + a.rect[3]) / 2, at = lines.reduce((n, l, i) => (l.y > y ? i : n), -1);
+    lines.splice(at + 1, 0, { text: letter, y });
+  }
+  return lines.map((l) => l.text).join("\n");
+}
+
+/** Reads a question book: its chapters and the questions in each. */
 export async function scanQuestions(fileId: string, fileName: string, bytes: ArrayBuffer, subject: string) {
-  const { scanBook, openPdf, pageTexts } = await import("../tutor/pdf");
+  const { scanBook, openPdf } = await import("../tutor/pdf");
   const book = await scanBook(fileId, fileName, bytes), doc = await openPdf(bytes);
   try {
-    const list = chapters(await pageTexts(doc), book.topics, fileName.replace(/\.pdf$/i, ""));
+    const texts = await Promise.all(Array.from({ length: doc.numPages }, async (_, i) => {
+      const page = await doc.getPage(i + 1);
+      return pageWithAnswers((await page.getTextContent()).items as Item[], (await page.getAnnotations()) as Annot[]);
+    }));
+    const list = chapters(texts, book.topics, fileName.replace(/\.pdf$/i, ""));
     saveQuestions(fileId, subject, list);
     return list;
   } finally { doc.loadingTask.destroy(); }

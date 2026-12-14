@@ -32,7 +32,8 @@ export function parseQuestions(text: string): BookQuestion[] {
     q!.choices.push(...pieces.map((p) => p.trim()));
   };
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
+    // Page numbers in Arabic-Indic digits get glued to the last line of a page ("E- Pelvic MRI٠٠١").
+    const line = raw.replace(/[\u0660-\u0669\u06F0-\u06F9]+\s*$/, "").trim();
     if (!line) continue;
     const pairs = keyPairs(line);
     if (pairs && (!q || part !== "stem")) {
@@ -60,9 +61,11 @@ export function parseQuestions(text: string): BookQuestion[] {
       continue;
     }
     const start = line.match(START);
-    if (start && start[2] && !(q && part === "stem")) {
+    // Inside a stem, only the next number (or a restart at 1) starts a question: "12 patients…" stays text.
+    if (start && start[2] && (!q || part !== "stem" || +start[1] === q.no + 1 || +start[1] === 1)) {
       q = { no: Number(start[1]), stem: start[2].trim(), choices: [], answer: null, explanation: "" };
-      if (q.no === 1 && prev && prev.length <= 60 && !/^\d+$/.test(prev)) q.heading = prev;
+      // A heading is a short line of words above question 1: never an option, answer or number.
+      if (q.no === 1 && prev && prev.length <= 60 && /^[A-Za-z][A-Za-z &/,'()-]*$/.test(prev) && !OPTION.test(prev)) q.heading = prev;
       out.push(q);
       part = "stem";
       continue;

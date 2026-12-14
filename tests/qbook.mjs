@@ -60,3 +60,10 @@ test("dash options, lone answer letters and chapter headings (Gyna style)", asyn
   assert.deepEqual(list.map((c) => [c.title, c.questions.map((q) => q.answer)]), [["Endocrine", [4, 2]], ["Infertility", [1]]]);
   assert.equal(list[0].questions[1].stem, "After menopause: Which is true?");
 });
+
+test("margin answer notes are placed under the option above them", async () => {
+  const { pageWithAnswers } = await import("../src/qbook/bank.ts");
+  const line = (s, y) => [{ str: s, transform: [0, 0, 0, 0, 0, y] }, { str: "", hasEOL: true, transform: [0, 0, 0, 0, 0, y] }];
+  const items = [...line("1- Q?", 700), ...line("A- x", 650), ...line("B- y", 620), ...line("2- R?", 500)];
+  assert.equal(pageWithAnswers(items, [{ subtype: "FreeText", contents: "B", rect: [560, 590, 580, 610] }]), "1- Q?\nA- x\nB- y\nB\n2- R?");
+});
