@@ -40,7 +40,7 @@ export function useBust(look: Look) {
 
 // Student ID card from the owner's "standard id card" design. Plus and Premium looks come with levels.
 // With save (signed in), an Edit button under the card makes specialization and university editable in place.
-export function StudentCard({ card, look, onEdit, save }: { card: Card | null; look: Look; onEdit: () => void; save?: (details: Details) => Promise<string | null> }) {
+export function StudentCard({ card, look, onEdit, save }: { card: Card | null; look: Look; onEdit?: () => void; save?: (details: Details) => Promise<string | null> }) {
   const portrait = useBust(look),
     lvl = level(readWallet(localStorage).xp), [tier, setTier] = useState(() => savedTier(lvl)), [preview, setPreview] = useState<Tier | null>(null),
     [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [note, setNote] = useState("");
@@ -77,8 +77,8 @@ export function StudentCard({ card, look, onEdit, save }: { card: Card | null; l
       <div className="card-body">
         <figure>
           <figcaption>Student ID portrait</figcaption>
-          <button className="card-portrait" onClick={onEdit} title="Customize your doctor">
-            <canvas ref={portrait} role="img" aria-label="Your doctor. Opens the doctor editor." />
+          <button className="card-portrait" onClick={onEdit} disabled={!onEdit} title={onEdit && "Customize your doctor"}>
+            <canvas ref={portrait} role="img" aria-label={onEdit ? "Your doctor. Opens the doctor editor." : "Their doctor"} />
           </button>
           <p>
             Member since <b>{card ? new Date(card.created_at).getFullYear() : "—"}</b>

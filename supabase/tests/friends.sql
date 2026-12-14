@@ -1,4 +1,4 @@
--- Checks for 0004_friends.sql. Runs in one transaction and rolls back, leaving no data.
+-- Checks for 0004_friends.sql and 0005_friend_cards.sql. Runs in one transaction and rolls back, leaving no data.
 -- Run: psql "$SUPABASE_TEST_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/friends.sql
 -- Use a test project or local database, never production.
 begin;
@@ -23,8 +23,11 @@ do $$ begin
   assert public.friend_request((select student_no from no where who = 'f4')) = 'not_found', 'cardless student hidden';
   assert public.friend_request(999999999) = 'not_found', 'unknown ID';
   assert public.friend_request((select student_no from no where who = 'f3')) = 'sent', 'f1 asks f3';
-  assert (select full_name is null and avatar is null and state = 'outgoing' from public.friends()
-    where student_no = (select student_no from no where who = 'f2')), 'outgoing request hides the name';
+  assert (select full_name = 'Student f2' and state = 'outgoing' from public.friends()
+    where student_no = (select student_no from no where who = 'f2')), 'outgoing request shows the card (0005)';
+  assert (select state = 'outgoing' and full_name = 'Student f2' and academic_year = 3 from public.friend_lookup((select student_no from no where who = 'f2'))), 'lookup shows card and state';
+  assert (select state = 'self' from public.friend_lookup((select student_no from no where who = 'f1'))), 'lookup of own ID';
+  assert not exists (select 1 from public.friend_lookup((select student_no from no where who = 'f4'))), 'cardless student not found';
   begin
     perform 1 from public.friendships;
     raise exception 'table readable directly';
@@ -58,6 +61,8 @@ end $$;
 -- f3 adds f1 back, which accepts f1's request; then unfriends.
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000f3","role":"authenticated"}';
 do $$ begin
+  assert (select state = 'incoming' from public.friend_lookup((select student_no from no where who = 'f1'))), 'lookup sees incoming';
+  assert (select state = 'none' from public.friend_lookup((select student_no from no where who = 'f2'))), 'lookup of a stranger';
   assert public.friend_request((select student_no from no where who = 'f1')) = 'accepted', 'adding back accepts';
   assert (select count(*) from public.friends() where state = 'friend') = 1, 'f3 has one friend';
   assert (select count(*) from public.friends()) = 1, 'f3 does not see f1-f2';
@@ -77,6 +82,11 @@ do $$ begin
   begin
     perform public.friends();
     raise exception 'anon listed friends';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.friend_lookup(1);
+    raise exception 'anon looked up a card';
   exception when insufficient_privilege then null;
   end;
 end $$;
