@@ -5,7 +5,7 @@ import type { BookTopic } from "../bookTopics";
 export type Chapter = { title: string; questions: BookQuestion[] };
 /** file id -> its subject and chapters. shortcut: localStorage (~5 MB, a few thousand questions); move to IndexedDB if books outgrow it. */
 export type Bank = Record<string, { subject: string; chapters: Chapter[] }>;
-const KEY = "medquest.qbank.v4";
+const KEY = "medquest.qbank.v5";
 /** Fired on window after the bank changes. */
 export const QBANK_EVENT = "medquest:qbank";
 

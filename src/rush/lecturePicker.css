@@ -1,0 +1,18 @@
+.setup-lectures.lp { display: grid; gap: 8px; padding: 12px; }
+.lp legend { display: flex; gap: 8px; align-items: baseline; padding: 0 6px; }
+.lp legend small { opacity: .6; font-size: 12px; }
+.lp-subject { border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: rgba(6,15,30,.6); overflow: hidden; }
+.lp-subject[open] { border-color: rgba(41,223,236,.35); }
+.lp-subject > summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.lp-subject > summary::-webkit-details-marker { display: none; }
+.lp-subject > summary::after { content: "▾"; margin-left: 4px; color: #29dfec; transition: transform .2s; }
+.lp-subject[open] > summary::after { transform: rotate(180deg); }
+.lp-subject > summary b { flex: 1; }
+.lp-subject > summary small { padding: 2px 9px; border-radius: 999px; background: rgba(41,223,236,.12); color: #29dfec; font-size: 12px; font-weight: 700; opacity: 1; }
+.lp input[type="checkbox"] { width: 16px; height: 16px; accent-color: #29dfec; flex: none; }
+.lp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; padding: 0 12px 12px; }
+.lp-list label { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.06); background: rgba(255,255,255,.03); cursor: pointer; transition: background .15s, border-color .15s; }
+.lp-list label:hover { border-color: rgba(41,223,236,.3); }
+.lp-list label.on { background: rgba(41,223,236,.08); border-color: rgba(41,223,236,.3); }
+.lp-list label span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-list label small { opacity: .6; }

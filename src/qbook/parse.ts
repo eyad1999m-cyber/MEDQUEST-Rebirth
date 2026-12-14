@@ -33,7 +33,7 @@ export function splitChapters(text: string): { heading: string; text: string }[]
   let body: string[] = [];
   lines.forEach((l, i) => {
     const next = lines[i + 1]?.match(START);
-    if (next && +next[1] === 1 && l.length <= 60 && /^[A-Za-z][A-Za-z &/,'()-]*$/.test(l) && !OPTION.test(l)) {
+    if (next && +next[1] === 1 && l.length <= 60 && /^[A-Za-z][A-Za-z &/,'()-]{2,}$/.test(l) && !OPTION.test(l)) {
       if (out.length) out[out.length - 1].text = body.join("\n");
       out.push({ heading: l, text: "" });
       body = [];

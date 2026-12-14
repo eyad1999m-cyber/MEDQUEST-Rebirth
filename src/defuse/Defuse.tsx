@@ -1,3 +1,4 @@
+import { LecturePicker } from "../rush/LecturePicker";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Bomb as BombIcon, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
@@ -26,7 +27,6 @@ export default function Defuse() {
 
 function SetupScreen({ start }: { start: (s: Setup) => void }) {
   const [minutes, setMinutes] = useState<number>(2), [picked, pick] = useState<string[]>(allLectures);
-  const toggle = (l: string) => pick((p) => (p.includes(l) ? p.filter((x) => x !== l) : [...p, l]));
   return (
     <section className="defuse defuse-setup" aria-labelledby="defuse-title">
       <h2 id="defuse-title">Arm the bomb</h2>
@@ -37,15 +37,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
           </button>
         ))}
       </div>
-      <fieldset className="setup-lectures">
-        <legend>Lectures</legend>
-        {Object.entries(subjects).map(([subject, ls]) => (
-          <div key={subject}>
-            <small>{subject}</small>
-            {ls.map((l) => <label key={l}><input type="checkbox" checked={picked.includes(l)} onChange={() => toggle(l)} /> {l}</label>)}
-          </div>
-        ))}
-      </fieldset>
+      <LecturePicker picked={picked} pick={pick} />
       <p className="setup-note">Every question has a {questionSeconds} s fuse: run out and it blows. A wrong answer burns {penaltySeconds} s off the bomb. Questions come in random order.</p>
       <button className="action" disabled={!picked.length} onClick={() => start({ minutes, lectures: picked })}><BombIcon /> Start the timer</button>
     </section>

@@ -1,3 +1,4 @@
+import { LecturePicker } from "../rush/LecturePicker";
 import { useEffect, useRef, useState } from "react";
 import { Heart, Lightbulb, Lock, Scissors, Shield, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
@@ -63,7 +64,6 @@ export default function Battle() {
 function SetupScreen({ start }: { start: (s: Setup) => void }) {
   const [questions, setQuestions] = useState(10), [picked, pick] = useState<string[]>(allLectures);
   const monster = monsterFor(questions), ok = monster.art && picked.length > 0;
-  const toggle = (l: string) => pick((p) => (p.includes(l) ? p.filter((x) => x !== l) : [...p, l]));
   return (
     <section className="battle battle-setup" aria-labelledby="setup-title">
       <h2 id="setup-title">Choose your battle</h2>
@@ -82,17 +82,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
         ))}
       </div>
       {!monster.art && <p className="setup-note">This monster's art is still coming. Pick {monsters[0].upTo} questions or fewer for now.</p>}
-      <fieldset className="setup-lectures">
-        <legend>Lectures</legend>
-        {Object.entries(subjects).map(([subject, ls]) => (
-          <div key={subject}>
-            <small>{subject}</small>
-            {ls.map((l) => (
-              <label key={l}><input type="checkbox" checked={picked.includes(l)} onChange={() => toggle(l)} /> {l}</label>
-            ))}
-          </div>
-        ))}
-      </fieldset>
+      <LecturePicker picked={picked} pick={pick} />
       <p className="setup-note">Answer {questions} {questions === 1 ? "question" : "questions"} right before you lose {hearts} hearts. Files from your library come later.</p>
       <button className="action" disabled={!ok} onClick={() => start({ questions, lectures: picked })}>Fight {monster.art ? monster.name : ""}</button>
     </section>

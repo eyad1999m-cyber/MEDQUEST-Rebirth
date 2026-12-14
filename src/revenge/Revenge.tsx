@@ -1,3 +1,4 @@
+import { LecturePicker } from "../rush/LecturePicker";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BookOpenCheck, Check, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { question, subjects } from "../rush/questions";
@@ -32,7 +33,6 @@ export default function Revenge() {
 function SetupScreen({ start }: { start: (s: Setup) => void }) {
   const [misses] = useState(() => readMisses(localStorage)), lectures = (l: string) => misses.filter((m) => m.startsWith(l + ":")).length;
   const [picked, pick] = useState<string[]>(() => Object.values(subjects).flat().filter(lectures));
-  const toggle = (l: string) => pick((p) => (p.includes(l) ? p.filter((x) => x !== l) : [...p, l]));
   const chosen = () => misses.filter((m) => picked.some((l) => m.startsWith(l + ":"))).map(question).filter((q): q is LectureMCQ => !!q);
   if (!misses.length) return (
     <section className="revenge-setup" aria-labelledby="revenge-title">
@@ -45,15 +45,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
     <section className="revenge-setup" aria-labelledby="revenge-title">
       <h2 id="revenge-title">Revenge Mode</h2>
       <p className="setup-note">{misses.length} question{misses.length > 1 ? "s" : ""} you got wrong. Answer one right anywhere and it leaves this list.</p>
-      <fieldset className="setup-lectures">
-        <legend>Lectures</legend>
-        {Object.entries(subjects).map(([subject, ls]) => (
-          <div key={subject}>
-            <small>{subject}</small>
-            {ls.map((l) => <label key={l} className={lectures(l) ? "" : "empty"}><input type="checkbox" disabled={!lectures(l)} checked={picked.includes(l)} onChange={() => toggle(l)} /> {l} <small>({lectures(l)})</small></label>)}
-          </div>
-        ))}
-      </fieldset>
+      <LecturePicker picked={picked} pick={pick} count={lectures} />
       <div className="revenge-paths">
         <button disabled={!picked.length} onClick={() => start({ mode: "review", questions: chosen() })}>
           <BookOpenCheck /><b>Review the answers</b><small>Each question solved, with the answer key marked and the explanation.</small>
