@@ -21,6 +21,8 @@ export type Highlight = Base & {
   /** Character offsets in the page's text content, kept as a second anchor next to the rects. */
   start: number;
   end: number;
+  /** JPEG (base64, no prefix) of a box drawn with "Select an area", for scanned pages that have no text. */
+  image?: string;
 };
 export type Note = Base & { kind: "note"; body: string; quote?: string; rects?: Rect[] };
 export type Bookmark = Base & { kind: "bookmark"; title: string };
@@ -104,7 +106,7 @@ export type Tool = (typeof tools)[number];
 export const levels = ["Very Simple", "Medical Student", "Advanced/Exam Level"] as const;
 export type Level = (typeof levels)[number];
 
-export type Quote = { text: string; page: number; category?: Category };
+export type Quote = { text: string; page: number; category?: Category; image?: string };
 export type ReaderContext = {
   fileName: string;
   scope: "selection" | "page" | "topic";

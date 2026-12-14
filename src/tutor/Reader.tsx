@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
-  Layers, ListTree, MessageSquare, MessageSquarePlus, PenLine, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Layers, ListTree, MessageSquare, MessageSquarePlus, PenLine, Scan, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import "./reader.css";
@@ -26,9 +26,15 @@ const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0"];
 const kinds: [Kind, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"]];
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
-type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number };
+type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number; image?: string };
 type TopicDraft = { title: string; from: string; to: string };
 const noDraft: TopicDraft = { title: "", from: "", to: "" };
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
+/** Page-relative rect of a dragged box, whichever corner it was dragged from. */
+const areaRect = (b: { x0: number; y0: number; x1: number; y1: number }): Rect => ({
+  x: round4(Math.max(0, Math.min(b.x0, b.x1))), y: round4(Math.max(0, Math.min(b.y0, b.y1))),
+  w: round4(Math.min(1, Math.abs(b.x1 - b.x0))), h: round4(Math.min(1, Math.abs(b.y1 - b.y0))),
+});
 
 
 export default function Reader({
@@ -62,6 +68,8 @@ export default function Reader({
     [selection, setSelection] = useState<Selection | null>(null),
     [queue, setQueue] = useState<Quote[]>([]),
     [draw, setDraw] = useState(false),
+    [area, setArea] = useState(false), // "Select an area": drag a box, for scanned pages with no text layer
+    [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Kind | "all">("all"),
@@ -304,7 +312,7 @@ export default function Reader({
   function captureSelection() {
     const sel = getSelection();
     const t = textLayer.current, s = sheet.current;
-    if (draw || !sel || sel.isCollapsed || !t || !s || !sel.rangeCount) return;
+    if (draw || area || !sel || sel.isCollapsed || !t || !s || !sel.rangeCount) return;
     const range = sel.getRangeAt(0);
     if (!t.contains(range.commonAncestorContainer)) return;
     const text = sel.toString().replace(/\s+/g, " ").trim();
@@ -342,7 +350,7 @@ export default function Reader({
   function highlight(category: Category) {
     if (!selection || !file) return;
     const { start, end } = textOffsets(texts[selection.page - 1] ?? "", selection.text);
-    save({ ...base(), page: selection.page, kind: "highlight", text: selection.text, category, rects: selection.rects, start, end } as Highlight);
+    save({ ...base(), page: selection.page, kind: "highlight", text: selection.text, category, rects: selection.rects, start, end, image: selection.image } as Highlight);
     clearSelection();
   }
   function addNote(quote?: Selection) {
@@ -379,20 +387,46 @@ export default function Reader({
     return [Math.round(((e.clientX - r.left) / r.width) * 10000) / 10000, Math.round(((e.clientY - r.top) / r.height) * 10000) / 10000];
   }
   function startStroke(e: React.PointerEvent) {
+    if (area && file) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const [x, y] = point(e);
+      setSelection(null);
+      setBox({ x0: x, y0: y, x1: x, y1: y });
+      return;
+    }
     if (!draw || !file) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     stroke.current = { ...base(), kind: "drawing", color: ink, width: 0.004, points: [point(e)] };
     setLive(stroke.current.points);
   }
   function moveStroke(e: React.PointerEvent) {
+    if (box) { const [x, y] = point(e); setBox({ ...box, x1: x, y1: y }); return; }
     if (!stroke.current) return;
     stroke.current.points.push(point(e));
     setLive([...stroke.current.points]);
   }
   function endStroke() {
+    if (box) { pickArea(box); setBox(null); return; }
     if (stroke.current && stroke.current.points.length > 1) save(stroke.current);
     stroke.current = null;
     setLive([]);
+  }
+  /** Crops the rendered page to the box and opens the selection menu for it. */
+  function pickArea(b: { x0: number; y0: number; x1: number; y1: number }) {
+    const c = canvas.current, s = sheet.current;
+    const r = areaRect(b);
+    if (!c || !s || r.w < 0.02 || r.h < 0.01) return; // a tap, not a box
+    const sw = r.w * c.width, sh = r.h * c.height, scale = Math.min(1, 1400 / Math.max(sw, sh));
+    const out = document.createElement("canvas");
+    out.width = Math.round(sw * scale);
+    out.height = Math.round(sh * scale);
+    out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
+    const w = s.clientWidth, h = s.clientHeight;
+    setSelection({
+      text: `Area on page ${page}`, page, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
+      x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
+      y: (r.y + r.h) * h + 8,
+    });
   }
   function undoStroke() {
     const mine = notes.filter(a => a.kind === "drawing" && a.page === page).sort((a, b) => b.created - a.created)[0];
@@ -405,7 +439,7 @@ export default function Reader({
     const pageText = texts[page - 1] ?? "";
     ask({
       fileName: file.name, scope, page: quotes[0]?.page ?? page, quotes, tool, level, lecture: lecture(quotes[0]?.page ?? page),
-      pageText: scope === "page" ? pageText.slice(0, 4000) : quotes[0] ? surrounding(texts[quotes[0].page - 1] ?? "", quotes[0].text) : undefined,
+      pageText: scope === "page" ? pageText.slice(0, 4000) : quotes[0] && !quotes[0].image ? surrounding(texts[quotes[0].page - 1] ?? "", quotes[0].text) : undefined,
     });
     clearSelection();
   }
@@ -438,7 +472,8 @@ export default function Reader({
               <div className="menu-pop" role="menu">
                 <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> Bookmark this page</button>
                 <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> Add a page note</button>
-                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); clearSelection(); setMenu(""); }}><PenLine /> {draw ? "Stop drawing" : "Draw on the page"}</button>
+                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? "Stop drawing" : "Draw on the page"}</button>
+                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? "Stop selecting areas" : "Select an area (scanned books)"}</button>
               </div>
             )}
           </span>
@@ -460,6 +495,12 @@ export default function Reader({
           <button onClick={() => setDraw(false)}><X /> Done</button>
         </div>
       )}
+      {area && (
+        <div className="reader-strip">
+          <span><Scan /> Drag a box around the part you want</span>
+          <button onClick={() => { setArea(false); setSelection(null); }}><X /> Done</button>
+        </div>
+      )}
       {queue.length > 0 && (
         <div className="reader-strip queue">
           <span>{queue.length} selected</span>
@@ -476,7 +517,7 @@ export default function Reader({
         <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
           onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null); }}>
           {error && <p role="alert" className="reader-error">{error}</p>}
-          <div className={"sheet" + (draw ? " drawing" : "")} ref={sheet}>
+          <div className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "")} ref={sheet}>
             <canvas ref={canvas} />
             <div className="hl-layer" aria-hidden="true">
               {onPage.flatMap(a => a.kind === "highlight"
@@ -487,6 +528,8 @@ export default function Reader({
             <svg className="ink-layer" width={size.w} height={size.h} onPointerDown={startStroke} onPointerMove={moveStroke} onPointerUp={endStroke} onPointerCancel={endStroke}>
               {onPage.map(a => a.kind === "drawing" && <path key={a.id} d={path(a.points)} stroke={a.color} strokeWidth={a.width * size.w} />)}
               {live.length > 1 && <path d={path(live)} stroke={ink} strokeWidth={0.004 * size.w} />}
+              {box && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * size.w} y={r.y * size.h} width={r.w * size.w} height={r.h * size.h} />; })()}
+              {selection?.image && selection.page === page && <rect className="area-box" x={selection.rects[0].x * size.w} y={selection.rects[0].y * size.h} width={selection.rects[0].w * size.w} height={selection.rects[0].h * size.h} />}
             </svg>
             {onPage.map((a, i) => a.kind === "note" || a.kind === "bookmark" ? (
               <button key={a.id} className={"pin " + a.kind} title={label(a) || "Empty note"}
@@ -499,12 +542,12 @@ export default function Reader({
               <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label="Selected text">
                 {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
                 <div className="row">
-                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page }])}><Sparkles /> Explain</button>
-                  <select aria-label="Other AI tool" value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page }])}>
+                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> Explain</button>
+                  <select aria-label="Other AI tool" value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
                     <option value="" disabled>Tools…</option>
                     {tools.slice(1).map(t => <option key={t}>{t}</option>)}
                   </select>
-                  <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page }]); clearSelection(); }}><MessageSquarePlus /></button>
+                  <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
                 </div>
                 <div className="row">
                   {(Object.keys(categories) as Category[]).map(c => (
@@ -671,7 +714,7 @@ export default function Reader({
                           {Object.keys(categories).map(c => <option key={c}>{c}</option>)}
                         </select>
                         <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
-                        <button title="Explain this highlight" onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category }])}><Sparkles /></button>
+                        <button title="Explain this highlight" onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
                       </>
                     )}
                     <button title="Delete" onClick={() => remove(a.id)}><Trash2 /></button>

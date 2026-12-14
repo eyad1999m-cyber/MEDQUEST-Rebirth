@@ -35,7 +35,7 @@ export function accessToken(store: Pick<Storage, "length" | "key" | "getItem"> =
 }
 
 /** Asks the free AI; returns the answer, or null when no live AI is available here (use the demo). */
-export async function askAI(system: string, prompt: string, signal: AbortSignal): Promise<string | null> {
+export async function askAI(system: string, prompt: string, signal: AbortSignal, images: string[] = []): Promise<string | null> {
   // shortcut: counted per browser, easy to reset; the hosted function (plan G2) must enforce it server-side.
   if (freeUsed() >= FREE_DAILY) throw new LimitError();
   const token = accessToken();
@@ -44,7 +44,7 @@ export async function askAI(system: string, prompt: string, signal: AbortSignal)
     // The hosted Worker only answers signed-in students; the dev route ignores the header.
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
-    res = await fetch("/api/professor", { method: "POST", headers, body: JSON.stringify({ system, prompt }), signal });
+    res = await fetch("/api/professor", { method: "POST", headers, body: JSON.stringify(images.length ? { system, prompt, images } : { system, prompt }), signal });
   } catch {
     if (signal.aborted) throw new Error("Stopped");
     return null;

@@ -334,3 +334,6 @@
 .index-pick input { flex: 1 1 100px; min-width: 0; }
 .files-panel small, .menu-pop small { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .menu-pop .dot, .chips .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ink-layer .area-box { fill: #7047cf22; stroke: #9b7bff; stroke-width: 2; stroke-dasharray: 6 4; }
+.sheet.area .ink-layer { cursor: crosshair; }
+.reader-strip span svg { width: 15px; height: 15px; vertical-align: -3px; }
