@@ -266,3 +266,33 @@ dialog .student-card { margin: 14px 0 0; }
 .feed-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: var(--k);
   background: color-mix(in srgb, var(--k) 16%, transparent); box-shadow: 0 0 16px color-mix(in srgb, var(--k) 28%, transparent); }
 .feed-icon svg { width: 18px; height: 18px; }
+/* Challenges (0015) */
+.challenges { display: grid; gap: 14px; max-width: 900px; }
+.challenge-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 18px; border-radius: 22px; border: 1px solid rgb(255 159 67 / .35);
+  background: radial-gradient(60% 140% at 0% 0%, rgb(255 159 67 / .18), transparent 60%), linear-gradient(160deg, #1a2546, #0b1428); }
+.challenge-hero > span:nth-child(2) { flex: 1; display: grid; gap: 2px; }
+.challenge-hero b { font-size: 20px; }
+.challenge-hero small { color: var(--muted); text-transform: none; letter-spacing: 0; font-size: 13px; }
+.challenge-hero-icon { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 16px; color: #ff9f43; background: rgb(255 159 67 / .16); box-shadow: 0 0 22px rgb(255 159 67 / .3); }
+.challenge-hero-icon svg { width: 26px; height: 26px; }
+.challenge-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: #0f1b33; }
+.challenge-form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 700; }
+.challenge-form select { min-width: 150px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: #0b1428; color: var(--text); font: inherit; }
+.duel-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.duel { display: grid; gap: 12px; padding: 16px; border-radius: 20px; border: 1px solid var(--line); background: linear-gradient(170deg, #14244a, #0b1428); animation: notice-in .35s ease-out both; }
+.duel.incoming { border-color: rgb(255 159 67 / .55); box-shadow: 0 0 24px rgb(255 159 67 / .15); }
+.duel.finished.lead-me { border-color: rgb(255 207 94 / .6); box-shadow: 0 0 26px rgb(255 207 94 / .2); }
+.duel-top { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.duel-top small { color: var(--muted); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.duel-top b { font-size: 17px; }
+.duel.lead-me .duel-top b { color: #7ee2a8; }
+.duel.finished.lead-me .duel-top b { color: #ffe28a; }
+.duel-vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.duel-side { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.duel-side .friend-portrait { width: 56px; height: 65px; }
+.duel-side small { color: var(--cyan); font-weight: 800; text-transform: none; letter-spacing: 0; }
+.duel-mark { font-weight: 900; font-size: 18px; color: #ff9f43; text-shadow: 0 0 14px rgb(255 159 67 / .6); }
+.duel-bar { height: 8px; border-radius: 99px; background: linear-gradient(90deg, #ff5f7a, #ff9f43); overflow: hidden; }
+.duel-bar i { display: block; height: 100%; background: linear-gradient(90deg, #38dfef, #7ee2a8); border-radius: inherit; transition: width .6s; }
+.duel-actions { display: flex; justify-content: center; gap: 8px; }
+.duel-actions:empty { display: none; }
