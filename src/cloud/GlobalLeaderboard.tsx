@@ -65,12 +65,23 @@ export function GlobalLeaderboard() {
         </div>
       </div>
       {(period === "week" || period === "month") && prizes.some((p) => p.kind === period) && (
-        <div className="board-prizes" aria-label="Prizes">
-          {prizes.filter((p) => p.kind === period).map((p, i, all) => (
-            <span key={p.max_rank}><b>{i && all[i - 1].max_rank + 1 < p.max_rank ? `#${all[i - 1].max_rank + 1}–${p.max_rank}` : `#${p.max_rank}`}</b>
-              {[p.coins && `${p.coins.toLocaleString()} coins`, p.pills && `${p.pills} pills`, p.title].filter(Boolean).join(" + ")}</span>
-          ))}
-        </div>
+        <section className="prize-vault" aria-label="Prizes">
+          <div className="prize-head"><small>{period === "week" ? "Weekly prize vault" : "Monthly honours"}</small><span>Paid to your account when the {period === "week" ? "week" : "month"} ends</span></div>
+          <div className="prize-grid">
+            {prizes.filter((p) => p.kind === period).map((p, i, all) => {
+              const from = i ? all[i - 1].max_rank + 1 : 1, tier = p.max_rank <= 3 && from === p.max_rank ? `t${p.max_rank}` : "tn";
+              return (
+                <div key={p.max_rank} className={`prize ${tier}`}>
+                  <span className="prize-place">{tier !== "tn" ? ["🥇", "🥈", "🥉"][p.max_rank - 1] : `#${from}–${p.max_rank}`}</span>
+                  {tier !== "tn" && <small className="prize-label">#{p.max_rank} place</small>}
+                  {p.coins > 0 && <b className="prize-coins"><i className="coin" aria-hidden />{p.coins.toLocaleString()}</b>}
+                  {p.pills > 0 && <span className="prize-pills"><i className="pill" aria-hidden />{p.pills} {p.pills === 1 ? "pill" : "pills"}</span>}
+                  {p.title && <span className="prize-title">“{p.title}”</span>}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
       {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>Loading leaderboard…</Empty> : !ranked.length ? (
         <Empty>Nobody has scored in this period yet. Study or answer questions to take first place.</Empty>
