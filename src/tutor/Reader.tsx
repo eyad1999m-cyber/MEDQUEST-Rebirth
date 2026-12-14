@@ -314,11 +314,20 @@ export default function Reader({
     setSelection({
       text, page,
       rects: normalizeRects(rects, box),
-      x: Math.min(Math.max(8, (last?.right ?? box.left) - box.left - 140), box.width - 290),
+      x: Math.max(8, Math.min((last?.right ?? box.left) - box.left - 140, box.width - 290)),
       y: (last?.bottom ?? box.top) - box.top + 8,
     });
   }
   function clearSelection() { setSelection(null); getSelection()?.removeAllRanges(); }
+  // Touch screens select by long-press and drag handles, with no pointerup at the end: follow selectionchange.
+  const capture = useRef(captureSelection);
+  capture.current = captureSelection;
+  useEffect(() => {
+    let timer = 0;
+    const onChange = () => { clearTimeout(timer); timer = window.setTimeout(() => capture.current(), 400); };
+    document.addEventListener("selectionchange", onChange);
+    return () => { clearTimeout(timer); document.removeEventListener("selectionchange", onChange); };
+  }, []);
 
   // ---- annotations ----
   async function save(a: Annotation) {
