@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, CalendarDays, Check, Inbox, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
-import { OPEN_BOOK, readShelf, shelve } from "../library/shelf";
+import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
-import { scanBook } from "../tutor/pdf";
+import { readTopics, type Found, type FoundTopic } from "./readTopics";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
@@ -13,6 +13,13 @@ import "./planner.css";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const kinds = { study: "Study", review: "Review", revision: "Revision" };
+const sourceNote: Record<Found["source"], string> = {
+  contents: "Topics read from the book's contents or index page. Untick or rename any before adding.",
+  headings: "No contents page, so topics were read from the chapter headings on the pages. Check them before adding.",
+  questions: "Chapters read from the question book; each is timed by its number of questions.",
+  scanned: "This book is scanned (pictures of pages, no text), so its topics can't be read yet. Paste its contents or add topics by hand below.",
+  none: "No contents, index page or chapter headings found in this book. Paste its contents or add topics by hand below.",
+};
 const label = (d: string) => parseDay(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const hours = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + " min" : ""}` : `${m} min`).trim();
 const reviewLabel = (d: number[]) => d.length ? `Each lecture is reviewed ${d.join(", ")} ${d.length === 1 && d[0] === 1 ? "day" : "days"} after it is studied` : "No reviews";
@@ -74,9 +81,12 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     [reviewDays, setReviewDays] = useState(REVIEW_AFTER.join(", ")),
     [perPage, setPerPage] = useState(String(MINUTES_PER_PAGE)),
     [topics, setTopics] = useState<PlanTopic[]>([]),
-    [books, setBooks] = useState<{ id: string; name: string; subject: string }[]>([]),
+    [books, setBooks] = useState<{ id: string; name: string; subject: string; shelf: Shelf }[]>([]),
+    [kind, setKind] = useState<Shelf>("study"),
+    [perQuestion, setPerQuestion] = useState("1.5"),
     [bookId, setBookId] = useState(""),
-    [book, setBook] = useState<Book | null>(null),
+    [found, setFound] = useState<(FoundTopic & { on: boolean })[]>([]),
+    [source, setSource] = useState<Found["source"] | "">(""),
     [reading, setReading] = useState(""),
     [pasted, setPasted] = useState(""),
     [lastPage, setLastPage] = useState(""),
@@ -86,41 +96,44 @@ function Setup({ create }: { create: (p: Plan) => void }) {
   // Every book saved in this browser (Library, Professor AI or here), with its Library subject.
   const refreshBooks = () => listFiles().then(fs => {
     const shelf = readShelf(localStorage);
-    setBooks(fs.map(f => ({ id: f.id, name: f.name.replace(/\.pdf$/i, ""), subject: shelf[f.id]?.subject ?? "Unsorted" })));
+    setBooks(fs.map(f => ({ id: f.id, name: f.name.replace(/\.pdf$/i, ""), subject: shelf[f.id]?.subject ?? "Unsorted", shelf: shelf[f.id]?.shelf ?? "study" })));
   }, () => setBooks([]));
   useEffect(() => { refreshBooks(); }, []);
-  /** Picks a book; one never opened in Professor AI gets its topics read from the PDF first. */
-  async function choose(id: string) {
-    setBookId(id); setBook(null); setReading("");
+  /** Picks a book and reads its topics: contents or index, then chapter headings; question books by their chapters' questions. */
+  async function choose(id: string, as: Shelf = kind) {
+    setBookId(id); setFound([]); setSource(""); setReading("");
     if (!id) return;
-    const known = readBook(id);
-    if (known?.topics.length) return setBook(known);
-    setReading("Reading the book's contents…");
+    setReading("Reading the book's topics…");
     try {
       const f = await loadFile(id);
       if (!f) throw new Error("missing");
-      setBook(await scanBook(f.id, f.name, f.bytes));
-      setReading("");
-    } catch { setReading("This book could not be read. Open it in Professor AI to add its topics."); }
+      const r = await readTopics(f, as, books.find(b => b.id === id)?.subject ?? (exam.trim() || "Unsorted"));
+      setFound(r.topics.map(t => ({ ...t, on: true }))); setSource(r.source); setReading("");
+    } catch { setReading("This book could not be read as a PDF."); }
   }
   async function upload(f: File) {
     if (f.type && f.type !== "application/pdf") return setReading("Choose a PDF file.");
     try {
       const saved = await saveFile(f);
-      if (!readShelf(localStorage)[saved.id]) shelve(localStorage, [saved.id], { subject: exam.trim() || "Unsorted", shelf: "study" });
+      if (!readShelf(localStorage)[saved.id]) shelve(localStorage, [saved.id], { subject: exam.trim() || "Unsorted", shelf: kind });
       await refreshBooks();
-      await choose(saved.id);
+      await choose(saved.id, kind);
     } catch { setReading("The browser refused to save this book (storage full or blocked)."); }
   }
   const mpp = Math.max(0.5, +perPage || MINUTES_PER_PAGE);
   const fromPages = (from: number, to: number) => Math.round((to - from + 1) * mpp);
   const add = (t: PlanTopic[]) => { setTopics([...topics, ...t]); setError(""); };
   const entries = indexEntries(pasted);
+  const shelfBooks = books.filter(b => b.shelf === kind);
 
+  const mpq = Math.max(0.25, +perQuestion || 1.5);
+  const picked = found.filter(t => t.on && t.title.trim());
   function addBook() {
-    if (!book) return;
-    const have = new Set(topics.map(t => t.ref));
-    add(book.topics.filter(t => !have.has(t.id)).map(t => ({ id: newId("P-"), title: t.title, minutes: fromPages(t.from, t.to), fileId: book.fileId, ref: t.id, from: t.from, to: t.to })));
+    const have = new Set(topics.filter(t => t.fileId === bookId).map(t => t.title.toLowerCase()));
+    add(picked.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
+      id: newId("P-"), title: t.title.trim(), fileId: bookId, ref: t.ref, from: t.from, to: t.to,
+      minutes: t.questions ? Math.max(1, Math.round(t.questions * mpq)) : t.from && t.to ? fromPages(t.from, t.to) : 60,
+    })));
   }
   function addPasted() {
     const last = Math.max(+lastPage || 0, ...entries.map(e => e.page));
@@ -165,18 +178,41 @@ function Setup({ create }: { create: (p: Plan) => void }) {
 
       <section className="pl-card">
         <h2>Content</h2>
-        <label>Minutes per page<input type="number" min="0.5" max="30" step="0.5" value={perPage} onChange={e => setPerPage(e.target.value)} /></label>
+        <div className="pl-kinds" role="radiogroup" aria-label="Kind of book">
+          {(["study", "questions"] as const).map(k => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); choose("", k); }}>{k === "study" ? "Study book" : "Question book"}</button>
+          ))}
+        </div>
+        {kind === "study"
+          ? <label>Minutes per page<input type="number" min="0.5" max="30" step="0.5" value={perPage} onChange={e => setPerPage(e.target.value)} /></label>
+          : <label>Minutes per question<input type="number" min="0.25" max="30" step="0.25" value={perQuestion} onChange={e => setPerQuestion(e.target.value)} /></label>}
         <details open>
-          <summary>From a book in your Library</summary>
+          <summary>From a {kind === "study" ? "study" : "question"} book in your Library</summary>
           <div className="pl-row">
-            {!!books.length && <select aria-label="Book" value={bookId} onChange={e => choose(e.target.value)}>
-              <option value="">Choose a book</option>
-              {books.map(b => <option key={b.id} value={b.id}>{b.subject} · {b.name}</option>)}
-            </select>}
-            <button type="button" disabled={!book?.topics.length} onClick={addBook}>Add {book?.topics.length || ""} topics</button>
+            <select aria-label="Book" value={bookId} onChange={e => choose(e.target.value)}>
+              <option value="">{shelfBooks.length ? "Choose a book" : `No ${kind === "study" ? "study" : "question"} books yet`}</option>
+              {shelfBooks.map(b => <option key={b.id} value={b.id}>{b.subject} · {b.name}</option>)}
+            </select>
           </div>
-          <label className="pl-upload">Or add a new book (PDF)<input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} /></label>
-          <small role="status">{reading || (book && !book.topics.length ? "No contents or index page found in this book. Add its topics in Professor AI (Book topics panel), or paste its contents below." : "Books added here also show in the Library and Professor AI.")}</small>
+          <label className="pl-upload">Or add a new {kind === "study" ? "study" : "question"} book (PDF)<input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} /></label>
+          <small role="status">{reading || (bookId && source ? sourceNote[source] : "Books added here also show in the Library and Professor AI.")}</small>
+          {!!found.length && (
+            <div className="pl-found">
+              <div className="pl-found-head">
+                <label><input type="checkbox" checked={found.every(t => t.on)} onChange={e => setFound(found.map(t => ({ ...t, on: e.target.checked })))} />{picked.length} of {found.length} topics</label>
+                <button type="button" className="pl-primary" disabled={!picked.length} onClick={addBook}>Add {picked.length} topics</button>
+              </div>
+              <ol>
+                {found.map((t, i) => (
+                  <li key={i} className={t.on ? "" : "off"}>
+                    <input type="checkbox" aria-label={`Use ${t.title}`} checked={t.on} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
+                    <input aria-label="Topic name" maxLength={120} value={t.title} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                    <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${t.from}–${t.to} · ${hours(fromPages(t.from, t.to!))}` : ""}</small>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </details>
         <details>
           <summary>Paste a table of contents</summary>

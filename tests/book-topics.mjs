@@ -53,3 +53,17 @@ assert.deepEqual(both.map(t => [t.title, t.from, t.to, t.index]), [
   ["Labor", 2, 2, 1], ["Breech", 3, 3, 1], ["PPH", 4, 5, 1], ["Puberty", 7, 7, 6], ["Menopause", 8, 8, 6], ["PCOs", 9, 9, 6],
 ]);
 console.log("several indexes ok");
+{
+  const { pageHeading, topicsFromHeadings } = await import("../src/bookTopics.ts");
+  const line = (text, size = 11, center = 0.3) => ({ text, size, center });
+  // A question book page: a big centred "CARDIOLOGY" above the first question.
+  assert.equal(pageHeading([line("CARDIOLOGY", 20, 0.5), line("1. The most specific marker for acute MI is:"), line("a. Myoglobin"), line("b. CK-MB")]), "Cardiology");
+  assert.equal(pageHeading([line("12", 9, 0.5), line("Acute kidney injury", 16, 0.52), line("Body text here")]), "Acute kidney injury", "page number skipped, mixed case needs a clearly larger size");
+  assert.equal(pageHeading([line("Acute kidney injury", 12.5, 0.5), line("Body text"), line("More text")]), null, "only a little larger and not in capitals");
+  assert.equal(pageHeading([line("CARDIOLOGY", 20, 0.2), line("1. Stem"), line("a. A")]), null, "not centred");
+  assert.equal(pageHeading([line("1. WHICH ONE?", 20, 0.5), line("a. A"), line("b. B")]), null, "a question is not a heading");
+  assert.equal(pageHeading([line("Body"), line("Body"), line("Body"), line("NEPHROLOGY", 20, 0.5)]), null, "only the top lines count");
+  const t = topicsFromHeadings(["Cardiology", null, "Cardiology", "Nephrology", null, null], 6);
+  assert.deepEqual(t.map(x => [x.title, x.from, x.to]), [["Cardiology", 1, 3], ["Nephrology", 4, 6]], "a repeated heading stays one topic");
+  assert.deepEqual(topicsFromHeadings(["A", "B", "C", "D", "E", "F", "G", "H"], 8), [], "a heading on every page is a running header");
+}

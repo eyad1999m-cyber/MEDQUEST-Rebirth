@@ -105,3 +105,28 @@ export const findIndexPages = (texts: string[]) => texts.flatMap((t, i) => (inde
 
 /** The topic (lecture) a page belongs to. */
 export const topicAt = (topics: BookTopic[], n: number) => topics.find(t => n >= t.from && n <= t.to);
+
+/** One text line of a page: its font size and the centre of the line across the page (0 = left edge, 1 = right edge). */
+export type PageLine = { text: string; size: number; center: number };
+export const titleCase = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+/** A chapter heading at the top of a page, like a centred "CARDIOLOGY" above the first question: one of the first
+ *  three lines, short words only, centred, and clearly larger than the page's body text (a bit larger is enough in capitals). */
+export function pageHeading(lines: PageLine[]): string | null {
+  const body = lines.map(l => ({ ...l, text: l.text.replace(/\s+/g, " ").trim() })).filter(l => l.text && !/^\d+$/.test(l.text));
+  if (body.length < 2) return null;
+  const sizes = body.map(l => l.size).sort((a, b) => a - b), median = sizes[Math.floor((sizes.length - 1) / 2)];
+  for (const l of body.slice(0, 3)) {
+    const caps = /[A-Z]/.test(l.text) && l.text === l.text.toUpperCase();
+    if (/^[A-Za-z][A-Za-z0-9 &/,'()-]{2,59}$/.test(l.text) && !/^([a-e]|\d+)[.)]\s/i.test(l.text) && Math.abs(l.center - 0.5) < 0.12
+      && l.size >= median * (caps ? 1.1 : 1.3)) return caps ? titleCase(l.text) : l.text;
+  }
+  return null;
+}
+/** Topics from the heading found on each page (index 0 = page 1); a heading repeated on the next pages stays one topic.
+ *  A heading on most pages is a running header, not chapters, so that gives none. */
+export function topicsFromHeadings(headings: (string | null)[], numPages: number): BookTopic[] {
+  const entries: Entry[] = [];
+  headings.forEach((h, i) => { if (h && h.toLowerCase() !== entries[entries.length - 1]?.title.toLowerCase()) entries.push({ title: h, page: i + 1 }); });
+  if (entries.length > Math.max(4, numPages * 0.6)) return [];
+  return topicsFromOutline(entries, numPages).map((t, i) => ({ ...t, id: "T-heading-" + i }));
+}
