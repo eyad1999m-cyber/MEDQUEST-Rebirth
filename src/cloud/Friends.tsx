@@ -5,6 +5,7 @@ import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext, playerId, type Card } from "./card";
 import { RequestsContext } from "./requests";
+import { snapshot } from "./statsSync";
 import { StudentCard, useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import "./friends.css";
@@ -22,6 +23,19 @@ type Student = {
   member_since: string;
 };
 type Friend = Student & { state: "friend" | "incoming" | "outgoing"; since: string };
+// public.friend_stats() (migration 0007); a null group is hidden by that friend's privacy.
+type Stats = { id: string; level: number | null; xp: number | null; study_minutes: number | null; week_minutes: number | null;
+  questions: number | null; correct: number | null; streak: number | null; bosses: number | null; last_active: string | null };
+const online = (s?: Stats) => !!s?.last_active && Date.now() - Date.parse(s.last_active) < 3 * 60_000;
+function seen(s?: Stats) {
+  if (!s?.last_active) return null;
+  if (online(s)) return "Online";
+  const m = (Date.now() - Date.parse(s.last_active)) / 60_000;
+  return `Active ${m < 60 ? `${Math.round(m)} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`} ago`;
+}
+const hours = (m: number | null | undefined) => (m == null ? "—" : `${(m / 60).toFixed(m < 600 ? 1 : 0)} h`);
+const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString());
+
 type Found = Student & { state: "self" | "friend" | "incoming" | "outgoing" | "none" };
 
 const results: Record<string, string> = {
@@ -47,13 +61,15 @@ export function Friends() {
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [copied, setCopied] = useState(false),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [stats, setStats] = useState(new Map<string, Stats>());
 
   const load = useCallback(async () => {
     if (!supabase) return;
-    const { data, error } = await supabase.rpc("friends");
+    const [{ data, error }, extra] = await Promise.all([supabase.rpc("friends"), supabase.rpc("friend_stats")]);
     if (error) setError("Could not load your friends. Check your connection and try again.");
     else setList(data as Friend[]);
+    if (Array.isArray(extra.data)) setStats(new Map((extra.data as Stats[]).map((x) => [x.id, x])));
     requests.refresh();
   }, [requests.refresh]);
   useEffect(() => { load(); }, [load]);
@@ -143,10 +159,19 @@ export function Friends() {
           <div className="friends-grid" role="tabpanel">
             {friends.map((f) => (
               <button key={f.id} className="friend-tile" onClick={() => setOpen(f)} title={`Open ${f.full_name}'s student card`}>
-                <Portrait student={f} />
+                <span className="friend-tile-art">
+                  <Portrait student={f} />
+                  {stats.get(f.id)?.level != null && <b className="friend-level">LV {stats.get(f.id)!.level}</b>}
+                  {online(stats.get(f.id)) && <i className="friend-online" aria-label="Online" />}
+                </span>
                 <b>{f.full_name}</b>
                 <span className="friend-id">{playerId(f.student_no)}</span>
                 <small>{details(f)}</small>
+                <span className="friend-meta">
+                  {seen(stats.get(f.id)) && <span className={online(stats.get(f.id)) ? "on" : ""}>{seen(stats.get(f.id))}</span>}
+                  {stats.get(f.id)?.week_minutes != null && <span>{hours(stats.get(f.id)!.week_minutes)} this week</span>}
+                  {(stats.get(f.id)?.streak ?? 0) > 0 && <span>🔥 {stats.get(f.id)!.streak}</span>}
+                </span>
               </button>
             ))}
           </div>
@@ -203,6 +228,7 @@ export function Friends() {
       {open && (
         <Modal title={open.full_name} close={() => setOpen(null)}>
           <StudentCard card={toCard(open)} look={lookOf(open)} />
+          {open.state === "friend" && open.since && <Compare name={open.full_name} them={stats.get(open.id)} />}
           {open.state === "friend" && open.since && (
             <div className="split friends-card-foot">
               <small>Friends since {new Date(open.since).toLocaleDateString()}</small>
@@ -235,5 +261,30 @@ function Row({ student: s, onOpen, children }: { student: Student; onOpen: () =>
       </button>
       <div className="friend-actions">{children}</div>
     </article>
+  );
+}
+
+// The friend's numbers beside yours (yours from this browser, as the app saves them).
+function Compare({ name, them }: { name: string; them?: Stats }) {
+  const me = snapshot(localStorage), accuracy = (c?: number | null, q?: number | null) => (c == null || !q ? "—" : `${Math.round((c / q) * 100)}%`);
+  const rows: [string, string, string][] = [
+    ["Level", n(them?.level), n(me.level)],
+    ["XP", n(them?.xp), n(me.xp)],
+    ["Study this week", hours(them?.week_minutes), "—"],
+    ["Total study", hours(them?.study_minutes), hours(me.study_minutes)],
+    ["Questions answered", n(them?.questions), n(me.questions)],
+    ["Accuracy", accuracy(them?.correct, them?.questions), accuracy(me.correct, me.questions)],
+    ["Streak", them?.streak == null ? "—" : `${them.streak} d`, `${me.streak} d`],
+    ["Monsters defeated", n(them?.bosses), n(me.bosses)],
+  ];
+  return (
+    <section className="friend-compare">
+      <h3>Compare stats</h3>
+      <table>
+        <thead><tr><th /><th>{name}</th><th>You</th></tr></thead>
+        <tbody>{rows.map(([k, a, b]) => <tr key={k}><th>{k}</th><td>{a}</td><td>{b}</td></tr>)}</tbody>
+      </table>
+      {them?.xp == null && <small>{name} keeps statistics private.</small>}
+    </section>
   );
 }
