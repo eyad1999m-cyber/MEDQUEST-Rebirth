@@ -1,11 +1,11 @@
 // Questions read from Library question books, kept per chapter so the games can use them.
-import { parseQuestions, type BookQuestion } from "./parse.ts";
+import { parseQuestions, splitChapters, type BookQuestion } from "./parse.ts";
 import type { BookTopic } from "../bookTopics";
 
 export type Chapter = { title: string; questions: BookQuestion[] };
 /** file id -> its subject and chapters. shortcut: localStorage (~5 MB, a few thousand questions); move to IndexedDB if books outgrow it. */
 export type Bank = Record<string, { subject: string; chapters: Chapter[] }>;
-const KEY = "medquest.qbank.v3";
+const KEY = "medquest.qbank.v4";
 /** Fired on window after the bank changes. */
 export const QBANK_EVENT = "medquest:qbank";
 
@@ -23,15 +23,14 @@ export function chapters(texts: string[], topics: BookTopic[], fallback: string)
   const named = new Set(topics.map((t) => t.title.toLowerCase())).size > topics.length / 2;
   if (named) return topics.map((t) => ({ title: clean(t.title), questions: parseQuestions(texts.slice(t.from - 1, t.to).join("\n")) }));
   const out: Chapter[] = [];
-  let at: Chapter | undefined;
-  for (const q of parseQuestions(texts.join("\n"))) {
-    // A new chapter needs a heading; numbering that restarts without one stays in the same chapter.
-    // A heading seen before (e.g. "Endocrine" again later in the book) joins its first chapter, keeping book order.
-    const title = q.heading ? clean(q.heading) : at ? "" : fallback;
-    if (title) at = out.find((c) => c.title.toLowerCase() === title.toLowerCase()) ?? out[out.push({ title, questions: [] }) - 1];
-    at!.questions.push(q);
+  // A heading seen again later in the book (e.g. "Endocrine") joins its first chapter, keeping book order.
+  // Each part is parsed alone so a chapter's answer key ("1 D 2 B …") only answers that chapter.
+  for (const part of splitChapters(texts.join("\n"))) {
+    const title = clean(part.heading) || fallback, have = out.find((c) => c.title.toLowerCase() === title.toLowerCase());
+    if (have) have.questions.push(...parseQuestions(part.text));
+    else out.push({ title, questions: parseQuestions(part.text) });
   }
-  return out;
+  return out.filter((c) => c.questions.length); // e.g. a contents table read as a heading
 }
 
 export function saveQuestions(fileId: string, subject: string, list: Chapter[], storage: Storage = localStorage) {

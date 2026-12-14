@@ -6,8 +6,7 @@
 //   or an answer key anywhere in the chapter ("1. b  2. d  3-a" or "1) B").
 // Text after an inline answer, up to the next question, becomes the explanation.
 
-/** heading: on a question numbered 1, the short line just above it (usually the chapter name). */
-export type BookQuestion = { no: number; stem: string; choices: string[]; answer: number | null; explanation: string; heading?: string };
+export type BookQuestion = { no: number; stem: string; choices: string[]; answer: number | null; explanation: string };
 
 const START = /^\s*(?:q(?:uestion)?\s*)?(\d{1,4})\s*[.):\-]\s*(.*)$/i;
 const OPTION = /^\s*\(?([a-e])\s*[.)\-]\s*(.+)$/i;
@@ -23,17 +22,38 @@ function keyPairs(line: string): [number, number][] | null {
   return pairs.map((m) => [Number(m[1]), letter(m[2])]);
 }
 
+/** Page numbers in Arabic-Indic digits get glued to the last line of a page ("E- Pelvic MRI٠٠١"). */
+export const cleanLine = (raw: string) => raw.replace(/[\u0660-\u0669\u06F0-\u06F9]+\s*$/, "").trim();
+
+/** Splits a book into chapters: a chapter starts at a heading, a short line of words (never an option)
+ *  right above question 1, page-number lines aside. Text before the first heading (title pages) is dropped; no heading at all gives one chapter. */
+export function splitChapters(text: string): { heading: string; text: string }[] {
+  const lines = text.split(/\r?\n/).map(cleanLine).filter((l) => l && !/^\d+$/.test(l));
+  const out: { heading: string; text: string }[] = [];
+  let body: string[] = [];
+  lines.forEach((l, i) => {
+    const next = lines[i + 1]?.match(START);
+    if (next && +next[1] === 1 && l.length <= 60 && /^[A-Za-z][A-Za-z &/,'()-]*$/.test(l) && !OPTION.test(l)) {
+      if (out.length) out[out.length - 1].text = body.join("\n");
+      out.push({ heading: l, text: "" });
+      body = [];
+    } else body.push(l);
+  });
+  if (!out.length) return [{ heading: "", text: body.join("\n") }];
+  out[out.length - 1].text = body.join("\n");
+  return out;
+}
+
 export function parseQuestions(text: string): BookQuestion[] {
   const out: BookQuestion[] = [], key = new Map<number, number>();
-  let q: BookQuestion | null = null, part: "stem" | "options" | "after" = "stem", prev = "";
+  let q: BookQuestion | null = null, part: "stem" | "options" | "after" = "stem";
   const addOptions = (first: string) => {
     // "a) x  b) y  c) z" on one line: split before each later letter.
     const pieces = first.split(INLINE_OPTION).filter((_, i) => i % 2 === 0);
     q!.choices.push(...pieces.map((p) => p.trim()));
   };
   for (const raw of text.split(/\r?\n/)) {
-    // Page numbers in Arabic-Indic digits get glued to the last line of a page ("E- Pelvic MRI٠٠١").
-    const line = raw.replace(/[\u0660-\u0669\u06F0-\u06F9]+\s*$/, "").trim();
+    const line = cleanLine(raw);
     if (!line) continue;
     const pairs = keyPairs(line);
     if (pairs && (!q || part !== "stem")) {
@@ -64,13 +84,10 @@ export function parseQuestions(text: string): BookQuestion[] {
     // Inside a stem, only the next number (or a restart at 1) starts a question: "12 patients…" stays text.
     if (start && start[2] && (!q || part !== "stem" || +start[1] === q.no + 1 || +start[1] === 1)) {
       q = { no: Number(start[1]), stem: start[2].trim(), choices: [], answer: null, explanation: "" };
-      // A heading is a short line of words above question 1: never an option, answer or number.
-      if (q.no === 1 && prev && prev.length <= 60 && /^[A-Za-z][A-Za-z &/,'()-]*$/.test(prev) && !OPTION.test(prev)) q.heading = prev;
       out.push(q);
       part = "stem";
       continue;
     }
-    if (!q || part !== "stem") prev = line;
     if (!q) continue;
     if (part === "stem") q.stem += " " + line;
     else if (part === "options") q.choices[q.choices.length - 1] += " " + line;
