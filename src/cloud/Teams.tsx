@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useState, type FormEvent } from "react";
 import { RequestsContext } from "./requests";
+import { Check, LogOut, Plus, Trash2, UserPlus, UserRound, Users } from "lucide-react";
 import { supabase } from "./client";
 import { Leaderboard } from "./Leaderboard";
 
@@ -14,7 +15,8 @@ export function Teams() {
     [inviting, setInviting] = useState(false),
     [friends, setFriends] = useState<Friend[]>([]),
     [notice, setNotice] = useState(""),
-    badges = useContext(RequestsContext);
+    badges = useContext(RequestsContext),
+    [sent, setSent] = useState<string[]>([]);
   const load = useCallback(() => {
     supabase?.rpc("my_teams").then(({ data }) => setTeams((data ?? []) as Team[]));
   }, []);
@@ -48,6 +50,7 @@ export function Teams() {
   async function invite(f: Friend) {
     if (!supabase || !team) return;
     const { data } = await supabase.rpc("team_invite", { team: team.id, friend: f.id });
+    if (data === "sent" || data === "already") setSent([...sent, f.id]);
     setNotice({ sent: `Invitation sent to ${f.full_name}.`, already: `${f.full_name} is already in or invited.`, full: "This team is full (20).", not_friend: "You can only invite friends." }[data as string] ?? "Could not send. Try again.");
   }
 
@@ -55,40 +58,52 @@ export function Teams() {
     <div className="teams">
       {invites.map((t) => (
         <div key={t.id} className="team-invite" role="status">
-          <span><b>{t.invited_by ?? "A friend"}</b> invited you to the team <b>{t.name}</b></span>
+          <span className="team-invite-icon"><Users /></span>
+          <span className="team-invite-text"><small>Team invitation</small><span><b>{t.invited_by ?? "A friend"}</b> invited you to <b>{t.name}</b></span></span>
           <button className="friends-primary" onClick={() => respond(t.id, true)}>Join</button>
           <button className="account-secondary" onClick={() => respond(t.id, false)}>Decline</button>
         </div>
       ))}
-      <div className="team-bar" role="tablist" aria-label="Leaderboards">
-        <button role="tab" aria-selected={!team} onClick={() => setCurrent("")}>All friends</button>
-        {joined.map((t) => (
-          <button key={t.id} role="tab" aria-selected={team?.id === t.id} onClick={() => { setCurrent(t.id); setInviting(false); }}>
-            {t.name} <small>{t.members}</small>
-          </button>
-        ))}
-        <button className="team-new" onClick={() => setMaking(!making)}>+ New team</button>
-      </div>
-      {making && (
-        <form className="friends-search team-form" onSubmit={create}>
-          <input name="name" maxLength={30} placeholder="Team name, e.g. Night owls" aria-label="Team name" autoFocus required />
-          <button className="friends-primary">Create</button>
-        </form>
-      )}
-      {team && (
-        <div className="team-actions">
-          <button className="friends-primary" aria-expanded={inviting} onClick={openInvite}>Invite friends</button>
-          <button className="account-secondary" onClick={leave}>{team.mine ? "Delete team" : "Leave team"}</button>
+      <section className="team-hub">
+        <div className="team-bar" role="tablist" aria-label="Leaderboards">
+          <button role="tab" aria-selected={!team} onClick={() => setCurrent("")}><UserRound /> All friends</button>
+          {joined.map((t) => (
+            <button key={t.id} role="tab" aria-selected={team?.id === t.id} onClick={() => { setCurrent(t.id); setInviting(false); }}>
+              <Users /> {t.name} <small>{t.members}</small>
+            </button>
+          ))}
+          <button className="team-new" aria-expanded={making} onClick={() => setMaking(!making)}><Plus /> New team</button>
         </div>
-      )}
-      {inviting && team && (
-        <div className="board-pick" aria-label="Invite friends">
-          {friends.length ? friends.map((f) => (
-            <label key={f.id}><span>{f.full_name}</span><button className="account-secondary" onClick={() => invite(f)}>Invite</button></label>
-          )) : <small>Add friends first, then invite them here.</small>}
+        {making && (
+          <form className="friends-search team-form" onSubmit={create}>
+            <input name="name" maxLength={30} placeholder="Team name, e.g. Night owls" aria-label="Team name" autoFocus required />
+            <button className="friends-primary">Create</button>
+          </form>
+        )}
+        <div className="team-head">
+          <span className="team-crest">{team ? team.name.slice(0, 1).toUpperCase() : <UserRound />}</span>
+          <span className="team-title">
+            <b>{team ? team.name : "All friends"}</b>
+            <small>{team ? `${team.members} ${team.members === 1 ? "member" : "members"} · private team${team.mine ? " · you own it" : ""}` : "You and every friend who shares their board"}</small>
+          </span>
+          {team && (
+            <span className="team-actions">
+              <button className="friends-primary" aria-expanded={inviting} onClick={openInvite}><UserPlus /> Invite</button>
+              <button className="team-leave" onClick={leave} title={team.mine ? "Delete team" : "Leave team"} aria-label={team.mine ? "Delete team" : "Leave team"}>{team.mine ? <Trash2 /> : <LogOut />}</button>
+            </span>
+          )}
         </div>
-      )}
-      {notice && <p className="team-notice" role="status">{notice}</p>}
+        {inviting && team && (
+          <div className="team-pick" aria-label="Invite friends">
+            {friends.length ? friends.map((f) => (
+              <button key={f.id} className={sent.includes(f.id) ? "sent" : ""} disabled={sent.includes(f.id)} onClick={() => invite(f)}>
+                <span>{f.full_name}</span><b>{sent.includes(f.id) ? <><Check /> Sent</> : <><UserPlus /> Invite</>}</b>
+              </button>
+            )) : <small>Add friends first, then invite them here.</small>}
+          </div>
+        )}
+        {notice && <p className="team-notice" role="status">{notice}</p>}
+      </section>
       <Leaderboard key={team?.id ?? "friends"} team={team?.id} />
     </div>
   );
