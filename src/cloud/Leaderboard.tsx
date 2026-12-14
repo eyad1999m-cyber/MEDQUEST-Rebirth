@@ -70,7 +70,7 @@ export function Leaderboard({ team }: { team?: string }) {
       {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>Loading leaderboard…</Empty> : (
         <>
           <ol className="board-list" aria-label={`${label}, ${periods[period].toLowerCase()}`}>
-            {sorted.map((r, i) => <Place key={r.id} row={r} rank={i + 1} value={show(value(r))} title={titles[r.id]} />)}
+            {sorted.map((r, i) => <Place key={r.id} row={r} rank={i + 1} value={show(value(r))} title={titles[r.id]} share={Math.max(0, value(r)) / Math.max(1, value(sorted[0]))} />)}
           </ol>
           {sorted.length < 2 && <Empty>{team ? "Invited friends show here once they join." : "Add friends to race them here. Friends who hide themselves in Privacy are not shown."}</Empty>}
         </>
@@ -79,13 +79,13 @@ export function Leaderboard({ team }: { team?: string }) {
   );
 }
 
-function Place({ row, rank, value, title }: { row: Row; rank: number; value: string; title?: string }) {
+function Place({ row, rank, value, title, share }: { row: Row; rank: number; value: string; title?: string; share: number }) {
   const look = useMemo(() => loadLook({ getItem: () => JSON.stringify(row.avatar ?? {}) }), [row.avatar]);
   return (
     <li className={`board-row${row.me ? " me" : ""}${rank <= 3 ? ` top${rank}` : ""}`}>
       <b className="board-rank">{rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : rank}</b>
       <canvas className="friend-portrait" ref={useBust(look)} role="img" aria-label="" />
-      <span className="board-who"><b>{row.me ? "You" : row.full_name}</b>{title && <small className="student-title">🏆 {title}</small>}<small className="friend-id">{playerId(row.student_no)}</small></span>
+      <span className="board-who"><b>{row.me ? "You" : row.full_name}</b>{title && <small className="student-title">🏆 {title}</small>}<small className="friend-id">{playerId(row.student_no)}</small><span className="board-bar" aria-hidden><i style={{ width: `${Math.round(share * 100)}%` }} /></span></span>
       <b className="board-value">{value}</b>
     </li>
   );
