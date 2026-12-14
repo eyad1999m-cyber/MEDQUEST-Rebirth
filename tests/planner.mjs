@@ -101,4 +101,15 @@ const { tickFromSessions } = await import("../src/planner/plan.ts");
   assert.deepEqual(full.moves, []);
   assert.equal(full.left, 90);
 }
+{
+  const { parsePages, topicsFromAi } = await import("../src/planner/scanTopics.ts");
+  assert.deepEqual(parsePages("1-3, 9, 99", 10), [1, 2, 3, 9]);
+  assert.deepEqual(parsePages("2-20", 50), [2, 3, 4, 5], "at most 4 pages");
+  assert.deepEqual(parsePages("x", 5), []);
+  const reply = '```json\n{"topics":[{"title":"Cardiology","page":3},{"title":" Nephrology ","page":20},{"title":"Endocrine","page":41},{"title":"","page":5}]}\n```';
+  assert.deepEqual(topicsFromAi(reply, 60).map(t => [t.title, t.from, t.to]), [["Cardiology", 3, 19], ["Nephrology", 20, 40], ["Endocrine", 41, 60]]);
+  assert.deepEqual(topicsFromAi('{"topics":[{"title":"A","page":null},{"title":"B"}]}', 60), [{ title: "A" }, { title: "B" }], "titles only when pages are unknown");
+  assert.deepEqual(topicsFromAi('{"topics":[{"title":"A","page":999}]}', 60), [{ title: "A" }], "a page past the end is dropped");
+  assert.deepEqual(topicsFromAi("Sorry, I can't read it.", 60), []);
+}
 console.log("planner ok");

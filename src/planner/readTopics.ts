@@ -3,13 +3,14 @@
 // the chapters of the question bank (scanQuestions) so a lecture is timed by its questions.
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { openPdf, pageTexts, scanBook } from "../tutor/pdf";
-import { pageHeading, titleCase, topicsFromHeadings, writeBook, type PageLine } from "../bookTopics";
+import { pageHeading, titleCase, topicsFromHeadings, readBook, writeBook, type PageLine } from "../bookTopics";
 import { readBank, scanQuestions } from "../qbook/bank";
 import { splitChapters } from "../qbook/parse";
 import type { Shelf } from "../library/shelf";
+import { topicsFromAi, type FoundTopic } from "./scanTopics.ts";
+export { parsePages, type FoundTopic } from "./scanTopics.ts";
 
-export type FoundTopic = { title: string; ref?: string; from?: number; to?: number; questions?: number };
-export type Found = { source: "contents" | "headings" | "questions" | "scanned" | "none"; topics: FoundTopic[] };
+export type Found = { source: "contents" | "headings" | "questions" | "scanned" | "none" | "ai"; topics: FoundTopic[]; pages?: number };
 
 type Item = { str?: string; hasEOL?: boolean; transform?: number[]; width?: number; height?: number };
 /** Each line of a page with its font size and its centre across the page. */
@@ -46,9 +47,37 @@ export async function readTopics(file: { id: string; name: string; bytes: ArrayB
   const doc = await openPdf(file.bytes);
   try {
     const topics = await headingTopics(doc);
-    if (!topics) return { source: "scanned", topics: [] };
+    if (!topics) return { source: "scanned", topics: [], pages: doc.numPages };
     if (!topics.length) return { source: "none", topics: [] };
     writeBook({ ...book, topics }); // Professor AI and Focus Lab see the same topics
     return { source: "headings", topics: topics.map(t => ({ title: t.title, ref: t.id, from: t.from, to: t.to })) };
+  } finally { doc.loadingTask.destroy(); }
+}
+
+const SCAN_PROMPT = `These are pictures of pages from a scanned medical book (page numbers of the PDF: PAGES).
+Find the book's chapters or lectures: from a table of contents if one is shown, otherwise from chapter titles at the top of the pages.
+Reply with JSON only: {"topics":[{"title":"Chapter title","page":12}]} in book order. "page" is the page where the chapter starts
+(the printed number in a contents table, or the PDF page number above for a title on a page); use null if unknown. No other text.`;
+
+/** Reads a scanned book's topics with the free AI from pictures of up to 4 of its pages. Costs one AI request. */
+export async function readScanned(file: { id: string; name: string; bytes: ArrayBuffer }, pages: number[]): Promise<FoundTopic[] | null> {
+  const { askAI } = await import("../tutor/aiAccount");
+  const doc = await openPdf(file.bytes);
+  try {
+    const images: string[] = [];
+    for (const n of pages.slice(0, 4)) {
+      const page = await doc.getPage(n), view = page.getViewport({ scale: Math.min(2, 1400 / page.getViewport({ scale: 1 }).height) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(view.width); canvas.height = Math.round(view.height);
+      await page.render({ canvas, viewport: view }).promise;
+      images.push(canvas.toDataURL("image/jpeg", 0.75).split(",")[1]);
+    }
+    const reply = await askAI("You read scanned book pages and reply with JSON only.", SCAN_PROMPT.replace("PAGES", pages.join(", ")), new AbortController().signal, images);
+    if (reply === null) return null;
+    const topics = topicsFromAi(reply, doc.numPages);
+    if (topics.some(t => t.from)) {
+      writeBook({ fileId: file.id, fileName: file.name, read: readBook(file.id)?.read ?? [], topics: topics.filter(t => t.from).map((t, i) => ({ id: t.ref ?? "T-ai-" + i, title: t.title, from: t.from!, to: t.to! })) });
+    }
+    return topics;
   } finally { doc.loadingTask.destroy(); }
 }

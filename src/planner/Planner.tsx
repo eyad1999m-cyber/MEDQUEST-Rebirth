@@ -3,7 +3,8 @@ import { ArrowRight, BookOpen, CalendarDays, Check, Inbox, Play, Sparkles, Plus,
 import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
-import { readTopics, type Found, type FoundTopic } from "./readTopics";
+import { parsePages, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
+import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
@@ -17,7 +18,8 @@ const sourceNote: Record<Found["source"], string> = {
   contents: "Topics read from the book's contents or index page. Untick or rename any before adding.",
   headings: "No contents page, so topics were read from the chapter headings on the pages. Check them before adding.",
   questions: "Chapters read from the question book; each is timed by its number of questions.",
-  scanned: "This book is scanned (pictures of pages, no text), so its topics can't be read yet. Paste its contents or add topics by hand below.",
+  scanned: "This book is scanned (pictures of pages, no text).",
+  ai: "Topics read by the AI from the pages. Check the names and pages before adding.",
   none: "No contents, index page or chapter headings found in this book. Paste its contents or add topics by hand below.",
 };
 const label = (d: string) => parseDay(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -87,6 +89,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     [bookId, setBookId] = useState(""),
     [found, setFound] = useState<(FoundTopic & { on: boolean })[]>([]),
     [source, setSource] = useState<Found["source"] | "">(""),
+    [scan, setScan] = useState({ pages: 0, which: "1-4", busy: false, note: "" }),
     [reading, setReading] = useState(""),
     [pasted, setPasted] = useState(""),
     [lastPage, setLastPage] = useState(""),
@@ -109,6 +112,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
       if (!f) throw new Error("missing");
       const r = await readTopics(f, as, books.find(b => b.id === id)?.subject ?? (exam.trim() || "Unsorted"));
       setFound(r.topics.map(t => ({ ...t, on: true }))); setSource(r.source); setReading("");
+      setScan({ pages: r.pages ?? 0, which: "1-4", busy: false, note: "" });
     } catch { setReading("This book could not be read as a PDF."); }
   }
   async function upload(f: File) {
@@ -127,6 +131,22 @@ function Setup({ create }: { create: (p: Plan) => void }) {
   const shelfBooks = books.filter(b => b.shelf === kind);
 
   const mpq = Math.max(0.25, +perQuestion || 1.5);
+  /** A scanned book: pictures of a few pages go to the free AI, which reads the contents or chapter titles. */
+  async function readWithAi() {
+    const pages = parsePages(scan.which, scan.pages);
+    if (!pages.length) return setScan({ ...scan, note: `Write page numbers between 1 and ${scan.pages}, e.g. 1-4.` });
+    setScan({ ...scan, busy: true, note: "Reading the pages with AI…" });
+    try {
+      const f = await loadFile(bookId);
+      const topics = f && await readScanned(f, pages);
+      if (topics === null) return setScan({ ...scan, busy: false, note: "The AI is not available here. Sign in on the live site, or paste the contents below." });
+      if (!topics?.length) return setScan({ ...scan, busy: false, note: "The AI found no chapters on those pages. Try the contents pages, or add topics by hand." });
+      setFound(topics.map(t => ({ ...t, on: true }))); setSource("ai"); setScan({ ...scan, busy: false, note: "" });
+    } catch (e) {
+      const m = e instanceof Error ? e.message : "";
+      setScan({ ...scan, busy: false, note: /401|sign/i.test(m) ? "Sign in to use the free AI." : m || "The AI could not read these pages." });
+    }
+  }
   const picked = found.filter(t => t.on && t.title.trim());
   function addBook() {
     const have = new Set(topics.filter(t => t.fileId === bookId).map(t => t.title.toLowerCase()));
@@ -196,6 +216,17 @@ function Setup({ create }: { create: (p: Plan) => void }) {
           </div>
           <label className="pl-upload">Or add a new {kind === "study" ? "study" : "question"} book (PDF)<input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} /></label>
           <small role="status">{reading || (bookId && source ? sourceNote[source] : "Books added here also show in the Library and Professor AI.")}</small>
+          {source === "scanned" && (
+            <div className="pl-scan">
+              <b>Read this scanned book with AI</b>
+              <small>Pictures of up to 4 pages go to the free AI, which reads the contents page or the chapter titles on them. It uses 1 of your {FREE_DAILY} free AI requests today ({Math.max(0, FREE_DAILY - freeUsed())} left).</small>
+              <div className="pl-row">
+                <label>Pages to read (of {scan.pages})<input value={scan.which} placeholder="e.g. 1-4" onChange={e => setScan({ ...scan, which: e.target.value })} /></label>
+                <button type="button" className="pl-primary" disabled={scan.busy} onClick={readWithAi}><Sparkles /> Read with AI</button>
+              </div>
+              {scan.note && <small role="alert">{scan.note}</small>}
+            </div>
+          )}
           {!!found.length && (
             <div className="pl-found">
               <div className="pl-found-head">
