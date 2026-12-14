@@ -52,10 +52,10 @@ const toCard = (s: Student): Card => ({ ...s, created_at: s.member_since, is_adm
 const lookOf = (s: Student) => loadLook({ getItem: () => JSON.stringify(s.avatar ?? {}) });
 const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter(Boolean).join(" · ");
 
-export function Friends() {
+export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }) {
   const account = useContext(CardContext),
     requests = useContext(RequestsContext),
-    [tab, setTab] = useState<"friends" | "add" | "ranking" | "privacy">("friends"),
+    [tab, setTab] = useState<"friends" | "add" | "ranking" | "privacy">(start),
     [list, setList] = useState<Friend[] | null>(null),
     [found, setFound] = useState<Found | null>(null),
     [open, setOpen] = useState<Friend | null>(null),
