@@ -23,14 +23,25 @@ export class LimitError extends Error {
   constructor() { super(LIMIT_MESSAGE); }
 }
 
+/** The signed-in Supabase access token, read from storage: supabase.auth.getSession() can wait forever on its auth lock. */
+export function accessToken(store: Pick<Storage, "length" | "key" | "getItem"> = localStorage) {
+  try {
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i);
+      if (k?.startsWith("sb-") && k.endsWith("-auth-token")) return JSON.parse(store.getItem(k) ?? "null")?.access_token as string | undefined;
+    }
+  } catch { /* storage blocked */ }
+  return undefined;
+}
+
 /** Asks the free AI; returns the answer, or null when no live AI is available here (use the demo). */
 export async function askAI(system: string, prompt: string, signal: AbortSignal): Promise<string | null> {
   // shortcut: counted per browser, easy to reset; the hosted function (plan G2) must enforce it server-side.
   if (freeUsed() >= FREE_DAILY) throw new LimitError();
+  const token = accessToken();
   let res: Response;
   try {
     // The hosted Worker only answers signed-in students; the dev route ignores the header.
-    const token = (await (await import("../cloud/client")).supabase?.auth.getSession())?.data.session?.access_token;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
     res = await fetch("/api/professor", { method: "POST", headers, body: JSON.stringify({ system, prompt }), signal });

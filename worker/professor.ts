@@ -18,6 +18,7 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
         systemInstruction: { parts: [{ text: body.system }] },
         contents: [{ role: "user", parts: [{ text: body.prompt }] }],
       }),
+      signal: AbortSignal.timeout(60_000), // never leave the student waiting forever
     });
     const data = (await r.json().catch(() => ({}))) as {
       error?: { message?: string };
@@ -30,7 +31,8 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
     const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
     if (!text) return reply(422, { error: `Gemini returned no answer (${data.promptFeedback?.blockReason ?? data.candidates?.[0]?.finishReason ?? "empty"}).` });
     return reply(200, { text });
-  } catch {
+  } catch (e) {
+    if ((e as Error).name === "TimeoutError") return reply(504, { error: "Gemini اتأخر في الرد. جرّب تاني." });
     return reply(502, { error: "مش قادر أوصل لـ Gemini. اتأكد من الإنترنت." });
   }
 }
