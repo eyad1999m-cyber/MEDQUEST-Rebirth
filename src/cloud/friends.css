@@ -212,3 +212,16 @@ dialog .student-card { margin: 14px 0 0; }
 @media (min-width: 760px) { .prize-grid { grid-template-columns: 1.25fr 1fr 1fr repeat(3, .8fr); } .prize.t1 { order: -1; } }
 .board-pick { display: grid; gap: 8px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: #0f1b33; }
 .board-pick label { display: flex; gap: 8px; align-items: center; }
+.teams { display: grid; gap: 12px; }
+.team-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.team-bar button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: #0f1b33; color: inherit; font-weight: 700; cursor: pointer; }
+.team-bar button[aria-selected="true"] { border-color: rgb(255 207 94 / .6); background: linear-gradient(160deg, rgb(255 207 94 / .2), #0f1b33); color: #ffe28a; }
+.team-bar small { margin-left: 4px; opacity: .7; }
+.team-bar .team-new { border-style: dashed; color: var(--muted); }
+.team-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 16px;
+  border: 1px solid rgb(187 154 255 / .45); background: linear-gradient(160deg, rgb(187 154 255 / .16), #0f1b33); }
+.team-invite span { flex: 1; }
+.team-form, .team-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.team-form input { flex: 1; min-width: 200px; }
+.board-pick label span { flex: 1; }
+.team-notice { margin: 0; color: var(--muted); }

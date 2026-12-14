@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Ban, Check, Copy, Search, Shield, Trophy, UserPlus, Users, X } from "lucide-react";
-import { Leaderboard } from "./Leaderboard";
+import { Teams } from "./Teams";
 import { Privacy } from "./Privacy";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
@@ -155,7 +155,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
       {notice && <p className="friends-notice" role="status">{notice}</p>}
 
       {tab === "ranking" ? (
-        <Leaderboard />
+        <Teams />
       ) : tab === "privacy" ? (
         <Privacy changed={load} />
       ) : !list ? (

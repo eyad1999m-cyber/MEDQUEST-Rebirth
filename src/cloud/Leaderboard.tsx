@@ -23,7 +23,8 @@ const metrics = {
 } as const;
 type Metric = keyof typeof metrics;
 
-export function Leaderboard() {
+// With a team, shows that team's members (migration 0012), ranked by XP or study time only.
+export function Leaderboard({ team }: { team?: string }) {
   const [period, setPeriod] = useState<keyof typeof periods>("week"),
     [metric, setMetric] = useState<Metric>("xp"),
     [rows, setRows] = useState<Row[] | null>(null),
@@ -38,13 +39,14 @@ export function Leaderboard() {
   useEffect(() => {
     if (!supabase) return;
     setRows(null);
-    supabase.rpc("friends_leaderboard", { period }).then(({ data, error }) => {
+    (team ? supabase.rpc("team_leaderboard", { team, period }) : supabase.rpc("friends_leaderboard", { period })).then(({ data, error }) => {
       if (error) setError("Could not load the leaderboard. Try again.");
       else { setError(""); setRows(data as Row[]); }
     });
-  }, [period]);
-  const [label, value, show] = metrics[metric];
-  const sorted = useMemo(() => (rows ?? []).filter((r) => r.me || !hidden.includes(r.id)).sort((a, b) => value(b) - value(a)), [rows, value, hidden]),
+  }, [period, team]);
+  const shown = team ? (metric === "xp" || metric === "study_minutes" ? metric : "xp") : metric;
+  const [label, value, show] = metrics[shown];
+  const sorted = useMemo(() => (rows ?? []).filter((r) => team || r.me || !hidden.includes(r.id)).sort((a, b) => value(b) - value(a)), [rows, value, hidden]),
     titles = useTitles(sorted.map((r) => r.id));
   return (
     <div className="board" role="tabpanel">
@@ -53,11 +55,11 @@ export function Leaderboard() {
           {Object.entries(periods).map(([k, l]) => <button key={k} aria-pressed={period === k} onClick={() => setPeriod(k as keyof typeof periods)}>{l}</button>)}
         </div>
         <div className="privacy-choices">
-          {Object.entries(metrics).map(([k, [l]]) => <button key={k} aria-pressed={metric === k} onClick={() => setMetric(k as Metric)}>{l}</button>)}
+          {Object.entries(metrics).filter(([k]) => !team || k === "xp" || k === "study_minutes").map(([k, [l]]) => <button key={k} aria-pressed={shown === k} onClick={() => setMetric(k as Metric)}>{l}</button>)}
         </div>
-        <div className="privacy-choices"><button aria-pressed={picking} onClick={() => setPicking(!picking)}>Choose friends</button></div>
+        {!team && <div className="privacy-choices"><button aria-pressed={picking} onClick={() => setPicking(!picking)}>Choose friends</button></div>}
       </div>
-      {picking && rows && (
+      {picking && !team && rows && (
         <div className="board-pick" aria-label="Friends on your leaderboard">
           {rows.filter((r) => !r.me).map((r) => (
             <label key={r.id}><input type="checkbox" checked={!hidden.includes(r.id)} onChange={() => toggle(r.id)} /> {r.full_name}</label>
@@ -66,7 +68,7 @@ export function Leaderboard() {
         </div>
       )}
       {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>Loading leaderboard…</Empty> : sorted.length < 2 ? (
-        <Empty>Add friends to see who studies most. Friends who keep statistics private are not ranked.</Empty>
+        <Empty>{team ? "Invite friends to this team to start ranking." : "Add friends to see who studies most. Friends who keep statistics private are not ranked."}</Empty>
       ) : (
         <ol className="board-list" aria-label={`${label}, ${periods[period].toLowerCase()}`}>
           {sorted.map((r, i) => <Place key={r.id} row={r} rank={i + 1} value={show(value(r))} title={titles[r.id]} />)}
