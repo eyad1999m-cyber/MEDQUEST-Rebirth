@@ -27,7 +27,7 @@ export function useBust(look: Look) {
 }
 
 // Student ID card from the owner's "standard id card" design. Plus and Premium looks come with levels.
-export function StudentCard({ card, look, onEdit }: { card: Card | null; look: Look; onEdit: () => void }) {
+export function StudentCard({ card, look, onEdit }: { card: Card | null; look: Look; onEdit?: () => void }) {
   const portrait = useBust(look);
   const id = card ? playerId(card.student_no) : null,
     bars = id && code39(id);
@@ -52,8 +52,8 @@ export function StudentCard({ card, look, onEdit }: { card: Card | null; look: L
       <div className="card-body">
         <figure>
           <figcaption>Student ID portrait</figcaption>
-          <button className="card-portrait" onClick={onEdit} title="Customize your doctor">
-            <canvas ref={portrait} role="img" aria-label="Your doctor. Opens the doctor editor." />
+          <button className="card-portrait" onClick={onEdit} disabled={!onEdit} title={onEdit && "Customize your doctor"}>
+            <canvas ref={portrait} role="img" aria-label={onEdit ? "Your doctor. Opens the doctor editor." : "Their doctor"} />
           </button>
           <p>
             Member since <b>{card ? new Date(card.created_at).getFullYear() : "—"}</b>

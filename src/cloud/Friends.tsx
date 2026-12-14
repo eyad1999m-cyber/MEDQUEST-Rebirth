@@ -1,23 +1,26 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Check, UserPlus, X } from "lucide-react";
-import { Empty } from "../ui";
+import { Check, Copy, Search, UserPlus, Users, X } from "lucide-react";
+import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
-import { CardContext, playerId } from "./card";
-import { useBust } from "../avatar/StudentCard";
+import { CardContext, playerId, type Card } from "./card";
+import { StudentCard, useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import "./friends.css";
 
-// Row returned by public.friends() (migration 0004). Name and card fields are null on a request I sent.
-type Friend = {
+// A student card as public.friends() / friend_lookup() return it (migrations 0004-0005).
+type Student = {
   id: string;
   student_no: number;
-  full_name: string | null;
-  avatar: Record<string, unknown> | null;
-  academic_year: number | null;
+  full_name: string;
+  gender: Card["gender"];
+  avatar: Record<string, unknown>;
+  academic_year: number;
   university: string | null;
-  state: "friend" | "incoming" | "outgoing";
-  since: string;
+  specialization: string | null;
+  member_since: string;
 };
+type Friend = Student & { state: "friend" | "incoming" | "outgoing"; since: string };
+type Found = Student & { state: "self" | "friend" | "incoming" | "outgoing" | "none" };
 
 const results: Record<string, string> = {
   sent: "Request sent.",
@@ -27,12 +30,19 @@ const results: Record<string, string> = {
   self: "That is your own Player ID.",
   limit: "You have 20 requests waiting. Wait for answers or cancel some first.",
 };
+const toCard = (s: Student): Card => ({ ...s, created_at: s.member_since, is_admin: false });
+const lookOf = (s: Student) => loadLook({ getItem: () => JSON.stringify(s.avatar ?? {}) });
+const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter(Boolean).join(" · ");
 
 export function Friends() {
   const account = useContext(CardContext),
+    [tab, setTab] = useState<"friends" | "add">("friends"),
     [list, setList] = useState<Friend[] | null>(null),
+    [found, setFound] = useState<Found | null>(null),
+    [open, setOpen] = useState<Friend | null>(null),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
+    [copied, setCopied] = useState(false),
     [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -45,7 +55,7 @@ export function Friends() {
 
   if (!supabase || !account)
     return <Empty>Friends need a student account. Sign in to add friends by Player ID.</Empty>;
-  const db = supabase;
+  const db = supabase, myId = playerId(account.card.student_no);
 
   async function act(run: () => PromiseLike<{ data: unknown; error: unknown }>, done?: (data: unknown) => string) {
     setBusy(true);
@@ -58,77 +68,156 @@ export function Friends() {
     setBusy(false);
   }
 
-  function add(e: FormEvent<HTMLFormElement>) {
+  async function find(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget, text = String(new FormData(form).get("code") ?? "");
+    setFound(null);
+    setNotice("");
     // Accepts MQ-000123, mq000123 or 123.
-    const match = /^\s*(?:mq-?)?0*(\d{1,12})\s*$/i.exec(text);
+    const match = /^\s*(?:mq-?)?0*(\d{1,12})\s*$/i.exec(String(new FormData(e.currentTarget).get("code") ?? ""));
     if (!match) return setError("Enter a Player ID like MQ-000123.");
-    act(() => db.rpc("friend_request", { code: Number(match[1]) }), (r) => {
-      form.reset();
+    setBusy(true);
+    setError("");
+    const { data, error } = await db.rpc("friend_lookup", { code: Number(match[1]) });
+    setBusy(false);
+    if (error) return setError("Could not search right now. Try again.");
+    const [student] = data as Found[];
+    if (student) setFound(student);
+    else setError(results.not_found);
+  }
+
+  const send = (s: Found) =>
+    act(() => db.rpc("friend_request", { code: s.student_no }), (r) => {
+      setFound({ ...s, state: r === "accepted" ? "friend" : "outgoing" });
       return results[r as string] ?? "Done.";
     });
-  }
+  const remove = (f: Student) => act(() => db.rpc("friend_remove", { other: f.id }));
+  const accept = (f: Student) => act(() => db.rpc("friend_accept", { other: f.id }));
 
   const group = (state: Friend["state"]) => list?.filter((f) => f.state === state) ?? [];
   const friends = group("friend"), incoming = group("incoming"), outgoing = group("outgoing");
-  const row = (f: Friend) => (
-    <FriendRow key={f.id} friend={f}>
-      {f.state === "incoming" && (
-        <button className="friend-yes" disabled={busy} onClick={() => act(() => db.rpc("friend_accept", { other: f.id }))}>
-          <Check /> Accept
-        </button>
-      )}
-      <button disabled={busy} onClick={() => act(() => db.rpc("friend_remove", { other: f.id }))}
-        title={f.state === "friend" ? "Remove friend" : f.state === "incoming" ? "Decline request" : "Cancel request"}>
-        <X /> {f.state === "friend" ? "Remove" : f.state === "incoming" ? "Decline" : "Cancel"}
-      </button>
-    </FriendRow>
-  );
 
   return (
     <div className="friends">
-      <section className="friends-add">
-        <h2><UserPlus /> Add a friend</h2>
-        <p>Your Player ID is <b className="friend-id">{playerId(account.card.student_no)}</b>. Share it so friends can add you.</p>
-        <form onSubmit={add}>
-          <input name="code" placeholder="Friend's Player ID, e.g. MQ-000123" aria-label="Friend's Player ID" autoComplete="off" required />
-          <button disabled={busy}>Send request</button>
-        </form>
-        {notice && <p role="status">{notice}</p>}
-        {error && <p className="account-error" role="alert">{error}</p>}
-      </section>
+      <div className="friends-hero">
+        <div>
+          <small>Your Player ID</small>
+          <button className="friends-id" title="Copy your Player ID"
+            onClick={() => navigator.clipboard?.writeText(myId).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {})}>
+            {myId} {copied ? <Check /> : <Copy />}
+          </button>
+          <p>Share it so classmates can add you.</p>
+        </div>
+        <dl>
+          <div><dt>Friends</dt><dd>{friends.length}</dd></div>
+          <div><dt>Requests</dt><dd>{incoming.length}</dd></div>
+        </dl>
+      </div>
+
+      <div className="friends-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === "friends"} onClick={() => setTab("friends")}>
+          <Users /> Friends <b>{friends.length}</b>
+        </button>
+        <button role="tab" aria-selected={tab === "add"} onClick={() => setTab("add")}>
+          <UserPlus /> Add friend {incoming.length > 0 && <b className="friends-alert">{incoming.length}</b>}
+        </button>
+      </div>
+
+      {error && <p className="account-error" role="alert">{error}</p>}
+      {notice && <p className="friends-notice" role="status">{notice}</p>}
+
       {!list ? (
         !error && <Empty>Loading friends…</Empty>
+      ) : tab === "friends" ? (
+        friends.length ? (
+          <div className="friends-grid" role="tabpanel">
+            {friends.map((f) => (
+              <button key={f.id} className="friend-tile" onClick={() => setOpen(f)} title={`Open ${f.full_name}'s student card`}>
+                <Portrait student={f} />
+                <b>{f.full_name}</b>
+                <span className="friend-id">{playerId(f.student_no)}</span>
+                <small>{details(f)}</small>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="friends-empty" role="tabpanel">
+            <Users />
+            <p>No friends yet.</p>
+            <button className="friends-primary" onClick={() => setTab("add")}><UserPlus /> Add your first friend</button>
+          </div>
+        )
       ) : (
-        <>
-          {incoming.length > 0 && <section><h3>Requests for you ({incoming.length})</h3>{incoming.map(row)}</section>}
-          <section>
-            <h3>Friends ({friends.length})</h3>
-            {friends.length ? friends.map(row) : <Empty>No friends yet. Add one with their Player ID.</Empty>}
-          </section>
-          {outgoing.length > 0 && <section><h3>Sent requests ({outgoing.length})</h3>{outgoing.map(row)}</section>}
-        </>
+        <div className="friends-add" role="tabpanel">
+          <form className="friends-search" onSubmit={find}>
+            <Search />
+            <input name="code" placeholder="Friend's Player ID, e.g. MQ-000123" aria-label="Friend's Player ID" autoComplete="off" required
+              onChange={() => { setFound(null); setError(""); }} />
+            <button className="friends-primary" disabled={busy}>Find</button>
+          </form>
+          {found && (
+            <Row student={found} onOpen={() => setOpen({ ...found, state: "friend", since: "" })}>
+              {found.state === "none" && <button className="friends-primary" disabled={busy} onClick={() => send(found)}><UserPlus /> Send request</button>}
+              {found.state === "incoming" && <button className="friends-primary" disabled={busy} onClick={() => accept(found).then(() => setFound({ ...found, state: "friend" }))}><Check /> Accept their request</button>}
+              {found.state === "outgoing" && <span className="friend-state">Request sent</span>}
+              {found.state === "friend" && <span className="friend-state">Already friends</span>}
+              {found.state === "self" && <span className="friend-state">This is you</span>}
+            </Row>
+          )}
+          {incoming.length > 0 && (
+            <section>
+              <h3>Requests for you</h3>
+              {incoming.map((f) => (
+                <Row key={f.id} student={f} onOpen={() => setOpen(f)}>
+                  <button className="friends-primary" disabled={busy} onClick={() => accept(f)}><Check /> Accept</button>
+                  <button disabled={busy} onClick={() => remove(f)}><X /> Decline</button>
+                </Row>
+              ))}
+            </section>
+          )}
+          {outgoing.length > 0 && (
+            <section>
+              <h3>Sent requests</h3>
+              {outgoing.map((f) => (
+                <Row key={f.id} student={f} onOpen={() => setOpen(f)}>
+                  <span className="friend-state">Waiting</span>
+                  <button disabled={busy} onClick={() => remove(f)}><X /> Cancel</button>
+                </Row>
+              ))}
+            </section>
+          )}
+        </div>
+      )}
+
+      {open && (
+        <Modal title={open.full_name} close={() => setOpen(null)}>
+          <StudentCard card={toCard(open)} look={lookOf(open)} />
+          {open.state === "friend" && open.since && (
+            <div className="split friends-card-foot">
+              <small>Friends since {new Date(open.since).toLocaleDateString()}</small>
+              <button disabled={busy} onClick={() => remove(open).then(() => setOpen(null))}><X /> Remove friend</button>
+            </div>
+          )}
+        </Modal>
       )}
     </div>
   );
 }
 
-function FriendRow({ friend: f, children }: { friend: Friend; children: ReactNode }) {
-  const look = useMemo(() => loadLook({ getItem: () => JSON.stringify(f.avatar ?? {}) }), [f.avatar]);
-  const portrait = useBust(look);
-  const details = [f.academic_year && `Year ${f.academic_year}`, f.university].filter(Boolean).join(" · ");
+function Portrait({ student }: { student: Student }) {
+  const look = useMemo(() => lookOf(student), [student.avatar]);
+  return <canvas className="friend-portrait" ref={useBust(look)} role="img" aria-label="" />;
+}
+
+function Row({ student: s, onOpen, children }: { student: Student; onOpen: () => void; children: ReactNode }) {
   return (
     <article className="friend">
-      {f.full_name ? <canvas ref={portrait} role="img" aria-label="" /> : <span className="friend-unknown">?</span>}
-      <div>
-        <b>{f.full_name ?? "Waiting for answer"}</b>
-        <small>
-          <span className="friend-id">{playerId(f.student_no)}</span>
-          {details && ` · ${details}`}
-          {f.state === "friend" && ` · Friends since ${new Date(f.since).toLocaleDateString()}`}
-        </small>
-      </div>
+      <button className="friend-who" onClick={onOpen} title={`Open ${s.full_name}'s student card`}>
+        <Portrait student={s} />
+        <span>
+          <b>{s.full_name}</b>
+          <small><span className="friend-id">{playerId(s.student_no)}</span> · {details(s)}</small>
+        </span>
+      </button>
       <div className="friend-actions">{children}</div>
     </article>
   );
