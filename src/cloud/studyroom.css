@@ -41,12 +41,11 @@
 
 /* Scene: the room art, the shared timer and four seats behind one desk. */
 .room-scene {
-  --art: none;
   position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 20px;
   border: 1px solid rgb(56 223 239 / .55); box-shadow: 0 0 0 1px rgb(56 223 239 / .15), 0 0 32px rgb(56 223 239 / .18);
   container-type: inline-size;
 }
-.room-art { position: absolute; inset: 0; background: var(--art) center / cover, radial-gradient(60% 50% at 50% 35%, #1d3460, transparent 70%), linear-gradient(#152747, #0b1428 70%); }
+.room-art { position: absolute; inset: 0; background: #0b1428 center / cover; }
 .room-caption { position: absolute; top: 18px; left: 20px; z-index: 3; display: grid; gap: 4px; }
 .room-caption.right { left: auto; right: 20px; text-align: right; justify-items: end; }
 .room-caption b { font-size: 14px; text-shadow: 0 1px 4px #000; }
@@ -54,7 +53,7 @@
 .room-host-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 7px; color: var(--gold) !important; background: rgb(255 207 94 / .12); border: 1px solid rgb(255 207 94 / .3); text-transform: none !important; }
 .room-host-chip svg { width: 12px; height: 12px; }
 
-.room-timer { position: absolute; z-index: 3; top: 2%; left: 50%; translate: -50% 0; width: 21cqw; aspect-ratio: 1; display: grid; place-items: center;
+.room-timer { position: absolute; z-index: 3; top: 2%; left: 50%; translate: -50% 0; width: 18cqw; aspect-ratio: 1; display: grid; place-items: center;
   border-radius: 50%; background: radial-gradient(circle, #0d1b36 58%, transparent 60%); }
 .room-timer svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; overflow: visible; }
 .room-timer circle { fill: none; stroke-width: 10; }
@@ -64,30 +63,32 @@
 .room-timer-text { position: relative; display: grid; justify-items: center; text-align: center; }
 .room-timer-text b { font-size: 4.2cqw; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .room-timer-text small { max-width: 15cqw; color: var(--muted); font-size: 1.35cqw; }
-.room-controls { position: absolute; z-index: 3; top: calc(2% + 22cqw); left: 50%; translate: -50% 0; display: flex; gap: 8px; }
+.room-controls { position: absolute; z-index: 3; top: calc(2% + 19cqw); left: 50%; translate: -50% 0; display: flex; gap: 8px; }
 .room-controls button { gap: 6px; padding: 6px 14px; border-radius: 9px; font-weight: 700; font-size: 13px; color: var(--text); background: rgb(13 27 54 / .85); border: 1px solid rgb(56 223 239 / .45); }
 .room-controls svg { width: 14px; height: 14px; }
 
-.room-seats { position: absolute; z-index: 1; left: 9%; right: 9%; bottom: 27%; display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; }
-.room-seat { position: relative; display: grid; justify-items: center; }
-.room-doctor { width: 92%; height: auto; display: block; margin-bottom: -6cqw; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .45)); }
+/* Seats sit on the art's four chairs (centers measured on the 1152x864 picture). */
+.room-seats { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.room-seat { position: absolute; bottom: 33.4%; width: 17%; translate: -50% 0; display: grid; justify-items: center; pointer-events: auto; }
+.room-seat:nth-child(1) { left: 21.7%; } .room-seat:nth-child(2) { left: 41.2%; }
+.room-seat:nth-child(3) { left: 59%; } .room-seat:nth-child(4) { left: 78.6%; }
+.room-doctor { width: 100%; height: auto; display: block; margin-bottom: -4.5cqw; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .45)); }
 .room-seat.away .room-doctor { filter: grayscale(.7) brightness(.6); }
-.room-tag { display: grid; justify-items: center; gap: 3px; margin-bottom: 6px; padding: 5px 10px; border-radius: 10px; background: rgb(10 20 40 / .85); border: 1px solid rgb(56 223 239 / .3); white-space: nowrap; }
+.room-tag { display: grid; justify-items: center; gap: 3px; margin-bottom: 4px; padding: 5px 10px; border-radius: 10px; background: rgb(10 20 40 / .85); border: 1px solid rgb(56 223 239 / .3); white-space: nowrap; }
 .room-tag b { display: flex; align-items: center; gap: 4px; font-size: 1.45cqw; }
 .room-tag small { padding: 1px 8px; border-radius: 6px; font-size: 1.25cqw; font-variant-numeric: tabular-nums; }
 .room-tag small.focus { color: var(--cyan); background: rgb(56 223 239 / .12); }
 .room-tag small.break { color: #ffb347; background: rgb(255 179 71 / .14); }
 .room .room-crown { width: 13px; height: 13px; color: var(--gold); fill: var(--gold); }
 
-.room-seat.empty { align-self: end; }
-.room-empty-chair { width: 62%; aspect-ratio: 3 / 4; border: 2px dashed rgb(56 223 239 / .7); border-radius: 22px 22px 8px 8px; box-shadow: 0 0 18px rgb(56 223 239 / .3), inset 0 0 18px rgb(56 223 239 / .2); animation: room-glow 2.4s ease-in-out infinite; }
-.room-empty-invite { position: absolute; z-index: 2; top: 30%; gap: 6px; padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: 1.4cqw; color: var(--cyan); background: rgb(10 20 40 / .9); border: 1px solid var(--cyan); box-shadow: 0 0 14px rgb(56 223 239 / .35); white-space: nowrap; }
+.room-seat.empty { bottom: 32.6%; }
+.room-empty-chair { width: 10cqw; height: 10.5cqw; border: 2px dashed rgb(56 223 239 / .7); border-radius: 22px 22px 8px 8px; box-shadow: 0 0 18px rgb(56 223 239 / .3), inset 0 0 18px rgb(56 223 239 / .2); animation: room-glow 2.4s ease-in-out infinite; }
+.room-empty-invite { position: absolute; z-index: 3; top: -4.2cqw; gap: 6px; padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: 1.4cqw; color: var(--cyan); background: rgb(10 20 40 / .9); border: 1px solid var(--cyan); box-shadow: 0 0 14px rgb(56 223 239 / .35); white-space: nowrap; }
 @keyframes room-glow { 50% { box-shadow: 0 0 28px rgb(56 223 239 / .5), inset 0 0 22px rgb(56 223 239 / .3); } }
 @media (prefers-reduced-motion: reduce) { .room-empty-chair { animation: none; } }
 
-/* Desk in front of the seats. shortcut: plain CSS desk until the owner's empty room art arrives. */
-.room-desk { position: absolute; z-index: 2; left: 5%; right: 5%; bottom: 8%; height: 21%; border-radius: 10px 10px 4px 4px;
-  background: linear-gradient(#a8683a 0 14%, #7a4524 14% 100%); box-shadow: 0 -2px 0 #c98a55 inset, 0 18px 30px rgb(0 0 0 / .5); }
+/* The art's desk again, cut out and laid over the seats so students sit behind it. */
+.room-desk { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: center / cover; clip-path: polygon(7.2% 66.6%, 92.9% 66.6%, 92.9% 93.5%, 7.2% 93.5%); }
 
 /* Right column */
 .room-side { display: grid; gap: 14px; }

@@ -18,6 +18,8 @@ type Person = { id: string; student_no: number; full_name: string; avatar: Recor
 type Invite = { code: number; room_name: string; invited_by: string; players: number };
 type Friend = { id: string; full_name: string; state: string };
 const seats = 4;
+// The owner's night room art (1152x864). The desk is drawn again over the seats, so students sit behind it.
+const art = { backgroundImage: "url(./study-room/night.webp)" };
 const joinText: Record<string, string> = {
   not_found: "No open room has that code.", full: "That room is full (4 / 4 players).",
   friends_only: "That room is for the host's friends. Ask for an invitation.", already: "You are already in that room.",
@@ -181,7 +183,7 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
 
       <div className="room-body">
         <section className="room-scene" aria-label="Study room desk">
-          <div className="room-art" />
+          <div className="room-art" style={art} />
           <div className="room-caption"><b>{room.name}</b><small>Max {seats} players · one desk</small></div>
           <div className="room-caption right"><b>Everyone focuses together</b>{room.i_am_host && <small className="room-host-chip"><Crown /> Host control</small>}</div>
           <div className={`room-timer ${p.phase}`}>
@@ -214,7 +216,7 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
               </div>
             ))}
           </div>
-          <div className="room-desk" />
+          <div className="room-desk" style={art} />
         </section>
 
         <div className="room-side">
