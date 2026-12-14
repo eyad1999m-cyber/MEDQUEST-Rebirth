@@ -1,5 +1,5 @@
 import Tutor from "./tutor/Tutor";
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect, useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -17,7 +17,8 @@ import { groups, pages, href } from "./navigation";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
-import { friendsTabKey, RequestsContext } from "./cloud/requests";
+import { playChime, RequestsContext } from "./cloud/requests";
+import { Notices } from "./cloud/Notices";
 import { Profile } from "./avatar/Profile";
 import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
@@ -52,6 +53,12 @@ const focusLab = lazyFeature(
 function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
   const { count: friendRequests, invites } = useContext(RequestsContext), requests = friendRequests + invites.length;
+  // Chime and ring the bell when a new request or invitation arrives (not for ones already waiting at sign-in).
+  const seen = useRef<number | null>(null), [ring, setRing] = useState(false);
+  useEffect(() => {
+    if (seen.current !== null && requests > seen.current) { playChime(); setRing(true); setTimeout(() => setRing(false), 1200); }
+    seen.current = requests;
+  }, [requests]);
   const [entry, enter] = useState("");
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
@@ -171,12 +178,12 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             )}
           />
           <button
-            className="bell"
+            className={`bell${ring ? " ring" : ""}`}
             title="Notifications"
             onClick={() => show("Notifications")}
           >
             <Bell />
-            {requests > 0 && <i className="bell-dot" />}
+            {requests > 0 && <i className="bell-dot">{requests}</i>}
           </button>
           <a className="row" href="#profile" aria-label="Profile">
             <img className="avatar" src="/doctor.webp" alt="" />
@@ -213,24 +220,13 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
       </div>
       {modal && (
         <Modal title={modal} close={() => show("")}>
-          <Empty>
-            {modal === "Notifications"
-              ? requests > 0
-                ? <span className="notice-list">
-                    {friendRequests > 0 && <a href={href("Friends")}>{friendRequests === 1 ? "1 new friend request." : `${friendRequests} new friend requests.`} Open Friends →</a>}
-                    {invites.map((t) => (
-                      <a key={t.name} href={href("Friends")} onClick={() => sessionStorage.setItem(friendsTabKey, "ranking")}>
-                        {t.invited_by ?? "A friend"} invited you to the team {t.name}. Open →
-                      </a>
-                    ))}
-                  </span>
-                : "No new notifications."
-              : modal === "XP booster"
+          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} close={() => show("")} /> : <Empty>
+            {modal === "XP booster"
                 ? "Active in the sample profile only. No multiplier is applied."
                 : modal === "About this demo"
                   ? "All statistics, rewards and unlocks are illustrative. Both portraits are temporary. Completed focus samples and the daily answer are saved in this browser."
                   : "Local demo"}
-          </Empty>
+          </Empty>}
         </Modal>
       )}
     </div>
