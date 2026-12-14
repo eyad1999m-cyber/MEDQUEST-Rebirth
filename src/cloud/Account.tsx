@@ -6,6 +6,7 @@ import { supabase } from "./client";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
 import { RequestsContext } from "./requests";
+import { snapshot } from "./statsSync";
 import "./account.css";
 export { Friends } from "./Friends";
 
@@ -44,7 +45,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <Empty>Loading MEDQUEST…</Empty>
         </main>
       ) : session && mode !== "new-password" ? (
-        <Requests key={session.user.id}>
+        <Requests key={session.user.id} userId={session.user.id}>
           <CardSetup key={session.user.id} userId={session.user.id}>{children}</CardSetup>
         </Requests>
       ) : (
@@ -57,9 +58,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   );
 }
 
-// Counts incoming friend requests (migration 0004) on sign-in, every minute and when the tab regains focus.
+// Counts incoming friend requests (migration 0004) and saves today's stats + last active (0006)
+// on sign-in, every minute and when the tab regains focus.
 // shortcut: polls instead of Supabase Realtime; switch when friends get live presence.
-function Requests({ children }: { children: ReactNode }) {
+function Requests({ userId, children }: { userId: string; children: ReactNode }) {
   const [count, setCount] = useState(0);
   const refresh = useCallback(() => {
     supabase?.rpc("friends").then(({ data }) => {
@@ -67,11 +69,17 @@ function Requests({ children }: { children: ReactNode }) {
     });
   }, []);
   useEffect(() => {
-    refresh();
-    const timer = setInterval(refresh, 60_000);
-    addEventListener("focus", refresh);
-    return () => { clearInterval(timer); removeEventListener("focus", refresh); };
-  }, [refresh]);
+    const tick = () => {
+      refresh();
+      if (!supabase) return;
+      supabase.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => {});
+      supabase.from("profiles").update({ last_active: new Date().toISOString() }).eq("id", userId).then(() => {});
+    };
+    tick();
+    const timer = setInterval(tick, 60_000);
+    addEventListener("focus", tick);
+    return () => { clearInterval(timer); removeEventListener("focus", tick); };
+  }, [refresh, userId]);
   return <RequestsContext.Provider value={{ count, refresh }}>{children}</RequestsContext.Provider>;
 }
 

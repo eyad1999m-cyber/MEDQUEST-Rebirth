@@ -1,0 +1,94 @@
+import { useEffect, useState } from "react";
+import { Ban } from "lucide-react";
+import { Empty } from "../ui";
+import { supabase } from "./client";
+import { playerId } from "./card";
+
+// Privacy choices on the student's own profile row (migration 0006). The database enforces them;
+// this only edits them.
+type Choice = "me" | "friends" | "everyone";
+type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; allow_requests: boolean };
+type Blocked = { id: string; student_no: number; full_name: string | null };
+const labels: Record<Choice, string> = { me: "Only me", friends: "Friends", everyone: "Everyone" };
+const sections: [keyof Settings, string, string, Choice[]][] = [
+  ["show_stats", "Statistics", "Level, XP, study hours, accuracy and streak", ["me", "friends", "everyone"]],
+  ["show_battles", "Battle record", "Monsters defeated and battle results", ["me", "friends", "everyone"]],
+  ["show_activity", "Activity", "Your milestones in your friends' feed", ["me", "friends"]],
+  ["show_online", "Online status", "Online now and last active", ["me", "friends"]],
+];
+
+export function Privacy({ changed }: { changed: () => void }) {
+  const [settings, setSettings] = useState<Settings | null>(null),
+    [blocked, setBlocked] = useState<Blocked[]>([]),
+    [userId, setUserId] = useState(""),
+    [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (!supabase) return;
+    const db = supabase;
+    db.auth.getSession().then(async ({ data }) => {
+      const id = data.session?.user.id;
+      if (!id) return;
+      setUserId(id);
+      const [own, list] = await Promise.all([
+        db.from("profiles").select("show_stats, show_battles, show_activity, show_online, allow_requests").eq("id", id).single<Settings>(),
+        db.rpc("blocked_students"),
+      ]);
+      if (own.error) setNote("Could not load your privacy settings. Try again.");
+      else setSettings(own.data);
+      if (Array.isArray(list.data)) setBlocked(list.data as Blocked[]);
+    });
+  }, []);
+
+  if (!supabase) return null;
+  const db = supabase;
+  if (!settings) return note ? <p className="account-error" role="alert">{note}</p> : <Empty>Loading privacy…</Empty>;
+
+  async function save(next: Partial<Settings>) {
+    const before = settings!;
+    setSettings({ ...before, ...next });
+    setNote("");
+    const { error } = await db.from("profiles").update(next).eq("id", userId);
+    if (error) { setSettings(before); setNote("Could not save. Try again."); }
+    else setNote("Saved.");
+  }
+  async function unblock(b: Blocked) {
+    const { error } = await db.rpc("unblock_student", { other: b.id });
+    if (error) return setNote("Could not unblock. Try again.");
+    setBlocked(blocked.filter((x) => x.id !== b.id));
+    changed();
+  }
+
+  return (
+    <div className="privacy" role="tabpanel">
+      <p className="privacy-lead">Choose who sees each part of your profile. Your student card (name, Player ID, year, university, doctor) stays visible so classmates can find you.</p>
+      {sections.map(([key, title, hint, choices]) => (
+        <fieldset key={key} className="privacy-row">
+          <legend><b>{title}</b><small>{hint}</small></legend>
+          <div className="privacy-choices">
+            {choices.map((c) => (
+              <button key={c} type="button" aria-pressed={settings[key] === c} onClick={() => save({ [key]: c })}>{labels[c]}</button>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <fieldset className="privacy-row">
+        <legend><b>Friend requests</b><small>Let students send you requests by Player ID</small></legend>
+        <div className="privacy-choices">
+          <button type="button" aria-pressed={settings.allow_requests} onClick={() => save({ allow_requests: true })}>On</button>
+          <button type="button" aria-pressed={!settings.allow_requests} onClick={() => save({ allow_requests: false })}>Off</button>
+        </div>
+      </fieldset>
+      {note && <p className={note === "Saved." ? "friends-notice" : "account-error"} role="status">{note}</p>}
+      <section>
+        <h3>Blocked students</h3>
+        {blocked.length ? blocked.map((b) => (
+          <article key={b.id} className="friend">
+            <span className="friend-who"><Ban /> <span><b>{b.full_name ?? "Student"}</b><small className="friend-id">{playerId(b.student_no)}</small></span></span>
+            <div className="friend-actions"><button onClick={() => unblock(b)}>Unblock</button></div>
+          </article>
+        )) : <Empty>Nobody is blocked.</Empty>}
+      </section>
+    </div>
+  );
+}
