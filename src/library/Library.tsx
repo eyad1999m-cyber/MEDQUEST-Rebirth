@@ -96,7 +96,7 @@ export default function Library() {
       <section className="lib-shelf" aria-label={shelf === "study" ? "Study books" : "Question books"}>
         {!groups.length && <p className="lib-empty">No {shelf === "study" ? "study" : "question"} books yet. Add PDFs under a subject name to start this shelf.</p>}
         {groups.map(g => (
-          <details key={g.subject} open>
+          <details key={g.subject}>
             <summary><b>{g.subject}</b> <small>{g.files.length} {g.files.length === 1 ? "book" : "books"}</small></summary>
             <ul>
               {g.files.map(f => (
@@ -118,20 +118,36 @@ export default function Library() {
   );
 }
 
+// Book headings are often all caps ("GASTROENTEROLOGY AND HEPATOLOGY"): show them in title case.
+const titled = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : t);
+
 /** Questions found in each chapter of a question book; "playable" ones have a known answer and 4+ choices. */
 function Chapters({ list }: { list?: { title: string; questions: Parameters<typeof toRow>[0][] }[] }) {
-  if (!list) return <p className="lib-chapters">Reading questions…</p>;
+  if (!list) return <p className="lib-chapters lib-note">Reading questions…</p>;
   const total = list.reduce((n, c) => n + c.questions.length, 0);
-  if (!total) return <p className="lib-chapters">No numbered questions found in this book.</p>;
+  if (!total) return <p className="lib-chapters lib-note">No numbered questions found in this book. Is it a study book?</p>;
+  const playable = list.reduce((n, c) => n + c.questions.filter(q => toRow(q)).length, 0);
   return (
     <details className="lib-chapters">
-      <summary>{total} questions in {list.length} {list.length === 1 ? "chapter" : "chapters"}</summary>
-      <ul>
+      <summary>
+        <span className="qb-stat"><b>{total}</b> questions</span>
+        <span className="qb-stat"><b>{list.length}</b> {list.length === 1 ? "chapter" : "chapters"}</span>
+        <span className="qb-stat"><b>{playable}</b> ready to play</span>
+      </summary>
+      <ol className="qb-grid">
         {list.map((c, i) => {
-          const playable = c.questions.filter(q => toRow(q)).length;
-          return <li key={i}><span>{c.title}</span> <small>{c.questions.length} questions{playable < c.questions.length ? ` · ${playable} with an answer` : ""}</small></li>;
+          const ready = c.questions.filter(q => toRow(q)).length, pct = Math.round((ready / Math.max(1, c.questions.length)) * 100);
+          return (
+            <li key={i} className="qb-card">
+              <span className="qb-no">{String(i + 1).padStart(2, "0")}</span>
+              <b title={c.title}>{titled(c.title)}</b>
+              <span className="qb-count">{c.questions.length} questions</span>
+              <span className="qb-bar" role="img" aria-label={`${ready} of ${c.questions.length} have an answer`}><i style={{ width: pct + "%" }} /></span>
+              <small>{ready === c.questions.length ? "All answered" : `${ready} with an answer`}</small>
+            </li>
+          );
         })}
-      </ul>
+      </ol>
     </details>
   );
 }

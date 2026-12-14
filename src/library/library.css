@@ -36,6 +36,20 @@
 .lib-add .lib-pick input { width: 15px; height: 15px; accent-color: var(--cyan); }
 .lib-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-shelf li { flex-wrap: wrap; }
-.lib-chapters { flex-basis: 100%; margin: 0 0 6px 26px; color: var(--muted); font-size: .85rem; }
-.lib-chapters summary { cursor: pointer; }
-.lib-chapters li { justify-content: space-between; padding: 2px 0; }
+.lib-chapters { flex-basis: 100%; margin: 2px 0 8px 26px; }
+.lib-note { color: var(--muted); font-size: 13px; font-style: italic; }
+details.lib-chapters { border: 1px solid #f5c76a33 !important; border-radius: 12px; padding: 0 !important; background: linear-gradient(135deg, #f5c76a0d, #00d9ff08); }
+details.lib-chapters > summary { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; list-style: none; }
+details.lib-chapters > summary::-webkit-details-marker { display: none; }
+details.lib-chapters > summary::after { content: "▾"; margin-left: auto; color: #f5c76a; transition: transform .2s; }
+details.lib-chapters[open] > summary::after { transform: rotate(180deg); }
+.qb-stat { padding: 3px 10px; border-radius: 999px; background: #060f1e99; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.qb-stat b { color: #f5c76a; font-weight: 800; }
+.lib-shelf .qb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 0; padding: 0 12px 12px; }
+.lib-shelf .qb-card { position: relative; display: grid; gap: 4px; align-items: start; padding: 12px 12px 10px; border: 1px solid var(--line); border-radius: 10px; background: #060f1ecc; transition: border-color .15s, transform .15s; }
+.lib-shelf .qb-card:hover { border-color: #f5c76a66; transform: translateY(-1px); }
+.qb-card b { padding-right: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.qb-no { position: absolute; top: 10px; right: 10px; font: 800 11px/1 monospace; color: #f5c76a; opacity: .8; }
+.qb-count { color: var(--cyan); font-size: 12px; font-weight: 700; }
+.qb-bar { height: 4px; border-radius: 4px; background: #ffffff14; overflow: hidden; }
+.qb-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f5c76a, #00d9ff); }
