@@ -1,5 +1,5 @@
-import { balance, spend } from "../economy/wallet";
-import { readSamples } from "../focus/samples";
+import { balance, spend } from "../economy/wallet.ts";
+import { readSamples } from "../focus/samples.ts";
 // Study room art (public/study-room, cut by scripts/study-room-art.py): room designs and desk items sold in the Shop.
 export const themes = { night: "Night owls", cafe: "Morning café", rooftop: "Hospital rooftop", lab: "Anatomy lab" } as const;
 export type Theme = keyof typeof themes;
