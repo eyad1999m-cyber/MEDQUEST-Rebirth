@@ -2,6 +2,8 @@
 // Scheduling is Anki-like with four fixed answers; Practice gives no XP or coins.
 export type Card = {
   id: string; subject: string; lecture: string; front: string; back: string;
+  /** Pictures (small JPEG data URLs) and the passages highlighted in the text, like Practice questions. */
+  frontImage?: string; backImage?: string; highlights: string[];
   /** Where it came from, when made in the Reader. */
   file?: string; page?: number;
   /** When it is next due (ms) and the gap that was just scheduled (minutes). */
@@ -19,11 +21,15 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 export const newCardId = () => "C-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 /** A clean card, or null when it is not usable. */
 export function cleanCard(c: Partial<Card>, now = Date.now()): Card | null {
-  const front = text(c.front, 2000), back = text(c.back, 3000), subject = text(c.subject, 60);
-  if (!front || !back || !subject) return null;
+  const front = text(c.front, 2000), back = text(c.back, 3000), subject = text(c.subject, 200);
+  const img = (v: unknown) => (typeof v === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 400_000 ? v : undefined);
+  const frontImage = img(c.frontImage), backImage = img(c.backImage);
+  if ((!front && !frontImage) || (!back && !backImage) || !subject) return null;
+  const highlights = Array.isArray(c.highlights) ? [...new Set(c.highlights.map(h => text(h, 300)).filter(Boolean))].slice(0, 30) : [];
   const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d);
   return {
-    id: text(c.id, 40) || newCardId(), subject, lecture: text(c.lecture, 120), front, back,
+    id: text(c.id, 40) || newCardId(), subject, lecture: text(c.lecture, 120), front, back, highlights,
+    ...(frontImage ? { frontImage } : {}), ...(backImage ? { backImage } : {}),
     ...(text(c.file, 200) ? { file: text(c.file, 200) } : {}), ...(Number.isInteger(c.page) && c.page! > 0 ? { page: c.page } : {}),
     created: num(c.created, now), due: num(c.due, now), interval: num(c.interval, 0), reps: Math.floor(num(c.reps, 0)),
   };
@@ -54,6 +60,9 @@ export function readDeckNames(storage: Pick<Storage, "getItem">): string[] {
   try { const raw = JSON.parse(storage.getItem(DECKS) ?? "[]"); return Array.isArray(raw) ? raw.flatMap(n => text(n, 60) || []) : []; } catch { return []; }
 }
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/** Decks nest with "::" like Anki ("endocrine::ADH"). A deck holds its own cards and those of its subdecks. */
+export const SEP = "::";
+const inDeck = (name: string, deck: string) => sameName(name, deck) || name.toLowerCase().startsWith(deck.toLowerCase() + SEP);
 function saveDecks(storage: Store, names: string[]) {
   try { storage.setItem(DECKS, JSON.stringify(names)); } catch { return false; }
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CARDS_EVENT));
@@ -61,22 +70,23 @@ function saveDecks(storage: Store, names: string[]) {
 }
 /** Makes an empty deck. False when the name is empty or already used. */
 export function addDeck(storage: Store, name: string) {
-  const n = text(name, 60), names = readDeckNames(storage);
+  const n = text(name, 200), names = readDeckNames(storage);
   if (!n || names.some(x => sameName(x, n)) || readCards(storage).some(c => sameName(c.subject, n))) return false;
   return saveDecks(storage, [...names, n]);
 }
-/** Renames a deck, moving its cards. Renaming onto another deck merges them. */
+/** Renames a deck and its subdecks, moving their cards. Renaming onto another deck merges them. */
 export function renameDeck(storage: Store, from: string, to: string) {
-  const n = text(to, 60);
+  const n = text(to, 200);
   if (!n) return false;
-  const names = readDeckNames(storage).filter(x => !sameName(x, from) && !sameName(x, n)).concat(n);
-  const ok = save(storage, readCards(storage).map(c => (sameName(c.subject, from) ? { ...c, subject: n } : c)));
+  const move = (x: string) => (inDeck(x, from) ? n + x.slice(from.length) : x);
+  const names = [...new Set(readDeckNames(storage).map(move).concat(n))];
+  const ok = save(storage, readCards(storage).map(c => ({ ...c, subject: move(c.subject) })));
   return ok && saveDecks(storage, names);
 }
-/** Deletes a deck and its cards. */
+/** Deletes a deck, its subdecks and their cards. */
 export function deleteDeck(storage: Store, name: string) {
-  const ok = save(storage, readCards(storage).filter(c => !sameName(c.subject, name)));
-  return ok && saveDecks(storage, readDeckNames(storage).filter(x => !sameName(x, name)));
+  const ok = save(storage, readCards(storage).filter(c => !inDeck(c.subject, name)));
+  return ok && saveDecks(storage, readDeckNames(storage).filter(x => !inDeck(x, name)));
 }
 
 /** Minutes until the card is due again after this answer. A card still in its first steps has interval below one day. */
@@ -113,7 +123,34 @@ export function decks(cards: Card[], now = Date.now(), empty: string[] = []) {
   const az = (a: string, b: string) => a.localeCompare(b);
   return [...subjects.values()].sort((a, b) => az(a.subject, b.subject)).map(s => ({ ...s, lectures: [...s.lectures.values()].sort((a, b) => az(a.lecture, b.lecture)) }));
 }
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-/** Cards of a subject ("" = all) and a lecture ("" = all lectures; "-" = cards with no lecture). */
+const same = sameName;
+/** Cards of a deck (and its subdecks) ("" = all) and a lecture ("" = all lectures; "-" = cards with no lecture). */
 export const pick = (cards: Card[], subject: string, lecture = "") =>
-  cards.filter(c => (!subject || same(c.subject, subject)) && (!lecture || (lecture === "-" ? !c.lecture : same(c.lecture, lecture))));
+  cards.filter(c => (!subject || inDeck(c.subject, subject)) && (!lecture || (lecture === "-" ? !c.lecture : same(c.lecture, lecture))));
+
+/** Anki's three counts: New (never answered), Learn (answered, still under a day) and Due (reviews that are due). */
+export const kindOf = (c: Card, now = Date.now()): "new" | "learn" | "due" | "later" =>
+  c.reps === 0 ? "new" : c.due > now ? "later" : c.interval < DAY ? "learn" : "due";
+export const counts = (cards: Card[], now = Date.now()) => {
+  const n = { new: 0, learn: 0, due: 0, total: cards.length };
+  for (const c of cards) { const k = kindOf(c, now); if (k !== "later") n[k]++; }
+  return n;
+};
+export type DeckNode = { name: string; path: string; counts: ReturnType<typeof counts>; children: DeckNode[] };
+/** Decks as a tree for the deck table: parents add up their subdecks. */
+export function deckTree(cards: Card[], now = Date.now(), empty: string[] = []): DeckNode[] {
+  const paths = new Map<string, string>(); // lower-case path -> path as first written
+  for (const name of [...cards.map(c => c.subject), ...empty]) {
+    const parts = name.split(SEP).map(x => x.trim()).filter(Boolean);
+    for (let i = 1; i <= parts.length; i++) { const path = parts.slice(0, i).join(SEP); if (!paths.has(path.toLowerCase())) paths.set(path.toLowerCase(), path); }
+  }
+  const build = (parent: string): DeckNode[] =>
+    [...paths.values()]
+      .filter(p => (parent ? p.toLowerCase().startsWith(parent.toLowerCase() + SEP) : true) && p.split(SEP).length === (parent ? parent.split(SEP).length + 1 : 1))
+      .sort((a, b) => a.localeCompare(b))
+      .map(path => ({ name: path.split(SEP).at(-1)!, path, counts: counts(pick(cards, path), now), children: build(path) }));
+  return build("");
+}
+/** The cards to study now, in Anki's order: learning, then reviews, then new. */
+export const studyQueue = (cards: Card[], now = Date.now()) =>
+  cards.filter(c => kindOf(c, now) !== "later").sort((a, b) => "learn due new".indexOf(kindOf(a, now)) - "learn due new".indexOf(kindOf(b, now)) || a.due - b.due);

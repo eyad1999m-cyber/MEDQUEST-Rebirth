@@ -208,3 +208,33 @@
 .fc-card .fc-back { border: 0; font-weight: 600; font-size: clamp(16px, 2vw, 20px); color: #c9f7e4; }
 .fc-card hr { width: 60%; margin: 8px auto; border: 0; height: 1px; background: linear-gradient(90deg, transparent, #ffffff33, transparent); }
 .fc-show { justify-self: center; min-width: 220px; justify-content: center; padding: 14px 28px; font-size: 16px; }
+
+/* Anki-style deck table */
+.fc-table-wrap { padding: 0; overflow: hidden; }
+.fc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.fc-table thead th { text-align: right; padding: 12px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid #ffffff14; }
+.fc-table thead th:first-child { text-align: left; }
+.fc-table tbody tr { border-bottom: 1px solid #ffffff0a; }
+.fc-table tbody tr:hover { background: #ffffff08; }
+.fc-table th[scope="row"] { display: flex; align-items: center; gap: 4px; text-align: left; padding-block: 9px; font-weight: 600; }
+.fc-table td { width: 70px; padding: 9px 12px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.fc-table td.new, .fc-kind.new { color: #5aa9ff; }
+.fc-table td.learn, .fc-kind.learn { color: #ff6b7a; }
+.fc-table td.due, .fc-kind.due { color: #4fd68a; }
+.fc-table td.zero { color: var(--muted); font-weight: 400; opacity: .5; }
+.fc-none { text-align: center !important; width: auto !important; color: var(--muted); padding: 22px !important; font-weight: 400 !important; }
+.fc-caret { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); }
+.fc-caret svg { width: 15px; height: 15px; }
+.fc-deck-name { border: 0; background: none; color: inherit; font: inherit; padding: 2px 4px; text-align: left; }
+.fc-deck-name:hover { color: var(--cyan); text-decoration: underline; }
+.fc-table-foot, .fc-name { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+.fc-name { padding: 0; }
+.fc-name input { flex: 1; min-width: 200px; }
+.fc-deckbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fc-deck-title { margin-inline-end: auto; font-size: 15px; }
+.fc-img { display: block; max-width: 100%; max-height: 260px; margin: 0 auto 10px; border-radius: 12px; }
+.fc-imgprev { display: flex; align-items: center; gap: 12px; }
+.fc-imgprev img { max-height: 90px; border-radius: 8px; }
+.fc-addimg { display: inline-flex; cursor: pointer; width: fit-content; }
+.fc-hint { color: var(--muted); }
+.fc-card { position: relative; }

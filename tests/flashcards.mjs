@@ -58,4 +58,23 @@ assert.deepEqual(decks(readCards(dk), Date.now(), readDeckNames(dk)).map(d => [d
 assert.ok(renameDeck(dk, "OBG", "Obstetrics")); assert.equal(readCards(dk)[0].subject, "Obstetrics");
 assert.ok(renameDeck(dk, "Pharma", "Obstetrics")); assert.deepEqual(readDeckNames(dk), ["Obstetrics"]);
 assert.ok(deleteDeck(dk, "Obstetrics")); assert.equal(readCards(dk).length, 0); assert.deepEqual(readDeckNames(dk), []);
+// Anki-style counts, nested decks, images and highlights
+import { counts, deckTree, kindOf, studyQueue } from "../src/practice/cards.ts";
+const T = 10_000_000, card = (o) => cleanCard({ subject: "x", front: "f", back: "b", ...o }, T);
+const newC = card({ id: "n" }), learn = card({ id: "l", reps: 1, interval: 10, due: T - 1 }), rev = card({ id: "r", reps: 3, interval: 4320, due: T - 1 }), later = card({ id: "z", reps: 2, interval: 4320, due: T + 1e9 });
+assert.deepEqual(["n", "l", "r", "z"].map(id => kindOf({ n: newC, l: learn, r: rev, z: later }[id], T)), ["new", "learn", "due", "later"]);
+assert.deepEqual(counts([newC, learn, rev, later], T), { new: 1, learn: 1, due: 1, total: 4 });
+assert.deepEqual(studyQueue([newC, rev, later, learn], T).map(c => c.id), ["l", "r", "n"]);
+const nested = [card({ id: "a", subject: "endocrine::ADH" }), card({ id: "b", subject: "endocrine" }), card({ id: "c", subject: "chest" })];
+const tree = deckTree(nested, T, ["Empty::Sub"]);
+assert.deepEqual(tree.map(d => [d.path, d.counts.new, d.children.map(c => c.path)]), [["chest", 1, []], ["Empty", 0, ["Empty::Sub"]], ["endocrine", 2, ["endocrine::ADH"]]]);
+assert.equal(pick(nested, "endocrine").length, 2); assert.equal(pick(nested, "endocrine::ADH").length, 1);
+const nd = mem(); for (const c of nested) putCard(nd, c); addDeck(nd, "chest::old");
+assert.ok(renameDeck(nd, "endocrine", "Endo")); assert.deepEqual(readCards(nd).map(c => c.subject).sort(), ["Endo", "Endo::ADH", "chest"]);
+assert.ok(deleteDeck(nd, "Endo")); assert.deepEqual(readCards(nd).map(c => c.subject), ["chest"]);
+const px = "data:image/jpeg;base64,/9j/4AAQ";
+assert.ok(cleanCard({ subject: "s", front: "", frontImage: px, back: "b" })); // a picture can stand in for the text
+assert.equal(cleanCard({ subject: "s", front: "", back: "b" }), null);
+assert.equal(cleanCard({ subject: "s", front: "f", back: "b", backImage: "javascript:alert(1)" }).backImage, undefined);
+assert.deepEqual(cleanCard({ subject: "s", front: "f", back: "b", highlights: ["x", "x", " "] }).highlights, ["x"]);
 console.log("reminders ok");

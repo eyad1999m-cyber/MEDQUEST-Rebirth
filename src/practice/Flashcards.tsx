@@ -1,34 +1,77 @@
-import { useEffect, useMemo, useState } from "react";
-import { Bell, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Bell, ChevronDown, ChevronRight, Highlighter, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { readReminder, writeReminder, type Reminder } from "./reminders";
-import { addDeck, CARDS_EVENT, deleteDeck, decks, readDeckNames, renameDeck, grades, intervalLabel, isDue, isNew, newCardId, nextInterval, pick, putCard, rate, readCards, removeCard, type Card, type Grade } from "./cards";
+import { addDeck, CARDS_EVENT, counts, deckTree, deleteDeck, grades, intervalLabel, kindOf, newCardId, nextInterval, pick, putCard, rate, readCards, readDeckNames, removeCard, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
+import { shrinkImage } from "./cardImage";
+import { marked, toggleHighlight } from "./bank";
 
 type Tab = "study" | "cards" | "add";
 const tabs: [Tab, string, typeof Layers][] = [["study", "Study cards", Layers], ["cards", "All cards", RotateCcw], ["add", "Add card", PenLine]];
 const gradeName: Record<Grade, string> = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
+const num = (n: number, cls: string) => <td className={n ? cls : "zero"}>{n}</td>;
+
+/** Text with the student's highlights, and the card's picture above it. */
+function Face({ text, image, highlights }: { text: string; image?: string; highlights: string[] }) {
+  return (
+    <>
+      {image && <img className="fc-img" src={image} alt="" />}
+      {text && <p className="fc-face" dir="auto">{marked(text, highlights).map((p, i) => (p.mark ? <mark key={i} className="pr-cue">{p.text}</mark> : p.text))}</p>}
+    </>
+  );
+}
+
+function DeckRows({ nodes, depth, collapsed, toggle, open }: { nodes: DeckNode[]; depth: number; collapsed: Set<string>; toggle: (p: string) => void; open: (p: string) => void }) {
+  return (
+    <>
+      {nodes.map(n => (
+        <>
+          <tr key={n.path}>
+            <th scope="row" style={{ paddingInlineStart: 12 + depth * 22 }}>
+              {n.children.length ? (
+                <button className="fc-caret" aria-label={collapsed.has(n.path) ? "Show subdecks" : "Hide subdecks"} onClick={() => toggle(n.path)}>{collapsed.has(n.path) ? <ChevronRight /> : <ChevronDown />}</button>
+              ) : <span className="fc-caret" />}
+              <button className="fc-deck-name" onClick={() => open(n.path)}>{n.name}</button>
+            </th>
+            {num(n.counts.new, "new")}{num(n.counts.learn, "learn")}{num(n.counts.due, "due")}
+          </tr>
+          {!collapsed.has(n.path) && <DeckRows nodes={n.children} depth={depth + 1} collapsed={collapsed} toggle={toggle} open={open} />}
+        </>
+      ))}
+    </>
+  );
+}
 
 export default function Flashcards() {
   const [tab, setTab] = useState<Tab>("study"),
     [cards, setCards] = useState(() => readCards(localStorage)),
     [names, setNames] = useState(() => readDeckNames(localStorage)),
-    [subject, setSubject] = useState(""), // the deck; "" = every deck
+    [subject, setSubject] = useState(""), // the open deck's path; "" with `opened` = every deck
+    [opened, setOpened] = useState(false),
+    [collapsed, setCollapsed] = useState<Set<string>>(new Set()),
     [lecture, setLecture] = useState(""),
     [editing, setEditing] = useState<Card | null>(null),
-    [naming, setNaming] = useState<"" | "new" | "rename">(""),
+    [naming, setNaming] = useState<"" | "new" | "sub" | "rename">(""),
     [draft, setDraft] = useState("");
   useEffect(() => {
     const sync = () => { setCards(readCards(localStorage)); setNames(readDeckNames(localStorage)); };
     window.addEventListener(CARDS_EVENT, sync);
     return () => window.removeEventListener(CARDS_EVENT, sync);
   }, []);
-  const now = Date.now(), all = decks(cards, now, names);
-  const deck = all.find(d => d.subject.toLowerCase() === subject.toLowerCase());
-  const chosen = pick(cards, deck?.subject ?? "", deck ? lecture : "");
-  const due = chosen.filter(c => isDue(c, now));
+  const now = Date.now(), tree = useMemo(() => deckTree(cards, now, names), [cards, names]); // eslint-disable-line react-hooks/exhaustive-deps
+  const exists = (path: string) => tree.some(function has(n: DeckNode): boolean { return n.path.toLowerCase() === path.toLowerCase() || n.children.some(has); });
+  const deck = opened && subject && exists(subject) ? subject : "";
+  const shown = opened && (!subject || deck); // an open deck that was deleted sends us back to the table
+  const chosen = pick(cards, deck, lecture === "" ? "" : lecture);
+  const lectures = [...new Map(chosen.map(c => [c.lecture.toLowerCase(), c.lecture])).values()].sort((a, b) => a.localeCompare(b));
+  const total = counts(chosen, now), all = counts(cards, now);
+  const open = (path: string) => { setSubject(path); setOpened(true); setLecture(""); setTab("study"); setNaming(""); };
   function name(e: React.FormEvent) {
     e.preventDefault();
-    const ok = naming === "new" ? addDeck(localStorage, draft) : renameDeck(localStorage, deck!.subject, draft);
-    if (ok) { setSubject(draft.trim()); setLecture(""); setNaming(""); setDraft(""); }
+    const d = draft.split(SEP).map(x => x.trim()).filter(Boolean).join(SEP);
+    const ok = naming === "rename" ? renameDeck(localStorage, deck, d) : addDeck(localStorage, d);
+    if (!ok) return;
+    if (naming === "rename") setSubject(d);
+    setNaming(""); setDraft("");
   }
 
   return (
@@ -37,73 +80,98 @@ export default function Flashcards() {
         <span className="pr-emblem"><Layers /></span>
         <div>
           <h2>Flashcards</h2>
-          <p>Make cards from your books: select text in Professor AI, then Card front and Card back.</p>
+          <p>Make cards from your books: select text in Professor AI, then Flashcard › Front / Back.</p>
         </div>
         <dl className="pr-stats">
-          {([[cards.filter(c => isDue(c, now)).length, "Due now"], [cards.filter(isNew).length, "New"], [cards.length, "Cards"]] as const).map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
+          {([[(shown ? total : all).new, "New"], [(shown ? total : all).learn, "Learn"], [(shown ? total : all).due, "Due"]] as const).map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
         </dl>
       </section>
-      <div className="fc-decks" role="group" aria-label="Decks">
-        <button aria-pressed={!deck} onClick={() => { setSubject(""); setLecture(""); setNaming(""); }}><b>All decks</b><small>{cards.filter(c => isDue(c, now)).length} due · {cards.length} {cards.length === 1 ? "card" : "cards"}</small></button>
-        {all.map(d => (
-          <button key={d.subject} aria-pressed={deck?.subject === d.subject} onClick={() => { setSubject(d.subject); setLecture(""); setNaming(""); }}>
-            <b>{d.subject}</b><small>{d.due} due · {d.total} {d.total === 1 ? "card" : "cards"}</small>
-          </button>
-        ))}
-        <button className="fc-new" onClick={() => { setNaming("new"); setDraft(""); }}><Plus /> New deck</button>
-      </div>
-      {naming && (
-        <form className="fc-name" onSubmit={name}>
-          <input autoFocus aria-label="Deck name" value={draft} onChange={e => setDraft(e.target.value)} placeholder={naming === "new" ? "Name your new deck" : "New name for this deck"} maxLength={60} />
-          <button className="pr-main" type="submit">{naming === "new" ? "Create deck" : "Rename"}</button>
-          <button className="pr-ghost" type="button" onClick={() => setNaming("")}>Cancel</button>
-        </form>
-      )}
-      {deck && !naming && (
-        <div className="fc-deckbar">
-          <span>Deck <b>{deck.subject}</b></span>
-          <button className="pr-ghost" onClick={() => { setNaming("rename"); setDraft(deck.subject); }}><Pencil /> Rename</button>
-          <button className="pr-ghost" onClick={() => { if (confirm(`Delete the deck "${deck.subject}" and its ${deck.total} cards?`)) { deleteDeck(localStorage, deck.subject); setSubject(""); } }}><Trash2 /> Delete deck</button>
-          <button className="pr-ghost" onClick={() => setTab("add")}><Plus /> Add card</button>
-        </div>
-      )}
-      <div className="pr-tabs" role="tablist">
-        {tabs.map(([k, label, Icon]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setEditing(null); }}><Icon /> {label}</button>
-        ))}
-      </div>
-      {deck && deck.lectures.length > 0 && tab !== "add" && !editing && (
-        <div className="pr-pick">
-          <label>Lecture
-            <select value={lecture} onChange={e => setLecture(e.target.value)}>
-              <option value="">All lectures</option>
-              {deck.lectures.map(l => <option key={l.lecture} value={l.lecture || "-"}>{l.lecture || "No lecture"} · {l.due} due of {l.total}</option>)}
-            </select>
-          </label>
-        </div>
-      )}
-      {tab === "study" && !editing && <Study key={(deck?.subject ?? "") + "|" + lecture + "|" + due.length + "|" + cards.length} due={due} total={chosen.length} edit={setEditing} />}
-      {tab === "cards" && !editing && (
-        chosen.length ? (
-          <ul className="fc-list">
-            {chosen.map(c => (
-              <li key={c.id} className="pr-card">
-                <div className="row"><span className="pr-tag">{c.subject}{c.lecture ? " · " + c.lecture : ""}</span><small>{isNew(c) ? "New" : isDue(c) ? "Due now" : "Due in " + intervalLabel(Math.ceil((c.due - Date.now()) / 60_000))}</small></div>
-                <p className="fc-text"><b>Front</b> {c.front}</p>
-                <p className="fc-text"><b>Back</b> {c.back}</p>
-                <div className="row">
-                  <button className="pr-ghost" onClick={() => setEditing(c)}><Pencil /> Edit</button>
-                  <button className="pr-ghost" onClick={() => { if (confirm("Delete this card?")) removeCard(localStorage, c.id); }}><Trash2 /> Delete</button>
-                </div>
-              </li>
+      {!shown ? (
+        <section className="pr-card fc-table-wrap">
+          <table className="fc-table">
+            <thead><tr><th scope="col">Deck</th><th scope="col">New</th><th scope="col">Learn</th><th scope="col">Due</th></tr></thead>
+            <tbody>
+              <DeckRows nodes={tree} depth={0} collapsed={collapsed} toggle={p => setCollapsed(c => { const n = new Set(c); n.has(p) ? n.delete(p) : n.add(p); return n; })} open={open} />
+              {!tree.length && <tr><td colSpan={4} className="fc-none">No decks yet. Make cards from a book, or create a deck.</td></tr>}
+            </tbody>
+          </table>
+          <div className="fc-table-foot">
+            {naming === "new" ? (
+              <form className="fc-name" onSubmit={name}>
+                <input autoFocus aria-label="Deck name" value={draft} onChange={e => setDraft(e.target.value)} placeholder={`Deck name (use ${SEP} for a subdeck, like endocrine${SEP}ADH)`} maxLength={200} />
+                <button className="pr-main" type="submit">Create deck</button>
+                <button className="pr-ghost" type="button" onClick={() => setNaming("")}>Cancel</button>
+              </form>
+            ) : (
+              <>
+                <button className="pr-ghost" onClick={() => { setNaming("new"); setDraft(""); }}><Plus /> New deck</button>
+                {cards.length > 0 && <button className="pr-ghost" onClick={() => open("")}><Layers /> Study every deck</button>}
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <>
+          <div className="fc-deckbar">
+            <button className="pr-ghost" onClick={() => { setOpened(false); setEditing(null); setNaming(""); }}><ArrowLeft /> Decks</button>
+            <span className="fc-deck-title"><b>{deck ? deck.split(SEP).join(" › ") : "Every deck"}</b></span>
+            {deck && !naming && (
+              <>
+                <button className="pr-ghost" onClick={() => { setNaming("rename"); setDraft(deck); }}><Pencil /> Rename</button>
+                <button className="pr-ghost" onClick={() => { setNaming("sub"); setDraft(deck + SEP); }}><Plus /> Subdeck</button>
+                <button className="pr-ghost" onClick={() => { if (confirm(`Delete "${deck}", its subdecks and their ${total.total} cards?`)) { deleteDeck(localStorage, deck); setOpened(false); } }}><Trash2 /> Delete</button>
+              </>
+            )}
+          </div>
+          {naming && (
+            <form className="fc-name" onSubmit={name}>
+              <input autoFocus aria-label="Deck name" value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} />
+              <button className="pr-main" type="submit">{naming === "rename" ? "Rename" : "Create subdeck"}</button>
+              <button className="pr-ghost" type="button" onClick={() => setNaming("")}>Cancel</button>
+            </form>
+          )}
+          <div className="pr-tabs" role="tablist">
+            {tabs.map(([k, label, Icon]) => (
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setEditing(null); }}><Icon /> {label}</button>
             ))}
-          </ul>
-        ) : <p className="pr-empty">No cards here yet.</p>
-      )}
-      <Reminders />
-      {(tab === "add" || editing) && (
-        <CardForm key={editing?.id ?? "new"} cards={cards} names={names} card={editing} subject={deck?.subject ?? ""} lecture={deck && lecture !== "-" ? lecture : ""}
-          done={() => { setEditing(null); if (tab === "add") setTab("study"); }} />
+          </div>
+          {lectures.filter(Boolean).length > 0 && tab !== "add" && !editing && (
+            <div className="pr-pick">
+              <label>Lecture
+                <select value={lecture} onChange={e => setLecture(e.target.value)}>
+                  <option value="">All lectures</option>
+                  {lectures.map(l => <option key={l} value={l || "-"}>{l || "No lecture"}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
+          {tab === "study" && !editing && <Study key={deck + "|" + lecture + "|" + studyQueue(chosen, now).length + "|" + cards.length} cards={studyQueue(chosen, now)} total={chosen.length} edit={setEditing} />}
+          {tab === "cards" && !editing && (
+            chosen.length ? (
+              <ul className="fc-list">
+                {chosen.map(c => {
+                  const k = kindOf(c);
+                  return (
+                    <li key={c.id} className="pr-card">
+                      <div className="row"><span className="pr-tag">{c.subject}{c.lecture ? " · " + c.lecture : ""}</span><small>{k === "new" ? "New" : k === "later" ? "Due in " + intervalLabel(Math.ceil((c.due - Date.now()) / 60_000)) : k === "learn" ? "Learning" : "Due now"}</small></div>
+                      <div className="fc-text"><b>Front</b><Face text={c.front} image={c.frontImage} highlights={c.highlights} /></div>
+                      <div className="fc-text"><b>Back</b><Face text={c.back} image={c.backImage} highlights={c.highlights} /></div>
+                      <div className="row">
+                        <button className="pr-ghost" onClick={() => setEditing(c)}><Pencil /> Edit</button>
+                        <button className="pr-ghost" onClick={() => { if (confirm("Delete this card?")) removeCard(localStorage, c.id); }}><Trash2 /> Delete</button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <p className="pr-empty">No cards here yet.</p>
+          )}
+          <Reminders />
+          {(tab === "add" || editing) && (
+            <CardForm key={editing?.id ?? "new"} cards={cards} names={names} card={editing} subject={deck} lecture={lecture && lecture !== "-" ? lecture : ""}
+              done={() => { setEditing(null); if (tab === "add") setTab("study"); }} />
+          )}
+        </>
       )}
     </>
   );
@@ -125,37 +193,63 @@ function Reminders() {
   );
 }
 
-function Study({ due, total, edit }: { due: Card[]; total: number; edit: (c: Card) => void }) {
-  const [queue, setQueue] = useState(() => [...due].sort((a, b) => a.due - b.due)),
+function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c: Card) => void }) {
+  const [queue, setQueue] = useState(cards),
     [shown, setShown] = useState(false),
-    [done, setDone] = useState(0);
+    [done, setDone] = useState(0),
+    [pickd, setPickd] = useState<{ text: string; x: number; y: number } | null>(null),
+    box = useRef<HTMLDivElement>(null);
   const card = queue[0];
-  if (!total) return <p className="pr-empty">No cards yet. Select text in a book and press Card front / Card back, or add one by hand.</p>;
+  if (!total) return <p className="pr-empty">No cards yet. Select text in a book and press Flashcard › Front / Back, or add one by hand.</p>;
   if (!card) return <p className="pr-empty">{done ? `Done: ${done} answer${done > 1 ? "s" : ""}.` : "Nothing is due right now."} Come back when more cards are due.</p>;
   function answer(g: Grade) {
     const next = rate(card, g);
     putCard(localStorage, next);
     setDone(n => n + 1);
     setShown(false);
+    setPickd(null);
     // A card due again within 15 minutes comes back at the end of this session.
     setQueue(q => (next.due - Date.now() < 15 * 60_000 ? [...q.slice(1), next] : q.slice(1)));
   }
+  // Select words on the card to highlight them (select a highlight again to remove it).
+  function check() {
+    const sel = getSelection(), text = sel?.toString().trim() ?? "", el = box.current;
+    const inFace = (n: Node | null | undefined) => !!n && !!(n.nodeType === 1 ? n as Element : n.parentElement)?.closest(".fc-face");
+    if (!el || !sel?.rangeCount || !text || !inFace(sel.anchorNode) || !inFace(sel.focusNode)) return setPickd(null);
+    const r = sel.getRangeAt(0).getBoundingClientRect(), b = el.getBoundingClientRect();
+    setPickd({ text, x: r.left + r.width / 2 - b.left, y: r.top - b.top });
+  }
+  function highlight() {
+    if (!pickd) return;
+    const next = { ...card, highlights: toggleHighlight(card.highlights, pickd.text) };
+    putCard(localStorage, next);
+    setQueue(q => q.map(c => (c.id === next.id ? next : c)));
+    getSelection()?.removeAllRanges();
+    setPickd(null);
+  }
+  const removing = !!pickd && toggleHighlight(card.highlights, pickd.text).length < card.highlights.length;
+  const k = kindOf(card);
   return (
     <section className="fc-study">
       <div className="fc-meta">
-        <span className="pr-tag">{card.subject}{card.lecture ? " · " + card.lecture : ""}</span>
-        <small>{queue.length} left{card.file ? ` · ${card.file}${card.page ? " p. " + card.page : ""}` : ""}</small>
+        <span className="pr-tag">{card.subject.split(SEP).join(" › ")}{card.lecture ? " · " + card.lecture : ""}</span>
+        <small>{queue.length} left · <span className={"fc-kind " + k}>{k === "new" ? "New" : k === "learn" ? "Learn" : "Due"}</span>{card.file ? ` · ${card.file}${card.page ? " p. " + card.page : ""}` : ""}</small>
         <button className="fc-edit" onClick={() => edit(card)}><Pencil /> Edit</button>
       </div>
-      <div className={"fc-card" + (shown ? " flipped" : "")}>
+      <div ref={box} className={"fc-card" + (shown ? " flipped" : "")} onMouseUp={check} onKeyUp={check}>
         <small className="fc-side">Question</small>
-        <p className="fc-face" dir="auto">{card.front}</p>
+        <Face text={card.front} image={card.frontImage} highlights={card.highlights} />
         {shown && (
           <>
             <hr />
             <small className="fc-side">Answer</small>
-            <p className="fc-face fc-back" dir="auto">{card.back}</p>
+            <div className="fc-back"><Face text={card.back} image={card.backImage} highlights={card.highlights} /></div>
           </>
+        )}
+        {pickd && (
+          <button className="pr-hl-pop" style={{ left: pickd.x, top: pickd.y }} onMouseDown={e => e.preventDefault()} onClick={highlight}>
+            <Highlighter /> {removing ? "Remove highlight" : "Highlight"}
+          </button>
         )}
       </div>
       {shown ? (
@@ -169,28 +263,51 @@ function Study({ due, total, edit }: { due: Card[]; total: number; edit: (c: Car
   );
 }
 
+function ImagePick({ label, value, set }: { label: string; value?: string; set: (v?: string) => void }) {
+  const [error, setError] = useState("");
+  return (
+    <div className="fc-imgpick">
+      {value ? (
+        <div className="fc-imgprev"><img src={value} alt="" /><button type="button" className="pr-ghost" onClick={() => set(undefined)}><X /> Remove picture</button></div>
+      ) : (
+        <label className="pr-ghost fc-addimg"><ImagePlus /> {label}
+          <input type="file" accept="image/*" hidden onChange={async e => {
+            const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+            try { set(await shrinkImage(f)); setError(""); } catch { setError("That file is not a picture."); }
+          }} />
+        </label>
+      )}
+      {error && <small className="pr-error">{error}</small>}
+    </div>
+  );
+}
+
 function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[]; names: string[]; card: Card | null; subject: string; lecture: string; done: () => void }) {
   const [f, setF] = useState({ subject: card?.subject ?? subject, lecture: card?.lecture ?? lecture, front: card?.front ?? "", back: card?.back ?? "" }),
+    [img, setImg] = useState<{ front?: string; back?: string }>({ front: card?.frontImage, back: card?.backImage }),
     [error, setError] = useState("");
   const subjects = useMemo(() => [...new Set([...cards.map(c => c.subject), ...names])].sort(), [cards, names]);
   const lectures = useMemo(() => [...new Set(cards.filter(c => c.subject.toLowerCase() === f.subject.trim().toLowerCase()).map(c => c.lecture).filter(Boolean))].sort(), [cards, f.subject]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const ok = putCard(localStorage, { ...(card ?? { id: newCardId() }), ...f });
-    if (!ok) { setError("Fill in the deck, front and back."); return; }
+    const ok = putCard(localStorage, { ...(card ?? { id: newCardId() }), ...f, frontImage: img.front, backImage: img.back });
+    if (!ok) { setError("Fill in the deck, and the front and back (text or a picture). If it has pictures, the browser storage may be full."); return; }
     done();
   }
   return (
     <form className="pr-card fc-form" onSubmit={submit}>
       <div className="pr-pick">
-        <label>Deck<input list="fc-subjects" value={f.subject} onChange={set("subject")} placeholder="Pick a deck or type a new one" required /></label>
+        <label>Deck<input list="fc-subjects" value={f.subject} onChange={set("subject")} placeholder={`Pick a deck or type a new one (${SEP} makes a subdeck)`} required /></label>
         <label>Lecture<input list="fc-lectures" value={f.lecture} onChange={set("lecture")} placeholder="Which lecture is this card for?" /></label>
       </div>
       <datalist id="fc-subjects">{subjects.map(s => <option key={s} value={s} />)}</datalist>
       <datalist id="fc-lectures">{lectures.map(s => <option key={s} value={s} />)}</datalist>
-      <label>Front (question)<textarea rows={3} value={f.front} onChange={set("front")} required /></label>
-      <label>Back (answer)<textarea rows={4} value={f.back} onChange={set("back")} required /></label>
+      <label>Front (question)<textarea rows={3} value={f.front} onChange={set("front")} /></label>
+      <ImagePick label="Add a picture to the front" value={img.front} set={v => setImg({ ...img, front: v })} />
+      <label>Back (answer)<textarea rows={4} value={f.back} onChange={set("back")} /></label>
+      <ImagePick label="Add a picture to the back" value={img.back} set={v => setImg({ ...img, back: v })} />
+      <small className="fc-hint">To highlight words, open the card while studying and select them.</small>
       {error && <p role="alert" className="pr-error">{error}</p>}
       <div className="row">
         <button className="pr-main" type="submit"><Plus /> {card ? "Save card" : "Add card"}</button>

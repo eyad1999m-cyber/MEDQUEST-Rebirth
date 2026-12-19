@@ -529,12 +529,13 @@ export default function Reader({
     const half = { side, text: selection.text, page: selection.page };
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
-      if (!pending) setCardMeta({ subject: readShelf(localStorage)[file.id]?.subject ?? "Unsorted", lecture: lecture(half.page) ?? "" });
+      if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || (readShelf(localStorage)[file.id]?.subject ?? "Unsorted"), lecture: lecture(half.page) ?? "" });
       setPending(half); clearSelection(); return;
     }
     const [front, back] = side === "back" ? [pending, half] : [half, pending];
     const subject = cardMeta.subject.trim() || "Unsorted";
     const ok = putCard(localStorage, { id: newCardId(), subject, lecture: cardMeta.lecture, front: front.text, back: back.text, file: file.name, page: front.page });
+    if (ok) localStorage.setItem("medquest.flashcards.lastdeck", subject); // the next card starts in the same deck
     setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${cardMeta.lecture ? " · " + cardMeta.lecture : ""}).` : "Could not save the card in this browser.");
     setPending(null);
     clearSelection();
