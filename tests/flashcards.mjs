@@ -48,4 +48,14 @@ assert.equal(shouldNotify(daily, 4, at(19, 59), null), false);             // be
 assert.equal(shouldNotify(daily, 4, at(20, 0), null), true);               // at the time
 assert.equal(shouldNotify(daily, 4, at(21, 0), { day: dayKey(at(20, 0)), count: 4, at: 1 }), false); // once a day
 assert.equal(shouldNotify(daily, 4, new Date(2026, 11, 21, 20, 5), { day: dayKey(at(20, 0)), count: 4, at: 1 }), true);
+// Decks
+import { addDeck, deleteDeck, readDeckNames, renameDeck } from "../src/practice/cards.ts";
+const dk = mem(); globalThis.window = { dispatchEvent() {} };
+assert.ok(addDeck(dk, "Pharma")); assert.equal(addDeck(dk, "pharma"), false); assert.equal(addDeck(dk, " "), false);
+putCard(dk, { id: "x", subject: "OBG", front: "f", back: "b" });
+assert.equal(addDeck(dk, "obg"), false); // a deck with cards already has that name
+assert.deepEqual(decks(readCards(dk), Date.now(), readDeckNames(dk)).map(d => [d.subject, d.total]), [["OBG", 1], ["Pharma", 0]]);
+assert.ok(renameDeck(dk, "OBG", "Obstetrics")); assert.equal(readCards(dk)[0].subject, "Obstetrics");
+assert.ok(renameDeck(dk, "Pharma", "Obstetrics")); assert.deepEqual(readDeckNames(dk), ["Obstetrics"]);
+assert.ok(deleteDeck(dk, "Obstetrics")); assert.equal(readCards(dk).length, 0); assert.deepEqual(readDeckNames(dk), []);
 console.log("reminders ok");

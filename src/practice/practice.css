@@ -175,3 +175,36 @@
 .fc-remind small { text-transform: none; letter-spacing: normal; font-weight: 500; color: var(--muted); }
 .practice label.fc-check { display: flex; align-items: center; gap: 10px; font-size: 14px; letter-spacing: normal; text-transform: none; color: var(--text); font-weight: 600; }
 .practice label.fc-check input { width: 18px; height: 18px; accent-color: var(--mint); }
+
+/* Flashcard decks + premium study card */
+.fc-decks { display: flex; flex-wrap: wrap; gap: 10px; }
+.fc-decks button { display: grid; gap: 2px; min-width: 130px; padding: 12px 16px; border: 1px solid #ffffff14; border-radius: 14px; text-align: left; background: linear-gradient(160deg, #ffffff0a, #ffffff03); transition: border-color .2s, box-shadow .2s, transform .15s; }
+.fc-decks button:hover { transform: translateY(-1px); border-color: #38dfef55; }
+.fc-decks button[aria-pressed="true"] { border-color: #38dfef99; background: linear-gradient(160deg, #38dfef22, #7047cf1c); box-shadow: 0 10px 26px -14px #38dfefcc; }
+.fc-decks b { font-size: 14px; }
+.fc-decks small { color: var(--muted); font-size: 11px; }
+.fc-decks .fc-new { display: flex; align-items: center; gap: 6px; border-style: dashed; color: var(--cyan); font-weight: 700; font-size: 13px; }
+.fc-decks .fc-new svg { width: 15px; height: 15px; }
+.fc-name { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fc-name input { flex: 1; min-width: 200px; }
+.fc-deckbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.fc-deckbar > span { margin-inline-end: auto; }
+.fc-deckbar b { color: var(--text); }
+.fc-deckbar .pr-ghost { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13px; }
+.fc-deckbar svg { width: 14px; height: 14px; }
+.fc-study { display: grid; gap: 16px; max-width: 760px; width: 100%; margin-inline: auto; }
+.fc-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.fc-meta small { flex: 1; color: var(--muted); }
+.fc-edit { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.fc-edit:hover { color: var(--text); border-color: var(--muted); }
+.fc-edit svg { width: 14px; height: 14px; }
+.fc-card { position: relative; display: grid; align-content: center; gap: 10px; min-height: 260px; padding: 30px 28px; text-align: center;
+  border: 1px solid #38dfef33; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #38dfef1f, transparent 60%), radial-gradient(90% 70% at 100% 100%, #7047cf26, transparent 60%), linear-gradient(180deg, #14213dfa, #0b1426fa);
+  box-shadow: 0 30px 60px -34px #000, 0 0 40px -22px #38dfef, inset 0 1px 0 #ffffff1c; animation: pr-in .3s ease-out; }
+.fc-card::before { content: ""; position: absolute; inset: 0 12% auto; height: 2px; background: linear-gradient(90deg, transparent, #38dfefcc, transparent); }
+.fc-side { font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); }
+.fc-card .fc-face { padding: 0; background: none; font-size: clamp(18px, 2.4vw, 24px); font-weight: 700; line-height: 1.55; }
+.fc-card .fc-back { border: 0; font-weight: 600; font-size: clamp(16px, 2vw, 20px); color: #c9f7e4; }
+.fc-card hr { width: 60%; margin: 8px auto; border: 0; height: 1px; background: linear-gradient(90deg, transparent, #ffffff33, transparent); }
+.fc-show { justify-self: center; min-width: 220px; justify-content: center; padding: 14px 28px; font-size: 16px; }

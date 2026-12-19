@@ -549,7 +549,7 @@ export default function Reader({
       {pending && (
         <div className="reader-strip">
           <span><SquareStack /> Card {pending.side}: “{pending.text.length > 40 ? pending.text.slice(0, 37) + "…" : pending.text}”. Now select the {pending.side === "front" ? "back" : "front"}.</span>
-          <input aria-label="Card subject" className="card-meta" list="card-subjects" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder="Subject" />
+          <input aria-label="Card deck" className="card-meta" list="card-subjects" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder="Deck" />
           <datalist id="card-subjects">{[...new Set(Object.values(readShelf(localStorage)).map(e => e.subject))].map(x => <option key={x} value={x} />)}</datalist>
           <select aria-label="Card lecture" className="card-meta" value={cardMeta.lecture} onChange={e => setCardMeta({ ...cardMeta, lecture: e.target.value })}>
             <option value="">No lecture</option>

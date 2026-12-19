@@ -48,6 +48,37 @@ export function putCard(storage: Store, c: Partial<Card>) {
 }
 export const removeCard = (storage: Store, id: string) => save(storage, readCards(storage).filter(c => c.id !== id));
 
+// A deck is a card's "subject" under a name the student picks. Empty decks are remembered here; decks with cards need no entry.
+const DECKS = "medquest.flashcards.decks.v1";
+export function readDeckNames(storage: Pick<Storage, "getItem">): string[] {
+  try { const raw = JSON.parse(storage.getItem(DECKS) ?? "[]"); return Array.isArray(raw) ? raw.flatMap(n => text(n, 60) || []) : []; } catch { return []; }
+}
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+function saveDecks(storage: Store, names: string[]) {
+  try { storage.setItem(DECKS, JSON.stringify(names)); } catch { return false; }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CARDS_EVENT));
+  return true;
+}
+/** Makes an empty deck. False when the name is empty or already used. */
+export function addDeck(storage: Store, name: string) {
+  const n = text(name, 60), names = readDeckNames(storage);
+  if (!n || names.some(x => sameName(x, n)) || readCards(storage).some(c => sameName(c.subject, n))) return false;
+  return saveDecks(storage, [...names, n]);
+}
+/** Renames a deck, moving its cards. Renaming onto another deck merges them. */
+export function renameDeck(storage: Store, from: string, to: string) {
+  const n = text(to, 60);
+  if (!n) return false;
+  const names = readDeckNames(storage).filter(x => !sameName(x, from) && !sameName(x, n)).concat(n);
+  const ok = save(storage, readCards(storage).map(c => (sameName(c.subject, from) ? { ...c, subject: n } : c)));
+  return ok && saveDecks(storage, names);
+}
+/** Deletes a deck and its cards. */
+export function deleteDeck(storage: Store, name: string) {
+  const ok = save(storage, readCards(storage).filter(c => !sameName(c.subject, name)));
+  return ok && saveDecks(storage, readDeckNames(storage).filter(x => !sameName(x, name)));
+}
+
 /** Minutes until the card is due again after this answer. A card still in its first steps has interval below one day. */
 export function nextInterval(c: Pick<Card, "interval">, g: Grade): number {
   const days = (x: number) => Math.max(1, Math.round(x / DAY)) * DAY;
@@ -69,7 +100,7 @@ export const isDue = (c: Card, now = Date.now()) => c.due <= now;
 export const isNew = (c: Card) => c.reps === 0;
 
 /** Subjects A–Z with their lectures A–Z (no lecture = ""), each with total and due counts. */
-export function decks(cards: Card[], now = Date.now()) {
+export function decks(cards: Card[], now = Date.now(), empty: string[] = []) {
   const subjects = new Map<string, { subject: string; total: number; due: number; lectures: Map<string, { lecture: string; total: number; due: number }> }>();
   for (const c of cards) {
     const s = subjects.get(c.subject.toLowerCase()) ?? { subject: c.subject, total: 0, due: 0, lectures: new Map() };
@@ -78,6 +109,7 @@ export function decks(cards: Card[], now = Date.now()) {
     s.lectures.set(c.lecture.toLowerCase(), l);
     for (const x of [s, l]) { x.total++; if (isDue(c, now)) x.due++; }
   }
+  for (const name of empty) if (!subjects.has(name.toLowerCase())) subjects.set(name.toLowerCase(), { subject: name, total: 0, due: 0, lectures: new Map() });
   const az = (a: string, b: string) => a.localeCompare(b);
   return [...subjects.values()].sort((a, b) => az(a.subject, b.subject)).map(s => ({ ...s, lectures: [...s.lectures.values()].sort((a, b) => az(a.lecture, b.lecture)) }));
 }
