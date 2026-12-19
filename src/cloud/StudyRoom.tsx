@@ -21,7 +21,6 @@ type Friend = { id: string; full_name: string; state: string };
 const seats = 4;
 // Seat centers along the desk, in % of the scene width (layers: room, chairs, students, desk, desk items).
 // Pants and shoes from the same 1024px front art, shown under the desk.
-const legsBox = [330, 760, 364, 205] as const;
 const seatX = [19, 39.7, 60.3, 81];
 const art = (name: string) => `./study-room/${name}.webp`;
 // The study item (laptop, iPad or books) stands in front of the student, the lamp beside them.
@@ -334,7 +333,7 @@ function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
 
 // One seat: the student's own doctor behind the desk, a name tag and a status chip.
 function Seat({ person, phase, left, x }: { person: Person; phase: string; left: number; x: number }) {
-  const look = useLook(person.avatar), bust = useBust(look), legs = useBust(look, legsBox),
+  const look = useLook(person.avatar), bust = useBust(look),
     resting = person.status === "break" || phase === "break";
   return (
     <div className={`room-seat${person.online ? "" : " away"}`} style={{ left: `${x}%` }}>
@@ -343,7 +342,7 @@ function Seat({ person, phase, left, x }: { person: Person; phase: string; left:
         <small className={resting ? "break" : "focus"}>{!person.online ? "Away" : resting ? "On break" : "Focusing"}{person.online && (phase === "break" || (phase === "focus" && person.status === "focus")) ? ` ${clock(left)}` : ""}</small>
       </div>
       <canvas ref={bust} className="room-doctor" aria-label={`${person.full_name}'s doctor`} />
-      <canvas ref={legs} className="room-legs" aria-hidden />
+      <img src={art(`legs-${look.outfit}`)} className="room-legs" alt="" />
     </div>
   );
 }

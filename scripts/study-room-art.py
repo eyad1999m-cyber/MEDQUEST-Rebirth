@@ -37,3 +37,11 @@ for tier in ['basic', 'premium']:
     if name == 'headphones': continue  # owner dropped headphones
     m = np.zeros_like(fg); m[:, s.min():s.max() + 1] = fg[:, s.min():s.max() + 1]
     save(a, m, f'{name}-{tier}')
+
+# Seated legs per outfit (owner's "skins idea/study room" 1..8 jpegs), same 464x410 crop for all so feet line up.
+legs = {'student': '\u0637\u0627\u0644\u0628 \u0639\u0627\u062f\u064a.jpeg', 'resident': '2.jpeg', 'navy': '3.jpeg', 'blue': '4.jpeg', 'surgeon': '5.jpeg', 'emergency': '6.jpeg', 'researcher': '7.jpeg', 'legendary': '8..jpeg'}
+def legs_cut(dirpath):
+  for k, f in legs.items():
+    a = np.array(Image.open(f'{dirpath}/{f}').convert('RGB')).astype(int); fg = key(a)
+    Image.fromarray(np.dstack([a, fg * 255]).astype(np.uint8)).crop((280, 590, 744, 1000)).save(f'{out}/legs-{k}.webp', lossless=True)
+if len(sys.argv) > 3: legs_cut(sys.argv[3])
