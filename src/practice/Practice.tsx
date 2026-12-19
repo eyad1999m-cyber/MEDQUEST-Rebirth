@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { BookCheck, Check, Highlighter, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
+import { BookCheck, Check, Highlighter, Layers, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
 import { addQuestion, MAX_CHOICES, MIN_CHOICES, marked, newId, outline, toggleHighlight, readBank, removeQuestion, select, shuffle, type Question } from "./bank";
+import Flashcards from "./Flashcards";
 import "./practice.css";
 
 type Tab = "solve" | "solved" | "add";
@@ -8,7 +9,8 @@ const tabs: [Tab, string, typeof Target][] = [["solve", "Solve questions", Targe
 const letter = (i: number) => String.fromCharCode(65 + i);
 
 export default function Practice() {
-  const [tab, setTab] = useState<Tab>("solve"),
+  const [mode, setMode] = useState<"questions" | "cards">("questions"),
+    [tab, setTab] = useState<Tab>("solve"),
     [bank, setBank] = useState(() => readBank(localStorage)),
     [subject, setSubject] = useState(""),
     [topic, setTopic] = useState("");
@@ -20,6 +22,11 @@ export default function Practice() {
 
   return (
     <article className="practice">
+      <div className="pr-modes">
+        <button aria-pressed={mode === "questions"} onClick={() => setMode("questions")}><Target /> Questions</button>
+        <button aria-pressed={mode === "cards"} onClick={() => setMode("cards")}><Layers /> Flashcards</button>
+      </div>
+      {mode === "cards" ? <Flashcards /> : <>
       <section className="pr-hero">
         <span className="pr-emblem"><Target /></span>
         <div>
@@ -59,6 +66,7 @@ export default function Practice() {
       {tab === "solve" && chosen.length > 0 && <Solve key={current!.subject + "|" + topic} questions={chosen} changed={refresh} />}
       {tab === "solved" && chosen.length > 0 && <Solved bank={bank} questions={chosen} changed={refresh} />}
       {tab === "add" && <QuestionForm bank={bank} saved={(s, t) => { refresh(); setSubject(s); setTopic(t); }} />}
+      </>}
     </article>
   );
 }

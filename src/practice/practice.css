@@ -133,3 +133,29 @@
   background: linear-gradient(135deg, #ffd36b, #ffefa8); color: #2a1d00; font-size: 13px; font-weight: 800; box-shadow: 0 10px 24px -10px #ffd36b; animation: pr-in .15s ease-out; }
 .pr-hl-pop::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: #ffe48a; transform: translateX(-50%) rotate(45deg); }
 .practice .pr-hl-pop svg { width: 15px; height: 15px; }
+
+/* Flashcards */
+.pr-modes { justify-self: start; display: flex; gap: 6px; }
+.pr-modes button { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-weight: 700; font-size: 13px; }
+.pr-modes button[aria-pressed="true"] { color: var(--text); border-color: #38dfef66; background: #38dfef14; }
+.pr-modes svg { width: 16px; height: 16px; }
+.fc-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.fc-list .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fc-text { margin: 0; white-space: pre-wrap; line-height: 1.5; }
+.fc-text b { display: inline-block; margin-inline-end: 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
+.fc-study .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fc-study small { color: var(--muted); }
+.fc-face { margin: 0; padding: 18px 16px; border-radius: 14px; background: #ffffff08; text-align: center; white-space: pre-wrap; }
+.fc-back { border: 1px solid #4be3ae44; background: #4be3ae0d; font-size: 17px; line-height: 1.6; animation: pr-in .25s ease-out; }
+.fc-grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.fc-grades button { display: grid; gap: 2px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 12px; font-weight: 800; transition: transform .15s, filter .15s; }
+.fc-grades button:hover { transform: translateY(-1px); filter: brightness(1.15); }
+.fc-grades small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.fc-again { color: #ff7a8a; border-color: #ff7a8a55 !important; }
+.fc-hard { color: #ffb347; border-color: #ffb34755 !important; }
+.fc-good { color: #4be3ae; border-color: #4be3ae55 !important; }
+.fc-easy { color: #38dfef; border-color: #38dfef55 !important; }
+.fc-form { gap: 12px; }
+.fc-form .row { display: flex; gap: 10px; align-items: center; }
+.pr-error { color: #ff7a8a; font-size: 13px; margin: 0; }
+@media (max-width: 640px) { .fc-grades { grid-template-columns: repeat(2, 1fr); } }
