@@ -75,7 +75,8 @@
 .room-chair.empty { opacity: .4; }
 .room-seat { position: absolute; z-index: 2; bottom: 38%; width: 17%; translate: -50% 0; display: grid; justify-items: center; }
 .room-doctor { width: 100%; height: auto; display: block; margin-bottom: -4.5cqw; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .45)); }
-.room-seat.away .room-doctor { filter: grayscale(.7) brightness(.6); }
+.room-legs { position: absolute; top: calc(100% + 10cqw); width: 76%; height: auto; }
+.room-seat.away :is(.room-doctor, .room-legs) { filter: grayscale(.7) brightness(.6); }
 .room-tag { display: grid; justify-items: center; gap: 3px; margin-bottom: 4px; padding: 5px 10px; border-radius: 10px; background: rgb(10 20 40 / .85); border: 1px solid rgb(56 223 239 / .3); white-space: nowrap; }
 .room-tag b { display: flex; align-items: center; gap: 4px; font-size: 1.45cqw; }
 .room-tag small { padding: 1px 8px; border-radius: 6px; font-size: 1.25cqw; font-variant-numeric: tabular-nums; }
