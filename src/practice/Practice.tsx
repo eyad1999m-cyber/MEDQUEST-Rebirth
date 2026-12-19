@@ -134,7 +134,7 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
       <section className="pr-card pr-done">
         <div>
           <h3>Done</h3>
-          <p>None of these questions has an answer key yet. Set keys with the pen button in Solved questions.</p>
+          <p>None of these questions has an answer key yet. Set keys with Edit in Solved questions.</p>
           <button className="pr-main" onClick={() => restart()}><RotateCcw /> Try again</button>
         </div>
       </section>
@@ -174,7 +174,7 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
       </ol>
       {picked !== null && (
         <div className={"pr-why " + (q.correct < 0 ? "" : picked === q.correct ? "right" : "wrong")}>
-          <b>{q.correct < 0 ? "No answer key for this question yet. Set it with the pen button in Solved questions." : picked === q.correct ? "Correct!" : `Not quite. The answer is ${letter(q.correct)}.`}</b>
+          <b>{q.correct < 0 ? "No answer key for this question yet. Set it with Edit in Solved questions." : picked === q.correct ? "Correct!" : `Not quite. The answer is ${letter(q.correct)}.`}</b>
           {q.explanation && <p><Marked text={q.explanation} q={q} /></p>}
         </div>
       )}
@@ -193,14 +193,17 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
 function QuestionNav({ count, current, go, state, extra }: { count: number; current?: number; go: (i: number) => void; state?: (i: number) => string; extra?: React.ReactNode }) {
   const [n, setN] = useState("");
   const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => { strip.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [current]);
+  useEffect(() => { // keep the current number in view without scrolling the page
+    const el = strip.current, b = el?.querySelector<HTMLElement>("[aria-current]");
+    if (el && b) el.scrollLeft = b.offsetLeft - el.offsetLeft - el.clientWidth / 2 + b.offsetWidth / 2;
+  }, [current]);
   function jump(e: React.FormEvent) {
     e.preventDefault();
     const i = Math.round(+n) - 1;
     if (i >= 0 && i < count) { go(i); setN(""); }
   }
   return (
-    <nav className="pr-nav" aria-label="Questions">
+    <div className="pr-nav" role="navigation" aria-label="Questions">
       <div className="pr-nav-strip" ref={strip}>
         {Array.from({ length: count }, (_, i) => (
           <button key={i} className={state?.(i) ?? ""} aria-current={i === current || undefined} onClick={() => go(i)}>{i + 1}</button>
@@ -212,7 +215,7 @@ function QuestionNav({ count, current, go, state, extra }: { count: number; curr
         <button className="pr-icon" title="Bottom of page" type="button" onClick={() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })}><ArrowDown /></button>
         {extra}
       </form>
-    </nav>
+    </div>
   );
 }
 
@@ -229,7 +232,7 @@ function Solved({ bank, questions, changed }: { bank: Question[]; questions: Que
           <div className="pr-head row">
             <span className="row pr-tags"><span className="pr-tag">{n + 1} · {q.topic}</span>{q.correct < 0 && <span className="pr-tag nokey">No key yet</span>}</span>
             <span className="row">
-              <button className="pr-icon" title="Edit question, key and explanation" onClick={() => setEditing(q.id)}><PenLine /></button>
+              <button className="fc-edit" title="Edit question, choices, answer key and explanation" onClick={() => setEditing(q.id)}><PenLine /> Edit</button>
               {!isBook(q.id) && <button className="pr-icon danger" title="Delete question" onClick={() => { if (confirmDelete(q)) { removeQuestion(localStorage, q.id); changed(); } }}><Trash2 /></button>}
             </span>
           </div>
@@ -311,7 +314,7 @@ function QuestionForm({ bank, initial, saved, cancel }: FormProps) {
   return (
     <form className="pr-card pr-add" onSubmit={submit}>
       <h3 className="pr-form-title">{initial ? "Edit question" : "New question"}</h3>
-      <div className="row">
+      <div className="row" hidden={!!initial && isBook(initial.id)}>
         <label>Subject
           <input list="pr-subjects" required maxLength={60} value={subject} placeholder="e.g. Cardiology" onChange={e => setSubject(e.target.value)} />
         </label>
