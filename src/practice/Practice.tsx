@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookCheck, BookOpen, Check, Highlighter, Layers, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookCheck, BookOpen, Check, ChevronLeft, ChevronRight, Shuffle, Highlighter, Layers, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
 import { bookQuestions, isBook, addQuestion, MAX_CHOICES, MIN_CHOICES, marked, newId, outline, toggleHighlight, readBank, removeQuestion, select, shuffle, type Question } from "./bank";
 import Flashcards from "./Flashcards";
 import { QBANK_EVENT, readBank as readBooks } from "../qbook/bank";
@@ -117,19 +117,25 @@ export default function Practice() {
 }
 
 function Solve({ questions, changed }: { questions: Question[]; changed: () => void }) {
-  const [deck, setDeck] = useState(() => shuffle(questions)),
+  const [deck, setDeck] = useState(questions), // book order; Shuffle mixes it
     [at, setAt] = useState(0),
-    [picked, setPicked] = useState<number | null>(null),
-    [score, setScore] = useState(0);
-  const restart = () => { setDeck(shuffle(questions)); setAt(0); setPicked(null); setScore(0); };
-  const graded = deck.filter(x => x.correct >= 0).length;
-  if (at >= deck.length)
-    return graded === 0 ? (
+    [answers, setAnswers] = useState<Record<string, number>>({}), // question id -> picked choice
+    [done, setDone] = useState(false);
+  const restart = (order = deck) => { setDeck(order); setAt(0); setAnswers({}); setDone(false); };
+  const graded = deck.filter(x => x.correct >= 0).length,
+    score = deck.filter(x => x.correct >= 0 && answers[x.id] === x.correct).length;
+  const bar = (
+    <QuestionNav count={deck.length} current={at} go={i => { setAt(i); setDone(false); }}
+      state={i => { const x = deck[i], a = answers[x.id]; return a === undefined ? "" : x.correct < 0 ? "seen" : a === x.correct ? "right" : "wrong"; }}
+      extra={<button className="pr-ghost small" onClick={() => restart(shuffle(questions))}><Shuffle /> Shuffle</button>} />
+  );
+  if (done)
+    return (<>{bar}{graded === 0 ? (
       <section className="pr-card pr-done">
         <div>
           <h3>Done</h3>
           <p>None of these questions has an answer key yet. Set keys with the pen button in Solved questions.</p>
-          <button className="pr-main" onClick={restart}><RotateCcw /> Try again</button>
+          <button className="pr-main" onClick={() => restart()}><RotateCcw /> Try again</button>
         </div>
       </section>
     ) : (
@@ -137,31 +143,29 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
         <Ring value={score / graded} />
         <div>
           <h3>{score === graded ? "Perfect round!" : score / graded >= 0.7 ? "Great work" : "Keep going"}</h3>
-          <p>{score} of {graded} correct{graded < deck.length ? ` · ${deck.length - graded} without a key` : ""}</p>
-          <button className="pr-main" onClick={restart}><RotateCcw /> Try again</button>
+          <p>{score} of {graded} correct · {Object.keys(answers).length} of {deck.length} answered</p>
+          <button className="pr-main" onClick={() => restart()}><RotateCcw /> Try again</button>
         </div>
       </section>
-    );
-  const q = questions.find(x => x.id === deck[at].id) ?? deck[at]; // live copy, so new highlights show at once
-  function pick(i: number) {
-    if (picked !== null) return;
-    setPicked(i);
-    if (i === q.correct) setScore(s => s + 1);
-  }
-  return (
+    )}</>);
+  const q = questions.find(x => x.id === deck[at].id) ?? deck[at], // live copy, so new highlights show at once
+    picked = answers[q.id] ?? null,
+    answered = Object.keys(answers).length;
+  return (<>
+    {bar}
     <Highlightable as="section" q={q} changed={changed} off={picked === null}>
       <div className="pr-head row">
         <span className="pr-tag">{q.topic}</span>
         <small>Question <b>{at + 1}</b> / {deck.length} · <b className="pr-ok">{score}</b> correct</small>
       </div>
-      <div className="pr-bar"><i style={{ width: `${((at + (picked === null ? 0 : 1)) / deck.length) * 100}%` }} /></div>
+      <div className="pr-bar"><i style={{ width: `${(answered / deck.length) * 100}%` }} /></div>
       <h3 className="pr-stem">{picked === null ? q.stem : <Marked text={q.stem} q={q} />}</h3>
       <ol className="pr-choices">
         {q.choices.map((c, i) => {
           const state = picked === null ? "" : i === q.correct ? "right" : i === picked ? "wrong" : "dim";
           return (
             <li key={i}>
-              <button className={state} disabled={picked !== null} onClick={() => pick(i)}>
+              <button className={state} disabled={picked !== null} onClick={() => setAnswers({ ...answers, [q.id]: i })}>
                 <b>{letter(i)}</b><span>{c}</span>{state === "right" && <Check />}{state === "wrong" && <X />}
               </button>
             </li>
@@ -169,28 +173,59 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
         })}
       </ol>
       {picked !== null && (
-        <>
-          <div className={"pr-why " + (q.correct < 0 ? "" : picked === q.correct ? "right" : "wrong")}>
-            <b>{q.correct < 0 ? "No answer key for this question yet. Set it with the pen button in Solved questions." : picked === q.correct ? "Correct!" : `Not quite. The answer is ${letter(q.correct)}.`}</b>
-            {q.explanation && <p><Marked text={q.explanation} q={q} /></p>}
-          </div>
-          <button className="pr-main" autoFocus onClick={() => { setAt(at + 1); setPicked(null); }}>
-            {at + 1 < deck.length ? "Next question" : "See result"}
-          </button>
-        </>
+        <div className={"pr-why " + (q.correct < 0 ? "" : picked === q.correct ? "right" : "wrong")}>
+          <b>{q.correct < 0 ? "No answer key for this question yet. Set it with the pen button in Solved questions." : picked === q.correct ? "Correct!" : `Not quite. The answer is ${letter(q.correct)}.`}</b>
+          {q.explanation && <p><Marked text={q.explanation} q={q} /></p>}
+        </div>
       )}
+      <div className="row pr-actions">
+        <button className="pr-ghost" disabled={at === 0} onClick={() => setAt(at - 1)}><ChevronLeft /> Previous</button>
+        {at + 1 < deck.length
+          ? <button className="pr-main" autoFocus={picked !== null} onClick={() => setAt(at + 1)}>{picked === null ? "Skip" : "Next question"} <ChevronRight /></button>
+          : <button className="pr-main" onClick={() => setDone(true)}>See result</button>}
+        {at + 1 < deck.length && answered > 0 && <button className="pr-link" onClick={() => setDone(true)}>Finish now</button>}
+      </div>
     </Highlightable>
+  </>);
+}
+
+/** Sticky strip of question numbers: jump to any question, plus top / bottom of the page. */
+function QuestionNav({ count, current, go, state, extra }: { count: number; current?: number; go: (i: number) => void; state?: (i: number) => string; extra?: React.ReactNode }) {
+  const [n, setN] = useState("");
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => { strip.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [current]);
+  function jump(e: React.FormEvent) {
+    e.preventDefault();
+    const i = Math.round(+n) - 1;
+    if (i >= 0 && i < count) { go(i); setN(""); }
+  }
+  return (
+    <nav className="pr-nav" aria-label="Questions">
+      <div className="pr-nav-strip" ref={strip}>
+        {Array.from({ length: count }, (_, i) => (
+          <button key={i} className={state?.(i) ?? ""} aria-current={i === current || undefined} onClick={() => go(i)}>{i + 1}</button>
+        ))}
+      </div>
+      <form className="row" onSubmit={jump}>
+        <input type="number" min={1} max={count} value={n} placeholder="Go to #" aria-label="Go to question number" onChange={e => setN(e.target.value)} />
+        <button className="pr-icon" title="Top of page" type="button" onClick={() => scrollTo({ top: 0, behavior: "smooth" })}><ArrowUp /></button>
+        <button className="pr-icon" title="Bottom of page" type="button" onClick={() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })}><ArrowDown /></button>
+        {extra}
+      </form>
+    </nav>
   );
 }
 
 function Solved({ bank, questions, changed }: { bank: Question[]; questions: Question[]; changed: () => void }) {
   const [editing, setEditing] = useState("");
-  return (
+  const go = (i: number) => document.getElementById("pr-q-" + i)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  return (<>
+    {questions.length > 1 && <QuestionNav count={questions.length} go={go} />}
     <ol className="pr-solved">
       {questions.map((q, n) => editing === q.id ? (
-        <li key={q.id}><QuestionForm bank={bank} initial={q} saved={() => { setEditing(""); changed(); }} cancel={() => setEditing("")} /></li>
+        <li key={q.id} id={"pr-q-" + n}><QuestionForm bank={bank} initial={q} saved={() => { setEditing(""); changed(); }} cancel={() => setEditing("")} /></li>
       ) : (
-        <Highlightable key={q.id} as="li" q={q} changed={changed}>
+        <Highlightable key={q.id} id={"pr-q-" + n} as="li" q={q} changed={changed}>
           <div className="pr-head row">
             <span className="row pr-tags"><span className="pr-tag">{n + 1} · {q.topic}</span>{q.correct < 0 && <span className="pr-tag nokey">No key yet</span>}</span>
             <span className="row">
@@ -208,13 +243,13 @@ function Solved({ bank, questions, changed }: { bank: Question[]; questions: Que
         </Highlightable>
       ))}
     </ol>
-  );
+  </>);
 }
 const Marked = ({ text, q }: { text: string; q: Question }) =>
   <>{marked(text, q.highlights).map((p, i) => (p.mark ? <mark key={i} className="pr-cue">{p.text}</mark> : p.text))}</>;
 
 /** A question card where selected text in the question or explanation can be highlighted in yellow (Revenge Mode style). */
-function Highlightable({ as: Tag, q, changed, off, children }: { as: "li" | "section"; q: Question; changed: () => void; off?: boolean; children: React.ReactNode }) {
+function Highlightable({ as: Tag, id, q, changed, off, children }: { as: "li" | "section"; id?: string; q: Question; changed: () => void; off?: boolean; children: React.ReactNode }) {
   const box = useRef<HTMLElement>(null),
     [pick, setPick] = useState<{ text: string; x: number; y: number } | null>(null);
   function check() {
@@ -233,7 +268,7 @@ function Highlightable({ as: Tag, q, changed, off, children }: { as: "li" | "sec
   }
   const removing = !!pick && toggleHighlight(q.highlights, pick.text).length < q.highlights.length;
   return (
-    <Tag ref={box as never} className="pr-card" onMouseUp={check} onKeyUp={check}>
+    <Tag ref={box as never} id={id} className="pr-card" onMouseUp={check} onKeyUp={check}>
       {children}
       {pick && (
         <button className="pr-hl-pop" style={{ left: pick.x, top: pick.y }} onMouseDown={e => e.preventDefault()} onClick={apply}>
