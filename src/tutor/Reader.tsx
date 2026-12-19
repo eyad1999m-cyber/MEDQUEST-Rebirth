@@ -1,6 +1,6 @@
 import { newCardId, putCard } from "../practice/cards";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
@@ -38,6 +38,42 @@ const areaRect = (b: { x0: number; y0: number; x1: number; y1: number }): Rect =
 });
 
 
+/** One page's picture and text, drawn only while it is near the screen. */
+function PageCanvas({ doc, n, zoom, drawn, failed }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void }) {
+  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), text = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false), cb = useRef({ drawn, failed });
+  cb.current = { drawn, failed };
+  useEffect(() => {
+    const el = box.current!;
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: el.closest(".reader-scroll"), rootMargin: "100% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    const c = canvas.current!, t = text.current!;
+    if (!near) { c.width = c.height = 0; t.replaceChildren(); return; } // free the memory of pages far away
+    let cancelled = false, task: RenderTask | undefined, layer: { cancel(): void } | undefined;
+    (async () => {
+      const pdf = await pdfjs();
+      const p = await doc.getPage(n);
+      if (cancelled) return;
+      const viewport = p.getViewport({ scale: zoom }), ratio = window.devicePixelRatio || 1;
+      c.width = Math.floor(viewport.width * ratio);
+      c.height = Math.floor(viewport.height * ratio);
+      c.style.width = viewport.width + "px";
+      c.style.height = viewport.height + "px";
+      task = p.render({ canvas: c, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
+      t.replaceChildren();
+      const tl = new pdf.TextLayer({ textContentSource: p.streamTextContent(), container: t, viewport });
+      layer = tl;
+      await Promise.all([task.promise, tl.render()]);
+      if (!cancelled) cb.current.drawn();
+    })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
+    return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
+  }, [near, doc, n, zoom]);
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} /></div>;
+}
+
 export default function Reader({
   side, swap, ask, level, jump, initialFile, initialPage, remember, chat, toggleChat, children,
 }: {
@@ -71,14 +107,14 @@ export default function Reader({
     [draw, setDraw] = useState(false),
     [area, setArea] = useState(false),
     [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
-    [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null),
+    [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Kind | "all">("all"),
     [colors, setColors] = useState<Set<Category>>(new Set()), // empty: every highlight colour
     [menu, setMenu] = useState<"" | "tools" | "colors">(""),
     [dragging, setDragging] = useState(false),
-    [size, setSize] = useState({ w: 0, h: 0 }),
+    [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
     [notice, setNotice] = useState(""),
     [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number } | null>(null), // half-made flashcard
     [cardMeta, setCardMeta] = useState({ subject: "", lecture: "" }), // which subject and lecture the new card belongs to (filled in from the book, editable)
@@ -87,14 +123,12 @@ export default function Reader({
     [topicDraft, setTopicDraft] = useState<TopicDraft>(noDraft),
     [shownIndex, setShownIndex] = useState(0); // 0: all topics, otherwise an index page
   const scroller = useRef<HTMLDivElement>(null),
-    sheet = useRef<HTMLDivElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null),
-    textLayer = useRef<HTMLDivElement>(null),
     stroke = useRef<Drawing | null>(null),
-    restoreScroll = useRef(0),
+    pendingGo = useRef<number | null>(null), // page to scroll to once every page's size is known
+    anchor = useRef({ page: 1, frac: 0 }), // where we are in the page, to stay put when the zoom changes
     current = useRef<PDFDocumentProxy | null>(null),
     needsFit = useRef(false);
-  const [live, setLive] = useState<[number, number][]>([]);
+  const [live, setLive] = useState<[number, number][]>([]), [liveN, setLiveN] = useState(0);
 
   useEffect(() => {
     if (!menu) return;
@@ -115,9 +149,12 @@ export default function Reader({
       current.current = doc;
       const state = readState(id);
       setFile({ id, name, doc });
-      setPage(Math.min(at ?? state?.page ?? 1, doc.numPages));
+      const start = Math.min(at ?? state?.page ?? 1, doc.numPages);
+      setPage(start);
       setZoom(state?.zoom ?? 1);
-      restoreScroll.current = at ? 0 : state?.scroll ?? 0;
+      setDims([]);
+      pendingGo.current = start;
+      if (scroller.current) scroller.current.scrollTop = 0;
       needsFit.current = !state;
       setSelection(null);
       setQueue([]);
@@ -182,52 +219,65 @@ export default function Reader({
     return () => window.removeEventListener(OPEN_BOOK, open);
   });
 
-  // ---- rendering ----
+  // ---- pages ----
+  // Every page is laid out in one scrolling column. Sizes are read first so the scrollbar is right; pages are drawn only near the screen.
   useEffect(() => {
     if (!file) return;
-    let cancelled = false, task: RenderTask | undefined, layer: { cancel(): void } | undefined;
+    let cancelled = false;
+    const out: [number, number][] = [];
     (async () => {
-      const pdf = await pdfjs();
-      const p = await file.doc.getPage(page);
-      if (cancelled) return;
-      const viewport = p.getViewport({ scale: zoom });
-      const ratio = window.devicePixelRatio || 1;
-      const c = canvas.current!, t = textLayer.current!, s = sheet.current!;
-      s.style.setProperty("--total-scale-factor", String(zoom));
-      s.style.width = viewport.width + "px";
-      s.style.height = viewport.height + "px";
-      c.width = Math.floor(viewport.width * ratio);
-      c.height = Math.floor(viewport.height * ratio);
-      c.style.width = viewport.width + "px";
-      c.style.height = viewport.height + "px";
-      task = p.render({ canvas: c, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
-      t.replaceChildren();
-      const text = new pdf.TextLayer({ textContentSource: p.streamTextContent(), container: t, viewport });
-      layer = text;
-      await Promise.all([task.promise, text.render()]);
-      if (cancelled) return;
-      setSize({ w: viewport.width, h: viewport.height });
-      // First visit to a file: fit the page to the panel width.
-      if (needsFit.current) { needsFit.current = false; fit(); }
-      markHits();
-      if (restoreScroll.current && scroller.current) {
-        scroller.current.scrollTop = restoreScroll.current;
-        restoreScroll.current = 0;
+      for (let i = 1; i <= file.doc.numPages; i++) {
+        const v = (await file.doc.getPage(i)).getViewport({ scale: 1 });
+        if (cancelled) return;
+        out.push([v.width, v.height]);
+        if (i === 1 && needsFit.current) { needsFit.current = false; fit(); }
+        if (i === 1 || i % 40 === 0 || i === file.doc.numPages) setDims([...out]);
       }
-    })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") setError("This page could not be drawn."); });
-    return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
-  }, [file, page, zoom]);
-
-  // Remember page, zoom and scroll position per file.
+    })().catch(() => { if (!cancelled) setError("This book's pages could not be read."); });
+    return () => { cancelled = true; };
+  }, [file]);
+  const sheetAt = (n: number) => scroller.current?.querySelector<HTMLElement>(`.sheet[data-page="${n}"]`);
+  function scrollToPage(n: number) {
+    const el = sheetAt(n);
+    if (el && scroller.current) scroller.current.scrollTop = el.offsetTop - 8;
+  }
   useEffect(() => {
-    if (!file) return;
-    const save = () => writeState(file.id, { page, zoom, scroll: scroller.current?.scrollTop ?? 0 });
-    save();
+    if (pendingGo.current === null || !file || dims.length < file.doc.numPages) return;
+    const n = pendingGo.current;
+    pendingGo.current = null;
+    requestAnimationFrame(() => scrollToPage(n));
+  }, [dims, file]);
+  // The page at the top of the screen is the current page.
+  useEffect(() => {
     const el = scroller.current;
-    let t = 0;
-    const onScroll = () => { clearTimeout(t); t = window.setTimeout(save, 250); };
-    el?.addEventListener("scroll", onScroll);
-    return () => { clearTimeout(t); el?.removeEventListener("scroll", onScroll); };
+    if (!el || !file) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (pendingGo.current !== null) return;
+        const sheets = el.querySelectorAll<HTMLElement>(".sheet");
+        if (!sheets.length) return;
+        const y = el.scrollTop + el.clientHeight * 0.3;
+        let lo = 0, hi = sheets.length - 1;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (sheets[mid].offsetTop <= y) lo = mid; else hi = mid - 1; }
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) lo = sheets.length - 1;
+        anchor.current = { page: lo + 1, frac: (el.scrollTop - sheets[lo].offsetTop) / Math.max(1, sheets[lo].offsetHeight) };
+        setPage(lo + 1);
+      });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => { cancelAnimationFrame(raf); el.removeEventListener("scroll", onScroll); };
+  }, [file]);
+  // Zoom changes every page's height: stay at the same place on the same page.
+  useLayoutEffect(() => {
+    const el = sheetAt(anchor.current.page);
+    if (el && scroller.current && pendingGo.current === null) scroller.current.scrollTop = el.offsetTop - 8 + anchor.current.frac * el.offsetHeight;
+  }, [zoom]);
+
+  // Remember page and zoom per file.
+  useEffect(() => {
+    if (file) writeState(file.id, { page, zoom, scroll: 0 });
   }, [file, page, zoom]);
 
   useEffect(() => { if (jump && file) go(jump.page); }, [jump]);
@@ -237,7 +287,11 @@ export default function Reader({
   function go(n: number) {
     if (!file) return;
     const next = Math.min(Math.max(1, n), pages);
-    if (next !== page) { setPage(next); setSelection(null); scroller.current?.scrollTo({ top: 0 }); }
+    setSelection(null);
+    if (dims.length < pages) { pendingGo.current = next; setPage(next); return; } // sizes still loading: scroll when they are known
+    setPage(next);
+    anchor.current = { page: next, frac: 0 };
+    scrollToPage(next);
   }
   function zoomBy(f: number) { setZoom(z => Math.min(4, Math.max(0.4, Math.round(z * f * 100) / 100))); }
   async function fit() {
@@ -325,7 +379,7 @@ export default function Reader({
   const matches = useMemo(() => searchPages(texts, query), [texts, query]);
   function markHits() {
     const q = query.trim().toLowerCase();
-    textLayer.current?.querySelectorAll("span").forEach(s => s.classList.toggle("search-hit", q.length > 1 && !!s.textContent?.toLowerCase().includes(q)));
+    scroller.current?.querySelectorAll(".textLayer span").forEach(s => s.classList.toggle("search-hit", q.length > 1 && !!s.textContent?.toLowerCase().includes(q)));
   }
   useEffect(markHits, [query]);
   function step(d: number) {
@@ -338,16 +392,17 @@ export default function Reader({
   // ---- selection ----
   function captureSelection() {
     const sel = getSelection();
-    const t = textLayer.current, s = sheet.current;
-    if (draw || area || !sel || sel.isCollapsed || !t || !s || !sel.rangeCount) return;
-    const range = sel.getRangeAt(0);
-    if (!t.contains(range.commonAncestorContainer)) return;
+    if (draw || area || !sel || sel.isCollapsed || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0), node = range.commonAncestorContainer;
+    const t = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>(".textLayer"), s = t?.closest<HTMLElement>(".sheet");
+    if (!t || !s) return; // not inside one page's text
+    const n = +s.dataset.page!;
     const text = sel.toString().replace(/\s+/g, " ").trim();
     if (!text) return;
     const box = s.getBoundingClientRect(), rects = [...range.getClientRects()];
     const last = rects[rects.length - 1];
     setSelection({
-      text, page,
+      text, page: n,
       rects: normalizeRects(rects, box),
       x: Math.max(8, Math.min((last?.right ?? box.left) - box.left - 140, box.width - 290)),
       y: (last?.bottom ?? box.top) - box.top + 8,
@@ -373,7 +428,7 @@ export default function Reader({
     setNotes(list => list.filter(x => x.id !== id));
     try { await deleteAnnotation(id); } catch { /* already gone */ }
   }
-  function base() { return { id: annotationId(), fileId: file!.id, page, created: Date.now() }; }
+  function base(pg = page) { return { id: annotationId(), fileId: file!.id, page: pg, created: Date.now() }; }
   function highlight(category: Category) {
     if (!selection || !file) return;
     const { start, end } = textOffsets(texts[selection.page - 1] ?? "", selection.text);
@@ -382,7 +437,7 @@ export default function Reader({
   }
   function addNote(quote?: Selection) {
     if (!file) return;
-    const a = { ...base(), kind: "note" as const, body: "", quote: quote?.text, rects: quote?.rects };
+    const a = { ...base(quote?.page), kind: "note" as const, body: "", quote: quote?.text, rects: quote?.rects };
     save(a);
     setEditing({ id: a.id, value: "" });
     setPanel("list");
@@ -404,26 +459,27 @@ export default function Reader({
     if (a?.kind === "bookmark") save({ ...a, title: editing.value.trim() || "Bookmark" });
     setEditing(null);
   }
-  const onPage = notes.filter(a => a.page === page && shown.has(a.kind));
+  const onSheet = (n: number) => notes.filter(a => a.page === n && shown.has(a.kind));
   const listed = sortForList(notes.filter(a => (filter === "all" || a.kind === filter) && !(a.kind === "highlight" && colors.size && !colors.has(a.category))));
   const countOf = (c: Category) => notes.filter(a => a.kind === "highlight" && a.category === c).length;
 
   // ---- drawing ----
   function point(e: React.PointerEvent): [number, number] {
-    const r = sheet.current!.getBoundingClientRect();
+    const r = (e.currentTarget as Element).closest(".sheet")!.getBoundingClientRect();
     return [Math.round(((e.clientX - r.left) / r.width) * 10000) / 10000, Math.round(((e.clientY - r.top) / r.height) * 10000) / 10000];
   }
-  function startStroke(e: React.PointerEvent) {
+  function startStroke(e: React.PointerEvent, n: number) {
     if (area && file) {
       e.currentTarget.setPointerCapture(e.pointerId);
       const [x, y] = point(e);
       setSelection(null);
-      setBox({ x0: x, y0: y, x1: x, y1: y });
+      setBox({ n, x0: x, y0: y, x1: x, y1: y });
       return;
     }
     if (!draw || !file) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    stroke.current = { ...base(), kind: "drawing", color: ink, width: 0.004, points: [point(e)] };
+    stroke.current = { ...base(n), kind: "drawing", color: ink, width: 0.004, points: [point(e)] };
+    setLiveN(n);
     setLive(stroke.current.points);
   }
   function moveStroke(e: React.PointerEvent) {
@@ -439,8 +495,8 @@ export default function Reader({
     setLive([]);
   }
   /** Crops the rendered page to the box and opens the selection menu for it. */
-  function pickArea(b: { x0: number; y0: number; x1: number; y1: number }) {
-    const c = canvas.current, s = sheet.current;
+  function pickArea(b: { n: number; x0: number; y0: number; x1: number; y1: number }) {
+    const s = sheetAt(b.n), c = s?.querySelector("canvas");
     const r = areaRect(b);
     if (!c || !s || r.w < 0.02 || r.h < 0.01) return; // a tap, not a box
     const sw = r.w * c.width, sh = r.h * c.height, scale = Math.min(1, 1400 / Math.max(sw, sh));
@@ -450,7 +506,7 @@ export default function Reader({
     out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
     const w = s.clientWidth, h = s.clientHeight;
     setSelection({
-      text: `Area on page ${page}`, page, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
+      text: `Area on page ${b.n}`, page: b.n, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
       y: (r.y + r.h) * h + 8,
     });
@@ -487,7 +543,7 @@ export default function Reader({
     });
     clearSelection();
   }
-  const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * size.w} ${y * size.h}`).join(" ");
+  const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
 
   return (
     <section ref={section} className={"reader " + side + (full ? " full" : "")} aria-label="Book reader">
@@ -574,28 +630,30 @@ export default function Reader({
         <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
           onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null); }}>
           {error && <p role="alert" className="reader-error">{error}</p>}
-          <div className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "")} ref={sheet}>
-            <canvas ref={canvas} />
-            <div className="hl-layer" aria-hidden="true">
-              {onPage.flatMap(a => a.kind === "highlight"
-                ? a.rects.map((r, i) => <i key={a.id + i} title={a.category} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: categories[a.category] }} />)
-                : [])}
-            </div>
-            <div className="textLayer" ref={textLayer} />
-            <svg className="ink-layer" width={size.w} height={size.h} onPointerDown={startStroke} onPointerMove={moveStroke} onPointerUp={endStroke} onPointerCancel={endStroke}>
-              {onPage.map(a => a.kind === "drawing" && <path key={a.id} d={path(a.points)} stroke={a.color} strokeWidth={a.width * size.w} />)}
-              {live.length > 1 && <path d={path(live)} stroke={ink} strokeWidth={0.004 * size.w} />}
-              {box && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * size.w} y={r.y * size.h} width={r.w * size.w} height={r.h * size.h} />; })()}
-              {selection?.image && selection.page === page && <rect className="area-box" x={selection.rects[0].x * size.w} y={selection.rects[0].y * size.h} width={selection.rects[0].w * size.w} height={selection.rects[0].h * size.h} />}
-            </svg>
-            {onPage.map((a, i) => a.kind === "note" || a.kind === "bookmark" ? (
-              <button key={a.id} className={"pin " + a.kind} title={label(a) || "Empty note"}
-                style={a.kind === "note" && a.rects?.[0] ? { left: `calc(${(a.rects[0].x + a.rects[0].w) * 100}% + 2px)`, top: a.rects[0].y * 100 + "%" } : { right: 6, top: 6 + i * 30 }}
-                onClick={() => { setPanel("list"); setFilter(a.kind); setEditing({ id: a.id, value: label(a) }); }}>
-                {a.kind === "note" ? <StickyNote /> : <Bookmark />}
-              </button>
-            ) : null)}
-            {selection && (
+          {Array.from({ length: pages }, (_, i) => i + 1).map(n => {
+            const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
+            return (
+              <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
+                {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
+                <div className="hl-layer" aria-hidden="true">
+                  {here.flatMap(a => a.kind === "highlight"
+                    ? a.rects.map((r, i) => <i key={a.id + i} title={a.category} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: categories[a.category] }} />)
+                    : [])}
+                </div>
+                <svg className="ink-layer" width={w} height={h} onPointerDown={e => startStroke(e, n)} onPointerMove={moveStroke} onPointerUp={endStroke} onPointerCancel={endStroke}>
+                  {here.map(a => a.kind === "drawing" && <path key={a.id} d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} />)}
+                  {liveN === n && live.length > 1 && <path d={path(live, w, h)} stroke={ink} strokeWidth={0.004 * w} />}
+                  {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
+                  {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
+                </svg>
+                {here.map((a, i) => a.kind === "note" || a.kind === "bookmark" ? (
+                  <button key={a.id} className={"pin " + a.kind} title={label(a) || "Empty note"}
+                    style={a.kind === "note" && a.rects?.[0] ? { left: `calc(${(a.rects[0].x + a.rects[0].w) * 100}% + 2px)`, top: a.rects[0].y * 100 + "%" } : { right: 6, top: 6 + i * 30 }}
+                    onClick={() => { setPanel("list"); setFilter(a.kind); setEditing({ id: a.id, value: label(a) }); }}>
+                    {a.kind === "note" ? <StickyNote /> : <Bookmark />}
+                  </button>
+                ) : null)}
+            {selection?.page === n && (
               <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label="Selected text">
                 {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
                 <div className="row">
@@ -621,7 +679,9 @@ export default function Reader({
                 </div>
               </div>
             )}
-          </div>
+              </div>
+            );
+          })}
         </div>
 
         {panel === "files" && (
