@@ -250,3 +250,6 @@
 .fc-dot.hl-y { background: #ffd36b; } .fc-dot.hl-g { background: #4fd68a; } .fc-dot.hl-r { background: #ff6b7a; } .fc-dot.hl-b { background: #5aa9ff; }
 .fc-hlbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fc-hlbar .fc-hint { margin-inline-end: 4px; }
+.fc-preview { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: #ffffff08; line-height: 1.6; white-space: pre-wrap; }
+.fc-preview p { margin: 0; }
+.fc-preview button { justify-self: start; }

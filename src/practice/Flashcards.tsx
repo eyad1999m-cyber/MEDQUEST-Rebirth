@@ -324,6 +324,12 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
       <ImagePick label="Add a picture to the front" value={img.front} set={v => setImg({ ...img, front: v })} />
       <label>Back (answer)<textarea rows={4} value={f.back} onChange={set("back")} onSelect={pickSel} /></label>
       <ImagePick label="Add a picture to the back" value={img.back} set={v => setImg({ ...img, back: v })} />
+      {hl.length > 0 && (f.front || f.back) && (
+        <div className="fc-preview" aria-label="Highlight preview">
+          {[f.front, f.back].filter(Boolean).map((t, i) => <p key={i} dir="auto">{paint(t, hl).map((x, j) => (x.color ? <mark key={j} className={"pr-cue hl-" + x.color}>{x.text}</mark> : x.text))}</p>)}
+          <button type="button" className="pr-ghost" onClick={() => setHl([])}>Clear highlights</button>
+        </div>
+      )}
       <div className="fc-hlbar">
         <small className="fc-hint">Select words in the text, then pick a colour{hl.length ? ` (${hl.length} highlighted)` : ""}:</small>
         {(Object.keys(COLORS) as Color[]).map(c => (
