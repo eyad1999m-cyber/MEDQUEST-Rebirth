@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookCheck, Check, Highlighter, Layers, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
 import { addQuestion, MAX_CHOICES, MIN_CHOICES, marked, newId, outline, toggleHighlight, readBank, removeQuestion, select, shuffle, type Question } from "./bank";
 import Flashcards from "./Flashcards";
+import { OPEN_CARDS, OPEN_CARDS_KEY } from "./reminders";
 import "./practice.css";
 
 type Tab = "solve" | "solved" | "add";
@@ -9,11 +10,17 @@ const tabs: [Tab, string, typeof Target][] = [["solve", "Solve questions", Targe
 const letter = (i: number) => String.fromCharCode(65 + i);
 
 export default function Practice() {
-  const [mode, setMode] = useState<"questions" | "cards">("questions"),
+  const [mode, setMode] = useState<"questions" | "cards">(() => (sessionStorage.getItem(OPEN_CARDS_KEY) === "cards" ? "cards" : "questions")), // the bell opens the cards
     [tab, setTab] = useState<Tab>("solve"),
     [bank, setBank] = useState(() => readBank(localStorage)),
     [subject, setSubject] = useState(""),
     [topic, setTopic] = useState("");
+  useEffect(() => {
+    const open = () => setMode("cards");
+    window.addEventListener(OPEN_CARDS, open);
+    sessionStorage.removeItem(OPEN_CARDS_KEY);
+    return () => window.removeEventListener(OPEN_CARDS, open);
+  }, []);
   const subjects = outline(bank),
     current = subjects.find(s => s.subject.toLowerCase() === subject.toLowerCase()) ?? subjects[0],
     chosen = current ? select(bank, current.subject, topic) : [];

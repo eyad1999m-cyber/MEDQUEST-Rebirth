@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Layers, Pencil, PenLine, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Bell, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { readReminder, writeReminder, type Reminder } from "./reminders";
 import { CARDS_EVENT, decks, grades, intervalLabel, isDue, isNew, newCardId, nextInterval, pick, putCard, rate, readCards, removeCard, type Card, type Grade } from "./cards";
 
 type Tab = "study" | "cards" | "add";
@@ -73,11 +74,28 @@ export default function Flashcards() {
           </ul>
         ) : <p className="pr-empty">No cards here yet.</p>
       )}
+      <Reminders />
       {(tab === "add" || editing) && (
         <CardForm key={editing?.id ?? "new"} cards={cards} card={editing} subject={deck?.subject ?? ""} lecture={deck && lecture !== "-" ? lecture : ""}
           done={() => { setEditing(null); if (tab === "add") setTab("study"); }} />
       )}
     </>
+  );
+}
+
+function Reminders() {
+  const [r, setR] = useState<Reminder>(readReminder);
+  const set = (p: Partial<Reminder>) => { const n = { ...r, ...p }; setR(n); writeReminder(n); };
+  return (
+    <details className="pr-card fc-remind">
+      <summary><Bell /> Reminders {r.on ? (r.time ? `· every day at ${r.time}` : "· when cards are due") : "· off"}</summary>
+      <label className="fc-check"><input type="checkbox" checked={r.on} onChange={e => set({ on: e.target.checked })} /> Tell me in the bell when cards are due</label>
+      <label>Review time (optional)
+        <input type="time" value={r.time} disabled={!r.on} onChange={e => set({ time: e.target.value })} />
+        <small>{r.time ? "You are reminded once a day, from this time, if cards are due." : "Empty: you are reminded as soon as cards are due."}</small>
+      </label>
+      <label className="fc-check"><input type="checkbox" checked={r.sound} disabled={!r.on} onChange={e => set({ sound: e.target.checked })} /> Play a sound</label>
+    </details>
   );
 }
 

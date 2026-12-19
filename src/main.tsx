@@ -29,6 +29,7 @@ import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
 import { playChime, RequestsContext } from "./cloud/requests";
 import { Notices } from "./cloud/Notices";
+import { useCardReminder } from "./practice/useCardReminder";
 import { Profile } from "./avatar/Profile";
 import Achievements from "./Achievements";
 import Library from "./library/Library";
@@ -79,6 +80,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
     if (seen.current !== null && requests > seen.current) { playChime(); setRing(true); setTimeout(() => setRing(false), 1200); }
     seen.current = requests;
   }, [requests]);
+  const cardsDue = useCardReminder(() => { setRing(true); setTimeout(() => setRing(false), 1200); }), bell = requests + (cardsDue.total ? 1 : 0);
   const [entry, enter] = useState("");
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
@@ -208,7 +210,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             onClick={() => show("Notifications")}
           >
             <Bell />
-            {requests > 0 && <i className="bell-dot">{requests}</i>}
+            {bell > 0 && <i className="bell-dot">{bell}</i>}
           </button>
           <details className="user-menu" ref={userMenu}>
             <summary className="row" aria-label="Your menu">
@@ -265,7 +267,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
       </div>
       {modal && (
         <Modal title={modal} close={() => show("")}>
-          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} close={() => show("")} /> : <Empty>
+          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} cards={cardsDue} close={() => show("")} /> : <Empty>
             {modal === "XP booster"
                 ? `Questions answered right for the first time pay double XP for ${demo.boostLeft} more minutes. Earned from a third achievement star.`
                 : modal === "About this demo"

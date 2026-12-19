@@ -1,0 +1,53 @@
+// When to tell the student that flashcards are due: the bell rings, a chime plays and the bell lists what is due.
+import { isDue, type Card } from "./cards.ts";
+export type Reminder = { on: boolean; time: string; sound: boolean }; // time "HH:MM", or "" = as soon as cards are due
+export const defaults: Reminder = { on: true, time: "", sound: true };
+export type Memory = { day: string; count: number; at: number }; // the last notice: local day, cards due then, when
+const KEY = "medquest.flashcards.reminder.v1", MEM = "medquest.flashcards.notified.v1";
+export const REMINDER_EVENT = "medquest:reminder";
+/** The bell's "Review" button sends the student to Practice › Flashcards through this. */
+export const OPEN_CARDS = "medquest:open-cards", OPEN_CARDS_KEY = "medquest.practice.mode";
+const MIN_GAP = 10 * 60_000;
+
+export const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+export function readReminder(storage: Pick<Storage, "getItem"> = localStorage): Reminder {
+  try {
+    const r = JSON.parse(storage.getItem(KEY) ?? "{}");
+    return { on: r.on !== false, sound: r.sound !== false, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time) ? r.time : "" };
+  } catch { return defaults; }
+}
+export function writeReminder(r: Reminder, storage: Pick<Storage, "setItem"> = localStorage) {
+  try { storage.setItem(KEY, JSON.stringify(r)); } catch { /* storage full: keep the old setting */ }
+  window.dispatchEvent(new Event(REMINDER_EVENT));
+}
+export function readMemory(storage: Pick<Storage, "getItem"> = localStorage): Memory | null {
+  try {
+    const m = JSON.parse(storage.getItem(MEM) ?? "null");
+    return m && typeof m.day === "string" && Number.isFinite(m.count) && Number.isFinite(m.at) ? m : null;
+  } catch { return null; }
+}
+export function writeMemory(m: Memory, storage: Pick<Storage, "setItem"> = localStorage) { try { storage.setItem(MEM, JSON.stringify(m)); } catch { /* ring again next time */ } }
+
+/** Due cards grouped by lecture, for the bell. */
+export function dueSummary(cards: Card[], now = Date.now()) {
+  const groups = new Map<string, { subject: string; lecture: string; count: number }>();
+  for (const c of cards) if (isDue(c, now)) {
+    const k = c.subject.toLowerCase() + "|" + c.lecture.toLowerCase(), g = groups.get(k) ?? { subject: c.subject, lecture: c.lecture, count: 0 };
+    g.count++; groups.set(k, g);
+  }
+  const list = [...groups.values()].sort((a, b) => b.count - a.count);
+  return { total: list.reduce((n, g) => n + g.count, 0), groups: list };
+}
+
+/**
+ * With a daily time set: once a day, from that time on, when cards are due.
+ * Without: when the app finds cards due, and again when more fall due, at most every 10 minutes.
+ */
+export function shouldNotify(r: Reminder, due: number, now: Date, last: Memory | null) {
+  if (!r.on || due <= 0) return false;
+  if (r.time) {
+    const [h, m] = r.time.split(":").map(Number);
+    return now.getHours() * 60 + now.getMinutes() >= h * 60 + m && last?.day !== dayKey(now);
+  }
+  return !last || last.day !== dayKey(now) || (due > last.count && now.getTime() - last.at >= MIN_GAP);
+}

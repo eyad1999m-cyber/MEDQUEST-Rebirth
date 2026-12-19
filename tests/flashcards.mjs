@@ -29,3 +29,23 @@ const r = rate(cleanCard({ subject: "S", front: "f", back: "b" }, now), "good", 
 assert.equal(r.reps, 1); assert.equal(r.due, now + 1440 * 60_000);
 removeCard(s, "a"); assert.equal(readCards(s).length, 1);
 console.log("flashcards ok");
+
+// Reminders
+import { dayKey, defaults, dueSummary, shouldNotify } from "../src/practice/reminders.ts";
+const at = (h, m) => new Date(2026, 11, 20, h, m);
+const mk = (o) => cleanCard({ subject: "OBG", front: "f", back: "b", ...o }, 0);
+const sum = dueSummary([mk({ lecture: "A", due: 0 }), mk({ lecture: "A", due: 0 }), mk({ lecture: "B", due: 0 }), mk({ lecture: "C", due: 9e15 })], 100);
+assert.equal(sum.total, 3); assert.deepEqual(sum.groups.map(g => [g.lecture, g.count]), [["A", 2], ["B", 1]]);
+assert.equal(shouldNotify(defaults, 0, at(9, 0), null), false);            // nothing due
+assert.equal(shouldNotify(defaults, 2, at(9, 0), null), true);             // cards found due, never told
+const told = { day: dayKey(at(9, 0)), count: 2, at: at(9, 0).getTime() };
+assert.equal(shouldNotify(defaults, 2, at(9, 30), told), false);           // same cards, already told
+assert.equal(shouldNotify(defaults, 3, at(9, 5), told), false);            // more due but under 10 minutes
+assert.equal(shouldNotify(defaults, 3, at(9, 11), told), true);            // more due, gap passed
+assert.equal(shouldNotify({ ...defaults, on: false }, 5, at(9, 0), null), false);
+const daily = { ...defaults, time: "20:00" };
+assert.equal(shouldNotify(daily, 4, at(19, 59), null), false);             // before the time
+assert.equal(shouldNotify(daily, 4, at(20, 0), null), true);               // at the time
+assert.equal(shouldNotify(daily, 4, at(21, 0), { day: dayKey(at(20, 0)), count: 4, at: 1 }), false); // once a day
+assert.equal(shouldNotify(daily, 4, new Date(2026, 11, 21, 20, 5), { day: dayKey(at(20, 0)), count: 4, at: 1 }), true);
+console.log("reminders ok");

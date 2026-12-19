@@ -81,6 +81,7 @@ export default function Reader({
     [size, setSize] = useState({ w: 0, h: 0 }),
     [notice, setNotice] = useState(""),
     [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number } | null>(null), // half-made flashcard
+    [cardMeta, setCardMeta] = useState({ subject: "", lecture: "" }), // which subject and lecture the new card belongs to (filled in from the book, editable)
     [book, setBook] = useState<Book | null>(null),
     [outline, setOutline] = useState<{ title: string; page: number }[]>([]),
     [topicDraft, setTopicDraft] = useState<TopicDraft>(noDraft),
@@ -464,11 +465,14 @@ export default function Reader({
   function cardSide(side: "front" | "back") {
     if (!selection || !file) return;
     const half = { side, text: selection.text, page: selection.page };
-    if (!pending || pending.side === side) { setPending(half); clearSelection(); return; }
+    if (!pending || pending.side === side) {
+      if (!pending) setCardMeta({ subject: readShelf(localStorage)[file.id]?.subject ?? "Unsorted", lecture: lecture(half.page) ?? "" });
+      setPending(half); clearSelection(); return;
+    }
     const [front, back] = side === "back" ? [pending, half] : [half, pending];
-    const subject = readShelf(localStorage)[file.id]?.subject ?? "Unsorted";
-    const ok = putCard(localStorage, { id: newCardId(), subject, lecture: lecture(front.page) ?? "", front: front.text, back: back.text, file: file.name, page: front.page });
-    setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${lecture(front.page) ? " · " + lecture(front.page) : ""}).` : "Could not save the card in this browser.");
+    const subject = cardMeta.subject.trim() || "Unsorted";
+    const ok = putCard(localStorage, { id: newCardId(), subject, lecture: cardMeta.lecture, front: front.text, back: back.text, file: file.name, page: front.page });
+    setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${cardMeta.lecture ? " · " + cardMeta.lecture : ""}).` : "Could not save the card in this browser.");
     setPending(null);
     clearSelection();
   }
@@ -544,7 +548,13 @@ export default function Reader({
       )}
       {pending && (
         <div className="reader-strip">
-          <span><SquareStack /> Card {pending.side}: “{pending.text.length > 60 ? pending.text.slice(0, 57) + "…" : pending.text}”. Now select the {pending.side === "front" ? "back" : "front"}.</span>
+          <span><SquareStack /> Card {pending.side}: “{pending.text.length > 40 ? pending.text.slice(0, 37) + "…" : pending.text}”. Now select the {pending.side === "front" ? "back" : "front"}.</span>
+          <input aria-label="Card subject" className="card-meta" list="card-subjects" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder="Subject" />
+          <datalist id="card-subjects">{[...new Set(Object.values(readShelf(localStorage)).map(e => e.subject))].map(x => <option key={x} value={x} />)}</datalist>
+          <select aria-label="Card lecture" className="card-meta" value={cardMeta.lecture} onChange={e => setCardMeta({ ...cardMeta, lecture: e.target.value })}>
+            <option value="">No lecture</option>
+            {[...new Set([...(cardMeta.lecture ? [cardMeta.lecture] : []), ...topics.map(t => t.title)])].map(t => <option key={t}>{t}</option>)}
+          </select>
           <button onClick={() => setPending(null)}><X /> Cancel</button>
         </div>
       )}

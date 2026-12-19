@@ -1,12 +1,23 @@
-import { Swords, UserPlus, Users } from "lucide-react";
+import { Layers, Swords, UserPlus, Users } from "lucide-react";
+import { OPEN_CARDS, OPEN_CARDS_KEY } from "../practice/reminders";
 import { href } from "../navigation";
 import { friendsTabKey, type TeamInvite } from "./requests";
 
 // Notification cards for the bell: friend requests and team invitations.
-export function Notices({ requests, invites, duels, close }: { requests: number; invites: TeamInvite[]; duels: string[]; close: () => void }) {
-  if (!requests && !invites.length && !duels.length) return <p className="notice-empty">You are all caught up. 🎉</p>;
+export function Notices({ requests, invites, duels, cards = { total: 0, groups: [] }, close }: { requests: number; invites: TeamInvite[]; duels: string[]; cards?: { total: number; groups: { subject: string; lecture: string; count: number }[] }; close: () => void }) {
+  if (!requests && !invites.length && !duels.length && !cards.total) return <p className="notice-empty">You are all caught up. 🎉</p>;
   return (
     <ul className="notice-list">
+      {cards.total > 0 && (
+        <li className="notice cards">
+          <span className="notice-icon"><Layers /></span>
+          <span className="notice-text">
+            <b>{cards.total === 1 ? "1 flashcard is due" : `${cards.total} flashcards are due`}</b>
+            <small>{cards.groups.slice(0, 3).map(g => `${g.lecture || g.subject} (${g.count})`).join(" · ")}{cards.groups.length > 3 ? " …" : ""}</small>
+          </span>
+          <a className="notice-go" href={href("Practice")} onClick={() => { sessionStorage.setItem(OPEN_CARDS_KEY, "cards"); window.dispatchEvent(new Event(OPEN_CARDS)); close(); }}>Review</a>
+        </li>
+      )}
       {requests > 0 && (
         <li className="notice friend">
           <span className="notice-icon"><UserPlus /></span>

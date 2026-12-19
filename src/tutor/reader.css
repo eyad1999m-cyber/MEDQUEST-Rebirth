@@ -341,3 +341,4 @@
 .sheet.area .ink-layer { cursor: crosshair; }
 .reader-strip span svg { width: 15px; height: 15px; vertical-align: -3px; }
 .reader.full { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100dvh; }
+.reader-strip .card-meta { max-width: 170px; padding: 5px 8px; font-size: 12px; }

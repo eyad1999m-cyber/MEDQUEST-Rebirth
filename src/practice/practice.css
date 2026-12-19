@@ -159,3 +159,19 @@
 .fc-form .row { display: flex; gap: 10px; align-items: center; }
 .pr-error { color: #ff7a8a; font-size: 13px; margin: 0; }
 @media (max-width: 640px) { .fc-grades { grid-template-columns: repeat(2, 1fr); } }
+.fc-remind { gap: 12px; }
+.fc-remind summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; }
+.fc-remind summary svg { width: 16px; height: 16px; color: var(--cyan); }
+.fc-remind[open] summary { margin-bottom: 12px; }
+.fc-remind > label { margin-bottom: 10px; }
+.fc-remind small { text-transform: none; letter-spacing: normal; font-weight: 500; color: var(--muted); }
+.practice label.fc-check { display: flex; align-items: center; gap: 10px; font-size: 14px; letter-spacing: normal; text-transform: none; color: var(--text); font-weight: 600; }
+.practice label.fc-check input { width: 18px; height: 18px; accent-color: var(--mint); }
+.fc-remind { gap: 12px; }
+.fc-remind summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; }
+.fc-remind summary svg { width: 16px; height: 16px; color: var(--cyan); }
+.fc-remind[open] summary { margin-bottom: 12px; }
+.fc-remind > label { margin-bottom: 10px; }
+.fc-remind small { text-transform: none; letter-spacing: normal; font-weight: 500; color: var(--muted); }
+.practice label.fc-check { display: flex; align-items: center; gap: 10px; font-size: 14px; letter-spacing: normal; text-transform: none; color: var(--text); font-weight: 600; }
+.practice label.fc-check input { width: 18px; height: 18px; accent-color: var(--mint); }
