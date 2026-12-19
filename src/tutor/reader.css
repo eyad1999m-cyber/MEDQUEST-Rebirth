@@ -340,3 +340,4 @@
 .ink-layer .area-box { fill: #7047cf22; stroke: #9b7bff; stroke-width: 2; stroke-dasharray: 6 4; }
 .sheet.area .ink-layer { cursor: crosshair; }
 .reader-strip span svg { width: 15px; height: 15px; vertical-align: -3px; }
+.reader.full { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100dvh; }

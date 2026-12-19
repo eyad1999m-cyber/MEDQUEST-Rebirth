@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
-  Layers, ListTree, MessageSquare, MessageSquarePlus, PenLine, Scan, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import "./reader.css";
@@ -68,7 +68,8 @@ export default function Reader({
     [selection, setSelection] = useState<Selection | null>(null),
     [queue, setQueue] = useState<Quote[]>([]),
     [draw, setDraw] = useState(false),
-    [area, setArea] = useState(false), // "Select an area": drag a box, for scanned pages with no text layer
+    [area, setArea] = useState(false),
+    [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
     [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
@@ -242,6 +243,29 @@ export default function Reader({
     const w = p.getViewport({ scale: 1 }).width;
     setZoom(Math.max(0.4, Math.min(4, Math.floor(((scroller.current.clientWidth - 32) / w) * 100) / 100)));
   }
+
+  // ---- fullscreen ----
+  const section = useRef<HTMLElement>(null);
+  function toggleFull() {
+    if (full) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setFull(false); return; }
+    setFull(true);
+    // iPhone Safari has no element fullscreen: the CSS class alone fills the window there.
+    section.current?.requestFullscreen?.().catch(() => {});
+  }
+  useEffect(() => {
+    if (!full) return;
+    const onChange = () => { if (!document.fullscreenElement) setFull(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    document.addEventListener("fullscreenchange", onChange);
+    addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("fullscreenchange", onChange); removeEventListener("keydown", onKey); };
+  }, [full]);
+  const fullOnce = useRef(false);
+  useEffect(() => {
+    if (!fullOnce.current) { fullOnce.current = true; return; } // keep the remembered zoom on first render
+    const t = setTimeout(fit, 150); // refit the page to the new width
+    return () => clearTimeout(t);
+  }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- topics ----
   function saveBook(b: Book) { setBook(b); writeBook(b); }
@@ -446,7 +470,7 @@ export default function Reader({
   const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * size.w} ${y * size.h}`).join(" ");
 
   return (
-    <section className={"reader " + side} aria-label="Book reader">
+    <section ref={section} className={"reader " + side + (full ? " full" : "")} aria-label="Book reader">
       <div className="reader-bar">
         <button title="Files" aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
         <b className="reader-name" title={file?.name}>{file?.name ?? "No file"}</b>
@@ -484,6 +508,7 @@ export default function Reader({
           <button className="ai-btn" title="Ask Professor AI about this page" onClick={() => send("Explain", "page", [])}><Sparkles /></button>
           {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
           <button title={chat ? "Hide chat" : "Show chat beside the book"} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
+          <button title={full ? "Exit full screen (Esc)" : "Full screen"} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
         </div>
       </div>
 
