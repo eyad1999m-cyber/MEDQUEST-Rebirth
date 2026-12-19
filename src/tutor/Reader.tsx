@@ -1,9 +1,10 @@
+import { newCardId, putCard } from "../practice/cards";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
-  Layers, ListTree, MessageSquare, MessageSquarePlus, PenLine, Scan, Search, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Layers, ListTree, MessageSquare, MessageSquarePlus, PenLine, Scan, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import "./reader.css";
@@ -78,6 +79,7 @@ export default function Reader({
     [dragging, setDragging] = useState(false),
     [size, setSize] = useState({ w: 0, h: 0 }),
     [notice, setNotice] = useState(""),
+    [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number } | null>(null), // half-made flashcard
     [book, setBook] = useState<Book | null>(null),
     [outline, setOutline] = useState<{ title: string; page: number }[]>([]),
     [topicDraft, setTopicDraft] = useState<TopicDraft>(noDraft),
@@ -433,6 +435,20 @@ export default function Reader({
     if (mine) remove(mine.id);
   }
 
+  // ---- flashcards ----
+  /** Select text and press Card front or Card back, in either order; the second half completes the card. */
+  function cardSide(side: "front" | "back") {
+    if (!selection || !file) return;
+    const half = { side, text: selection.text, page: selection.page };
+    if (!pending || pending.side === side) { setPending(half); clearSelection(); return; }
+    const [front, back] = side === "back" ? [pending, half] : [half, pending];
+    const subject = readShelf(localStorage)[file.id]?.subject ?? "Unsorted";
+    const ok = putCard(localStorage, { id: newCardId(), subject, lecture: lecture(front.page) ?? "", front: front.text, back: back.text, file: file.name, page: front.page });
+    setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${lecture(front.page) ? " · " + lecture(front.page) : ""}).` : "Could not save the card in this browser.");
+    setPending(null);
+    clearSelection();
+  }
+
   // ---- AI ----
   function send(tool: Tool, scope: ReaderContext["scope"], quotes: Quote[]) {
     if (!file) return;
@@ -501,6 +517,12 @@ export default function Reader({
           <button onClick={() => { setArea(false); setSelection(null); }}><X /> Done</button>
         </div>
       )}
+      {pending && (
+        <div className="reader-strip">
+          <span><SquareStack /> Card {pending.side}: “{pending.text.length > 60 ? pending.text.slice(0, 57) + "…" : pending.text}”. Now select the {pending.side === "front" ? "back" : "front"}.</span>
+          <button onClick={() => setPending(null)}><X /> Cancel</button>
+        </div>
+      )}
       {queue.length > 0 && (
         <div className="reader-strip queue">
           <span>{queue.length} selected</span>
@@ -554,6 +576,12 @@ export default function Reader({
                     <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{c}</button>
                   ))}
                   <button className="cat" onClick={() => addNote(selection)}><StickyNote /> Note</button>
+                  {!selection.image && (
+                    <>
+                      <button className="cat" onClick={() => cardSide("front")}><SquareStack /> Card front</button>
+                      <button className="cat" onClick={() => cardSide("back")}><SquareStack /> Card back</button>
+                    </>
+                  )}
                   <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> Topic</button>
                 </div>
               </div>
