@@ -1,9 +1,9 @@
-import { newCardId, putCard } from "../practice/cards";
+import { decks as cardDecks, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
   Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
@@ -117,6 +117,9 @@ export default function Reader({
     [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
     [notice, setNotice] = useState(""),
     [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number } | null>(null), // half-made flashcard
+    [cardPick, setCardPick] = useState(false), // the popup's Flashcard button is open (Front / Back)
+    [newDeck, setNewDeck] = useState(false), // typing a new deck name instead of picking one
+    [barOff, setBarOff] = useState(false), // full screen with the top bar hidden
     [cardMeta, setCardMeta] = useState({ subject: "", lecture: "" }), // which subject and lecture the new card belongs to (filled in from the book, editable)
     [book, setBook] = useState<Book | null>(null),
     [outline, setOutline] = useState<{ title: string; page: number }[]>([]),
@@ -309,6 +312,7 @@ export default function Reader({
     // iPhone Safari has no element fullscreen: the CSS class alone fills the window there.
     section.current?.requestFullscreen?.().catch(() => {});
   }
+  useEffect(() => { if (!full) setBarOff(false); }, [full]);
   useEffect(() => {
     if (!full) return;
     const onChange = () => { if (!document.fullscreenElement) setFull(false); };
@@ -400,7 +404,8 @@ export default function Reader({
     const text = sel.toString().replace(/\s+/g, " ").trim();
     if (!text) return;
     const box = s.getBoundingClientRect(), rects = [...range.getClientRects()];
-    const last = rects[rects.length - 1];
+    const last = rects.filter(r => r.width > 0.5).at(-1); // a triple click ends in an empty rect at the next block: skip it
+    if (selection?.text !== text) setCardPick(false); // the same selection firing again must not close the Flashcard choice
     setSelection({
       text, page: n,
       rects: normalizeRects(rects, box),
@@ -408,7 +413,7 @@ export default function Reader({
       y: (last?.bottom ?? box.top) - box.top + 8,
     });
   }
-  function clearSelection() { setSelection(null); getSelection()?.removeAllRanges(); }
+  function clearSelection() { setSelection(null); setCardPick(false); getSelection()?.removeAllRanges(); }
   // Touch screens select by long-press and drag handles, with no pointerup at the end: follow selectionchange.
   const capture = useRef(captureSelection);
   capture.current = captureSelection;
@@ -505,6 +510,7 @@ export default function Reader({
     out.height = Math.round(sh * scale);
     out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
     const w = s.clientWidth, h = s.clientHeight;
+    setCardPick(false);
     setSelection({
       text: `Area on page ${b.n}`, page: b.n, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
@@ -522,6 +528,7 @@ export default function Reader({
     if (!selection || !file) return;
     const half = { side, text: selection.text, page: selection.page };
     if (!pending || pending.side === side) {
+      if (!pending) setNewDeck(false);
       if (!pending) setCardMeta({ subject: readShelf(localStorage)[file.id]?.subject ?? "Unsorted", lecture: lecture(half.page) ?? "" });
       setPending(half); clearSelection(); return;
     }
@@ -546,7 +553,8 @@ export default function Reader({
   const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
 
   return (
-    <section ref={section} className={"reader " + side + (full ? " full" : "")} aria-label="Book reader">
+    <section ref={section} className={"reader " + side + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label="Book reader">
+      {full && barOff && <button className="bar-peek" title="Show the top bar" onClick={() => setBarOff(false)}><ChevronDown /></button>}
       <div className="reader-bar">
         <button title="Files" aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
         <b className="reader-name" title={file?.name}>{file?.name ?? "No file"}</b>
@@ -585,6 +593,7 @@ export default function Reader({
           {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
           <button title={chat ? "Hide chat" : "Show chat beside the book"} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
           <button title={full ? "Exit full screen (Esc)" : "Full screen"} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
+          {full && <button title="Hide this bar" onClick={() => setBarOff(true)}><ChevronUp /></button>}
         </div>
       </div>
 
@@ -605,8 +614,15 @@ export default function Reader({
       {pending && (
         <div className="reader-strip">
           <span><SquareStack /> Card {pending.side}: “{pending.text.length > 40 ? pending.text.slice(0, 37) + "…" : pending.text}”. Now select the {pending.side === "front" ? "back" : "front"}.</span>
-          <input aria-label="Card deck" className="card-meta" list="card-subjects" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder="Deck" />
-          <datalist id="card-subjects">{[...new Set(Object.values(readShelf(localStorage)).map(e => e.subject))].map(x => <option key={x} value={x} />)}</datalist>
+          {newDeck ? (
+            <input aria-label="New deck name" autoFocus className="card-meta" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder="Name the new deck" />
+          ) : (
+            <select aria-label="Card deck" className="card-meta" value={cardMeta.subject}
+              onChange={e => { if (e.target.value === "\u0000new") { setNewDeck(true); setCardMeta({ ...cardMeta, subject: "" }); } else setCardMeta({ ...cardMeta, subject: e.target.value }); }}>
+              {[...new Set([cardMeta.subject, ...cardDecks(readCards(localStorage), Date.now(), readDeckNames(localStorage)).map(d => d.subject)].filter(Boolean))].map(d => <option key={d}>{d}</option>)}
+              <option value={"\u0000new"}>+ New deck…</option>
+            </select>
+          )}
           <select aria-label="Card lecture" className="card-meta" value={cardMeta.lecture} onChange={e => setCardMeta({ ...cardMeta, lecture: e.target.value })}>
             <option value="">No lecture</option>
             {[...new Set([...(cardMeta.lecture ? [cardMeta.lecture] : []), ...topics.map(t => t.title)])].map(t => <option key={t}>{t}</option>)}
@@ -669,12 +685,16 @@ export default function Reader({
                     <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{c}</button>
                   ))}
                   <button className="cat" onClick={() => addNote(selection)}><StickyNote /> Note</button>
-                  {!selection.image && (
+                  {!selection.image && (pending ? (
+                    <button className="cat card-go" onClick={() => cardSide(pending.side === "front" ? "back" : "front")}><SquareStack /> Save as card {pending.side === "front" ? "back" : "front"}</button>
+                  ) : cardPick ? (
                     <>
-                      <button className="cat" onClick={() => cardSide("front")}><SquareStack /> Card front</button>
-                      <button className="cat" onClick={() => cardSide("back")}><SquareStack /> Card back</button>
+                      <button className="cat card-go" onClick={() => cardSide("front")}><SquareStack /> Front</button>
+                      <button className="cat card-go" onClick={() => cardSide("back")}><SquareStack /> Back</button>
                     </>
-                  )}
+                  ) : (
+                    <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> Flashcard</button>
+                  ))}
                   <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> Topic</button>
                 </div>
               </div>
