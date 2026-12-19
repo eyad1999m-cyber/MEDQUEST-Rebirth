@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { addQuestion, clean, marked, toggleHighlight, outline, readBank, removeQuestion, select, shuffle } from "../src/practice/bank.ts";
+import { bookQuestions, isBook, addQuestion, clean, marked, toggleHighlight, outline, readBank, removeQuestion, select, shuffle } from "../src/practice/bank.ts";
 
 const store = new Map();
 const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
@@ -36,4 +36,18 @@ assert.deepEqual(marked("S1 closes AV valves", ["av valve"]), [{ text: "S1 close
 assert.deepEqual(marked("abc", []), [{ text: "abc", mark: false }]);
 assert.deepEqual(toggleHighlight([], " closes "), ["closes"]);
 assert.deepEqual(toggleHighlight(["closes"], "S1 closes"), []);
+{
+  const ch = { title: "Endocrine", questions: [{ no: 1, stem: "Stem one?", choices: ["a", "b", "c", "d"], answer: 2, explanation: "why" }, { no: 2, stem: "Stem two?", choices: ["a", "b"], answer: null, explanation: "" }] };
+  const qs = bookQuestions("book.pdf:1:2", "Medicine", ch, []);
+  assert.equal(qs.length, 2);
+  assert.ok(qs.every(q => isBook(q.id) && q.topic === "Endocrine" && q.subject === "Medicine"));
+  assert.equal(qs[0].correct, 2);
+  assert.equal(qs[1].correct, -1);
+  assert.equal(bookQuestions("book.pdf:1:2", "Medicine", ch, [])[0].id, qs[0].id); // stable ids
+  // A saved edit (key set) replaces the book copy.
+  const st = new Map(), sto = { getItem: k => st.get(k) ?? null, setItem: (k, v) => st.set(k, String(v)) };
+  assert.equal(addQuestion(sto, { ...qs[1], correct: 1 }), true);
+  assert.equal(bookQuestions("book.pdf:1:2", "Medicine", ch, readBank(sto))[1].correct, 1);
+  assert.equal(addQuestion(sto, qs[1]), false); // no key yet: cannot be saved
+}
 console.log("practice ok");

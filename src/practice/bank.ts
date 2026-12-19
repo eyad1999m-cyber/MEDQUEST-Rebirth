@@ -72,3 +72,15 @@ export function toggleHighlight(highlights: string[], chosen: string) {
   const inside = highlights.filter(h => c.includes(h.toLowerCase()) || h.toLowerCase().includes(c));
   return inside.length ? highlights.filter(h => !inside.includes(h)) : [...highlights, chosen.trim()];
 }
+
+/** Questions read from a Library question book carry "B-" ids; edits and highlights on them are saved here under the same id. */
+export const isBook = (id: string) => id.startsWith("B-");
+const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+type BookChapter = { title: string; questions: { no: number; stem: string; choices: string[]; answer: number | null; explanation: string }[] };
+/** One book chapter as Practice questions; a saved edit replaces the book's copy. correct = -1 when the book gives no answer. */
+export function bookQuestions(fileId: string, subject: string, chapter: BookChapter, saved: Question[]): Question[] {
+  return chapter.questions.map((b, n) => {
+    const id = "B-" + hash(`${fileId}|${chapter.title}|${n}|${b.stem}`);
+    return saved.find(q => q.id === id) ?? { id, subject, topic: chapter.title, stem: b.stem, choices: b.choices, correct: b.answer ?? -1, explanation: b.explanation, highlights: [] };
+  });
+}

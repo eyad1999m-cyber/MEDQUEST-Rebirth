@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { BookCheck, Check, Highlighter, Layers, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
-import { addQuestion, MAX_CHOICES, MIN_CHOICES, marked, newId, outline, toggleHighlight, readBank, removeQuestion, select, shuffle, type Question } from "./bank";
+import { BookCheck, BookOpen, Check, Highlighter, Layers, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
+import { bookQuestions, isBook, addQuestion, MAX_CHOICES, MIN_CHOICES, marked, newId, outline, toggleHighlight, readBank, removeQuestion, select, shuffle, type Question } from "./bank";
 import Flashcards from "./Flashcards";
+import { QBANK_EVENT, readBank as readBooks } from "../qbook/bank";
+import { listFiles } from "../tutor/readerStore";
 import { OPEN_CARDS, OPEN_CARDS_KEY } from "./reminders";
 import "./practice.css";
 
@@ -14,18 +16,35 @@ export default function Practice() {
     [tab, setTab] = useState<Tab>("solve"),
     [bank, setBank] = useState(() => readBank(localStorage)),
     [subject, setSubject] = useState(""),
-    [topic, setTopic] = useState("");
+    [topic, setTopic] = useState(""),
+    [books, setBooks] = useState(() => readBooks()),
+    [names, setNames] = useState<Record<string, string>>({}),
+    [source, setSource] = useState(""), // "" = my questions, else a question book's file id
+    [chapter, setChapter] = useState(-1); // -1 = all chapters
+  useEffect(() => {
+    const load = () => { setBooks(readBooks()); listFiles().then(fs => setNames(Object.fromEntries(fs.map(f => [f.id, f.name.replace(/\.pdf$/i, "")]))), () => {}); };
+    load();
+    window.addEventListener(QBANK_EVENT, load);
+    return () => window.removeEventListener(QBANK_EVENT, load);
+  }, []);
   useEffect(() => {
     const open = () => setMode("cards");
     window.addEventListener(OPEN_CARDS, open);
     sessionStorage.removeItem(OPEN_CARDS_KEY);
     return () => window.removeEventListener(OPEN_CARDS, open);
   }, []);
-  const subjects = outline(bank),
+  const mine = bank.filter(q => !isBook(q.id)),
+    subjects = outline(mine),
     current = subjects.find(s => s.subject.toLowerCase() === subject.toLowerCase()) ?? subjects[0],
-    chosen = current ? select(bank, current.subject, topic) : [];
+    shelf = Object.entries(books).filter(([, b]) => b.chapters.some(c => c.questions.length)),
+    book = source ? books[source] : undefined,
+    bookChapters = book ? book.chapters.map(c => bookQuestions(source, book.subject, c, bank)) : [],
+    chosen = book ? (chapter < 0 ? bookChapters.flat() : bookChapters[chapter] ?? []) : current ? select(mine, current.subject, topic) : [];
   const refresh = () => setBank(readBank(localStorage));
-  const stats: [number, string][] = [[bank.length, "Questions"], [subjects.reduce((n, s) => n + s.topics.length, 0), "Topics"], [subjects.length, "Subjects"]];
+  const stats: [number, string][] = book
+    ? [[bookChapters.flat().length, "Questions"], [bookChapters.length, "Chapters"], [bookChapters.flat().filter(q => q.correct >= 0).length, "With key"]]
+    : [[mine.length, "Questions"], [subjects.reduce((n, s) => n + s.topics.length, 0), "Topics"], [subjects.length, "Subjects"]];
+  const pickSource = (id: string) => { setSource(id); setChapter(-1); if (id && tab === "add") setTab("solve"); };
 
   return (
     <article className="practice">
@@ -37,19 +56,38 @@ export default function Practice() {
       <section className="pr-hero">
         <span className="pr-emblem"><Target /></span>
         <div>
-          <h2>Question practice</h2>
-          <p>Train on your own question bank. Learning only: no XP or coins.</p>
+          <h2>{book ? names[source] ?? book.subject : "Question practice"}</h2>
+          <p>{book ? `${book.subject} question book. ` : "Your own questions, or a question book from the Library. "}Learning only: no XP or coins.</p>
         </div>
         <dl className="pr-stats">
           {stats.map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
         </dl>
       </section>
+      <div className="pr-sources" role="radiogroup" aria-label="Questions from">
+        <button role="radio" aria-checked={!source} onClick={() => pickSource("")}><PenLine /><span><b>My questions</b><small>{mine.length} added by you</small></span></button>
+        {shelf.map(([id, b]) => (
+          <button key={id} role="radio" aria-checked={source === id} onClick={() => pickSource(id)}>
+            <BookOpen /><span><b title={names[id]}>{names[id] ?? b.subject}</b><small>{b.subject} · {b.chapters.reduce((n, c) => n + c.questions.length, 0)} questions</small></span>
+          </button>
+        ))}
+        {!shelf.length && <p className="pr-hint">Upload a question book in the Library (Question books) and it shows up here.</p>}
+      </div>
       <div className="pr-tabs" role="tablist">
-        {tabs.map(([k, label, Icon]) => (
+        {tabs.filter(([k]) => !book || k !== "add").map(([k, label, Icon]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon /> {label}</button>
         ))}
       </div>
-      {tab !== "add" && (current ? (
+      {book && (
+        <div className="pr-pick one">
+          <label>Chapter
+            <select value={chapter} onChange={e => setChapter(+e.target.value)}>
+              <option value={-1}>All chapters ({bookChapters.flat().length})</option>
+              {book.chapters.map((c, i) => <option key={i} value={i}>{c.title} ({c.questions.length})</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+      {!book && tab !== "add" && (current ? (
         <div className="pr-pick">
           <label>Subject
             <select value={current.subject} onChange={e => { setSubject(e.target.value); setTopic(""); }}>
@@ -70,7 +108,7 @@ export default function Practice() {
           <button className="pr-main" onClick={() => setTab("add")}><Plus /> Add question</button>
         </div>
       ))}
-      {tab === "solve" && chosen.length > 0 && <Solve key={current!.subject + "|" + topic} questions={chosen} changed={refresh} />}
+      {tab === "solve" && chosen.length > 0 && <Solve key={book ? source + "|" + chapter : current!.subject + "|" + topic} questions={chosen} changed={refresh} />}
       {tab === "solved" && chosen.length > 0 && <Solved bank={bank} questions={chosen} changed={refresh} />}
       {tab === "add" && <QuestionForm bank={bank} saved={(s, t) => { refresh(); setSubject(s); setTopic(t); }} />}
       </>}
@@ -84,13 +122,22 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
     [picked, setPicked] = useState<number | null>(null),
     [score, setScore] = useState(0);
   const restart = () => { setDeck(shuffle(questions)); setAt(0); setPicked(null); setScore(0); };
+  const graded = deck.filter(x => x.correct >= 0).length;
   if (at >= deck.length)
-    return (
+    return graded === 0 ? (
       <section className="pr-card pr-done">
-        <Ring value={score / deck.length} />
         <div>
-          <h3>{score === deck.length ? "Perfect round!" : score / deck.length >= 0.7 ? "Great work" : "Keep going"}</h3>
-          <p>{score} of {deck.length} correct</p>
+          <h3>Done</h3>
+          <p>None of these questions has an answer key yet. Set keys with the pen button in Solved questions.</p>
+          <button className="pr-main" onClick={restart}><RotateCcw /> Try again</button>
+        </div>
+      </section>
+    ) : (
+      <section className="pr-card pr-done">
+        <Ring value={score / graded} />
+        <div>
+          <h3>{score === graded ? "Perfect round!" : score / graded >= 0.7 ? "Great work" : "Keep going"}</h3>
+          <p>{score} of {graded} correct{graded < deck.length ? ` · ${deck.length - graded} without a key` : ""}</p>
           <button className="pr-main" onClick={restart}><RotateCcw /> Try again</button>
         </div>
       </section>
@@ -123,8 +170,8 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
       </ol>
       {picked !== null && (
         <>
-          <div className={"pr-why " + (picked === q.correct ? "right" : "wrong")}>
-            <b>{picked === q.correct ? "Correct!" : `Not quite. The answer is ${letter(q.correct)}.`}</b>
+          <div className={"pr-why " + (q.correct < 0 ? "" : picked === q.correct ? "right" : "wrong")}>
+            <b>{q.correct < 0 ? "No answer key for this question yet. Set it with the pen button in Solved questions." : picked === q.correct ? "Correct!" : `Not quite. The answer is ${letter(q.correct)}.`}</b>
             {q.explanation && <p><Marked text={q.explanation} q={q} /></p>}
           </div>
           <button className="pr-main" autoFocus onClick={() => { setAt(at + 1); setPicked(null); }}>
@@ -145,10 +192,10 @@ function Solved({ bank, questions, changed }: { bank: Question[]; questions: Que
       ) : (
         <Highlightable key={q.id} as="li" q={q} changed={changed}>
           <div className="pr-head row">
-            <span className="pr-tag">{n + 1} · {q.topic}</span>
+            <span className="row pr-tags"><span className="pr-tag">{n + 1} · {q.topic}</span>{q.correct < 0 && <span className="pr-tag nokey">No key yet</span>}</span>
             <span className="row">
               <button className="pr-icon" title="Edit question, key and explanation" onClick={() => setEditing(q.id)}><PenLine /></button>
-              <button className="pr-icon danger" title="Delete question" onClick={() => { if (confirmDelete(q)) { removeQuestion(localStorage, q.id); changed(); } }}><Trash2 /></button>
+              {!isBook(q.id) && <button className="pr-icon danger" title="Delete question" onClick={() => { if (confirmDelete(q)) { removeQuestion(localStorage, q.id); changed(); } }}><Trash2 /></button>}
             </span>
           </div>
           <h3 className="pr-stem"><Marked text={q.stem} q={q} /></h3>
@@ -210,7 +257,7 @@ function QuestionForm({ bank, initial, saved, cancel }: FormProps) {
     [correct, setCorrect] = useState(initial?.correct ?? 0),
     [explanation, setExplanation] = useState(initial?.explanation ?? ""),
     [notice, setNotice] = useState("");
-  const subjects = outline(bank),
+  const subjects = outline(bank.filter(q => !isBook(q.id))),
     topics = subjects.find(s => s.subject.toLowerCase() === subject.trim().toLowerCase())?.topics ?? [];
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -246,7 +293,7 @@ function QuestionForm({ bank, initial, saved, cancel }: FormProps) {
         <legend>Choices: select the answer key</legend>
         {choices.map((c, i) => (
           <div key={i} className="pr-choice-edit row">
-            <input type="radio" name={"pr-correct-" + (initial?.id ?? "new")} aria-label={`Choice ${letter(i)} is correct`} checked={correct === i} onChange={() => setCorrect(i)} />
+            <input type="radio" required name={"pr-correct-" + (initial?.id ?? "new")} aria-label={`Choice ${letter(i)} is correct`} checked={correct === i} onChange={() => setCorrect(i)} />
             <b>{letter(i)}</b>
             <input required maxLength={300} value={c} aria-label={`Choice ${letter(i)}`} onChange={e => setChoice(i, e.target.value)} />
             {choices.length > MIN_CHOICES && <button type="button" className="pr-remove" title="Remove choice" onClick={() => drop(i)}><X /></button>}

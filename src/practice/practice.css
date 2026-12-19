@@ -253,3 +253,17 @@
 .fc-preview { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: #ffffff08; line-height: 1.6; white-space: pre-wrap; }
 .fc-preview p { margin: 0; }
 .fc-preview button { justify-self: start; }
+/* Where the questions come from: my own, or a Library question book */
+.pr-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.pr-sources button { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #060f1e99; text-align: left; color: var(--text); transition: border-color .2s, background .2s, box-shadow .2s; }
+.pr-sources button > svg { width: 20px; height: 20px; color: var(--muted); }
+.pr-sources span { display: grid; gap: 2px; min-width: 0; }
+.pr-sources b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.pr-sources small { color: var(--muted); font-size: 12px; text-transform: none; letter-spacing: normal; font-weight: 500; }
+.pr-sources button:hover { border-color: #38dfef66; }
+.pr-sources button[aria-checked="true"] { border-color: var(--cyan); background: linear-gradient(135deg, #4be3ae14, #38dfef14); box-shadow: 0 8px 22px -14px #38dfef; }
+.pr-sources button[aria-checked="true"] > svg { color: var(--cyan); }
+.pr-hint { align-self: center; margin: 0; color: var(--muted); font-size: 13px; }
+.pr-pick.one { grid-template-columns: 1fr; }
+.pr-tags { gap: 6px; }
+.pr-tag.nokey { border-color: #ffd36b55; background: #ffd36b14; color: #ffd36b; }
