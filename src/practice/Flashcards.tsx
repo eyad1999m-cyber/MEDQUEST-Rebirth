@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bell, ChevronDown, ChevronRight, Highlighter, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bell, ChevronDown, ChevronRight, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { readReminder, writeReminder, type Reminder } from "./reminders";
 import { addDeck, CARDS_EVENT, counts, deckTree, deleteDeck, grades, intervalLabel, kindOf, newCardId, nextInterval, pick, putCard, rate, readCards, readDeckNames, removeCard, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
 import { shrinkImage } from "./cardImage";
-import { marked, toggleHighlight } from "./bank";
+import { COLORS, paint, paintWith, removes, type Color } from "./cardHl";
+import { OPEN_DECK_KEY } from "./reminders";
 
 type Tab = "study" | "cards" | "add";
 const tabs: [Tab, string, typeof Layers][] = [["study", "Study cards", Layers], ["cards", "All cards", RotateCcw], ["add", "Add card", PenLine]];
@@ -15,7 +16,7 @@ function Face({ text, image, highlights }: { text: string; image?: string; highl
   return (
     <>
       {image && <img className="fc-img" src={image} alt="" />}
-      {text && <p className="fc-face" dir="auto">{marked(text, highlights).map((p, i) => (p.mark ? <mark key={i} className="pr-cue">{p.text}</mark> : p.text))}</p>}
+      {text && <p className="fc-face" dir="auto">{paint(text, highlights).map((p, i) => (p.color ? <mark key={i} className={"pr-cue hl-" + p.color}>{p.text}</mark> : p.text))}</p>}
     </>
   );
 }
@@ -41,14 +42,26 @@ function DeckRows({ nodes, depth, collapsed, toggle, open }: { nodes: DeckNode[]
   );
 }
 
+/** The Study Plan leaves {subject, lecture, tab} here before it sends the student to Practice. */
+function takeOpen(): { subject: string; lecture: string; tab: Tab } | null {
+  try {
+    const o = JSON.parse(sessionStorage.getItem(OPEN_DECK_KEY) ?? "null");
+    sessionStorage.removeItem(OPEN_DECK_KEY);
+    if (!o || typeof o.subject !== "string" || !o.subject) return null;
+    addDeck(localStorage, o.subject); // a deck for a lecture with no cards yet
+    return { subject: o.subject, lecture: typeof o.lecture === "string" ? o.lecture : "", tab: o.tab === "add" ? "add" : "study" };
+  } catch { return null; }
+}
+
 export default function Flashcards() {
-  const [tab, setTab] = useState<Tab>("study"),
+  const [start] = useState(takeOpen), // the Study Plan can open a deck straight away
+    [tab, setTab] = useState<Tab>(start?.tab ?? "study"),
     [cards, setCards] = useState(() => readCards(localStorage)),
     [names, setNames] = useState(() => readDeckNames(localStorage)),
-    [subject, setSubject] = useState(""), // the open deck's path; "" with `opened` = every deck
-    [opened, setOpened] = useState(false),
+    [subject, setSubject] = useState(start?.subject ?? ""), // the open deck's path; "" with `opened` = every deck
+    [opened, setOpened] = useState(!!start),
     [collapsed, setCollapsed] = useState<Set<string>>(new Set()),
-    [lecture, setLecture] = useState(""),
+    [lecture, setLecture] = useState(start?.lecture ?? ""),
     [editing, setEditing] = useState<Card | null>(null),
     [naming, setNaming] = useState<"" | "new" | "sub" | "rename">(""),
     [draft, setDraft] = useState("");
@@ -219,15 +232,14 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
     const r = sel.getRangeAt(0).getBoundingClientRect(), b = el.getBoundingClientRect();
     setPickd({ text, x: r.left + r.width / 2 - b.left, y: r.top - b.top });
   }
-  function highlight() {
+  function highlight(color: Color) {
     if (!pickd) return;
-    const next = { ...card, highlights: toggleHighlight(card.highlights, pickd.text) };
+    const next = { ...card, highlights: paintWith(card.highlights, pickd.text, color) };
     putCard(localStorage, next);
     setQueue(q => q.map(c => (c.id === next.id ? next : c)));
     getSelection()?.removeAllRanges();
     setPickd(null);
   }
-  const removing = !!pickd && toggleHighlight(card.highlights, pickd.text).length < card.highlights.length;
   const k = kindOf(card);
   return (
     <section className="fc-study">
@@ -247,9 +259,11 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
           </>
         )}
         {pickd && (
-          <button className="pr-hl-pop" style={{ left: pickd.x, top: pickd.y }} onMouseDown={e => e.preventDefault()} onClick={highlight}>
-            <Highlighter /> {removing ? "Remove highlight" : "Highlight"}
-          </button>
+          <div className="pr-hl-pop fc-colors" style={{ left: pickd.x, top: pickd.y }} onMouseDown={e => e.preventDefault()}>
+            {(Object.keys(COLORS) as Color[]).map(c => (
+              <button key={c} type="button" className={"fc-dot hl-" + c} title={(removes(card.highlights, pickd.text, c) ? "Remove " : "Highlight ") + COLORS[c].toLowerCase()} aria-label={COLORS[c]} onClick={() => highlight(c)} />
+            ))}
+          </div>
         )}
       </div>
       {shown ? (
@@ -285,13 +299,16 @@ function ImagePick({ label, value, set }: { label: string; value?: string; set: 
 function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[]; names: string[]; card: Card | null; subject: string; lecture: string; done: () => void }) {
   const [f, setF] = useState({ subject: card?.subject ?? subject, lecture: card?.lecture ?? lecture, front: card?.front ?? "", back: card?.back ?? "" }),
     [img, setImg] = useState<{ front?: string; back?: string }>({ front: card?.frontImage, back: card?.backImage }),
+    [hl, setHl] = useState<string[]>(card?.highlights ?? []),
+    [sel, setSel] = useState(""),
     [error, setError] = useState("");
   const subjects = useMemo(() => [...new Set([...cards.map(c => c.subject), ...names])].sort(), [cards, names]);
   const lectures = useMemo(() => [...new Set(cards.filter(c => c.subject.toLowerCase() === f.subject.trim().toLowerCase()).map(c => c.lecture).filter(Boolean))].sort(), [cards, f.subject]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const pickSel = (e: React.SyntheticEvent<HTMLTextAreaElement>) => { const t = e.currentTarget; setSel(t.value.slice(t.selectionStart, t.selectionEnd)); };
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const ok = putCard(localStorage, { ...(card ?? { id: newCardId() }), ...f, frontImage: img.front, backImage: img.back });
+    const ok = putCard(localStorage, { ...(card ?? { id: newCardId() }), ...f, frontImage: img.front, backImage: img.back, highlights: hl });
     if (!ok) { setError("Fill in the deck, and the front and back (text or a picture). If it has pictures, the browser storage may be full."); return; }
     done();
   }
@@ -303,11 +320,16 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
       </div>
       <datalist id="fc-subjects">{subjects.map(s => <option key={s} value={s} />)}</datalist>
       <datalist id="fc-lectures">{lectures.map(s => <option key={s} value={s} />)}</datalist>
-      <label>Front (question)<textarea rows={3} value={f.front} onChange={set("front")} /></label>
+      <label>Front (question)<textarea rows={3} value={f.front} onChange={set("front")} onSelect={pickSel} /></label>
       <ImagePick label="Add a picture to the front" value={img.front} set={v => setImg({ ...img, front: v })} />
-      <label>Back (answer)<textarea rows={4} value={f.back} onChange={set("back")} /></label>
+      <label>Back (answer)<textarea rows={4} value={f.back} onChange={set("back")} onSelect={pickSel} /></label>
       <ImagePick label="Add a picture to the back" value={img.back} set={v => setImg({ ...img, back: v })} />
-      <small className="fc-hint">To highlight words, open the card while studying and select them.</small>
+      <div className="fc-hlbar">
+        <small className="fc-hint">Select words in the text, then pick a colour{hl.length ? ` (${hl.length} highlighted)` : ""}:</small>
+        {(Object.keys(COLORS) as Color[]).map(c => (
+          <button key={c} type="button" className={"fc-dot hl-" + c} disabled={!sel.trim()} title={COLORS[c]} aria-label={"Highlight " + COLORS[c].toLowerCase()} onMouseDown={e => e.preventDefault()} onClick={() => setHl(paintWith(hl, sel, c))} />
+        ))}
+      </div>
       {error && <p role="alert" className="pr-error">{error}</p>}
       <div className="row">
         <button className="pr-main" type="submit"><Plus /> {card ? "Save card" : "Add card"}</button>

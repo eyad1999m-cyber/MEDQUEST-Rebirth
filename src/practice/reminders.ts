@@ -7,6 +7,8 @@ const KEY = "medquest.flashcards.reminder.v1", MEM = "medquest.flashcards.notifi
 export const REMINDER_EVENT = "medquest:reminder";
 /** The bell's "Review" button sends the student to Practice › Flashcards through this. */
 export const OPEN_CARDS = "medquest:open-cards", OPEN_CARDS_KEY = "medquest.practice.mode";
+/** The Study Plan asks Flashcards to open one deck/lecture ({subject, lecture, tab}). */
+export const OPEN_DECK_KEY = "medquest.flashcards.open";
 const MIN_GAP = 10 * 60_000;
 
 export const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;

@@ -238,3 +238,15 @@
 .fc-addimg { display: inline-flex; cursor: pointer; width: fit-content; }
 .fc-hint { color: var(--muted); }
 .fc-card { position: relative; }
+
+/* Highlight colours (yellow is .pr-cue itself) */
+.pr-cue.hl-g { color: #d8ffe6; text-shadow: 0 0 10px #4fd68a99; background-image: linear-gradient(90deg, #4fd68a, #a6f5c6); }
+.pr-cue.hl-r { color: #ffe0e4; text-shadow: 0 0 10px #ff6b7a99; background-image: linear-gradient(90deg, #ff6b7a, #ffb3bc); }
+.pr-cue.hl-b { color: #e0efff; text-shadow: 0 0 10px #5aa9ff99; background-image: linear-gradient(90deg, #5aa9ff, #aed3ff); }
+.fc-colors { display: flex; gap: 8px; padding: 8px 10px; background: #1b2540; box-shadow: 0 10px 24px -10px #000; }
+.fc-colors::after { background: #1b2540; }
+.fc-dot { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #ffffff55; }
+.fc-dot:disabled { opacity: .35; }
+.fc-dot.hl-y { background: #ffd36b; } .fc-dot.hl-g { background: #4fd68a; } .fc-dot.hl-r { background: #ff6b7a; } .fc-dot.hl-b { background: #5aa9ff; }
+.fc-hlbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fc-hlbar .fc-hint { margin-inline-end: 4px; }

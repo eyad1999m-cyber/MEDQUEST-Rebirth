@@ -78,3 +78,10 @@ assert.equal(cleanCard({ subject: "s", front: "", back: "b" }), null);
 assert.equal(cleanCard({ subject: "s", front: "f", back: "b", backImage: "javascript:alert(1)" }).backImage, undefined);
 assert.deepEqual(cleanCard({ subject: "s", front: "f", back: "b", highlights: ["x", "x", " "] }).highlights, ["x"]);
 console.log("reminders ok");
+
+import { paint, paintWith } from "../src/practice/cardHl.ts";
+const hl = paintWith([], "left atrium", "g");
+assert.deepEqual(hl, ["g:left atrium"]);
+assert.deepEqual(paintWith(hl, "left atrium", "r"), ["r:left atrium"]); // another colour recolours
+assert.deepEqual(paintWith(hl, "left atrium", "g"), []); // the same colour removes
+assert.deepEqual(paint("The left atrium fills", ["left atrium", "r:fills"]).map(p => p.color), ["", "y", "", "r"]); // old unprefixed = yellow
