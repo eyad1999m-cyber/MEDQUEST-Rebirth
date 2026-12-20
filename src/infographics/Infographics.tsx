@@ -6,6 +6,7 @@ import { openIn, sites } from "../tutor/aiAccount";
 import { readState, writeState } from "../tutor/readerStore";
 import { buildPrompt, styles } from "./prompts";
 import { deleteSaved, grouped, linkTo, listSaved, MAX_BYTES, newId, putSaved, type Link, type Saved } from "./store";
+import Editor from "./Editor";
 import "./infographics.css";
 
 /** Opens the book in Professor AI's reader at the topic's first page. */
@@ -22,14 +23,14 @@ function Thumb({ image, alt }: { image: Blob; alt: string }) {
 }
 
 /** Step 4: add an image made in the student's AI and link it to a book topic. */
-function SaveForm({ books, bookId, topicTitle, saved }: { books: Book[]; bookId: string; topicTitle: string; saved: () => void }) {
+function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[]; bookId: string; topicTitle: string; saved: () => void; incoming: File | null }) {
   const first = books.find(b => b.fileId === bookId);
   const [image, setImage] = useState<File | null>(null),
     [book, setBook] = useState(first?.fileId ?? ""),
     [topicId, setTopicId] = useState(first?.topics.find(t => t.title === topicTitle)?.id ?? ""),
     [title, setTitle] = useState(""),
     [notice, setNotice] = useState("");
-  const input = useRef<HTMLInputElement>(null),
+  const input = useRef<HTMLInputElement>(null), form = useRef<HTMLFormElement>(null),
     chosen = books.find(b => b.fileId === book),
     topic = chosen?.topics.find(t => t.id === topicId);
   // Follow the topic chosen in step 1 until the student picks one here.
@@ -42,6 +43,7 @@ function SaveForm({ books, bookId, topicTitle, saved }: { books: Book[]; bookId:
     setImage(f);
     setNotice("");
   }
+  useEffect(() => { if (incoming) { take(incoming); form.current?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, [incoming]);
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       const f = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith("image/"));
@@ -66,8 +68,8 @@ function SaveForm({ books, bookId, topicTitle, saved }: { books: Book[]; bookId:
   }
 
   return (
-    <form className="ig-step ig-save" onSubmit={save}>
-      <h3><span>4</span> Save your infographic here</h3>
+    <form ref={form} className="ig-step ig-save" onSubmit={save}>
+      <h3><span>5</span> Save your infographic here</h3>
       <label className={"ig-drop" + (image ? " has" : "")} onDragOver={e => e.preventDefault()}
         onDrop={e => { e.preventDefault(); take([...e.dataTransfer.files][0]); }}>
         {image ? <Thumb image={image} alt="New infographic" /> : <ImagePlus />}
@@ -103,7 +105,8 @@ export default function Infographics() {
     [topic, setTopic] = useState(""),
     [style, setStyle] = useState(styles[0]),
     [notice, setNotice] = useState(""),
-    [saved, setSaved] = useState<Saved[]>([]);
+    [saved, setSaved] = useState<Saved[]>([]),
+    [made, setMade] = useState<File | null>(null); // picture composed in the editor, waiting in the save form
   const refresh = () => listSaved().then(setSaved, () => setSaved([]));
   useEffect(() => { refresh(); }, []);
   const book = books.find(b => b.fileId === bookId),
@@ -164,7 +167,8 @@ export default function Infographics() {
         <p className="ig-muted"><Sparkles /> Opens in your own account, so it is free. Then paste the text from your book or attach a screenshot of the pages, and send.</p>
       </section>
 
-      <SaveForm books={books} bookId={bookId} topicTitle={topic} saved={refresh} />
+      <Editor done={setMade} />
+      <SaveForm books={books} bookId={bookId} topicTitle={topic} saved={refresh} incoming={made} />
 
       <section className="ig-gallery" aria-label="My infographics">
         <h3>My infographics</h3>

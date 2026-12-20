@@ -41,3 +41,12 @@
 .ig-empty { color: var(--muted); padding: 24px; border: 1px dashed var(--line); border-radius: 12px; }
 .infographics small { text-transform: none; letter-spacing: normal; font-weight: 400; }
 .ig-step textarea[readonly] { cursor: text; color: #d6e2f0; }
+.ig-pick { position: relative; display: flex !important; align-items: center; gap: 6px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; font-weight: 700; color: inherit !important; font-size: 14px !important; cursor: pointer; }
+.ig-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ig-board { position: relative; width: 100%; max-width: 480px; aspect-ratio: 3 / 4; overflow: hidden; background: #fff; border-radius: 8px; touch-action: none; container-type: inline-size; }
+.ig-board:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.ig-board > p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 30px; color: #667; text-align: center; font-size: 13px; }
+.ig-item { position: absolute; cursor: move; user-select: none; }
+.ig-item img { display: block; width: 100%; pointer-events: none; }
+.ig-item.sel { outline: 2px solid var(--cyan); }
+.ig-handle { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--cyan); border: 2px solid #fff; cursor: nwse-resize; }
