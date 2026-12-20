@@ -8,12 +8,17 @@ import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
+import { fraction, prize, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
+import { grant } from "../wallet";
 import { isLamp, items, loadDesk, themes, toggle, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
 // shortcut: polls every 5 s instead of Supabase Realtime; R3 moves chat, reactions and presence to Realtime.
-type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string };
+type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string; timer_kind: TimerKind | null; timer_done: number };
+// Special timers I own and today's room minutes (the server counts them; at 60 minutes it rolls one daily drop).
+type Today = { minutes: number; rolled: boolean; drop: TimerKind | null };
+const noToday: Today = { minutes: 0, rolled: false, drop: null };
 type Person = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; host: boolean; me: boolean;
   status: "focus" | "break"; items: Item[]; online: boolean; level: number | null; today_minutes: number | null };
 type Invite = { code: number; room_name: string; invited_by: string; players: number };
@@ -43,6 +48,7 @@ export function StudyRoom() {
   const account = useContext(CardContext), badges = useContext(RequestsContext),
     [room, setRoom] = useState<Room | null | undefined>(undefined),
     [people, setPeople] = useState<Person[]>([]),
+    [owned, setOwned] = useState<Partial<Record<TimerKind, number>>>({}), [today, setToday] = useState<Today>(noToday),
     [skew, setSkew] = useState(0), // server clock minus this device's clock
     [, setTick] = useState(0),
     [error, setError] = useState("");
@@ -50,11 +56,14 @@ export function StudyRoom() {
   const load = useCallback(async () => {
     if (!supabase) return;
     const sent = Date.now();
-    const [{ data, error }, crowd] = await Promise.all([supabase.rpc("my_room"), supabase.rpc("room_people")]);
+    const [{ data, error }, crowd, mine] = await Promise.all([supabase.rpc("my_room"), supabase.rpc("room_people"), supabase.rpc("my_timers")]);
     if (error) return setError("Could not reach the study rooms. Check your connection.");
     const r = (data as Room[])[0] ?? null;
     setRoom(r);
     setPeople((crowd.data ?? []) as Person[]);
+    const rows = (mine.data ?? []) as { kind: string; qty: number; minutes: number; rolled: boolean; drop_kind: TimerKind | null }[];
+    setOwned(Object.fromEntries(rows.filter((x) => x.qty > 0).map((x) => [x.kind, x.qty])));
+    if (rows[0]) setToday({ minutes: Number(rows[0].minutes), rolled: rows[0].rolled, drop: rows[0].drop_kind });
     if (!r) localStorage.removeItem(roomStatusKey);
     else if (!localStorage.getItem(roomStatusKey)) localStorage.setItem(roomStatusKey, "focus");
     if (r) setSkew(Date.parse(r.server_now) - (sent + Date.now()) / 2);
@@ -68,7 +77,7 @@ export function StudyRoom() {
   if (!supabase || !account) return <Empty>Study rooms need a student account. Sign in to study with friends.</Empty>;
   if (room === undefined) return error ? <Empty>{error}</Empty> : <Empty>Loading study rooms…</Empty>;
   if (!room) return <Lobby onEnter={() => { load(); badges.refresh(); }} />;
-  return <InRoom room={room} people={people} now={Date.now() + skew} reload={load} />;
+  return <InRoom room={room} people={people} now={Date.now() + skew} reload={load} owned={owned} today={today} />;
 }
 
 function Lobby({ onEnter }: { onEnter: () => void }) {
@@ -146,17 +155,32 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
   );
 }
 
-function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; now: number; reload: () => void }) {
+function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: Room; people: Person[]; now: number; reload: () => void; owned: Partial<Record<TimerKind, number>>; today: Today }) {
   const badges = useContext(RequestsContext),
     [copied, setCopied] = useState(false),
     [inviting, setInviting] = useState(false),
+    [pick, setPick] = useState<TimerKind | "ring">("ring"), [len, setLen] = useState(60), [won, setWon] = useState(""),
     p = phaseAt(room, now),
     me = people.find((x) => x.me),
     empty = Math.max(0, seats - people.length),
     together = people.reduce((m, x) => m + (x.today_minutes ?? 0), 0), goal = 240,
     today = snapshot(localStorage).study_minutes;
 
-  const timer = (action: string) => supabase?.rpc("room_timer", { action }).then(reload);
+  const timer = (action: string, args: object = {}) => supabase?.rpc("room_timer", { action, ...args }).then(({ error }) => { if (error) setWon(`Could not start: ${error.message}`); reload(); });
+  const kind = room.timer_kind, sessionDone = p.phase === "idle" ? 0 : p.phase === "done" ? room.focus_minutes * 60 : p.length - p.left,
+    grown = fraction(room, sessionDone), art7 = kind ? art(`timers/${kind}-${stageOf(grown)}`) : "";
+  // Finishing pays once per timer on this device. shortcut: the prize is granted on the device (like all coins and XP today),
+  // for students still focusing in the room when it ends; move it to the server with the wallet.
+  useEffect(() => {
+    if (!kind || grown < 1 || p.phase !== "done" || !room.timer_start || me?.status !== "focus") return;
+    const id = `${kind}:${room.timer_start}`, seen: string[] = JSON.parse(localStorage.getItem("medquest.room.claimed") ?? "[]");
+    if (seen.includes(id)) return;
+    localStorage.setItem("medquest.room.claimed", JSON.stringify([...seen.slice(-20), id]));
+    const z = prize(kind);
+    grant(localStorage, { xp: z.xp, coins: z.coins });
+    if (z.potion) localStorage.setItem("medquest.room.potions", String(Number(localStorage.getItem("medquest.room.potions") ?? 0) + 1));
+    setWon(`${timers[kind].name} finished! ${z.potion ? "You got a potion for a patient." : `+${z.coins} coins, +${z.xp} XP.`}`);
+  }, [kind, grown, p.phase, room.timer_start, me?.status]);
   async function setStatus(status: "focus" | "break", placed = loadDesk(localStorage).placed) {
     localStorage.setItem(roomStatusKey, status);
     await supabase?.rpc("room_heartbeat", { my_status: status, my_items: placed });
@@ -197,21 +221,24 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
           {seatX.map((x, i) => <img key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art("chair")} alt="" style={{ left: `${x}%` }} />)}
           <div className="room-caption"><b>{room.name}</b><small>Max {seats} players · one desk</small></div>
           <div className="room-caption right"><b>Everyone focuses together</b>{room.i_am_host && <small className="room-host-chip"><Crown /> Host control</small>}</div>
-          <div className={`room-timer ${p.phase}`}>
-            <svg viewBox="0 0 160 160" aria-hidden>
-              <circle cx="80" cy="80" r="70" className="track" />
-              <circle cx="80" cy="80" r="70" className="fill" strokeDasharray={`${ring * done} ${ring}`} />
-            </svg>
+          <div className={`room-timer ${p.phase}${p.paused ? " paused" : ""}${kind ? ` special ${kind}` : ""}`}>
+            {kind
+              ? <img className="room-timer-art" src={art7} alt="" />
+              : <svg viewBox="0 0 160 160" aria-hidden>
+                  <circle cx="80" cy="80" r="70" className="track" />
+                  <circle cx="80" cy="80" r="70" className="fill" strokeDasharray={`${ring * done} ${ring}`} />
+                </svg>}
             <div className="room-timer-text" role="timer" aria-live="off">
               <b>{p.phase === "done" ? "Done!" : clock(p.left)}</b>
-              <small>{p.phase === "idle" ? `${room.focus_minutes} / ${room.break_minutes} min · ${room.rounds} rounds`
+              <small>{kind ? `${timers[kind].name} · ${Math.min(timers[kind].goal, Math.round(room.timer_done + sessionDone / 60))} / ${timers[kind].goal} min${p.paused ? " · Paused" : ""}`
+                : p.phase === "idle" ? `${room.focus_minutes} / ${room.break_minutes} min · ${room.rounds} rounds`
                 : p.phase === "done" ? `${room.rounds} rounds finished` : `${p.phase === "break" ? "Break · " : ""}Round ${p.round} of ${room.rounds}${p.paused ? " · Paused" : ""}`}</small>
             </div>
           </div>
           {room.i_am_host && (
             <div className="room-controls">
               {p.phase === "idle" || p.phase === "done"
-                ? <button onClick={() => timer("start")}><Play /> Start</button>
+                ? <button onClick={() => timer("start", pick === "ring" ? {} : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) })}><Play /> Start</button>
                 : <>
                     <button onClick={() => timer(p.paused ? "resume" : "pause")}>{p.paused ? <><Play /> Resume</> : <><Pause /> Pause</>}</button>
                     <button onClick={() => timer("stop")}><Square /> Stop</button>
@@ -256,6 +283,33 @@ function InRoom({ room, people, now, reload }: { room: Room; people: Person[]; n
               <i style={{ width: `${Math.min(100, (together / goal) * 100)}%` }} />
             </div>
             <small className="room-goal-pct">{Math.min(100, Math.round((together / goal) * 100))}%</small>
+          </section>
+          <section className="room-panel room-timers">
+            <h3>Timers</h3>
+            <p className="room-goal-text">{dropToday.rolled ? (dropToday.drop ? `Today's drop: ${timers[dropToday.drop].name}!` : "No drop today. Try again tomorrow.")
+              : `Study 60 min in a room for today's drop: ${Math.min(60, Math.floor(dropToday.minutes))} / 60`}</p>
+            {timerKinds.some((k) => owned[k]) || room.i_am_host ? (
+              <div className="room-timer-picks">
+                {(["ring", ...timerKinds.filter((k) => owned[k])] as (TimerKind | "ring")[]).map((k) => (
+                  <button key={k} aria-pressed={pick === k} disabled={!room.i_am_host} onClick={() => setPick(k)} title={k === "ring" ? "The plain ring timer" : `${timers[k].name}: ${timers[k].reward}, ${timers[k].players}`}>
+                    {k === "ring" ? <span className="ring-icon" /> : <img src={art(`timers/${k}-6`)} alt="" />}
+                    <span>{k === "ring" ? "Ring" : `${timers[k].name} ×${owned[k]}`}</span>
+                  </button>
+                ))}
+              </div>
+            ) : <p className="room-goal-text">You have no special timers yet.</p>}
+            {room.i_am_host && pick !== "ring" && (
+              <>
+                <p className="room-goal-text">{timers[pick].goal} min · {timers[pick].players} · {timers[pick].reward}</p>
+                {timers[pick].sessions && (
+                  <div className="room-switch" role="radiogroup" aria-label="Session length">
+                    {[30, 60, 90].map((m) => <button key={m} role="radio" aria-checked={len === m} onClick={() => setLen(m)}>{m} min</button>)}
+                  </div>
+                )}
+              </>
+            )}
+            {!room.i_am_host && <p className="room-goal-text">The host picks the timer.</p>}
+            {won && <p className="room-notice" role="status">{won}</p>}
           </section>
           {me && (
             <section className="room-panel">

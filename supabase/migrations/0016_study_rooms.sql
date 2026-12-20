@@ -15,6 +15,10 @@ create table public.study_rooms (
   rounds integer not null default 4 check (rounds between 1 and 12),
   timer_start timestamptz, -- null: timer stopped. Pauses push it forward on resume.
   timer_paused timestamptz, -- set while paused
+  -- Special timer (tree, candle, ...) the host spent from their inventory; null = the plain ring. timer_done counts the
+  -- focus minutes of its earlier sessions, so a tree can grow over several sessions toward its goal.
+  timer_kind text check (timer_kind in ('tree', 'candle', 'ice', 'potion', 'hourglass', 'fireplace')),
+  timer_done integer not null default 0,
   created_at timestamptz not null default now()
 );
 create table public.room_members (
@@ -36,6 +40,25 @@ create table public.room_invites (
   primary key (room_id, user_id)
 );
 create index room_invites_user on public.room_invites (user_id);
+-- Special timers a student owns (they come from daily room drops, never from coins).
+create table public.timer_inventory (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('tree', 'candle', 'ice', 'potion', 'hourglass', 'fireplace')),
+  qty integer not null default 0 check (qty >= 0),
+  primary key (user_id, kind)
+);
+-- Focus minutes in rooms per day, counted by the server from heartbeats. One drop roll a day, after 60 minutes.
+create table public.room_minutes (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  day date not null default current_date,
+  minutes numeric not null default 0,
+  rolled boolean not null default false,
+  drop_kind text,
+  primary key (user_id, day)
+);
+alter table public.timer_inventory enable row level security;
+alter table public.room_minutes enable row level security;
+revoke all on public.timer_inventory, public.room_minutes from public, anon, authenticated;
 alter table public.study_rooms enable row level security;
 alter table public.room_members enable row level security;
 alter table public.room_invites enable row level security;
@@ -151,26 +174,80 @@ $$;
 -- and frees seats of members who left without leaving.
 create function public.room_heartbeat(my_status text, my_items text[] default null) returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare r uuid;
+declare r uuid; seen timestamptz; running boolean; n integer; m public.room_minutes; k text; w numeric;
 begin
+  select last_seen into seen from public.room_members where user_id = auth.uid();
   update public.room_members set last_seen = now(), status = my_status, items = coalesce(my_items, items)
     where user_id = auth.uid() returning room_id into r;
-  if r is not null then perform public.room_sweep(r); end if;
+  if r is null then return; end if;
+  perform public.room_sweep(r);
+  select (timer_start is not null and timer_paused is null) into running from public.study_rooms where id = r;
+  -- Credit the seconds since the last heartbeat (at most 45), so calling this in a loop earns nothing extra.
+  if my_status = 'focus' and running then
+    insert into public.room_minutes (user_id) values (auth.uid()) on conflict do nothing;
+    update public.room_minutes set minutes = minutes + least(extract(epoch from now() - seen), 45) / 60.0
+      where user_id = auth.uid() and day = current_date returning * into m;
+    if m.minutes >= 60 and not m.rolled then
+      select count(*) into n from public.room_members where room_id = r;
+      k := null;
+      if random() < 0.05 + 0.05 * n then
+        -- weights: tree only with 4 students, fireplace with 3 or more
+        w := random() * (30 + 25 + 20 + 15 + case when n >= 3 then 7 else 0 end + case when n = 4 then 3 else 0 end);
+        k := case when w < 30 then 'ice' when w < 55 then 'potion' when w < 75 then 'candle' when w < 90 then 'hourglass'
+          when n >= 3 and w < 97 then 'fireplace' else case when n = 4 then 'tree' else 'ice' end end;
+        insert into public.timer_inventory (user_id, kind, qty) values (auth.uid(), k, 1)
+          on conflict (user_id, kind) do update set qty = public.timer_inventory.qty + 1;
+      end if;
+      update public.room_minutes set rolled = true, drop_kind = k where user_id = auth.uid() and day = current_date;
+    end if;
+  end if;
 end $$;
 
+-- My special timers and today's room minutes (drop_kind shows what today's roll gave, once rolled).
+create function public.my_timers()
+returns table (kind text, qty integer, minutes numeric, rolled boolean, drop_kind text)
+language sql stable security definer set search_path = '' as $$
+  select i.kind, i.qty, coalesce(d.minutes, 0), coalesce(d.rolled, false), d.drop_kind
+  from (select 'none'::text as kind, 0 as qty union all select kind, qty from public.timer_inventory where user_id = auth.uid() and qty > 0) i
+  left join public.room_minutes d on d.user_id = auth.uid() and d.day = current_date;
+$$;
+
 -- Host only: 'start' (from round 1), 'pause', 'resume' or 'stop'. Optionally new lengths when starting.
-create function public.room_timer(action text, focus integer default null, rest integer default null, total integer default null)
+-- With kind, the session uses that special timer from the host's inventory: one item is spent when it first starts
+-- (a tree or fireplace may then continue over more sessions). Candle, ice, potion = 90 min, hourglass = 120,
+-- tree = 300 total (needs all 4 seats), fireplace = 180 total (3+ students). Candle and hourglass need 2+ students.
+create function public.room_timer(action text, focus integer default null, rest integer default null, total integer default null, kind text default null)
 returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare s public.study_rooms;
+declare s public.study_rooms; n integer; goal integer; len integer; ran integer;
 begin
   select r.* into s from public.study_rooms r join public.room_members m on m.room_id = r.id
     where m.user_id = auth.uid() and r.host = auth.uid() for update of r;
   if s.id is null then raise exception 'host only'; end if;
+  -- Bank the focus minutes of a session that is over or being stopped.
+  if action in ('start', 'stop') and s.timer_kind is not null and s.timer_start is not null then
+    ran := floor(least(s.focus_minutes, extract(epoch from coalesce(s.timer_paused, now()) - s.timer_start) / 60.0));
+    update public.study_rooms set timer_done = timer_done + ran where id = s.id returning * into s;
+  end if;
   if action = 'start' then
-    update public.study_rooms set timer_start = now(), timer_paused = null,
-      focus_minutes = coalesce(focus, focus_minutes), break_minutes = coalesce(rest, break_minutes),
-      rounds = coalesce(total, rounds) where id = s.id;
+    select count(*) into n from public.room_members where room_id = s.id;
+    if kind is not null then
+      goal := case kind when 'tree' then 300 when 'fireplace' then 180 when 'hourglass' then 120 when 'candle' then 90 when 'ice' then 90 when 'potion' then 90 end;
+      if goal is null then raise exception 'unknown timer'; end if;
+      if (kind = 'tree' and n < 4) or (kind = 'fireplace' and n < 3) or (kind in ('candle', 'hourglass') and n < 2) then raise exception 'not enough students'; end if;
+      if s.timer_kind is distinct from kind or s.timer_done >= goal or kind not in ('tree', 'fireplace') then -- a new item; only tree and fireplace continue
+        update public.timer_inventory set qty = qty - 1 where user_id = auth.uid() and timer_inventory.kind = room_timer.kind and qty > 0;
+        if not found then raise exception 'no such timer'; end if;
+        update public.study_rooms set timer_kind = kind, timer_done = 0 where id = s.id returning * into s;
+      end if;
+      len := least(coalesce(focus, goal), goal - s.timer_done); -- tree and fireplace sessions: 30, 60 or 90
+      if len < 1 then raise exception 'timer finished'; end if;
+      update public.study_rooms set timer_start = now(), timer_paused = null, focus_minutes = len, break_minutes = 1, rounds = 1 where id = s.id;
+    else
+      update public.study_rooms set timer_kind = null, timer_done = 0, timer_start = now(), timer_paused = null,
+        focus_minutes = coalesce(focus, focus_minutes), break_minutes = coalesce(rest, break_minutes),
+        rounds = coalesce(total, rounds) where id = s.id;
+    end if;
   elsif action = 'pause' then
     update public.study_rooms set timer_paused = now() where id = s.id and timer_start is not null and timer_paused is null;
   elsif action = 'resume' then
@@ -193,10 +270,11 @@ end $$;
 -- The room I am in (no row when none). server_now lets the app correct its own clock.
 create function public.my_room()
 returns table (code integer, name text, friends_only boolean, theme text, i_am_host boolean, focus_minutes integer,
-  break_minutes integer, rounds integer, timer_start timestamptz, timer_paused timestamptz, server_now timestamptz)
+  break_minutes integer, rounds integer, timer_start timestamptz, timer_paused timestamptz, server_now timestamptz,
+  timer_kind text, timer_done integer)
 language sql stable security definer set search_path = '' as $$
   select s.code, s.name, s.friends_only, s.theme, s.host = auth.uid(), s.focus_minutes, s.break_minutes, s.rounds,
-    s.timer_start, s.timer_paused, now()
+    s.timer_start, s.timer_paused, now(), s.timer_kind, s.timer_done
   from public.room_members m join public.study_rooms s on s.id = m.room_id
   where m.user_id = auth.uid();
 $$;
@@ -225,7 +303,7 @@ $$;
 
 revoke execute on function public.room_leave(), public.room_create(text, boolean), public.room_join(integer),
   public.room_invite(uuid), public.my_room_invites(), public.room_decline(integer), public.room_heartbeat(text, text[]), public.room_theme(text),
-  public.room_timer(text, integer, integer, integer), public.my_room(), public.room_people() from public, anon;
+  public.room_timer(text, integer, integer, integer, text), public.my_room(), public.room_people(), public.my_timers() from public, anon;
 grant execute on function public.room_leave(), public.room_create(text, boolean), public.room_join(integer),
   public.room_invite(uuid), public.my_room_invites(), public.room_decline(integer), public.room_heartbeat(text, text[]), public.room_theme(text),
-  public.room_timer(text, integer, integer, integer), public.my_room(), public.room_people() to authenticated;
+  public.room_timer(text, integer, integer, integer, text), public.my_room(), public.room_people(), public.my_timers() to authenticated;

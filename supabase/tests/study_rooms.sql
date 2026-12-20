@@ -73,6 +73,47 @@ do $$ begin
   assert (select i_am_host from public.my_room()), 'oldest member became host';
   assert (select count(*) from public.room_people()) = 3, 'b2 b3 b5';
 end $$;
+-- Special timers: b2 (host, 3 students) owns a tree, a candle and a fireplace.
+reset role;
+insert into public.timer_inventory (user_id, kind, qty) values
+  ('00000000-0000-0000-0000-0000000000b2', 'tree', 1), ('00000000-0000-0000-0000-0000000000b2', 'candle', 1), ('00000000-0000-0000-0000-0000000000b2', 'fireplace', 1);
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+do $$ begin
+  begin perform public.room_timer('start', 60, null, null, 'tree'); assert false, 'tree needs 4 students';
+  exception when raise_exception then assert sqlerrm = 'not enough students', sqlerrm; end;
+  perform public.room_timer('start', null, null, null, 'candle');
+  assert (select timer_kind = 'candle' and focus_minutes = 90 and rounds = 1 from public.my_room()), 'candle is one 90 minute session';
+  assert (select qty from public.my_timers() where kind = 'candle') is null, 'candle spent';
+  perform public.room_timer('stop');
+  begin perform public.room_timer('start', null, null, null, 'candle'); assert false, 'no second candle';
+  exception when raise_exception then assert sqlerrm = 'no such timer', sqlerrm; end;
+  perform public.room_timer('start', 60, null, null, 'fireplace');
+  assert (select timer_kind = 'fireplace' and focus_minutes = 60 from public.my_room()), 'fireplace session 1';
+end $$;
+reset role;
+-- Pretend the first fireplace session ran its 60 minutes.
+update public.study_rooms set timer_start = now() - interval '61 minutes' where timer_kind = 'fireplace';
+set local role authenticated;
+do $$ begin
+  perform public.room_timer('start', 90, null, null, 'fireplace');
+  assert (select timer_done = 60 and focus_minutes = 90 from public.my_room()), 'banked 60, next session fits the 120 left';
+  assert not exists (select 1 from public.my_timers() where kind = 'fireplace'), 'fireplace spent once, not per session';
+end $$;
+-- Room minutes come from heartbeats while the timer runs; the 60th minute rolls the daily drop once.
+reset role;
+update public.room_minutes set minutes = 0 where false;
+insert into public.room_minutes (user_id, minutes) values ('00000000-0000-0000-0000-0000000000b3', 59.9);
+update public.room_members set last_seen = now() - interval '40 seconds' where user_id = '00000000-0000-0000-0000-0000000000b3';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}';
+do $$ begin
+  perform public.room_heartbeat('focus');
+  assert (select rolled and minutes >= 60 from public.my_timers() limit 1), 'daily roll happened at 60 minutes';
+  perform public.room_heartbeat('focus');
+  assert (select minutes < 61 from public.my_timers() limit 1), 'heartbeat spam earns nothing';
+end $$;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 -- Everyone leaves: the room is gone.
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 do $$ begin perform public.room_leave(); end $$;
