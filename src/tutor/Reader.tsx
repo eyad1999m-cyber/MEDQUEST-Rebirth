@@ -28,9 +28,21 @@ const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", 
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
 const smoothing = [["Basic", 0], ["Soft", 0.35], ["Silky", 0.55], ["Fluid", 0.75]] as const; // share of the last point kept
-type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean };
+type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number };
+export const penStyles: [string, string][] = [["ball", "Ball pen"], ["felt", "Felt tip"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["outline", "Outline"], ["shadow", "Shadow"], ["glow", "Glow"]];
+const palette = ["#111111", "#444444", "#9aa3b2", "#ffffff", "#ff5d73", "#e8321f", "#ff9f43", "#ffd84a", "#f5c518", "#c9a227", "#4be6a0", "#2e9d4f", "#1f6b3a", "#38dfef", "#38a4ff", "#2563eb", "#1e2a8a", "#7c5cff", "#a855f7", "#ec4899", "#f9a8d4", "#8b5a2b", "#5b3a1a", "#0f766e"];
+/** One pen stroke in its pen type (also used for the little previews in the pen sheet). */
+function strokeEl(key: string, d: string, color: string, sw: number, style = "ball", opacity = 1, live = false) {
+  const common = { d, stroke: color, strokeWidth: sw, opacity: opacity === 1 ? undefined : opacity };
+  if (style === "outline") return <g key={key} className={live ? "live" : undefined}><path d={d} stroke="#111" strokeWidth={sw + Math.max(2, sw * 0.7)} opacity={opacity === 1 ? undefined : opacity} /><path {...common} strokeWidth={sw} /></g>;
+  const extra: React.CSSProperties = style === "dashed" ? { strokeDasharray: `${sw * 2.4} ${sw * 2}` } : style === "dotted" ? { strokeDasharray: `0 ${sw * 2.2}` }
+    : style === "shadow" ? { filter: "drop-shadow(2px 3px 2px #0009)" } : style === "glow" ? { filter: `drop-shadow(0 0 5px ${color}) drop-shadow(0 0 2px ${color})` }
+    : style === "felt" ? { opacity: (opacity === 1 ? 1 : opacity) * 0.78 } : {};
+  return <path key={key} {...common} style={extra} className={live ? "live" : undefined} />;
+}
+const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1 };
 const penKey = "medquest.reader.pen.v1";
-const readPen = (): PenHelp => { try { return { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return { smooth: 1, partial: false, size: 0.012, back: true, scribble: true }; } };
+const readPen = (): PenHelp => { try { return { ...defaultPen, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return defaultPen; } };
 /** Distance from p to the segment a-b (units of page width; y is scaled by the page's height/width). */
 function segDist(p: [number, number], a: [number, number], b: [number, number], k: number) {
   const [px, py, ax, ay, bx, by] = [p[0], p[1] * k, a[0], a[1] * k, b[0], b[1] * k], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
@@ -167,7 +179,9 @@ export default function Reader({
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
     [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase">("pen"),
-    [sheet, setSheet] = useState<"" | "pen" | "erase">(""), // settings sheet under the draw strip
+    [sheet, setSheet] = useState<"" | "pen" | "erase">(""),
+    [penTab, setPenTab] = useState<"basic" | "adv">("basic"),
+    [areaTr, setAreaTr] = useState(false), // the area box translates instead of opening the selection menu // settings sheet under the draw strip
     [pen, setPen] = useState(readPen), // pen helper: smoothing level, eraser mode and size, auto switch back, scribble to erase
 
     [penW, setPenW] = useState(0.004),
@@ -565,7 +579,7 @@ export default function Reader({
     if (!draw || !file) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     if (tool === "erase") { erasing.current = new Set(); eraseAt(n, point(e)); return; }
-    stroke.current = { ...base(n), kind: "drawing", tool, color: ink, width: tool === "pen" ? penW : MARKER, points: [point(e)] };
+    stroke.current = { ...base(n), kind: "drawing", tool, color: ink, width: tool === "pen" ? penW : MARKER, points: [point(e)], ...(tool === "pen" ? { style: pen.style, opacity: pen.opacity } : {}) };
     setMark(null);
     setLiveN(n);
     setLive(stroke.current.points);
@@ -604,6 +618,7 @@ export default function Reader({
     out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
     const w = s.clientWidth, h = s.clientHeight;
     setCardPick(false);
+    if (areaTr) { send("Translate", "selection", [{ text: `Area on page ${b.n}`, page: b.n, image: out.toDataURL("image/jpeg", 0.85).split(",")[1] }]); return; }
     setSelection({
       text: `Area on page ${b.n}`, page: b.n, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
@@ -838,8 +853,8 @@ export default function Reader({
               <div className="menu-pop" role="menu">
                 <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> Bookmark this page</button>
                 <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> Add a page note</button>
-                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? "Stop drawing" : "Draw on the page"}</button>
-                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? "Stop selecting areas" : "Select an area (scanned books)"}</button>
+                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); setAreaTr(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? "Stop drawing" : "Draw on the page"}</button>
+                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setAreaTr(false); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? "Stop selecting areas" : "Select an area (scanned books)"}</button>
               </div>
             )}
           </span>
@@ -862,6 +877,7 @@ export default function Reader({
           <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> Eraser</button>
           {tool !== "erase" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
           {tool !== "erase" && <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />}
+          <button title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> Translate</button>
           <button onClick={undoStroke}><Undo2 /> Undo</button>
           <button onClick={() => setDraw(false)}><X /> Done</button>
           {sheet && (
@@ -870,9 +886,9 @@ export default function Reader({
                 <div className="pen-modes">
                   {([["Whole", false, "Removes the whole stroke you touch"], ["Partial", true, "Cuts out only the part you touch"]] as const).map(([l, part, tip]) => (
                     <button key={l} className="pen-mode" aria-pressed={pen.partial === part} title={tip} onClick={() => setPen({ ...pen, partial: part })}>
-                      <svg viewBox="0 0 120 56" className={"demo " + (part ? "partial" : "whole")} aria-hidden="true">
+                      <svg viewBox="0 0 120 56" className={"pen-demo " + (part ? "partial" : "whole")} aria-hidden="true">
                         <path pathLength="100" d="M8 34 C 30 4, 50 4, 64 28 S 100 50, 112 20" />
-                        <circle className="demo-eraser" cx="8" cy="30" r="8" />
+                        <circle className="pen-demo-eraser" cx="8" cy="30" r="8" />
                       </svg>
                       <b>{l}</b><small>{tip}</small>
                     </button>
@@ -880,15 +896,25 @@ export default function Reader({
                 </div>
               )}
               {sheet === "erase" && <label className="pen-row"><span>Size</span><input type="range" min={0.004} max={0.04} step={0.002} value={pen.size} onChange={e => setPen({ ...pen, size: +e.target.value })} /><output>{Math.round(pen.size * 1000)}</output></label>}
-              {sheet === "pen" && <>
-                <div className="pen-row"><span>Thickness</span><div className="seg">{widths.map(([l, w]) => <button key={l} aria-pressed={penW === w} onClick={() => setPenW(w)}>{l}</button>)}</div></div>
-                <div className="pen-row col"><span>Smooth my writing<small>Steadies a shaky hand or a finger</small></span>
-                  <div className="seg">{smoothing.map(([l], i) => <button key={l} aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{l}</button>)}</div></div>
+              {sheet === "pen" && <div className="pen-tabs"><button aria-pressed={penTab === "basic"} onClick={() => setPenTab("basic")}>Basic</button><button aria-pressed={penTab === "adv"} onClick={() => setPenTab("adv")}>Advanced settings</button></div>}
+              {sheet === "pen" && penTab === "basic" && <>
+                <div className="pen-types">{penStyles.map(([k, l]) => (
+                  <button key={k} className="pen-type" aria-pressed={pen.style === k} onClick={() => setPen({ ...pen, style: k })}>
+                    <svg viewBox="0 0 80 34" aria-hidden="true">{strokeEl(k, "M6 20 C 20 2, 32 2, 40 17 S 62 32, 74 12", ink, 5, k)}</svg><b>{l}</b>
+                  </button>))}</div>
+                <div className="pen-colors">
+                  {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
+                  <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />
+                </div>
+                <label className="pen-row"><span>Width</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
+                <label className="pen-row"><span>Opacity</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
               </>}
-              <label className="pen-row"><span>Auto switch back<small>When the eraser lifts, the pen comes back by itself</small></span>
+              {sheet === "pen" && penTab === "adv" && <div className="pen-row col"><span>Smooth my writing<small>Steadies a shaky hand or a finger</small></span>
+                <div className="seg">{smoothing.map(([l], i) => <button key={l} aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{l}</button>)}</div></div>}
+              {(sheet === "erase" || penTab === "adv") && <><label className="pen-row"><span>Auto switch back<small>When the eraser lifts, the pen comes back by itself</small></span>
                 <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
               <label className="pen-row"><span>Scribble out to erase<small>Scribble over your writing with the pen to erase it</small></span>
-                <input type="checkbox" className="switch" checked={pen.scribble} onChange={() => setPen({ ...pen, scribble: !pen.scribble })} /></label>
+                <input type="checkbox" className="switch" checked={pen.scribble} onChange={() => setPen({ ...pen, scribble: !pen.scribble })} /></label></>}
               <button className="pen-done" onClick={() => setSheet("")}>Done</button>
             </div>
           )}
@@ -897,7 +923,7 @@ export default function Reader({
       {area && (
         <div className="reader-strip">
           <span><Scan /> Drag a box around the part you want</span>
-          <button onClick={() => { setArea(false); setSelection(null); }}><X /> Done</button>
+          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); }}><X /> Done</button>
         </div>
       )}
       {pending && (
@@ -959,8 +985,8 @@ export default function Reader({
                     })()
                     : a.tool === "marker"
                     ? <path key={a.id} className="marker" d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
-                    : <path key={a.id} d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} />))}
-                  {liveN === n && live.length > 1 && <path className={tool === "pen" ? "" : tool === "cover" ? "cover-live" : "marker"} d={path(tool !== "pen" ? [live[0], [live.at(-1)![0], live[0][1]]] : live, w, h)} stroke={ink} strokeWidth={(tool === "pen" ? penW : MARKER) * w} />}
+                    : strokeEl(a.id, path(a.points, w, h), a.color, a.width * w, a.style, a.opacity)))}
+                  {liveN === n && live.length > 1 && (tool === "pen" ? strokeEl("live", path(live, w, h), ink, penW * w, pen.style, pen.opacity, true) : <path className={tool === "cover" ? "cover-live" : "marker"} d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={ink} strokeWidth={MARKER * w} />)}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>
