@@ -11,26 +11,20 @@ export function readSound(): SoundSettings {
 export const writeSound = (s: SoundSettings) => localStorage.setItem(key, JSON.stringify(s));
 
 type Note = [from: number, at: number, length: number, wave: OscillatorType, to?: number];
-// Each timer has its own tune (frequency, start s, length s, wave, optional glide target).
-const tunes: Record<TimerKind | "plain", Note[]> = {
-  tree: [[523, 0, .5, "triangle"], [659, .18, .5, "triangle"], [784, .36, .5, "triangle"], [1047, .54, .9, "triangle"]],
-  candle: [[440, 0, 1.6, "sine"], [660, .02, 1.2, "sine"], [880, .02, .8, "sine"]],
-  ice: [[2093, 0, .25, "triangle"], [2637, .09, .25, "triangle"], [3136, .18, .25, "triangle"], [2637, .27, .25, "triangle"], [3520, .36, .5, "triangle"]],
-  potion: [[300, 0, .35, "sine", 700], [500, .3, .35, "sine", 900], [250, .6, .4, "sine", 650], [800, .95, .3, "sine", 1200]],
-  hourglass: [[196, 0, .25, "square"], [196, .45, .25, "square"], [130, .9, 1.1, "sine"]],
-  fireplace: [[220, 0, 1.4, "sawtooth"], [277, 0, 1.4, "sawtooth"], [330, 0, 1.4, "sawtooth"], [165, .05, 1.4, "sine"]],
-  plain: [[784, 0, .3, "sine"], [988, .15, .3, "sine"], [1175, .3, .6, "sine"]],
-};
+// The plain timer rings a tune (special timers use their own sounds, see startTimerSound).
+const tune: Note[] = [[784, 0, .3, "sine"], [988, .15, .3, "sine"], [1175, .3, .6, "sine"]];
 // A finished round plays its tune once; the whole timer finishing plays it twice.
 export function playEnd(kind: TimerKind | null, finalRound: boolean) {
   const { alerts, vol } = readSound();
   if (!alerts) return;
+  // A special timer ends with its own sound (flame, dripping water, bubbles...) for a few seconds.
+  if (kind) { const stop = startTimerSound(kind, Math.max(vol, .3), 1.6); setTimeout(stop, finalRound ? 7000 : 4500); return; }
   try {
     const ctx = new AudioContext(); ctx.resume();
     const t0 = ctx.currentTime;
-    const gain = kind === "fireplace" ? .05 : .2; // sawtooth is loud
+    const gain = .2;
     for (let rep = 0; rep < (finalRound ? 2 : 1); rep++)
-      for (const [f, at, len, wave, to] of tunes[kind ?? "plain"]) {
+      for (const [f, at, len, wave, to] of tune) {
         const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + rep * 1.8 + at;
         o.type = wave; o.frequency.setValueAtTime(f, t);
         if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
@@ -69,7 +63,7 @@ export function startAmbient(theme: Theme, vol: number): () => void {
   return () => { removeEventListener("pointerdown", resume); noise.stop(); lfo.stop(); hum?.stop(); ctx.close(); };
 }
 
-// While a special timer runs, its own sound replaces the room ambience: candle flame, dripping ice, bubbling potion, falling sand, crackling fire, a breeze with birds.
+// The sound a special timer ends with: candle flame, dripping ice, bubbling potion, falling sand, crackling fire, a breeze with birds.
 const timerSounds: Record<TimerKind, { rumble?: number; hiss?: number; every: [number, number]; blip: (ctx: AudioContext, out: AudioNode) => void }> = {
   candle: { rumble: 120, every: [.4, 2.2], blip: (c, o) => burst(c, o, .03, 3000, .5) }, // soft flame flicker
   ice: { every: [.9, 2.8], blip: (c, o) => { tone(c, o, 1900, 800, .09, .5); tone(c, o, 1500, 700, .09, .2, .13); } }, // water drops
@@ -95,14 +89,14 @@ function burst(c: AudioContext, out: AudioNode, len: number, freq: number, level
   g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
   n.connect(f).connect(g).connect(out); n.start(t, Math.random()); n.stop(t + len + .02);
 }
-export function startTimerSound(kind: TimerKind, vol: number): () => void {
+export function startTimerSound(kind: TimerKind, vol: number, boost = 1): () => void {
   let ctx: AudioContext;
   try { ctx = new AudioContext(); } catch { return () => {}; }
   ctx.resume();
   const resume = () => ctx.resume();
   addEventListener("pointerdown", resume, { once: true });
   const spec = timerSounds[kind], master = ctx.createGain(), stops: (() => void)[] = [];
-  master.gain.value = vol * vol * .4; master.connect(ctx.destination);
+  master.gain.value = vol * vol * .4 * boost; master.connect(ctx.destination);
   for (const [type, freq, gain] of [["lowpass", spec.rumble, .5], ["highpass", spec.hiss, .08]] as const) {
     if (!freq) continue;
     const n = noiseSource(ctx, 2), f = ctx.createBiquadFilter(), g = ctx.createGain();
