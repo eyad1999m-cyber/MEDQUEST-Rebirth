@@ -268,3 +268,6 @@
 .snd-test:hover { box-shadow: 0 0 14px rgb(56 223 239 / .35); }
 .snd-hint { margin: 0; line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { .snd-row input[type="checkbox"], .snd-row input[type="checkbox"]::after { transition: none; } }
+
+/* The room (timer, students, desk) stays in view under the header while the side panels scroll. */
+@media (min-width: 1101px) { .room-scene { position: sticky; top: 84px; } }
