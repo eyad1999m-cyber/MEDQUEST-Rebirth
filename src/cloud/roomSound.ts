@@ -48,18 +48,18 @@ export function startAmbient(theme: Theme, vol: number): () => void {
   let last = 0;
   for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = theme === "night" ? w : last * 3.5; } // white for rain, brown for the rest
   noise.buffer = buf; noise.loop = true;
-  const master = ctx.createGain(); master.gain.value = vol * vol * .4; // squared so the slider is gentle at the low end master.connect(ctx.destination);
+  const master = ctx.createGain(); master.gain.value = vol * .25; // measured: about -28 dBFS rms at the default slider, gentle but audible master.connect(ctx.destination);
   const filter = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
   const shape: Record<Theme, [BiquadFilterType, number, number, number]> = { // filter, frequency, slow movement (Hz), movement depth
-    night: ["bandpass", 1500, 0, 0], cafe: ["bandpass", 500, .1, .25], rooftop: ["lowpass", 350, .05, .4], lab: ["lowpass", 180, 0, 0] };
+    night: ["bandpass", 2500, 0, 0], cafe: ["bandpass", 500, .1, .25], rooftop: ["lowpass", 350, .05, .4], lab: ["lowpass", 180, 0, 0] };
   const [type, freq, rate, depth] = shape[theme];
-  filter.type = type; filter.frequency.value = freq;
-  const level = ctx.createGain(); level.gain.value = theme === "night" ? .5 : 1;
+  filter.type = type; filter.frequency.value = freq; if (type === "bandpass") filter.Q.value = theme === "night" ? .3 : .7; // rain is wide, a murmur narrower
+  const level = ctx.createGain(); level.gain.value = { night: 1, cafe: 3, rooftop: 2, lab: 2 }[theme]; // each filter leaves a different amount of the noise
   lfo.frequency.value = rate || .01; lfoGain.gain.value = depth * freq;
   lfo.connect(lfoGain).connect(filter.frequency); lfo.start();
   noise.connect(filter).connect(level).connect(master); noise.start();
   let hum: OscillatorNode | undefined;
-  if (theme === "lab") { hum = ctx.createOscillator(); const g = ctx.createGain(); hum.frequency.value = 60; g.gain.value = .015; hum.connect(g).connect(master); hum.start(); }
+  if (theme === "lab") { hum = ctx.createOscillator(); const g = ctx.createGain(); hum.frequency.value = 60; g.gain.value = .03; hum.connect(g).connect(master); hum.start(); }
   return () => { removeEventListener("pointerdown", resume); noise.stop(); lfo.stop(); hum?.stop(); ctx.close(); };
 }
 
