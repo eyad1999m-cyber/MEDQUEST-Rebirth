@@ -478,8 +478,8 @@ export default function Reader({
     if (!file || !from || from > total || to < from) return;
     let t = texts;
     if (looksScanned(t)) {
-      setNotice("Reading the index pages…");
-      t = await readAhead(file.doc, file.id, t, from - 1, to - from + 1).catch(() => texts);
+      setNotice("Reading the index pages carefully… this takes a moment.");
+      t = await readAhead(file.doc, file.id, t, from - 1, to - from + 1, true).catch(() => texts);
       setTexts(t);
       setNotice("");
     }

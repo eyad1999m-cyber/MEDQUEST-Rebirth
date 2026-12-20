@@ -67,11 +67,15 @@ export const dropWords = (file: string) => db().then(d => new Promise<void>(res 
 })).catch(() => undefined);
 
 /** A page drawn large enough for reading (about 1800 px wide), apart from the one on screen. */
-export async function pictureOf(page: PDFPageProxy) {
-  const vp = page.getViewport({ scale: 1800 / page.getViewport({ scale: 1 }).width }), c = document.createElement("canvas");
+export async function pictureOf(page: PDFPageProxy, width = 1800, boost = false) {
+  const vp = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width }), c = document.createElement("canvas");
   c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
   await page.render({ canvas: c, viewport: vp }).promise;
-  return c;
+  if (!boost) return c;
+  // a photographed page: grey and stronger contrast reads better
+  const d = document.createElement("canvas"); d.width = c.width; d.height = c.height;
+  const g = d.getContext("2d")!; g.filter = "grayscale(1) contrast(1.7) brightness(1.05)"; g.drawImage(c, 0, 0);
+  return d;
 }
 
 /** Plain text of a page's words, one line per row; a wide gap inside a line becomes dot leaders ("Title ..... 12"), so contents pages read like real ones. */
@@ -102,13 +106,14 @@ export async function readFront(doc: PDFDocumentProxy, fileId: string, texts: st
   return out;
 }
 /** Reads the few pages after an index page that have no text yet (a contents list often runs on to the next page). */
-export async function readAhead(doc: PDFDocumentProxy, fileId: string, texts: string[], from: number, count = 3) {
+export async function readAhead(doc: PDFDocumentProxy, fileId: string, texts: string[], from: number, count = 3, careful = false) {
   const out = [...texts];
   for (let i = from; i < Math.min(from + count, out.length); i++) {
-    if (out[i].trim().length > 3) continue;
-    let words = await cachedWords(fileId, i + 1);
+    if (out[i].trim().length > 3 && !careful) continue;
+    // careful (pages the student chose): read again, larger and with more contrast, ignoring an earlier quick reading
+    let words = careful ? undefined : await cachedWords(fileId, i + 1);
     if (!words) {
-      words = (await readPicture(async () => pictureOf(await doc.getPage(i + 1)), () => true)) ?? undefined;
+      words = (await readPicture(async () => pictureOf(await doc.getPage(i + 1), careful ? 2600 : 1800, careful), () => true)) ?? undefined;
       if (words) cacheWords(fileId, i + 1, words);
     }
     if (words) out[i] = ocrText(words);
