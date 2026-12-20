@@ -10,7 +10,9 @@ import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
 import { storeSample } from "../focus/samples.ts";
 import { fraction, roomPrizeEvent, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
-import { isLamp, items, loadDesk, themes, toggle, type Item, type Theme } from "./roomArt";
+import { PetBuddy } from "../shop/Pet";
+import type { Pet } from "../shop/cosmetics";
+import { isLamp, items, loadDesk, roomItems, themes, toggle, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
@@ -161,7 +163,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     [copied, setCopied] = useState(false),
     [inviting, setInviting] = useState(false),
     [studying, setStudying] = useState<{ subject: string; topic: string }>(() => { try { return { subject: "", topic: "", ...JSON.parse(localStorage.getItem("medquest.room.topic") ?? "{}") }; } catch { return { subject: "", topic: "" }; } }),
-    seen = useRef(new Set<string>()),
+    seen = useRef(new Set<string>()), [happyAt, setHappyAt] = useState(0),
     [pick, setPick] = useState<TimerKind | "ring">("ring"), [len, setLen] = useState(60),
     [ring3, setRing3] = useState({ focus: room.focus_minutes, rest: room.break_minutes, total: room.rounds }), [won, setWon] = useState(""),
     p = phaseAt(room, now),
@@ -186,15 +188,17 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
         completedAt: Date.now(), note: friends > 0 ? `Studied with ${friends} friend${friends > 1 ? "s" : ""} in ${room.name}` : `Studied in ${room.name}` });
     }
   }, [p.phase, p.round, room.timer_start, me?.status]);
+  // Pets cheer for a few seconds when a focus round or the whole timer ends.
+  useEffect(() => { if (p.phase === "break" || p.phase === "done") setHappyAt(Date.now()); }, [p.phase, p.round]);
   // The server records the prize and Account.tsx credits it; this just shows the message.
   useEffect(() => {
     const on = (e: Event) => setWon(String((e as CustomEvent).detail));
     addEventListener(roomPrizeEvent, on);
     return () => removeEventListener(roomPrizeEvent, on);
   }, []);
-  async function setStatus(status: "focus" | "break", placed = loadDesk(localStorage).placed) {
+  async function setStatus(status: "focus" | "break") {
     localStorage.setItem(roomStatusKey, status);
-    await supabase?.rpc("room_heartbeat", { my_status: status, my_items: placed });
+    await supabase?.rpc("room_heartbeat", { my_status: status, my_items: roomItems(localStorage) });
     reload();
   }
   const theme = (t: Theme) => supabase?.rpc("room_theme", { new_theme: t }).then(reload);
@@ -262,6 +266,14 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             <img key={`${x.id}${it}`} className={`room-item ${it.split("-")[0]}`} src={art(it)} alt={items[it].name}
               style={{ left: `${seatX[i] + dx}%`, width: `${items[it].width * 0.04}cqw` }} />
           )))}
+          {people.slice(0, seats).map((x, i) => {
+            const id = (x.items as string[]).find((it) => it.startsWith("pet-"))?.slice(4) as Pet | undefined;
+            return id && (
+              <div key={`${x.id}pet`} className="room-pet-spot" style={{ left: `${seatX[i] - 8}%` }}>
+                <PetBuddy pet={id} sleeping={x.status === "break" || p.phase === "break" || !x.online} happyAt={happyAt} className="room-pet" />
+              </div>
+            );
+          })}
           {seatX.slice(people.length).map((x) => (
             <button key={x} className="room-empty-invite" style={{ left: `${x}%` }} onClick={() => setInviting(true)}><Plus /> Invite friend</button>
           ))}
@@ -367,7 +379,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
               <a className="room-shop-link" href="#shop"><Store /> More designs in the Shop</a>
             </Fold>
           )}
-          {me && <MyDesk onChange={(placed) => setStatus(me.status, placed)} />}
+          {me && <MyDesk onChange={() => setStatus(me.status)} />}
         </div>
       </div>
 

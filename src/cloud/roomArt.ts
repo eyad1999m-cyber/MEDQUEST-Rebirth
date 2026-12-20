@@ -1,3 +1,4 @@
+import { readCosmetics } from "../shop/cosmetics.ts";
 import { balance, spend } from "../economy/wallet.ts";
 import { readSamples } from "../focus/samples.ts";
 // Study room art (public/study-room, cut by scripts/study-room-art.py): room designs and desk items sold in the Shop.
@@ -28,6 +29,8 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 const read = (s: Store, key: string) => { try { return JSON.parse(s.getItem(key) ?? "{}") ?? {}; } catch { return {}; } };
 const known = (v: unknown): Item[] => (Array.isArray(v) ? v.filter((i): i is Item => i in items) : []);
 
+/** What the room shows for me: my placed desk items and the pet I wear (sent as pet-<id>). */
+export const roomItems = (s: Store): string[] => [...loadDesk(s).placed, ...(readCosmetics(s).pet ? [`pet-${readCosmetics(s).pet}`] : [])];
 export function loadDesk(s: Store) {
   const d = read(s, deskKey), owned = known(d.owned),
     rooms = (Array.isArray(d.owned) ? d.owned : []).filter((t: unknown): t is Theme => typeof t === "string" && t in themes && t !== "night");

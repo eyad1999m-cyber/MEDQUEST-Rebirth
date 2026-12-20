@@ -156,6 +156,14 @@ end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b5","role":"authenticated"}';
 do $$ begin perform public.room_heartbeat('focus'); assert (select count(*) from public.claim_room_prizes()) = 0, 'late joiner gets nothing'; end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+-- A worn pet is sent with the desk items (three at most).
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+do $$ begin
+  perform public.room_heartbeat('focus', array['laptop-basic', 'lamp-basic', 'pet-dog']);
+  assert (select 'pet-dog' = any(items) from public.room_people() where me), 'pet shown to the room';
+  begin perform public.room_heartbeat('focus', array['laptop-basic', 'lamp-basic', 'pet-dragon']); assert false, 'unknown pet';
+  exception when check_violation then null; end;
+end $$;
 -- Drop chance: 5% + 5% per student, plus streak and weekly study bonuses.
 reset role;
 insert into public.room_minutes (user_id, day, minutes, rolled) values

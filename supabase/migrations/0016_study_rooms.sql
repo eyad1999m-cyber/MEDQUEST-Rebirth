@@ -26,9 +26,10 @@ create table public.room_members (
   room_id uuid not null references public.study_rooms (id) on delete cascade,
   user_id uuid not null unique references public.profiles (id) on delete cascade, -- one room each
   status text not null default 'focus' check (status in ('focus', 'break')),
-  -- Desk items the student placed (bought in the app): one study item and one lamp. shortcut: purchases live on the device, so
+  -- Desk items the student placed (bought in the app): one study item and one lamp, plus the pet they wear (pet-<id>). shortcut: purchases live on the device, so
   -- the server only checks the item names; check ownership here once the wallet moves to the server.
-  items text[] not null default '{}' check (cardinality(items) <= 2 and items <@ array['laptop-basic','tablet-basic','books-basic','lamp-basic','laptop-premium','tablet-premium','books-premium','lamp-premium']),
+  items text[] not null default '{}' check (cardinality(items) <= 3 and items <@ array['laptop-basic','tablet-basic','books-basic','lamp-basic','laptop-premium','tablet-premium','books-premium','lamp-premium',
+    'pet-chick','pet-slime','pet-whitecat','pet-heart','pet-jellyfish','pet-orangecat','pet-dog','pet-owl']),
   joined_at timestamptz not null default now(),
   last_seen timestamptz not null default now(),
   primary key (room_id, user_id)

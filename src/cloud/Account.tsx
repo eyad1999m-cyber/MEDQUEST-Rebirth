@@ -6,7 +6,7 @@ import { Empty } from "../ui";
 import { supabase } from "./client";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
-import { loadDesk } from "./roomArt";
+import { roomItems } from "./roomArt";
 import { potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
 import { grant } from "../wallet";
 import { RequestsContext, roomStatusKey, type RoomInvite, type TeamInvite } from "./requests";
@@ -104,7 +104,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       const s = localStorage.getItem(roomStatusKey);
       if (!s || !supabase) return;
       // Prizes of finished special timers are recorded by the server (once per student), then added to the wallet here.
-      supabase.rpc("room_heartbeat", { my_status: s, my_items: loadDesk(localStorage).placed })
+      supabase.rpc("room_heartbeat", { my_status: s, my_items: roomItems(localStorage) })
         .then(() => supabase!.rpc("claim_room_prizes")).then(({ data }) => {
           for (const { kind } of (data ?? []) as { kind: TimerKind }[]) {
             const z = prize(kind);
