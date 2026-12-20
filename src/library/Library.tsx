@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, FileQuestion, Plus, Trash2 } from "lucide-react";
+import { BookOpen, FileQuestion, Network, Plus, Trash2 } from "lucide-react";
 import { listFiles, loadFile, saveFile, type FileInfo } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
 import { dropQuestions, readBank, scanQuestions, QBANK_EVENT, toRow } from "../qbook/bank";
@@ -104,6 +104,8 @@ export default function Library() {
                   <button className="lib-open" onClick={() => open(f.id)} title="Open in Professor AI">
                     <BookOpen /> <span>{f.name.replace(/\.pdf$/i, "")}</span>
                   </button>
+                  {shelf === "study" && <button className="lib-remove lib-map" aria-label={`Knowledge Map of ${f.name}`} title="Knowledge Map in My Studies"
+                    onClick={() => { sessionStorage.setItem("medquest.studies.showmap", f.id); location.hash = "#my-studies"; }}><Network /></button>}
                   <small>{size(f.size)}</small>
                   <button className="lib-remove" aria-label={`Remove ${f.name} from the library`} title="Remove from the library (the file stays in Professor AI)"
                     onClick={() => { unshelve(localStorage, f.id); dropQuestions(f.id); refresh(); }}><Trash2 /></button>

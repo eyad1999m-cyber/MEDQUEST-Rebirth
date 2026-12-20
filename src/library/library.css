@@ -53,3 +53,4 @@ details.lib-chapters[open] > summary::after { transform: rotate(180deg); }
 .qb-count { color: var(--cyan); font-size: 12px; font-weight: 700; }
 .qb-bar { height: 4px; border-radius: 4px; background: #ffffff14; overflow: hidden; }
 .qb-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f5c76a, #00d9ff); }
+.lib-map:hover, .lib-map:focus-visible { color: var(--cyan); }
