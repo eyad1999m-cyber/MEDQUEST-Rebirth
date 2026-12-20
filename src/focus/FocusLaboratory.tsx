@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { PetBuddy } from "../shop/Pet";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, DoorClosed, DoorOpen, FlaskConical, Pause, Play, Square } from "lucide-react";
 import { useTimer } from "../demo";
@@ -102,7 +103,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     panel.style.marginBottom = progressOpen ? "" : Math.max(0, progressOpenHeight.current - panel.offsetHeight) + "px";
   }, [progressOpen]);
   const breakValid = Number.isInteger(+breakMinutes) && +breakMinutes >= 1 && +breakMinutes <= 120;
+  const [petHappy, setPetHappy] = useState(0);
   const timer = useTimer((phase, date) => {
+    if (!phase) setPetHappy(Date.now());
     if (!phase && session) {
       counting.current = false;
       const read = sessionPages.current.size;
@@ -540,6 +543,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
         >
           <Square />
         </button>
+        <PetBuddy sleeping={timer.phase === 1} happyAt={petHappy} />
       </div>
       {target &&
         createPortal(
