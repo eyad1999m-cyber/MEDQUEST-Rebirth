@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Flame, Trophy } from "lucide-react";
 import { readSamples } from "../focus/samples";
 import { motivation, readAnswers, studyAnalytics, studyStats } from "../stats";
+import { HospitalStats } from "../hospital/HospitalStats";
 import { StudyStats } from "./StudyStats";
 import { StudyCharts, type Range } from "./StudyCharts";
 import "./card.css";
@@ -38,6 +39,7 @@ export function Statistics() {
       </div>
       <StudyStats since={since} />
       <StudyCharts range={range} />
+      <HospitalStats />
     </div>
   );
 }
