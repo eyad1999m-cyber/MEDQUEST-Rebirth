@@ -66,25 +66,29 @@ export function topicsFromOutline(entries: Entry[], numPages: number, stops: num
 /** Contents lines such as "Ectopic Pregnancy ........ 9" on a book's index page. */
 export function indexEntries(text: string) {
   const out: { title: string; page: number }[] = [];
+  let before = ""; // the line above, for a long heading that wraps: "2. DIAGNOSIS OF PREGNANCY, ... PRENATAL" / "DIAGNOSIS .... 10"
   for (const line of text.split("\n")) {
     const m = line.match(/^\s*(.*?\S)\s*(?:\.{2,}|…+)[.…\s]*(\d{1,4})\s*$/);
-    if (m && /[A-Za-z\u0600-\u06FF]/.test(m[1])) out.push({ title: m[1].trim(), page: +m[2] });
+    if (m && /[A-Za-z\u0600-\u06FF]/.test(m[1])) out.push({ title: (/^\d+\s*[.\-)]\s*[A-Z]/.test(before) && before === before.toUpperCase() && m[1] === m[1].toUpperCase() && !/^\d+\s*[.\-)]/.test(m[1]) ? before + " " : "") + m[1].trim(), page: +m[2] });
+    before = m ? "" : line.trim();
   }
   return out;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
 /** Printed page numbers often differ from PDF pages: the shift under which most titles appear on their page. */
-export function pageShift(entries: { title: string; page: number }[], texts: string[]) {
+export function pageShift(entries: { title: string; page: number }[], texts: string[], fallback = 0) {
   let best = 0, score = 0;
   // An index page lists every title, so it never counts as a match.
   const body = texts.map(t => (indexEntries(t).length >= 3 ? "" : norm(t)));
-  for (let i = 0; i <= 80; i++) {
+  const keys = entries.map(e => norm(e.title).slice(0, 24));
+  // A book can hold several parts that each restart their page numbers, so the shift may be large.
+  for (let i = 0; i <= 2 * texts.length; i++) {
     const k = i % 2 ? (i + 1) / 2 : -i / 2; // 0, 1, -1, 2, -2 … prefers the smallest shift
-    const hits = entries.filter(e => (body[e.page + k - 1] ?? "").includes(norm(e.title).slice(0, 24))).length;
+    const hits = entries.reduce((n, e, j) => n + ((body[e.page + k - 1] ?? "").includes(keys[j]) ? 1 : 0), 0);
     if (hits > score) { score = hits; best = k; }
   }
-  return best;
+  return score >= Math.max(3, entries.length / 4) ? best : fallback; // too few titles found in the body to trust the match
 }
 
 /** Topics read from an index page's text, moved onto PDF page numbers. */
@@ -93,10 +97,16 @@ export function topicsFromIndex(text: string, texts: string[]) {
 }
 /** Topics from every given index page (book page numbers), each topic tagged with its index page. */
 export function topicsFromIndexes(pages: number[], texts: string[], only?: string) {
-  const entries = pages.flatMap(p => {
-    const found = indexEntries(only ?? texts[p - 1] ?? "");
-    const shift = pageShift(found, texts);
-    return found.map(e => ({ title: e.title, page: e.page + shift, index: p || undefined }));
+  // Neighbouring index pages belong to one part of the book and share one page shift.
+  const groups: number[][] = [];
+  for (const p of [...pages].sort((a, b) => a - b)) (groups.at(-1)?.at(-1) === p - 1 ? groups.at(-1)! : groups[groups.push([]) - 1]).push(p);
+  const entries = groups.flatMap(g => {
+    const rows = g.flatMap(p => indexEntries(only ?? texts[p - 1] ?? "").map(e => ({ ...e, index: p || undefined })));
+    // Chapters often print no titles in the body, so fall back to: the first listed page is the page right after the index.
+    const shift = pageShift(rows, texts, g.at(-1)! + 1 - Math.min(...rows.map(r => r.page), Infinity));
+    // "3. BLEEDING IN EARLY PREGNANCY" followed by its lectures is a heading, not a lecture of its own.
+    return rows.filter((e, i) => !(/^\d+\s*[.\-)]\s/.test(e.title) && rows[i + 1] && !/^\d+\s*[.\-)]\s/.test(rows[i + 1].title)))
+      .map(e => ({ title: e.title, page: e.page + shift, index: e.index }));
   });
   return topicsFromOutline(entries, texts.length, pages.filter(page));
 }

@@ -67,3 +67,14 @@ console.log("several indexes ok");
   assert.deepEqual(t.map(x => [x.title, x.from, x.to]), [["Cardiology", 1, 3], ["Nephrology", 4, 6]], "a repeated heading stays one topic");
   assert.deepEqual(topicsFromHeadings(["A", "B", "C", "D", "E", "F", "G", "H"], 8), [], "a heading on every page is a running header");
 }
+
+// A book in two parts: each part has its own contents page and restarts its page numbers; headings are not lectures; a long heading wraps.
+{
+  const { topicsFromIndexes, indexEntries } = await import("../src/bookTopics.ts");
+  const idx1 = "CONTENTS\n1. BLEEDING\nAbortion .......... 1\nEctopic .......... 5\nPlacenta previa .......... 9\n2. DIAGNOSIS OF PREGNANCY, ANTENATAL CARE, PRENATAL\nDIAGNOSIS.......... 12\n";
+  const idx2 = "CONTENTS\n1- ANATOMY\nPelvis .......... 1\nUterus .......... 6\nOvary .......... 10\n";
+  assert.equal(indexEntries(idx1).at(-1).title, "2. DIAGNOSIS OF PREGNANCY, ANTENATAL CARE, PRENATAL DIAGNOSIS");
+  const texts = ["cover", idx1, "Abortion text", "x", "x", "x", "Ectopic text", "x", "x", "x", "Placenta previa text", "x", "x", "x", idx2, "Pelvis text", "x", "x", "x", "x", "Uterus", "x", "x", "x", "Ovary"];
+  const t = topicsFromIndexes([2, 15], texts);
+  assert.deepEqual(t.map(x => [x.title, x.from]), [["Abortion", 3], ["Ectopic", 7], ["Placenta previa", 11], ["2. DIAGNOSIS OF PREGNANCY, ANTENATAL CARE, PRENATAL DIAGNOSIS", 14], ["Pelvis", 16], ["Uterus", 21], ["Ovary", 25]]);
+}

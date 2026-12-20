@@ -1,9 +1,11 @@
 // Scanned pages have no text, so the browser reads them: Tesseract (loaded only when a page needs it) runs on this device, free and offline.
 // Words are kept in IndexedDB per book page so each page is read once.
 import type { Worker } from "tesseract.js";
+import { indexEntries } from "../bookTopics";
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 
 /** A word and its box, as shares of the page width and height. */
-export type OcrWord = { t: string; x: number; y: number; w: number; h: number };
+export type OcrWord = { t: string; x: number; y: number; w: number; h: number; l?: number; d?: 1 /* dot leaders followed */ };
 
 let worker: Promise<Worker> | null = null;
 function getWorker() {
@@ -25,9 +27,17 @@ export function readPicture(make: () => Promise<HTMLCanvasElement>, alive: () =>
     if (!alive()) return null;
     const canvas = await make(), w = await getWorker(), { data } = await w.recognize(canvas, {}, { blocks: true });
     const out: OcrWord[] = [];
-    for (const b of data.blocks ?? []) for (const p of b.paragraphs) for (const l of p.lines) for (const x of l.words) {
-      const t = x.text.trim();
-      if (t && x.confidence > 30) out.push({ t, x: x.bbox.x0 / canvas.width, y: x.bbox.y0 / canvas.height, w: (x.bbox.x1 - x.bbox.x0) / canvas.width, h: (x.bbox.y1 - x.bbox.y0) / canvas.height });
+    let line = 0;
+    for (const b of data.blocks ?? []) for (const p of b.paragraphs) for (const l of p.lines) {
+      line++;
+      for (const x of l.words) {
+        // Dot leaders are read as noise glued to the word before them ("pregnancy....ccc"): keep the word, drop the noise.
+        const raw = x.text.trim(), t = raw.split(/[.…·]{3,}/)[0].trim(), cut = t !== raw;
+        if (t && (x.confidence > 30 || cut)) {
+          const keep = cut ? t.length / raw.length : 1; // the box of a word with leaders glued on runs far past the word
+          out.push({ t, x: x.bbox.x0 / canvas.width, y: x.bbox.y0 / canvas.height, w: ((x.bbox.x1 - x.bbox.x0) * keep) / canvas.width, h: (x.bbox.y1 - x.bbox.y0) / canvas.height, l: line, ...(cut ? { d: 1 as const } : {}) });
+        }
+      }
     }
     return out;
   };
@@ -53,3 +63,41 @@ export const dropWords = (file: string) => db().then(d => new Promise<void>(res 
   r.onsuccess = () => { const c = r.result; if (c) { s.delete(c.primaryKey); c.continue(); } else res(); };
   r.onerror = () => res();
 })).catch(() => undefined);
+
+/** A page drawn large enough for reading (about 1800 px wide), apart from the one on screen. */
+export async function pictureOf(page: PDFPageProxy) {
+  const vp = page.getViewport({ scale: 1800 / page.getViewport({ scale: 1 }).width }), c = document.createElement("canvas");
+  c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+  await page.render({ canvas: c, viewport: vp }).promise;
+  return c;
+}
+
+/** Plain text of a page's words, one line per row; a wide gap inside a line becomes dot leaders ("Title ..... 12"), so contents pages read like real ones. */
+export function ocrText(words: OcrWord[]) {
+  const lines = new Map<number, OcrWord[]>();
+  for (const w of words) lines.set(w.l ?? Math.round(w.y * 200), [...(lines.get(w.l ?? Math.round(w.y * 200)) ?? []), w]);
+  return [...lines.values()].map(l => l.sort((a, b) => a.x - b.x).map((w, i) => {
+    const gap = i ? w.x - (l[i - 1].x + l[i - 1].w) : 0;
+    return (gap > 1.5 * w.h || l[i - 1]?.d ? " ..... " : i ? " " : "") + w.t;
+  }).join("")).join("\n");
+}
+
+/** Reads the first pages of a book that has no text, so its contents can be found. Already-read pages come from the cache. */
+export async function readFront(doc: PDFDocumentProxy, fileId: string, texts: string[], count = 24) {
+  const out = [...texts];
+  let seen = false; // contents pages are in a row: stop at the first page after them
+  for (let i = 0; i < Math.min(count, out.length); i++) {
+    if (seen && indexEntries(out[i - 1]).length < 3) break;
+    if (out[i].trim().length > 3) continue;
+    let words = await cachedWords(fileId, i + 1);
+    if (!words) {
+      words = (await readPicture(async () => pictureOf(await doc.getPage(i + 1)), () => true)) ?? undefined;
+      if (words) cacheWords(fileId, i + 1, words);
+    }
+    if (words) out[i] = ocrText(words);
+    if (indexEntries(out[i]).length >= 3) seen = true;
+  }
+  return out;
+}
+/** True when the first pages carry no text at all: a scanned book. */
+export const looksScanned = (texts: string[]) => texts.length > 0 && texts.slice(0, 8).filter(t => t.trim().length < 3).length >= Math.min(6, texts.length);

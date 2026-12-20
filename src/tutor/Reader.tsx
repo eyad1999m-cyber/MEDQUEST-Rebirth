@@ -7,7 +7,7 @@ import {
   Highlighter, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
-import { cachedWords, cacheWords, readPicture, type OcrWord } from "./ocr";
+import { cachedWords, cacheWords, looksScanned, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
@@ -93,12 +93,7 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
         try {
           let words = await cachedWords(ocrKey, n);
           if (!words) {
-            words = (await readPicture(async () => {
-              const vp = p.getViewport({ scale: 1800 / p.getViewport({ scale: 1 }).width }), oc = document.createElement("canvas");
-              oc.width = Math.floor(vp.width); oc.height = Math.floor(vp.height);
-              await p.render({ canvas: oc, viewport: vp }).promise;
-              return oc;
-            }, () => !cancelled)) ?? undefined;
+            words = (await readPicture(() => pictureOf(p), () => !cancelled)) ?? undefined;
             if (words) cacheWords(ocrKey, n, words);
           }
           if (words && !cancelled) { paintWords(t, words, viewport.width, viewport.height); cb.current.found(n, words.map(w => w.t).join(" ")); }
@@ -204,8 +199,16 @@ export default function Reader({
       setQueue([]);
       setPanel("");
       remember(id, name);
-      pageTexts(doc).then(t => {
+      pageTexts(doc).then(async t0 => {
+        let t = t0;
         setTexts(t);
+        // A scanned book has no text to find its contents in: read its first pages on this device.
+        if (looksScanned(t) && !readBook(id)?.indexes) {
+          setNotice("This book is scanned. Reading its first pages to find the contents…");
+          t = await readFront(doc, id, t).catch(() => t0);
+          setTexts(t);
+          setNotice("");
+        }
         // No topics yet (or only ones read automatically before indexes were named): use every index page in the book.
         const b = readBook(id), found = findIndexPages(t);
         if (found.length && !b?.indexes && (b?.topics ?? []).every(x => x.id.startsWith("T-outline-")))
