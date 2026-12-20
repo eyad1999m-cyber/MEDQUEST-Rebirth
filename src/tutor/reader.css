@@ -370,3 +370,11 @@
 .ink-layer .cover-x { cursor: pointer; pointer-events: all; }
 .ink-layer .cover-x circle { fill: #1b2540; stroke: #ffffff88; }
 .ink-layer .cover-x text { fill: #fff; font-size: 13px; }
+
+/* Contents chapters (blue) that fold their lectures */
+.topics li.chapter { display: block; padding: 0; border: 0; }
+.topics .chapter-head { display: grid; grid-template-columns: 18px 1fr; column-gap: 6px; align-items: center; width: 100%; text-align: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #38dfef12; }
+.topics .chapter-head svg { width: 16px; height: 16px; color: #5aa9ff; }
+.topics .chapter-head b { color: #5aa9ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topics .chapter-head small { grid-column: 2; color: var(--muted); }
+.topics .chapter-items { list-style: none; margin: 6px 0 0 14px; padding: 0 0 0 8px; border-inline-start: 2px solid #5aa9ff55; display: grid; gap: 6px; }

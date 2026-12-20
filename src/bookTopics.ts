@@ -2,7 +2,8 @@
 // Shared by the reader (Professor AI) and Focus Laboratory. Stored in this browser only.
 
 /** index: the book page of the index (contents page) the topic was read from. */
-export type BookTopic = { id: string; title: string; from: number; to: number; index?: number };
+/** chapter: the heading of the contents it sits under (e.g. "3. BLEEDING IN EARLY PREGNANCY"). */
+export type BookTopic = { id: string; title: string; from: number; to: number; index?: number; chapter?: string };
 /** indexes: the book's index pages, each with a name the student can change (e.g. "Obstetrics"). */
 export type Book = { fileId: string; fileName: string; topics: BookTopic[]; read: number[]; indexes?: BookIndex[] };
 export type BookIndex = { page: number; name: string };
@@ -16,7 +17,7 @@ export const READ_AFTER_MS = 30_000;
 const page = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
 function valid(b: any): b is Book {
   return b && typeof b.fileId === "string" && typeof b.fileName === "string" && Array.isArray(b.read) && b.read.every(page) &&
-    Array.isArray(b.topics) && b.topics.every((t: any) => t && typeof t.id === "string" && typeof t.title === "string" && page(t.from) && page(t.to) && t.to >= t.from && (t.index === undefined || page(t.index))) &&
+    Array.isArray(b.topics) && b.topics.every((t: any) => t && typeof t.id === "string" && typeof t.title === "string" && page(t.from) && page(t.to) && t.to >= t.from && (t.index === undefined || page(t.index)) && (t.chapter === undefined || typeof t.chapter === "string")) &&
     (b.indexes === undefined || (Array.isArray(b.indexes) && b.indexes.every((i: any) => i && page(i.page) && typeof i.name === "string")));
 }
 export function readBook(fileId: string, storage: Pick<Storage, "getItem"> = localStorage): Book | null {
@@ -50,7 +51,7 @@ export function markRead(fileId: string, fileName: string, n: number, storage: S
 
 export const topicId = () => "T-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-type Entry = { title: string; page: number; index?: number };
+type Entry = { title: string; page: number; index?: number; chapter?: string };
 /** Turns contents entries (title + first page) into topics that run until the next entry starts,
  *  or until the next stop page (another index page), whichever comes first. */
 export function topicsFromOutline(entries: Entry[], numPages: number, stops: number[] = []): BookTopic[] {
@@ -59,6 +60,7 @@ export function topicsFromOutline(entries: Entry[], numPages: number, stops: num
     const end = Math.min(sorted[i + 1]?.page ?? numPages + 1, ...stops.filter(s => s > e.page), numPages + 1) - 1;
     const t: BookTopic = { id: "T-outline-" + i, title: e.title.trim(), from: e.page, to: Math.max(e.page, end) };
     if (e.index) t.index = e.index;
+    if (e.chapter) t.chapter = e.chapter;
     return t;
   });
 }
@@ -104,9 +106,15 @@ export function topicsFromIndexes(pages: number[], texts: string[], only?: strin
     const rows = g.flatMap(p => indexEntries(only ?? texts[p - 1] ?? "").map(e => ({ ...e, index: p || undefined })));
     // Chapters often print no titles in the body, so fall back to: the first listed page is the page right after the index.
     const shift = pageShift(rows, texts, g.at(-1)! + 1 - Math.min(...rows.map(r => r.page), Infinity));
-    // "3. BLEEDING IN EARLY PREGNANCY" followed by its lectures is a heading, not a lecture of its own.
-    return rows.filter((e, i) => !(/^\d+\s*[.\-)]\s/.test(e.title) && rows[i + 1] && !/^\d+\s*[.\-)]\s/.test(rows[i + 1].title)))
-      .map(e => ({ title: e.title, page: e.page + shift, index: e.index }));
+    // "3. BLEEDING IN EARLY PREGNANCY" followed by its lectures is a chapter heading: the lectures sit under it.
+    const heading = (t: string) => /^\d+\s*[.\-)]\s/.test(t);
+    let chapter: string | undefined;
+    return rows.flatMap((e, i) => {
+      const parent = heading(e.title) && rows[i + 1] && !heading(rows[i + 1].title);
+      if (parent) { chapter = e.title; return []; }
+      if (heading(e.title)) chapter = undefined;
+      return [{ title: e.title, page: e.page + shift, index: e.index, chapter }];
+    });
   });
   return topicsFromOutline(entries, texts.length, pages.filter(page));
 }

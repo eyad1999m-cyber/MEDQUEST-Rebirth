@@ -20,7 +20,7 @@ import {
 } from "./readerStore";
 import {
   findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
-  writeBook, type Book, type BookIndex,
+  writeBook, type Book, type BookIndex, type BookTopic,
 } from "../bookTopics";
 
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
@@ -144,6 +144,8 @@ export default function Reader({
     [tool, setTool] = useState<"pen" | "marker" | "cover">("pen"),
     [penW, setPenW] = useState(0.004),
     [revealed, setRevealed] = useState<Set<string>>(new Set()), // covers the student has opened while studying (not saved: they close again on reload)
+    [openChapters, setOpenChapters] = useState<Set<string>>(new Set()), // contents chapters unfolded in the Book topics panel
+    [closedChapters, setClosedChapters] = useState<Set<string>>(new Set()), // ... and ones folded by hand even though the current page is inside
     [mark, setMark] = useState<{ id: string; n: number; x: number; y: number; text: string } | null>(null), // what a clicked marker covers
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Kind | "all">("all"),
@@ -933,19 +935,48 @@ export default function Reader({
             </form>
             <small>{topics.length ? `Pages count as read after ${READ_AFTER_MS / 1000} seconds open.` : "No topics yet. On the contents page, select a topic name and press Topic, then type its first page."}</small>
             <ul className="topics">
-              {shownTopics.map(t => {
-                const done = pagesRead(t, book?.read ?? []), total = topicPages(t);
-                return (
-                  <li key={t.id} className={page >= t.from && page <= t.to ? "chosen" : ""}>
-                    <button className="go" onClick={() => go(t.from)}>
-                      <b dir="auto">{t.title}</b>
-                      <small>p. {t.from}–{t.to} · {done}/{total} pages read</small>
-                      <progress value={done} max={total} />
-                    </button>
-                    <button title={"Remove " + t.title} onClick={() => book && saveBook({ ...book, topics: book.topics.filter(x => x.id !== t.id) })}><Trash2 /></button>
-                  </li>
-                );
-              })}
+              {(() => {
+                // Chapters (the blue headings of the contents) fold their lectures away; lectures without a chapter stay in the list.
+                const rows: ({ chapter: string; items: BookTopic[] } | BookTopic)[] = [];
+                for (const t of shownTopics) {
+                  const last = rows.at(-1);
+                  if (!t.chapter) rows.push(t);
+                  else if (last && "items" in last && last.chapter === t.chapter) last.items.push(t);
+                  else rows.push({ chapter: t.chapter, items: [t] });
+                }
+                const item = (t: BookTopic) => {
+                  const done = pagesRead(t, book?.read ?? []), total = topicPages(t);
+                  return (
+                    <li key={t.id} className={page >= t.from && page <= t.to ? "chosen" : ""}>
+                      <button className="go" onClick={() => go(t.from)}>
+                        <b dir="auto">{t.title}</b>
+                        <small>p. {t.from}–{t.to} · {done}/{total} pages read</small>
+                        <progress value={done} max={total} />
+                      </button>
+                      <button title={"Remove " + t.title} onClick={() => book && saveBook({ ...book, topics: book.topics.filter(x => x.id !== t.id) })}><Trash2 /></button>
+                    </li>
+                  );
+                };
+                return rows.map(r => {
+                  if (!("items" in r)) return item(r);
+                  const here = r.items.some(t => page >= t.from && page <= t.to), isOpen = openChapters.has(r.chapter) || (here && !closedChapters.has(r.chapter));
+                  const read = r.items.reduce((n, t) => n + pagesRead(t, book?.read ?? []), 0), all = r.items.reduce((n, t) => n + topicPages(t), 0);
+                  return (
+                    <li key={"c-" + r.chapter} className="chapter">
+                      <button className="chapter-head" aria-expanded={isOpen} onClick={() => {
+                        const flip = (s: Set<string>) => { const n = new Set(s); n.has(r.chapter) ? n.delete(r.chapter) : n.add(r.chapter); return n; };
+                        if (isOpen) { setOpenChapters(s => { const n = new Set(s); n.delete(r.chapter); return n; }); setClosedChapters(s => new Set(s).add(r.chapter)); }
+                        else { setOpenChapters(flip); setClosedChapters(s => { const n = new Set(s); n.delete(r.chapter); return n; }); }
+                      }}>
+                        {isOpen ? <ChevronDown /> : <ChevronRight />}
+                        <b dir="auto">{r.chapter}</b>
+                        <small>{r.items.length} topics · {read}/{all} pages read</small>
+                      </button>
+                      {isOpen && <ul className="chapter-items">{r.items.map(item)}</ul>}
+                    </li>
+                  );
+                });
+              })()}
             </ul>
           </aside>
         )}

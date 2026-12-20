@@ -78,3 +78,8 @@ console.log("several indexes ok");
   const t = topicsFromIndexes([2, 15], texts);
   assert.deepEqual(t.map(x => [x.title, x.from]), [["Abortion", 3], ["Ectopic", 7], ["Placenta previa", 11], ["2. DIAGNOSIS OF PREGNANCY, ANTENATAL CARE, PRENATAL DIAGNOSIS", 14], ["Pelvis", 16], ["Uterus", 21], ["Ovary", 25]]);
 }
+{
+  const { topicsFromIndexes } = await import("../src/bookTopics.ts");
+  const t = topicsFromIndexes([2], ["cover", "CONTENTS\n1. BLEEDING .......... 1\nAbortion .......... 1\nEctopic .......... 5\n2. RH ISOIMMUNIZATION .......... 9\n", "Abortion", "x", "x", "x", "Ectopic", "x", "x", "x", "x"]);
+  assert.deepEqual(t.map(x => [x.title, x.chapter]), [["Abortion", "1. BLEEDING"], ["Ectopic", "1. BLEEDING"], ["2. RH ISOIMMUNIZATION", undefined]], "lectures know their chapter; a chapter with no lectures stays a lecture");
+}
