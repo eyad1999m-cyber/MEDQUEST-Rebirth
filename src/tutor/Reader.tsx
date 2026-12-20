@@ -636,9 +636,10 @@ export default function Reader({
     stopVoice.current(); voice.current?.pause();
     speechSynthesis?.cancel?.();
     if (!noKokoro && (tr.voice === "kokoro" || (tr.voice === "auto" && kokoroReady())) && (lang === "auto" || lang.startsWith("en"))) {
-      setNotice("Preparing the voice…");
+      setNotice("Preparing the voice… the first sentence takes the longest");
       // Speak sentence by sentence: the next one is made while the current one plays, so it starts sooner.
-      const parts = text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?]+[.!?]*\s*/g) ?? [text];
+      // short pieces (at most ~80 characters, cut at commas) so the first sound arrives as early as possible
+      const parts = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?]+[.!?]*\s*/g) ?? [text]).flatMap(t => t.match(/.{1,80}(?:[,;:]\s|\s|$)/g) ?? [t]).map(t => t.trim()).filter(t => /\w/.test(t));
       let alive = true; stopVoice.current = () => { alive = false; };
       const make = (i: number) => i < parts.length ? kokoroSay(parts[i], tr.rate) : Promise.resolve("");
       (async () => {
