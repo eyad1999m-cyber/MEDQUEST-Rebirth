@@ -10,6 +10,7 @@ import { professorApi } from "./dev/professorApi";
 // shared by Desk Rush, Monster Battle and Bomb Defusal, and the battle sounds ride in the same chunk.
 export default defineConfig({
   plugins: [professorApi()],
+  worker: { format: "es" }, // the voice engine worker uses import.meta
   build: {
     rolldownOptions: {
       output: {
