@@ -1,4 +1,4 @@
-import { level, solve } from "./wallet";
+import { grant, level } from "./wallet";
 import { bannerStyle, DoctorFrame } from "./scene";
 import { Missions, StudyActivity, Unlocks } from "./Progression";
 import {
@@ -15,7 +15,9 @@ import {
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
-import { useContext, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useState, type CSSProperties } from "react";
+import { countdown } from "./missions/useMissions";
+import { nextReset } from "./missions/missions";
 import { backgroundArt, useCosmetics } from "./shop/cosmetics";
 import { CardContext, playerId } from "./cloud/card";
 import { Portrait } from "./avatar/Portrait";
@@ -23,7 +25,7 @@ import { playerLook } from "./avatar/colors";
 import { readSamples } from "./focus/samples";
 import { recordAnswer, studyAnalytics } from "./stats";
 import { care, readWard } from "./hospital/care";
-import { answer, dayKey, today } from "./dailyQuestion";
+import { answer, dailyReward, dayKey, today } from "./dailyQuestion";
 import { PlanCard } from "./planner/Planner";
 import { useStudies } from "./studies/Studies";
 import { percent } from "./studies/progress";
@@ -116,11 +118,17 @@ function Learning({ show }: { show: (s: string) => void }) {
   );
 }
 function Question() {
-  const [t, setT] = useState(() => today(localStorage)), [xp, setXp] = useState(0);
+  const [t, setT] = useState(() => today(localStorage)), [now, setNow] = useState(Date.now), [day, setDay] = useState(dayKey);
+  // Ticks the "renews in" timer; a new day brings a new question without a reload.
+  useEffect(() => {
+    const id = setInterval(() => { setNow(Date.now()); if (dayKey() !== day) { setDay(dayKey()); setT(today(localStorage)); } }, 1000);
+    return () => clearInterval(id);
+  }, [day]);
+  const renews = countdown(nextReset("daily", new Date(now)) - now);
   if (!t) return (
     <article className="question">
       <h2><CircleHelp />Daily Question</h2>
-      <p>Your daily question comes from what you study. Add questions in Practice or a question book in the Library.</p>
+      <p>Your daily question comes from the questions you solve. Add questions in Practice or a question book in the Library.</p>
       <Action to="Practice">Practice</Action>
     </article>
   );
@@ -129,7 +137,7 @@ function Question() {
     if (done) return;
     answer(localStorage, q, i);
     recordAnswer(localStorage, i === q.correct);
-    if (i === q.correct) setXp(solve(localStorage, `daily:${dayKey()}`));
+    if (i === q.correct) grant(localStorage, dailyReward);
     setT({ q, choice: i });
   }
   return (
@@ -139,9 +147,12 @@ function Question() {
           <CircleHelp />
           Daily Question
         </h2>
-        <b className="badge">+10 XP</b>
+        <b className="badge">+{dailyReward.coins} coins · +{dailyReward.xp} XP</b>
       </div>
-      <small className="cyan">{q.source}</small>
+      <div className="split">
+        <small className="cyan">{q.source}</small>
+        <small>Renews in {renews}</small>
+      </div>
       <h4>{q.stem}</h4>
       <div className="answers">
         {q.choices.map((s, i) => (
@@ -160,7 +171,7 @@ function Question() {
       <p role="status">
         {done ? (
           <>
-            <strong>{right ? `Correct${xp ? ` · +${xp} XP` : ""}` : "Incorrect · No XP earned"}</strong>
+            <strong>{right ? `Correct · +${dailyReward.coins} coins · +${dailyReward.xp} XP` : "Incorrect · No reward"}</strong>
             {q.explanation && <><br />{q.explanation}</>}
           </>
         ) : (

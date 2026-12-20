@@ -5,6 +5,8 @@ import { readBank as readBooks } from "./qbook/bank.ts";
 export type Daily = { id: string; source: string; stem: string; choices: string[]; correct: number; explanation: string };
 type Store = Pick<Storage, "getItem" | "setItem">;
 const KEY = "medquest.daily.v1";
+// Owner: coins + 2 XP for a right answer; the coin amount is my first guess.
+export const dailyReward = { coins: 20, xp: 2 };
 
 export function pool(storage: Pick<Storage, "getItem">): Daily[] {
   const practice = readPractice(storage).map((q) => ({ id: `practice:${q.id}`, source: `${q.subject} · ${q.topic}`, stem: q.stem, choices: q.choices, correct: q.correct, explanation: q.explanation }));
