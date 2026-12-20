@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, CircleCheck, CirclePlay, Circle, ScanSearch } from "lucide-react";
+import { BookOpen, ChevronRight, CircleCheck, CirclePlay, Circle, ScanSearch } from "lucide-react";
 import { readBook, type Book } from "../bookTopics";
 import { bySubject, openBook, readShelf } from "../library/shelf";
 import { listFiles, loadFile, readLayout, readState, type FileInfo } from "../tutor/readerStore";
@@ -29,7 +29,7 @@ export function useStudies() {
 const icons: Record<Status, typeof Circle> = { new: Circle, started: CirclePlay, done: CircleCheck };
 const labels: Record<Status, string> = { new: "Not started", started: "In progress", done: "Finished" };
 
-function Book({ file, book, refresh }: { file: FileInfo; book: Book | null; refresh: () => void }) {
+function Book({ file, book, refresh, open }: { file: FileInfo; book: Book | null; refresh: () => void; open: boolean }) {
   const [scanning, setScanning] = useState(false), [note, setNote] = useState("");
   const list = lectures(book), pages = list.reduce((n, l) => n + l.pages, 0), read = list.reduce((n, l) => n + l.read, 0);
   async function scan() {
@@ -43,11 +43,13 @@ function Book({ file, book, refresh }: { file: FileInfo; book: Book | null; refr
     refresh();
   }
   return (
-    <section className="ms-book">
-      <div className="ms-book-head">
-        <button className="ms-open" onClick={() => openBook(file.id)} title="Open in Professor AI"><BookOpen /> <b>{title(file.name)}</b></button>
+    <details className="ms-book" open={open}>
+      <summary className="ms-book-head">
+        <ChevronRight className="ms-chev" />
+        <BookOpen /> <b>{title(file.name)}</b>
         {!!list.length && <small>{list.filter(l => l.status === "done").length}/{list.length} lectures · {percent(read, pages)}%</small>}
-      </div>
+      </summary>
+      <button className="ms-open" onClick={() => openBook(file.id)}>Open book in Professor AI</button>
       {list.length ? (
         <ol>
           {list.map(l => {
@@ -72,7 +74,7 @@ function Book({ file, book, refresh }: { file: FileInfo; book: Book | null; refr
           {note && <small role="status">{note}</small>}
         </p>
       )}
-    </section>
+    </details>
   );
 }
 
@@ -96,7 +98,7 @@ export default function Studies() {
       {subjects.map(s => (
         <details key={s.subject} className="ms-subject" open>
           <summary><b>{s.subject}</b> <small>{s.books.length} {s.books.length === 1 ? "book" : "books"}</small></summary>
-          {s.books.map(b => <Book key={b.file.id} {...b} refresh={refresh} />)}
+          {s.books.map(b => <Book key={b.file.id} {...b} refresh={refresh} open={b.file.id === stop?.file.id} />)}
         </details>
       ))}
     </article>

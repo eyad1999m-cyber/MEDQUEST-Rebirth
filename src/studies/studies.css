@@ -10,8 +10,12 @@
 .ms-subject { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
 .ms-subject summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; }
 .ms-book { margin-top: 12px; }
-.ms-book-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ms-open { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; text-align: left; }
+.ms-book-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; padding: 6px 8px; border-radius: 8px; list-style: none; }
+.ms-book-head::-webkit-details-marker { display: none; }
+.ms-book-head:hover { background: #00d9ff10; }
+.ms-chev { transition: transform .15s; }
+.ms-book[open] .ms-chev { transform: rotate(90deg); }
+.ms-open { margin: 6px 0 0 8px; padding: 4px 8px; border-radius: 7px; color: var(--cyan); font-size: 12px; }
 .ms-open:hover, .ms-open:focus-visible { background: #00d9ff14; color: var(--cyan); }
 .ms-book svg { flex: none; width: 16px; height: 16px; }
 .ms-book ol { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
