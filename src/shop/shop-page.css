@@ -22,3 +22,9 @@
 .framed-head { --size: 36px; position: relative; display: inline-grid; place-items: center; width: var(--size); height: var(--size); border-radius: 50%; background: center / cover; }
 .framed-head canvas.avatar { width: 100%; height: 100%; }
 .framed-head .frame-art { position: absolute; width: 186%; height: 186%; max-width: none; left: -43%; top: -43%; pointer-events: none; image-rendering: pixelated; }
+.cosmetic-card.pet img { width: 120px; height: 120px; image-rendering: pixelated; }
+/* Pet beside the header focus timer; it overhangs the bar a little so it reads at this size. */
+.pet-buddy { width: 46px; height: 46px; margin: -8px -4px -8px 2px; image-rendering: pixelated; }
+.pet-buddy.happy { animation: pet-hop .5s ease-in-out infinite alternate; }
+@keyframes pet-hop { to { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .pet-buddy.happy { animation: none; } }

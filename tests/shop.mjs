@@ -20,12 +20,17 @@ const c = store();
 assert.equal(buyCosmetic(c, "frame", "gold"), false); // no coins
 addTestCoins(c, 1000);
 assert.equal(buyCosmetic(c, "frame", "gold"), true);
-assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: "gold", background: null });
+assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: "gold", background: null, pet: null });
 assert.equal(buyCosmetic(c, "frame", "gold"), false); // already owned, not charged twice
 assert.equal(buyCosmetic(c, "background", "gold"), false); // a frame id is not a background
 assert.equal(buyCosmetic(c, "background", "campus"), false); // 300 left, costs 400
 assert.equal(wear(c, "background", "campus"), false); // not owned
 assert.equal(wear(c, "frame", null), true); assert.equal(readCosmetics(c).frame, null);
 c.setItem("medquest.cosmetics.v1", JSON.stringify({ owned: ["frame:gold", "frame:hack"], frame: "hack", background: "galaxy" }));
-assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: null, background: null });
+assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: null, background: null, pet: null });
 console.log("Shop cosmetics passed");
+
+const q = store(); addTestCoins(q, 700);
+assert.equal(buyCosmetic(q, "pet", "chick"), true); assert.equal(readCosmetics(q).pet, "chick");
+assert.equal(buyCosmetic(q, "pet", "owl"), false); assert.equal(buyCosmetic(q, "pet", "gold"), false);
+console.log("Shop pets passed");
