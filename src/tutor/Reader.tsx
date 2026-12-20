@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, looksScanned, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
+import { languages, translateArea } from "./service";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
@@ -40,6 +41,9 @@ function strokeEl(key: string, d: string, color: string, sw: number, style = "ba
     : style === "felt" ? { opacity: (opacity === 1 ? 1 : opacity) * 0.78 } : {};
   return <path key={key} {...common} style={extra} className={live ? "live" : undefined} />;
 }
+type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number };
+const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7 };
+const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
 const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1 };
 const penKey = "medquest.reader.pen.v1";
 const readPen = (): PenHelp => { try { return { ...defaultPen, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return defaultPen; } };
@@ -179,8 +183,11 @@ export default function Reader({
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
     [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase">("pen"),
-    [sheet, setSheet] = useState<"" | "pen" | "erase">(""),
+    [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr">(""),
     [penTab, setPenTab] = useState<"basic" | "adv">("basic"),
+    [tr, setTr] = useState(readTr), // page translator settings
+    [lasso, setLasso] = useState<{ n: number; pts: [number, number][] } | null>(null),
+    [result, setResult] = useState<{ n: number; r: Rect; text?: string; source?: string; error?: string; showSource?: boolean } | null>(null),
     [areaTr, setAreaTr] = useState(false), // the area box translates instead of opening the selection menu // settings sheet under the draw strip
     [pen, setPen] = useState(readPen), // pen helper: smoothing level, eraser mode and size, auto switch back, scribble to erase
 
@@ -573,6 +580,8 @@ export default function Reader({
       e.currentTarget.setPointerCapture(e.pointerId);
       const [x, y] = point(e);
       setSelection(null);
+      setResult(null);
+      if (areaTr && tr.free) { setLasso({ n, pts: [[x, y]] }); return; }
       setBox({ n, x0: x, y0: y, x1: x, y1: y });
       return;
     }
@@ -585,6 +594,7 @@ export default function Reader({
     setLive(stroke.current.points);
   }
   function moveStroke(e: React.PointerEvent) {
+    if (lasso) { setLasso({ ...lasso, pts: [...lasso.pts, point(e)] }); return; }
     if (box) { const [x, y] = point(e); setBox({ ...box, x1: x, y1: y }); return; }
     if (erasing.current) { const n = +(e.currentTarget.closest(".sheet") as HTMLElement).dataset.page!; eraseAt(n, point(e)); return; }
     if (!stroke.current) return;
@@ -593,6 +603,7 @@ export default function Reader({
     setLive([...stroke.current.points]);
   }
   function endStroke() {
+    if (lasso) { const xs = lasso.pts.map(q => q[0]), ys = lasso.pts.map(q => q[1]); pickArea({ n: lasso.n, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }); setLasso(null); return; }
     if (box) { pickArea(box); setBox(null); return; }
     if (erasing.current) { erasing.current = null; if (pen.back) setTool(before.current); return; }
     const st = stroke.current;
@@ -606,6 +617,30 @@ export default function Reader({
     stroke.current = null;
     setLive([]);
   }
+  const trAbort = useRef<AbortController | null>(null);
+  /** Translates the picture of a box and shows the result over the page for a while; can read it aloud. */
+  async function translateBox(n: number, r: Rect, image: string) {
+    trAbort.current?.abort();
+    const ctl = trAbort.current = new AbortController();
+    setResult({ n, r });
+    try {
+      const out = await translateArea(image, tr.from, tr.to, ctl.signal);
+      if (ctl.signal.aborted) return;
+      if (!out) { setResult({ n, r, error: "The translator is not available right now." }); return; }
+      setResult({ n, r, ...out });
+      if (tr.read !== "off" && "speechSynthesis" in window) {
+        const u = new SpeechSynthesisUtterance(tr.read === "to" ? out.text : out.source || out.text);
+        u.lang = tr.read === "to" ? tr.to : tr.from === "auto" ? "en" : tr.from;
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+      }
+    } catch { if (!ctl.signal.aborted) setResult({ n, r, error: "The translation did not finish. Try again." }); }
+  }
+  useEffect(() => {
+    if (!result?.text || !tr.secs) return;
+    const t = window.setTimeout(() => setResult(null), tr.secs * 1000);
+    return () => clearTimeout(t);
+  }, [result?.text, tr.secs]);
+  useEffect(() => { try { localStorage.setItem(trKey, JSON.stringify(tr)); } catch { /* storage blocked */ } }, [tr]);
   /** Crops the rendered page to the box and opens the selection menu for it. */
   function pickArea(b: { n: number; x0: number; y0: number; x1: number; y1: number }) {
     const s = sheetAt(b.n), c = s?.querySelector("canvas");
@@ -618,7 +653,7 @@ export default function Reader({
     out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
     const w = s.clientWidth, h = s.clientHeight;
     setCardPick(false);
-    if (areaTr) { send("Translate", "selection", [{ text: `Area on page ${b.n}`, page: b.n, image: out.toDataURL("image/jpeg", 0.85).split(",")[1] }]); return; }
+    if (areaTr) { translateBox(b.n, r, out.toDataURL("image/jpeg", 0.85).split(",")[1]); return; }
     setSelection({
       text: `Area on page ${b.n}`, page: b.n, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
@@ -921,9 +956,43 @@ export default function Reader({
         </div>
       )}
       {area && (
-        <div className="reader-strip">
-          <span><Scan /> Drag a box around the part you want</span>
-          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); }}><X /> Done</button>
+        <div className="reader-strip pen-strip">
+          {areaTr
+            ? <button aria-pressed={sheet === "tr"} title="Translate settings" onClick={() => setSheet(sheet === "tr" ? "" : "tr")}><Languages /> Translate · {languages.find(l => l[0] === tr.to)?.[2]}</button>
+            : <span><Scan /> Drag a box around the part you want</span>}
+          {areaTr && <span>{tr.free ? "Draw around the text" : "Drag a box around the text"}</span>}
+          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); setSheet(""); setResult(null); }}><X /> Done</button>
+          {areaTr && sheet === "tr" && (
+            <div className="pen-sheet" role="dialog" aria-label="Translate settings">
+              <div className="pen-modes">
+                {([["Rectangle", false], ["Freehand", true]] as const).map(([l, free]) => (
+                  <button key={l} className="pen-mode" aria-pressed={tr.free === free} onClick={() => setTr({ ...tr, free })}>
+                    <svg viewBox="0 0 120 56" className={"pen-demo sel " + (free ? "free" : "rect")} aria-hidden="true">
+                      {free ? <path d="M30 34 C 20 14, 60 6, 84 18 S 96 46, 62 44 S 36 48, 30 34 Z" /> : <rect x="26" y="10" width="68" height="36" rx="3" />}
+                      <circle className="pen-demo-eraser" cx="26" cy="10" r="6" />
+                    </svg>
+                    <b>{l}</b>
+                  </button>
+                ))}
+              </div>
+              <div className="tr-langs">
+                <label><small>From</small>
+                  <select aria-label="Translate from" value={tr.from} onChange={e => setTr({ ...tr, from: e.target.value })}>
+                    <option value="auto">🌐 Detect</option>{languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
+                  </select></label>
+                <button className="tr-swap" title="Swap languages" disabled={tr.from === "auto"} onClick={() => setTr({ ...tr, from: tr.to, to: tr.from })}><ArrowLeftRight /></button>
+                <label><small>To</small>
+                  <select aria-label="Translate to" value={tr.to} onChange={e => setTr({ ...tr, to: e.target.value })}>
+                    {languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
+                  </select></label>
+              </div>
+              <div className="pen-row col"><span>Read aloud<small>{tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud."}</small></span>
+                <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{l}</button>)}</div></div>
+              <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
+                <input type="range" min={0} max={30} step={1} value={tr.secs} aria-label="Seconds on screen (0 = stays)" onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>
+              <button className="pen-done" onClick={() => setSheet("")}>Done</button>
+            </div>
+          )}
         </div>
       )}
       {pending && (
@@ -987,9 +1056,20 @@ export default function Reader({
                     ? <path key={a.id} className="marker" d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
                     : strokeEl(a.id, path(a.points, w, h), a.color, a.width * w, a.style, a.opacity)))}
                   {liveN === n && live.length > 1 && (tool === "pen" ? strokeEl("live", path(live, w, h), ink, penW * w, pen.style, pen.opacity, true) : <path className={tool === "cover" ? "cover-live" : "marker"} d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={ink} strokeWidth={MARKER * w} />)}
+                  {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>
+                {result?.n === n && (
+                  <div className="tr-result" style={{ left: Math.max(0, Math.min(result.r.x, 0.5)) * 100 + "%", top: (result.r.y + result.r.h) * 100 + "%", maxWidth: "92%" }} dir="auto" role="status">
+                    <button className="tr-x" aria-label="Close translation" onClick={() => { trAbort.current?.abort(); speechSynthesis?.cancel?.(); setResult(null); }}><X /></button>
+                    {result.text ? <>
+                      <p>{result.showSource ? result.source : result.text}</p>
+                      {result.source && <button className="tr-src" onClick={() => setResult({ ...result, showSource: !result.showSource })}>{result.showSource ? "Show translation" : "Show original"}</button>}
+                      {tr.secs > 0 && <i className="tr-timer" style={{ animationDuration: tr.secs + "s" }} key={result.text} />}
+                    </> : result.error ? <p>{result.error}</p> : <p className="tr-wait">Translating…</p>}
+                  </div>
+                )}
                 {here.map((a, i) => a.kind === "note" || a.kind === "bookmark" ? (
                   <button key={a.id} className={"pin " + a.kind} title={label(a) || "Empty note"}
                     style={a.kind === "note" && a.rects?.[0] ? { left: `calc(${(a.rects[0].x + a.rects[0].w) * 100}% + 2px)`, top: a.rects[0].y * 100 + "%" } : { right: 6, top: 6 + i * 30 }}

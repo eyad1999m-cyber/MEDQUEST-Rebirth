@@ -105,6 +105,24 @@ export const translateGuidelines = `You translate medical textbook text for an E
 - If the selection is an image, read its text first, then translate it.
 - Output only the translation.`;
 
+/** Languages of the page translator: code, name, flag. */
+export const languages: [string, string, string][] = [["en", "English", "🇺🇸"], ["ar-EG", "Arabic (Egyptian)", "🇪🇬"], ["ar", "Arabic (Standard)", "🇸🇦"], ["fr", "French", "🇫🇷"], ["de", "German", "🇩🇪"], ["es", "Spanish", "🇪🇸"], ["tr", "Turkish", "🇹🇷"]];
+const langName = (c: string) => languages.find(l => l[0] === c)?.[1] ?? c;
+/** Translate an area of a page (a JPEG) between two languages: returns the text read from the image and its translation. */
+export async function translateArea(image: string, from: string, to: string, signal: AbortSignal) {
+  const target = to === "ar-EG" ? "natural Egyptian Arabic, keeping medical terms, drug names, numbers and abbreviations in English" : langName(to);
+  const system = `You translate text read from a picture of a textbook page. Translate into ${target}. Be faithful: add, explain or skip nothing; keep the order and lists.${from === "auto" ? "" : ` The text is ${langName(from)}.`}
+Reply in exactly this format and nothing else:
+<<source>>
+(the text you read from the picture)
+<<translation>>
+(its translation)`;
+  const text = await askAI(system, "Translate the text in the attached picture.", signal, [image]);
+  if (!text) return null;
+  const m = text.match(/<<source>>\s*([\s\S]*?)\s*<<translation>>\s*([\s\S]*)$/);
+  return { source: m ? m[1].trim() : "", text: (m ? m[2] : text).trim() };
+}
+
 /** The user message sent to a live model for a reader request. */
 export function livePrompt(c: ReaderContext) {
   if (c.tool === "Translate") return c.quotes.map(q => q.image ? "(an area of the page is attached as an image: translate the text in it)" : q.text).join("\n\n") || c.pageText?.slice(0, 6000) || "";
