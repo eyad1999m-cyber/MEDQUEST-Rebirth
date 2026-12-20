@@ -465,7 +465,10 @@ export default function Reader({
     if (!indexes.some(i => i.page === page)) saveIndexes([...indexes, { page, name: `Index ${indexes.length + 1}` }]);
     setShownIndex(page);
   }
-  const shownTopics = shownIndex ? topics.filter(t => t.index === shownIndex) : topics;
+  const [topicQuery, setTopicQuery] = useState("");
+  const q = topicQuery.trim().toLowerCase();
+  const shownTopics = (shownIndex ? topics.filter(t => t.index === shownIndex) : topics)
+    .filter(t => !q || t.title.toLowerCase().includes(q) || (t.chapter ?? "").toLowerCase().includes(q));
   const chosenIndex = indexes.find(i => i.page === shownIndex);
   function addTopic(e: React.FormEvent) {
     e.preventDefault();
@@ -1366,6 +1369,8 @@ export default function Reader({
               </div>
             </form>
             <small>{topics.length ? `Pages count as read after ${READ_AFTER_MS / 1000} seconds open.` : "No topics yet. On the contents page, select a topic name and press Topic, then type its first page."}</small>
+            {topics.length > 0 && <input className="topic-search" type="search" aria-label="Search topics" placeholder="Search topics…" value={topicQuery} onChange={e => setTopicQuery(e.target.value)} />}
+            {q && !shownTopics.length && <small>No topic matches "{topicQuery}".</small>}
             <ul className="topics">
               {(() => {
                 // Chapters (the blue headings of the contents) fold their lectures away; lectures without a chapter stay in the list.
@@ -1395,7 +1400,7 @@ export default function Reader({
                 return rows.map(r => {
                   if ("part" in r) return <li key={"p-" + r.part} className="part-head"><b dir="auto">{r.part}</b></li>;
                   if (!("items" in r)) return item(r);
-                  const here = r.items.some(t => page >= t.from && page <= t.to), isOpen = openChapters.has(r.chapter) || (here && !closedChapters.has(r.chapter));
+                  const here = r.items.some(t => page >= t.from && page <= t.to), isOpen = !!q || openChapters.has(r.chapter) || (here && !closedChapters.has(r.chapter));
                   const read = r.items.reduce((n, t) => n + pagesRead(t, book?.read ?? []), 0), all = r.items.reduce((n, t) => n + topicPages(t), 0);
                   return (
                     <li key={"c-" + r.chapter} className="chapter">
