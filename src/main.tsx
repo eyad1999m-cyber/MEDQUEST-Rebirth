@@ -98,6 +98,12 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
     userMenu = useRef<HTMLDetailsElement>(null),
     signedIn = useContext(CardContext);
   const [page, Icon] = pages.find(([name]) => href(name) === hash) || pages[0];
+  // Tells the study room what I am doing (read by the room heartbeat, see cloud/roomBeat.ts).
+  useEffect(() => {
+    const write = () => localStorage.setItem("medquest.room.page", JSON.stringify({ page, hidden: document.hidden }));
+    write(); document.addEventListener("visibilitychange", write);
+    return () => document.removeEventListener("visibilitychange", write);
+  }, [page]);
   useEffect(() => {
     function change() {
       if (location.hash !== "#professor-ai") enter("");

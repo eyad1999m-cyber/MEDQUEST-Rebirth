@@ -247,3 +247,6 @@
 
 /* The room (timer, students, desk) stays in view under the header while the side panels scroll. */
 @media (min-width: 1101px) { .room-scene { position: sticky; top: 84px; } }
+
+/* What the student is doing (reading, solving questions...), under the focus line of the name tag. */
+.room-tag .room-doing { display: block; margin-top: 2px; font-size: .85em; font-weight: 500; color: var(--muted); max-width: 16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

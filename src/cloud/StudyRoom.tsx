@@ -5,6 +5,7 @@ import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
 import { playEnd } from "./roomSound";
+import { roomBeat } from "./roomBeat";
 import { openSoundEvent } from "./FocusSound";
 import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
@@ -27,7 +28,7 @@ type Owned = Partial<Record<TimerKind, { qty: number; saved: number; expires: st
 type Today = { minutes: number; rolled: boolean; drop: TimerKind | null; streak: number; week: number; chance: number };
 const noToday: Today = { minutes: 0, rolled: false, drop: null, streak: 0, week: 0, chance: 0 };
 type Person = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; host: boolean; me: boolean;
-  status: "focus" | "break"; items: Item[]; online: boolean; level: number | null; today_minutes: number | null };
+  status: "focus" | "break"; items: Item[]; online: boolean; level: number | null; today_minutes: number | null; activity?: string | null };
 // Rounds studied with friends wait here (outside the Focus Lab cabinet) until the student puts them in storage by hand.
 const readHeld = () => readHeldIn(localStorage);
 type Invite = { code: number; room_name: string; invited_by: string; players: number };
@@ -245,7 +246,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   async function setStatus(status: "focus" | "break") {
     if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
     localStorage.setItem(roomStatusKey, status);
-    await supabase?.rpc("room_heartbeat", { my_status: status, my_items: roomItems(localStorage) });
+    if (supabase) await roomBeat(supabase, status, roomItems(localStorage));
     reload();
   }
   const theme = (t: Theme) => supabase?.rpc("room_theme", { new_theme: t }).then(reload);
@@ -596,6 +597,7 @@ function Seat({ person, phase, left, x }: { person: Person; phase: string; left:
       <div className="room-tag">
         <b>{person.host && <Crown className="room-crown" />}{person.full_name}{person.level != null && <> · LV {person.level}</>}</b>
         <small className={resting ? "break" : "focus"}>{!person.online ? "Away" : resting ? "On break" : "Focusing"}{person.online && (phase === "break" || (phase === "focus" && person.status === "focus")) ? ` ${clock(left)}` : ""}</small>
+        {person.online && person.activity && <small className="room-doing">{person.activity}</small>}
       </div>
       <canvas ref={bust} className="room-doctor" aria-label={`${person.full_name}'s doctor`} />
       <img src={art(`legs-${look.outfit}`)} className="room-legs" alt="" />
