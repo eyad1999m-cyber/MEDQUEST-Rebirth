@@ -3,7 +3,7 @@ import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../lib
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
@@ -27,6 +27,28 @@ const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf",
 const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
+const smoothing = [["Basic", 0], ["Soft", 0.35], ["Silky", 0.55], ["Fluid", 0.75]] as const; // share of the last point kept
+type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean };
+const penKey = "medquest.reader.pen.v1";
+const readPen = (): PenHelp => { try { return { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return { smooth: 1, partial: false, size: 0.012, back: true, scribble: true }; } };
+/** Distance from p to the segment a-b (units of page width; y is scaled by the page's height/width). */
+function segDist(p: [number, number], a: [number, number], b: [number, number], k: number) {
+  const [px, py, ax, ay, bx, by] = [p[0], p[1] * k, a[0], a[1] * k, b[0], b[1] * k], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+/** A quick back-and-forth scribble: five or more direction changes in a small area. */
+function isScribble(pts: [number, number][]) {
+  let turns = 0, dir = 0, len = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i][0] - pts[i - 1][0]; len += Math.hypot(dx, pts[i][1] - pts[i - 1][1]);
+    if (Math.abs(dx) < 0.002) continue;
+    if (dir && Math.sign(dx) !== dir) turns++;
+    dir = Math.sign(dx);
+  }
+  const xs = pts.map(q => q[0]), wide = Math.max(...xs) - Math.min(...xs);
+  return turns >= 5 && wide < 0.3 && len > 3 * wide;
+}
 const MARKER = 0.022; // bar height, as a share of the page width
 /** The list's sections: covers are drawings with their own section. */
 type Chip = Kind | "cover";
@@ -144,7 +166,9 @@ export default function Reader({
     [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
-    [tool, setTool] = useState<"pen" | "marker" | "cover">("pen"),
+    [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase">("pen"),
+    [pen, setPen] = useState(readPen), // pen helper: smoothing level, eraser mode and size, auto switch back, scribble to erase
+
     [penW, setPenW] = useState(0.004),
     [revealed, setRevealed] = useState<Set<string>>(new Set()), // covers the student has opened while studying (not saved: they close again on reload)
     [openChapters, setOpenChapters] = useState<Set<string>>(new Set()), // contents chapters unfolded in the Book topics panel
@@ -394,6 +418,7 @@ export default function Reader({
   const lecture = (n: number) => topicAt(topics, n)?.title;
   /** Where in the book a page is, from the contents: "Chapter › Topic", or "Front pages" before the first topic. */
   const whereIs = (n: number) => { const t = topicAt(topics, n); return t ? (t.chapter ? `${t.chapter} › ${t.title}` : t.title) : topics.length && n < Math.min(...topics.map(x => x.from)) ? "Front pages" : ""; };
+  useEffect(() => { try { localStorage.setItem(penKey, JSON.stringify(pen)); } catch { /* storage blocked */ } }, [pen]);
   const pageIndex = indexEntries(texts[page - 1] ?? "");
   const indexes = book?.indexes ?? [];
   /** Saves the book's indexes and rebuilds their topics; topics added by hand stay. */
@@ -538,6 +563,7 @@ export default function Reader({
     }
     if (!draw || !file) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (tool === "erase") { erasing.current = new Set(); eraseAt(n, point(e)); return; }
     stroke.current = { ...base(n), kind: "drawing", tool, color: ink, width: tool === "pen" ? penW : MARKER, points: [point(e)] };
     setMark(null);
     setLiveN(n);
@@ -545,13 +571,17 @@ export default function Reader({
   }
   function moveStroke(e: React.PointerEvent) {
     if (box) { const [x, y] = point(e); setBox({ ...box, x1: x, y1: y }); return; }
+    if (erasing.current) { const n = +(e.currentTarget.closest(".sheet") as HTMLElement).dataset.page!; eraseAt(n, point(e)); return; }
     if (!stroke.current) return;
-    stroke.current.points.push(point(e));
+    const raw = point(e), last = stroke.current.points.at(-1)!, f = stroke.current.tool === "pen" ? smoothing[pen.smooth][1] : 0;
+    stroke.current.points.push(f ? [Math.round((last[0] + (raw[0] - last[0]) * (1 - f)) * 1e4) / 1e4, Math.round((last[1] + (raw[1] - last[1]) * (1 - f)) * 1e4) / 1e4] : raw);
     setLive([...stroke.current.points]);
   }
   function endStroke() {
     if (box) { pickArea(box); setBox(null); return; }
+    if (erasing.current) { erasing.current = null; if (pen.back) setTool(before.current); return; }
     const st = stroke.current;
+    if (st && st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points) && scribbleOut(st)) { stroke.current = null; setLive([]); return; }
     if (st && st.tool !== "pen" && st.points.length > 1) {
       const a = st.points[0], z = st.points.at(-1)!;
       st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
@@ -652,6 +682,32 @@ export default function Reader({
       text += " ";
     });
     setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: text.replace(/\s+/g, " ").trim() });
+  }
+  const erasing = useRef<Set<string> | null>(null), before = useRef<"pen" | "marker" | "cover">("pen");
+  /** Pen strokes of a page (covers and old markers are left alone). */
+  const penStrokes = (n: number) => notes.filter((a): a is Drawing => a.kind === "drawing" && a.page === n && (!a.tool || a.tool === "pen"));
+  const aspect = (n: number) => { const s = sheetAt(n); return s ? s.clientHeight / s.clientWidth : 1.4; };
+  /** Eraser at point p: Whole removes every stroke it touches, Partial cuts out just the touched part. */
+  function eraseAt(n: number, p: [number, number]) {
+    const k = aspect(n);
+    for (const a of penStrokes(n)) {
+      if (erasing.current?.has(a.id)) continue;
+      const r = pen.size + a.width / 2;
+      if (!a.points.some((q, i) => segDist(p, q, a.points[i + 1] ?? q, k) < r)) continue;
+      erasing.current?.add(a.id);
+      remove(a.id);
+      if (!pen.partial) continue;
+      const pieces: [number, number][][] = [[]];
+      for (const q of a.points) { if (segDist(p, q, q, k) < r) pieces.push([]); else pieces.at(-1)!.push(q); }
+      for (const piece of pieces) if (piece.length > 1) save({ ...a, id: annotationId(), points: piece });
+    }
+  }
+  /** A scribble over earlier strokes erases them (and is not kept). Returns false when it touched nothing. */
+  function scribbleOut(st: Drawing) {
+    const xs = st.points.map(q => q[0]), ys = st.points.map(q => q[1]), m = 0.01;
+    const hit = penStrokes(st.page).filter(a => a.points.some(q => q[0] > Math.min(...xs) - m && q[0] < Math.max(...xs) + m && q[1] > Math.min(...ys) - m && q[1] < Math.max(...ys) + m));
+    hit.forEach(a => remove(a.id));
+    return hit.length > 0;
   }
   function undoStroke() {
     const mine = notes.filter(a => a.kind === "drawing" && a.page === page).sort((a, b) => b.created - a.created)[0];
@@ -802,8 +858,17 @@ export default function Reader({
         <div className="reader-strip">
           <button aria-pressed={tool === "pen"} onClick={() => setTool("pen")}><PenLine /> Pen</button>
           <button aria-pressed={tool === "cover"} title="A solid bar that hides text; click it later to peek" onClick={() => { setTool("cover"); setInk(COVER_INK); }}><EyeOff /> Cover</button>
+          <button aria-pressed={tool === "erase"} title="Rub out pen strokes" onClick={() => { if (tool !== "erase") before.current = tool; setTool("erase"); }}><Eraser /> Eraser</button>
           {tool === "pen" && widths.map(([l, w]) => <button key={l} aria-pressed={penW === w} onClick={() => setPenW(w)}>{l}</button>)}
-          {inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
+          {tool === "pen" && smoothing.map(([l], i) => <button key={l} className="smooth" title="Steadies a shaky hand" aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{l}</button>)}
+          {tool === "erase" && <>
+            <button aria-pressed={!pen.partial} title="Remove the whole stroke" onClick={() => setPen({ ...pen, partial: false })}>Whole</button>
+            <button aria-pressed={pen.partial} title="Remove only the part you touch" onClick={() => setPen({ ...pen, partial: true })}>Partial</button>
+            <input type="range" aria-label="Eraser size" min={0.004} max={0.04} step={0.002} value={pen.size} onChange={e => setPen({ ...pen, size: +e.target.value })} />
+          </>}
+          <button aria-pressed={pen.back} title="After the eraser lifts, the pen comes back by itself" onClick={() => setPen({ ...pen, back: !pen.back })}>Auto back</button>
+          <button aria-pressed={pen.scribble} title="Scribble over your writing with the pen to erase it" onClick={() => setPen({ ...pen, scribble: !pen.scribble })}>Scribble erase</button>
+          {tool !== "erase" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
           <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />
           <button onClick={undoStroke}><Undo2 /> Undo</button>
           <button onClick={() => setDraw(false)}><X /> Done</button>
