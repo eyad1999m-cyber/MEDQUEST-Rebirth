@@ -20,17 +20,35 @@ const c = store();
 assert.equal(buyCosmetic(c, "frame", "gold"), false); // no coins
 addTestCoins(c, 1000);
 assert.equal(buyCosmetic(c, "frame", "gold"), true);
-assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: "gold", background: null, pet: null });
+assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: "gold", background: null, pet: null, title: null, color: null, font: null });
 assert.equal(buyCosmetic(c, "frame", "gold"), false); // already owned, not charged twice
 assert.equal(buyCosmetic(c, "background", "gold"), false); // a frame id is not a background
 assert.equal(buyCosmetic(c, "background", "campus"), false); // 300 left, costs 400
 assert.equal(wear(c, "background", "campus"), false); // not owned
 assert.equal(wear(c, "frame", null), true); assert.equal(readCosmetics(c).frame, null);
 c.setItem("medquest.cosmetics.v1", JSON.stringify({ owned: ["frame:gold", "frame:hack"], frame: "hack", background: "galaxy" }));
-assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: null, background: null, pet: null });
+assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: null, background: null, pet: null, title: null, color: null, font: null });
 console.log("Shop cosmetics passed");
 
 const q = store(); addTestCoins(q, 700);
 assert.equal(buyCosmetic(q, "pet", "chick"), true); assert.equal(readCosmetics(q).pet, "chick");
 assert.equal(buyCosmetic(q, "pet", "owl"), false); assert.equal(buyCosmetic(q, "pet", "gold"), false);
 console.log("Shop pets passed");
+
+import { buyOutfit, nameStyle, outfitShop } from "../src/shop/cosmetics.ts";
+import { outfitUnlocked } from "../src/avatar/colors.ts";
+const o = store(); addTestCoins(o, 20000);
+assert.equal(buyOutfit(o, "resident"), false); // level 1, needs 15
+o.setItem("medquest.rewards.v1", JSON.stringify({ xp: 4000 * 14, coins: 0, solved: [] })); // level 15
+assert.equal(buyOutfit(o, "navy"), false); // needs 25
+assert.equal(outfitUnlocked(o, "resident"), false);
+assert.equal(buyOutfit(o, "resident"), true); assert.equal(outfitUnlocked(o, "resident"), true);
+assert.equal(buyOutfit(o, "resident"), false); // not charged twice
+assert.equal(buyOutfit(o, "student"), false); // free outfit is not for sale
+assert.equal(outfitShop.legendary.level, 80);
+// Names: a bought title/color/font is worn, and nameStyle only styles what is worn.
+const n = store(); addTestCoins(n, 2000);
+assert.equal(buyCosmetic(n, "title", "owl"), true); assert.equal(buyCosmetic(n, "color", "gold"), true); assert.equal(buyCosmetic(n, "font", "serif"), true);
+const worn = readCosmetics(n); assert.equal(worn.title, "owl");
+assert.match(nameStyle(worn).fontFamily, /Lora/); assert.deepEqual(nameStyle({ ...worn, color: null, font: null }), {});
+console.log("Shop skins and names passed");

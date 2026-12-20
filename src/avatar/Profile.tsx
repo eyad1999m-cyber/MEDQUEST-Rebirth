@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, bodyMaskAt, unlockedOutfits, original, originalSwatch, gradientMap, loadLook, saveLook, playerLook, LOOK_EVENT, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit } from "./colors";
+import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, bodyMaskAt, outfitUnlocked, original, originalSwatch, gradientMap, loadLook, saveLook, playerLook, LOOK_EVENT, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit } from "./colors";
 import { StudentCard } from "./StudentCard";
 import { StudyStats } from "./StudyStats";
 import { Action } from "../ui";
@@ -118,7 +118,7 @@ export function Profile() {
   }, [shown]);
   const update = (next: Look) => { setLook(next); setSaved(saveLook(localStorage, next)); account?.saveAvatar(next); dispatchEvent(new Event(LOOK_EVENT)); };
   const pickOutfit = (id: Outfit) => {
-    if (unlockedOutfits.includes(id)) { setTrying(null); update({ ...look, outfit: id }); } else setTrying(id);
+    if (outfitUnlocked(localStorage, id)) { setTrying(null); update({ ...look, outfit: id }); } else setTrying(id);
   };
   const buttons = (entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, disabled?: boolean) =>
     entries.map(([id, label, color, locked]) => (
@@ -163,8 +163,8 @@ export function Profile() {
           ))}
         </div>
         <div className="avatar-panel" role="tabpanel">
-          {tab === "outfit" && row("Outfit", Object.entries(outfits).map(([id, o]) => [id, o.label, undefined, !unlockedOutfits.includes(id as Outfit)]), outfit, (o) => pickOutfit(o as Outfit),
-            trying ? "Preview only: this outfit unlocks with XP. XP goals come later." : undefined)}
+          {tab === "outfit" && row("Outfit", Object.entries(outfits).map(([id, o]) => [id, o.label, undefined, !outfitUnlocked(localStorage, id as Outfit)]), outfit, (o) => pickOutfit(o as Outfit),
+            trying ? "Preview only: reach the level and buy this outfit in the Shop (Student skins)." : undefined)}
           {tab === "hair" && <>
             {row("Style", Object.entries(styles), look.style, (s) => update({ ...look, style: s as Style }), art.ownHead ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)}
             {color("hair")}

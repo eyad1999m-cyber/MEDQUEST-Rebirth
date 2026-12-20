@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { spend, WALLET_EVENT } from "../economy/wallet.ts";
 import { readSamples } from "../focus/samples.ts";
+import { level, readWallet } from "../wallet.ts";
+import type { Outfit } from "../avatar/colors.ts";
 
 // Avatar frames and profile backgrounds: owner art in public/shop (frames keyed from magenta), bought with coins, one of each worn.
 // shortcut: prices are a first guess until the owner sets the economy; owned items live on this device until the server wallet phase.
@@ -25,13 +27,48 @@ export const pets = {
 export type Pet = keyof typeof pets;
 export type Mood = "idle" | "blink" | "happy" | "sleep";
 export const petArt = (id: Pet, mood: Mood) => `./shop/pets/${id}-${mood}.webp`;
+// Name styling shown on the student card: a title under the name, a name color and a name font.
+// Without a font bought and worn, the name keeps the card's original font. Poster, Elegant and Handwritten are the premium ones.
+// Fonts are bundled (src/shop/fonts.css), so they look the same on every phone and computer.
+export const titles = {
+  rookie: { name: "Rookie Doctor", price: 100 }, owl: { name: "Night Owl", price: 250 }, caffeine: { name: "Caffeine Powered", price: 300 },
+  ace: { name: "Anatomy Ace", price: 600 }, bluecode: { name: "Code Blue", price: 800 }, surgeon: { name: "The Surgeon", price: 1200 },
+  top: { name: "Top of the Class", price: 1800 }, legend: { name: "Living Legend", price: 3000 },
+} as const;
+const solid = (c: string) => `linear-gradient(${c}, ${c})`;
+export const nameColors = {
+  cyan: { name: "Cyan", price: 150, css: solid("#38dfef") }, rose: { name: "Rose", price: 150, css: solid("#ff7aa8") },
+  emerald: { name: "Emerald", price: 200, css: solid("#37e08f") }, gold: { name: "Gold", price: 400, css: solid("#ffcf5e") },
+  violet: { name: "Violet", price: 400, css: solid("#a78bff") },
+  sunset: { name: "Sunset", price: 900, css: "linear-gradient(90deg, #ff8a3d, #ff4f8b)" },
+  aurora: { name: "Aurora", price: 1200, css: "linear-gradient(90deg, #38dfef, #8f7bff, #ff7ad9)" },
+  molten: { name: "Molten gold", price: 1800, css: "linear-gradient(90deg, #ffe49a, #ffb02e, #ff7a1a)" },
+} as const;
+export const nameFonts = {
+  serif: { name: "Classic serif", price: 250, family: "Lora, Georgia, serif" },
+  mono: { name: "Typewriter", price: 300, family: "'Courier Prime', 'Courier New', monospace" },
+  rounded: { name: "Friendly", price: 350, family: "Nunito, 'Trebuchet MS', sans-serif" },
+  impact: { name: "Poster", price: 1000, family: "Anton, Impact, sans-serif" },
+  elegant: { name: "Elegant", price: 1600, family: "'Playfair Display', Georgia, serif" },
+  script: { name: "Handwritten", price: 2400, family: "Pacifico, 'Brush Script MT', cursive" },
+} as const;
+export type Title = keyof typeof titles;
+export type NameColor = keyof typeof nameColors;
+export type NameFont = keyof typeof nameFonts;
+// Student skins: bought with coins once the student reaches the level. Medical student is free from level 1 (src/avatar/colors.ts).
+// shortcut: prices are a first guess until the owner sets the economy.
+export const outfitShop: Partial<Record<Outfit, { level: number; price: number }>> = {
+  resident: { level: 15, price: 2000 }, navy: { level: 25, price: 3500 }, blue: { level: 30, price: 4500 }, surgeon: { level: 40, price: 6000 },
+  emergency: { level: 50, price: 8000 }, researcher: { level: 60, price: 10000 }, legendary: { level: 80, price: 15000 },
+};
 export type Frame = keyof typeof frames;
 export type Background = keyof typeof backgrounds;
-type Kind = "frame" | "background" | "pet";
-export type Cosmetics = { owned: string[]; frame: Frame | null; background: Background | null; pet: Pet | null };
+type Kind = "frame" | "background" | "pet" | "title" | "color" | "font" | "outfit";
+type Worn = Exclude<Kind, "outfit">;
+export type Cosmetics = { owned: string[]; frame: Frame | null; background: Background | null; pet: Pet | null; title: Title | null; color: NameColor | null; font: NameFont | null };
 
 const key = "medquest.cosmetics.v1";
-const catalogs: Record<Kind, Record<string, { price: number }>> = { frame: frames, background: backgrounds, pet: pets };
+const catalogs: Record<Kind, Record<string, { price: number }>> = { frame: frames, background: backgrounds, pet: pets, title: titles, color: nameColors, font: nameFonts, outfit: outfitShop as Record<string, { price: number }> };
 const catalog = (kind: Kind) => catalogs[kind];
 export const frameArt = (id: Frame) => `./shop/frames/${id}.webp`;
 export const backgroundArt = (id: Background) => `./shop/backgrounds/${id}.webp`;
@@ -43,7 +80,8 @@ export function readCosmetics(s: Pick<Storage, "getItem">): Cosmetics {
   try { d = JSON.parse(s.getItem(key) ?? "null"); } catch { /* damaged record: start again */ }
   const owned = (Array.isArray(d?.owned) ? d.owned : []).filter((t): t is string => typeof t === "string" && (Object.keys(catalogs) as Kind[]).some((k) => Object.keys(catalogs[k]).some((id) => tag(k, id) === t)));
   const worn = <T extends string>(kind: Kind, id: unknown) => (typeof id === "string" && owned.includes(tag(kind, id)) ? id as T : null);
-  return { owned, frame: worn<Frame>("frame", d?.frame), background: worn<Background>("background", d?.background), pet: worn<Pet>("pet", d?.pet) };
+  return { owned, frame: worn<Frame>("frame", d?.frame), background: worn<Background>("background", d?.background), pet: worn<Pet>("pet", d?.pet),
+    title: worn<Title>("title", d?.title), color: worn<NameColor>("color", d?.color), font: worn<NameFont>("font", d?.font) };
 }
 function save(s: Storage, c: Cosmetics) {
   s.setItem(key, JSON.stringify(c));
@@ -52,19 +90,30 @@ function save(s: Storage, c: Cosmetics) {
 export const owns = (c: Cosmetics, kind: Kind, id: string) => c.owned.includes(tag(kind, id));
 
 // Pays and wears it at once; false when already owned, unknown, or coins are short.
-export function buyCosmetic(s: Storage, kind: Kind, id: string) {
+function pay(s: Storage, kind: Kind, id: string) {
   const c = readCosmetics(s), item = Object.hasOwn(catalog(kind), id) ? catalog(kind)[id] : null;
   if (!item || owns(c, kind, id) || !spend(s, readSamples(s), item.price)) return false;
-  save(s, { ...readCosmetics(s), owned: [...c.owned, tag(kind, id)], [kind]: id });
+  save(s, { ...readCosmetics(s), owned: [...c.owned, tag(kind, id)], ...(kind === "outfit" ? {} : { [kind]: id }) });
   return true;
 }
+export const buyCosmetic = (s: Storage, kind: Worn, id: string) => pay(s, kind, id);
+// Skins also need the level; the outfit is then worn from the Profile editor.
+export function buyOutfit(s: Storage, id: string) {
+  const need = Object.hasOwn(outfitShop, id) ? outfitShop[id as Outfit] : null;
+  return !!need && level(readWallet(s).xp) >= need.level && pay(s, "outfit", id);
+}
 // Wears an owned item, or takes it off with null.
-export function wear(s: Storage, kind: Kind, id: string | null) {
+export function wear(s: Storage, kind: Worn, id: string | null) {
   const c = readCosmetics(s);
   if (id !== null && !owns(c, kind, id)) return false;
   save(s, { ...c, [kind]: id });
   return true;
 }
+// Inline style for the student's name in their chosen color and font.
+export const nameStyle = (c: Cosmetics) => ({
+  ...(c.color ? { backgroundImage: nameColors[c.color].css, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" } : {}),
+  ...(c.font ? { fontFamily: nameFonts[c.font].family } : {}),
+});
 export function useCosmetics() {
   const [c, set] = useState(() => readCosmetics(localStorage));
   useEffect(() => {

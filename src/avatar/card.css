@@ -110,3 +110,6 @@ g:hover .chart-bar{fill:#8ff1f7}
 .stats-page .stat-tile b{background:linear-gradient(90deg,var(--cyan),#8fd0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 @media (prefers-reduced-motion:reduce){.stats-page .stat-tile{transition:none}.stats-page .stat-tile:hover{transform:none}}
 @media (max-width:640px){.stats-hero{flex-direction:column;align-items:flex-start;padding:22px}}
+.card-field .card-title{display:block;margin-top:2px;font-style:normal;font-weight:800;font-size:12px;letter-spacing:.1em;color:#24557f}
+/* A light name color stays readable on the pale card. */
+.name-styled{filter:drop-shadow(0 0 1px #0d1a2e) drop-shadow(0 1px 1px #0d1a2e99)}
