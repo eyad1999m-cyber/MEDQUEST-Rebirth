@@ -41,8 +41,8 @@ function strokeEl(key: string, d: string, color: string, sw: number, style = "ba
     : style === "felt" ? { opacity: (opacity === 1 ? 1 : opacity) * 0.78 } : {};
   return <path key={key} {...common} style={extra} className={live ? "live" : undefined} />;
 }
-type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number };
-const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7 };
+type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
+const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: "auto", rate: 1 };
 const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
 const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1 };
 const penKey = "medquest.reader.pen.v1";
@@ -620,18 +620,31 @@ export default function Reader({
   /** Says the text aloud. Same voice on every device: Google's translate voice, played from the student's own browser (no server cost);
    *  if that is blocked or fails it falls back to the voices installed on the device. shortcut: unofficial endpoint, 180 characters per piece, swap for a licensed TTS if it ever stops working. */
   const voice = useRef<HTMLAudioElement | null>(null);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const load = () => setVoices(speechSynthesis.getVoices());
+    load(); speechSynthesis.addEventListener("voiceschanged", load);
+    return () => speechSynthesis.removeEventListener("voiceschanged", load);
+  }, []);
+  const voicesFor = (lang: string) => voices.filter(v => v.lang.toLowerCase().replace("_", "-").startsWith((lang === "auto" ? "en" : lang).split("-")[0].toLowerCase()));
+  /** Natural / online neural voices (Edge, Windows, Android) sound far better than the old robotic ones. */
+  const nice = (v: SpeechSynthesisVoice) => /natural|neural|online/i.test(v.name) ? 2 : /google/i.test(v.name) ? 1 : 0;
   function speak(text: string, lang: string) {
     voice.current?.pause();
     speechSynthesis?.cancel?.();
+    const pick = tr.voice === "google" ? undefined : voicesFor(lang).find(v => v.name === tr.voice) ?? (tr.voice === "auto" ? [...voicesFor(lang)].sort((a, b) => nice(b) - nice(a)).find(v => nice(v) === 2) : undefined);
     const code = lang === "auto" ? "en" : lang.split("-")[0];
     const pieces = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?؟۔:;\n]+[.!?؟۔:;]?\s*/g) ?? []).flatMap(t => t.match(/.{1,180}(\s|$)/g) ?? []).map(t => t.trim()).filter(Boolean);
     const device = () => {
       if (!("speechSynthesis" in window)) { setNotice("This browser cannot read aloud."); return; }
-      const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.lang = lang === "auto" ? "en-US" : lang; speechSynthesis.speak(u);
+      const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.lang = lang === "auto" ? "en-US" : lang; u.rate = tr.rate; speechSynthesis.speak(u);
     };
+    if (pick) { try { const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.voice = pick; u.lang = pick.lang; u.rate = tr.rate; speechSynthesis.speak(u); return; } catch { /* voice gone: use the Google voice */ } }
     const next = (i: number) => {
       if (i >= pieces.length) return;
       const a = voice.current = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code}&q=${encodeURIComponent(pieces[i])}`);
+      a.playbackRate = tr.rate;
       a.onended = () => next(i + 1);
       a.onerror = () => { if (i === 0) device(); };
       a.play().catch(() => { if (i === 0) device(); });
@@ -1005,6 +1018,13 @@ export default function Reader({
               </div>
               <div className="pen-row col"><span>Read aloud<small>{tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud."}</small></span>
                 <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{l}</button>)}</div></div>
+              <div className="pen-row col"><span>Voice<small>{voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used."}</small></span>
+                <select aria-label="Voice" value={tr.voice} onChange={e => setTr({ ...tr, voice: e.target.value })}>
+                  <option value="auto">Best available</option><option value="google">Google voice</option>
+                  {voicesFor(tr.to).map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
+                </select>
+                <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label="Speaking speed" onChange={e => setTr({ ...tr, rate: +e.target.value })} />
+                <div className="row"><small>Speed {tr.rate.toFixed(1)}×</small><button onClick={() => speak(tr.to.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice.", tr.to)}><Volume2 /> Try</button></div></div>
               <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
                 <input type="range" min={0} max={30} step={1} value={tr.secs} aria-label="Seconds on screen (0 = stays)" onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>
               <button className="pen-done" onClick={() => setSheet("")}>Done</button>
