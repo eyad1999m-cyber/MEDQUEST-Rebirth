@@ -145,8 +145,9 @@ export default function Reader({
     [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
-    [tool, setTool] = useState<"pen" | "marker">("pen"),
+    [tool, setTool] = useState<"pen" | "marker" | "cover">("pen"),
     [penW, setPenW] = useState(0.004),
+    [revealed, setRevealed] = useState<Set<string>>(new Set()), // covers the student has opened while studying (not saved: they close again on reload)
     [mark, setMark] = useState<{ id: string; n: number; x: number; y: number; text: string } | null>(null), // what a clicked marker covers
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Kind | "all">("all"),
@@ -525,7 +526,7 @@ export default function Reader({
     }
     if (!draw || !file) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    stroke.current = { ...base(n), kind: "drawing", tool, color: ink, width: tool === "marker" ? MARKER : penW, points: [point(e)] };
+    stroke.current = { ...base(n), kind: "drawing", tool, color: ink, width: tool === "pen" ? penW : MARKER, points: [point(e)] };
     setMark(null);
     setLiveN(n);
     setLive(stroke.current.points);
@@ -539,7 +540,7 @@ export default function Reader({
   function endStroke() {
     if (box) { pickArea(box); setBox(null); return; }
     const st = stroke.current;
-    if (st && st.tool === "marker" && st.points.length > 1) { const a = st.points[0], z = st.points.at(-1)!; st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; } // a marker is one flat bar, left to right
+    if (st && st.tool !== "pen" && st.points.length > 1) { const a = st.points[0], z = st.points.at(-1)!; st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; } // a marker is one flat bar, left to right
     if (st && st.points.length > 1) save(st);
     stroke.current = null;
     setLive([]);
@@ -667,6 +668,7 @@ export default function Reader({
         <div className="reader-strip">
           <button aria-pressed={tool === "pen"} onClick={() => setTool("pen")}><PenLine /> Pen</button>
           <button aria-pressed={tool === "marker"} onClick={() => setTool("marker")}><Highlighter /> Marker</button>
+          <button aria-pressed={tool === "cover"} title="A solid bar that hides text; click it later to peek" onClick={() => { setTool("cover"); setInk(c => (c === inks[0] || c === inks[5] ? c : inks[0])); }}><EyeOff /> Cover</button>
           {tool === "pen" && widths.map(([l, w]) => <button key={l} aria-pressed={penW === w} onClick={() => setPenW(w)}>{l}</button>)}
           {inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
           <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />
@@ -726,10 +728,20 @@ export default function Reader({
                     : [])}
                 </div>
                 <svg className="ink-layer" width={w} height={h} onPointerDown={e => startStroke(e, n)} onPointerMove={moveStroke} onPointerUp={endStroke} onPointerCancel={endStroke}>
-                  {here.map(a => a.kind === "drawing" && (a.tool === "marker"
+                  {here.map(a => a.kind === "drawing" && (a.tool === "cover" ? (() => {
+                      const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
+                      return (
+                        <g key={a.id}>
+                          <rect className={"cover" + (open ? " open" : "")} x={x} y={y} width={bw} height={bh} rx={3} fill={open ? "transparent" : a.color} stroke={a.color}
+                            onClick={() => !draw && !area && setRevealed(r => { const n = new Set(r); n.has(a.id) ? n.delete(a.id) : n.add(a.id); return n; })} />
+                          {open && <g className="cover-x" onClick={() => remove(a.id)}><circle cx={x + bw} cy={y} r={9} /><text x={x + bw} y={y + 4} textAnchor="middle">×</text></g>}
+                        </g>
+                      );
+                    })()
+                    : a.tool === "marker"
                     ? <path key={a.id} className="marker" d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
                     : <path key={a.id} d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} />))}
-                  {liveN === n && live.length > 1 && <path className={tool === "marker" ? "marker" : ""} d={path(tool === "marker" ? [live[0], [live.at(-1)![0], live[0][1]]] : live, w, h)} stroke={ink} strokeWidth={(tool === "marker" ? MARKER : penW) * w} />}
+                  {liveN === n && live.length > 1 && <path className={tool === "pen" ? "" : tool === "cover" ? "cover-live" : "marker"} d={path(tool !== "pen" ? [live[0], [live.at(-1)![0], live[0][1]]] : live, w, h)} stroke={ink} strokeWidth={(tool === "pen" ? penW : MARKER) * w} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>

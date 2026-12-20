@@ -360,3 +360,12 @@
 /* OCR words over a scanned page */
 .textLayer span.ocr-word { transform-origin: 0 0; white-space: pre; }
 .ocr-badge { position: absolute; top: 8px; left: 8px; z-index: 3; padding: 3px 9px; border-radius: 99px; background: #0b1226cc; color: #cfe; font-size: 11px; pointer-events: none; }
+
+/* Cover: a solid bar that hides text; click to peek (dashed outline), click again to hide */
+.ink-layer path.cover-live { stroke-linecap: butt; opacity: .9; }
+.ink-layer rect.cover { cursor: pointer; pointer-events: all; }
+.ink-layer rect.cover.open { fill-opacity: 0; stroke-width: 2; stroke-dasharray: 6 4; }
+.sheet.drawing .ink-layer rect.cover { pointer-events: none; }
+.ink-layer .cover-x { cursor: pointer; pointer-events: all; }
+.ink-layer .cover-x circle { fill: #1b2540; stroke: #ffffff88; }
+.ink-layer .cover-x text { fill: #fff; font-size: 13px; }

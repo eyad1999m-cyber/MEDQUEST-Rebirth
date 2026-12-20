@@ -27,8 +27,8 @@ export type Highlight = Base & {
 export type Note = Base & { kind: "note"; body: string; quote?: string; rects?: Rect[] };
 export type Bookmark = Base & { kind: "bookmark"; title: string };
 /** Points are page-relative like Rect. */
-/** tool "marker" is a wide see-through bar over text (older drawings have no tool and are pens). */
-export type Drawing = Base & { kind: "drawing"; color: string; width: number; points: [number, number][]; tool?: "pen" | "marker" };
+/** tool "cover" is a solid bar that hides text until clicked (self-test); tool "marker" is a wide see-through bar over text (older drawings have no tool and are pens). */
+export type Drawing = Base & { kind: "drawing"; color: string; width: number; points: [number, number][]; tool?: "pen" | "marker" | "cover" };
 export type Annotation = Highlight | Note | Bookmark | Drawing;
 export type Kind = Annotation["kind"];
 
