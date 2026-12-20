@@ -7,6 +7,7 @@ import {
   Highlighter, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
+import { cachedWords, cacheWords, readPicture, type OcrWord } from "./ocr";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
@@ -40,11 +41,26 @@ const areaRect = (b: { x0: number; y0: number; x1: number; y1: number }): Rect =
 });
 
 
+/** Invisible words over a scanned page, so it can be selected like a normal PDF. */
+function paintWords(layer: HTMLElement, words: OcrWord[], w: number, h: number) {
+  layer.replaceChildren();
+  const spans = words.map(x => {
+    const s = document.createElement("span");
+    s.textContent = x.t;
+    s.className = "ocr-word";
+    s.style.cssText = `left:${x.x * w}px;top:${x.y * h}px;font-size:${x.h * h * 0.85}px;line-height:${x.h * h}px`;
+    layer.append(s, " ");
+    return [s, x.w * w] as const;
+  });
+  for (const [s, target] of spans) s.dataset.fit = String(target / Math.max(1, s.getBoundingClientRect().width)); // read widths first
+  for (const [s] of spans) s.style.transform = `scaleX(${s.dataset.fit})`;
+}
+
 /** One page's picture and text, drawn only while it is near the screen. */
-function PageCanvas({ doc, n, zoom, drawn, failed }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void }) {
+function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), text = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false), cb = useRef({ drawn, failed });
-  cb.current = { drawn, failed };
+  const [near, setNear] = useState(false), [reading, setReading] = useState(false), cb = useRef({ drawn, failed, found });
+  cb.current = { drawn, failed, found };
   useEffect(() => {
     const el = box.current!;
     const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: el.closest(".reader-scroll"), rootMargin: "100% 0px" });
@@ -70,10 +86,28 @@ function PageCanvas({ doc, n, zoom, drawn, failed }: { doc: PDFDocumentProxy; n:
       layer = tl;
       await Promise.all([task.promise, tl.render()]);
       if (!cancelled) cb.current.drawn();
+      // A scanned page has no text: read it on this device (once, then it is kept) and lay invisible words over the picture.
+      if (!cancelled && (t.textContent ?? "").trim().length < 3) {
+        setReading(true);
+        try {
+          let words = await cachedWords(ocrKey, n);
+          if (!words) {
+            words = (await readPicture(async () => {
+              const vp = p.getViewport({ scale: 1800 / p.getViewport({ scale: 1 }).width }), oc = document.createElement("canvas");
+              oc.width = Math.floor(vp.width); oc.height = Math.floor(vp.height);
+              await p.render({ canvas: oc, viewport: vp }).promise;
+              return oc;
+            }, () => !cancelled)) ?? undefined;
+            if (words) cacheWords(ocrKey, n, words);
+          }
+          if (words && !cancelled) { paintWords(t, words, viewport.width, viewport.height); cb.current.found(n, words.map(w => w.t).join(" ")); }
+        } catch { /* the page stays a picture: Select an area still works */ }
+        setReading(false);
+      }
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
-  }, [near, doc, n, zoom]);
-  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} /></div>;
+  }, [near, doc, n, zoom, ocrKey]);
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} />{reading && <small className="ocr-badge">Reading the text…</small>}</div>;
 }
 
 export default function Reader({
@@ -398,6 +432,9 @@ export default function Reader({
     go(matches[i].page);
   }
 
+  /** A scanned page was read: its text joins search and the AI's page context. */
+  function foundText(n: number, text: string) { setTexts(l => (l[n - 1]?.trim() ? l : Object.assign([...l], { [n - 1]: text }))); }
+
   // ---- selection ----
   function captureSelection() {
     const sel = getSelection();
@@ -682,7 +719,7 @@ export default function Reader({
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
             return (
               <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
-                {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
+                {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
                     ? a.rects.map((r, i) => <i key={a.id + i} title={a.category} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: categories[a.category] }} />)
