@@ -4,7 +4,7 @@ import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
-import { playEnd, readSound, startAmbient, writeSound } from "./roomSound";
+import { playEnd, readSound, startAmbient, startTimerSound, writeSound } from "./roomSound";
 import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
@@ -228,7 +228,8 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     return () => removeEventListener(roomPrizeEvent, on);
   }, []);
   const room_theme = room.theme;
-  useEffect(() => { if (!sound.ambient) return; return startAmbient(room_theme, sound.vol); }, [room_theme, sound.ambient, sound.vol]);
+  const playing = kind && (p.phase === "focus" || p.phase === "break") ? kind : null; // a special timer is running: its own sound replaces the room's
+  useEffect(() => { if (!sound.ambient) return; return playing ? startTimerSound(playing, sound.vol) : startAmbient(room_theme, sound.vol); }, [room_theme, sound.ambient, sound.vol, playing]);
   function changeSound(next: Partial<typeof sound>) { const v = { ...sound, ...next }; setSound(v); writeSound(v); }
   function saveStudying(v: { subject: string; topic: string }) { setStudying(v); localStorage.setItem("medquest.room.topic", JSON.stringify(v)); }
   // Moves a held sample into the Focus Lab cabinet (the cabinet places it on the first free slot).
