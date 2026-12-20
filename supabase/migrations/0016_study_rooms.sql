@@ -220,6 +220,28 @@ create function public.timer_goal(k text) returns integer language sql immutable
 $$;
 revoke execute on function public.timer_goal(text) from public, anon, authenticated;
 
+-- Days in a row (ending today or yesterday) on which I reached the 60 room minutes of the daily drop.
+create function public.room_streak(uid uuid) returns integer
+language plpgsql stable security definer set search_path = '' as $$
+declare d date := current_date; n integer := 0;
+begin
+  if not exists (select 1 from public.room_minutes where user_id = uid and day = d and rolled) then d := d - 1; end if;
+  while exists (select 1 from public.room_minutes where user_id = uid and day = d and rolled) loop n := n + 1; d := d - 1; end loop;
+  return n;
+end $$;
+-- Study minutes over the last 7 days, from the running daily totals the app syncs (player_daily).
+create function public.week_minutes(uid uuid) returns integer
+language sql stable security definer set search_path = '' as $$
+  select greatest(0, coalesce((select study_minutes from public.player_daily where user_id = uid and day <= current_date order by day desc limit 1), 0)
+    - coalesce((select study_minutes from public.player_daily where user_id = uid and day <= current_date - 7 order by day desc limit 1), 0));
+$$;
+-- Chance of today's drop: 5% + 5% per student in the room, +2% per streak day (max +10%), +1% per 5 study hours this week (max +10%), at most 60%.
+create function public.drop_chance(uid uuid, students integer) returns numeric
+language sql stable security definer set search_path = '' as $$
+  select least(0.60, 0.05 + 0.05 * students + least(0.10, 0.02 * public.room_streak(uid)) + least(0.10, floor(public.week_minutes(uid) / 300.0) * 0.01));
+$$;
+revoke execute on function public.room_streak(uuid), public.week_minutes(uuid), public.drop_chance(uuid, integer) from public, anon, authenticated;
+
 create function public.room_heartbeat(my_status text, my_items text[] default null) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 declare r uuid; seen timestamptz; running boolean; n integer; m public.room_minutes; k text; w numeric; s public.study_rooms; joined timestamptz;
@@ -248,7 +270,7 @@ begin
     if m.minutes >= 60 and not m.rolled then
       select count(*) into n from public.room_members where room_id = r;
       k := null;
-      if random() < 0.05 + 0.05 * n then
+      if random() < public.drop_chance(auth.uid(), n) then
         -- weights: tree only with 4 students, fireplace with 3 or more
         w := random() * (30 + 25 + 20 + 15 + case when n >= 3 then 7 else 0 end + case when n = 4 then 3 else 0 end);
         k := case when w < 30 then 'ice' when w < 55 then 'potion' when w < 75 then 'candle' when w < 90 then 'hourglass'
@@ -269,9 +291,11 @@ $$;
 
 -- My special timers and today's room minutes (drop_kind shows what today's roll gave, once rolled).
 create function public.my_timers()
-returns table (kind text, qty integer, saved integer, expires timestamptz, minutes numeric, rolled boolean, drop_kind text)
+returns table (kind text, qty integer, saved integer, expires timestamptz, minutes numeric, rolled boolean, drop_kind text, streak integer, week_minutes integer, chance numeric)
 language sql stable security definer set search_path = '' as $$
-  select i.kind, i.qty, i.saved, i.expires, coalesce(d.minutes, 0), coalesce(d.rolled, false), d.drop_kind
+  select i.kind, i.qty, i.saved, i.expires, coalesce(d.minutes, 0), coalesce(d.rolled, false), d.drop_kind,
+    public.room_streak(auth.uid()), public.week_minutes(auth.uid()),
+    public.drop_chance(auth.uid(), greatest(1, (select count(*) from public.room_members m where m.room_id = (select room_id from public.room_members where user_id = auth.uid()))::integer))
   from (select 'none'::text as kind, 0 as qty, 0 as saved, null::timestamptz as expires
     union all select k.kind, coalesce(v.qty, 0), coalesce(g.done, 0), g.expires
       from (select distinct kind from (select kind from public.timer_inventory where user_id = auth.uid() union all select kind from public.timer_progress where user_id = auth.uid()) u) k

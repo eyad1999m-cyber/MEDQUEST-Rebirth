@@ -2,6 +2,9 @@
 drop function if exists public.claim_room_prizes();
 drop function if exists public.my_timers();
 drop function if exists public.timer_goal(text);
+drop function if exists public.drop_chance(uuid, integer);
+drop function if exists public.week_minutes(uuid);
+drop function if exists public.room_streak(uuid);
 drop function if exists public.timer_save(uuid, uuid);
 drop function if exists public.room_people();
 drop function if exists public.my_room();

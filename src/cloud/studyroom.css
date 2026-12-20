@@ -206,3 +206,15 @@
 .tc-more { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); font-size: 12px; font-weight: 700; }
 .tc-more svg { width: 14px; height: 14px; transition: rotate .2s; }
 .tc-more svg.open { rotate: 180deg; }
+.room-streak { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.room-streak li { display: flex; align-items: center; gap: 6px; }
+.room-streak svg { width: 14px; height: 14px; color: var(--gold); }
+.room-streak b { margin-left: auto; }
+.room-streak em { font-style: normal; color: var(--cyan); min-width: 34px; text-align: right; }
+.tc-more-row { display: flex; gap: 6px; }
+.tc-more-row .tc-more { flex: 1; }
+.tc-help { width: 34px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); color: var(--cyan); }
+.tc-help svg { width: 16px; height: 16px; }
+.tc-help-text { margin: 0; padding: 10px 12px 10px 26px; display: grid; gap: 6px; border-radius: 10px; background: #0a1428; font-size: 12px; color: var(--muted); }
+.tc-help-text b { color: var(--text); }
+.room-ring-set.studying { grid-template-columns: 1fr 1fr; }

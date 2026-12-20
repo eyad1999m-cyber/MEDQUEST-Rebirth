@@ -1,5 +1,5 @@
-import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Check, ChevronDown, ChevronRight, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Check, ChevronDown, ChevronRight, Clock, Dices, Flame, Info, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
@@ -8,6 +8,7 @@ import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
+import { storeSample } from "../focus/samples.ts";
 import { fraction, roomPrizeEvent, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
 import { isLamp, items, loadDesk, themes, toggle, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
@@ -17,8 +18,8 @@ import "./studyroom.css";
 type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string; timer_kind: TimerKind | null; timer_done: number; timer_expires: string | null };
 // Special timers I own and today's room minutes (the server counts them; at 60 minutes it rolls one daily drop).
 type Owned = Partial<Record<TimerKind, { qty: number; saved: number; expires: string | null }>>; // saved = minutes kept from an unfinished tree or fireplace
-type Today = { minutes: number; rolled: boolean; drop: TimerKind | null };
-const noToday: Today = { minutes: 0, rolled: false, drop: null };
+type Today = { minutes: number; rolled: boolean; drop: TimerKind | null; streak: number; week: number; chance: number };
+const noToday: Today = { minutes: 0, rolled: false, drop: null, streak: 0, week: 0, chance: 0 };
 type Person = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; host: boolean; me: boolean;
   status: "focus" | "break"; items: Item[]; online: boolean; level: number | null; today_minutes: number | null };
 type Invite = { code: number; room_name: string; invited_by: string; players: number };
@@ -61,9 +62,9 @@ export function StudyRoom() {
     const r = (data as Room[])[0] ?? null;
     setRoom(r);
     setPeople((crowd.data ?? []) as Person[]);
-    const rows = (mine.data ?? []) as { kind: string; qty: number; saved: number; expires: string | null; minutes: number; rolled: boolean; drop_kind: TimerKind | null }[];
+    const rows = (mine.data ?? []) as { kind: string; qty: number; saved: number; expires: string | null; minutes: number; rolled: boolean; drop_kind: TimerKind | null; streak: number; week_minutes: number; chance: number }[];
     setOwned(Object.fromEntries(rows.filter((x) => x.qty > 0 || x.saved > 0).map((x) => [x.kind, { qty: x.qty, saved: x.saved, expires: x.expires }])));
-    if (rows[0]) setToday({ minutes: Number(rows[0].minutes), rolled: rows[0].rolled, drop: rows[0].drop_kind });
+    if (rows[0]) setToday({ minutes: Number(rows[0].minutes), rolled: rows[0].rolled, drop: rows[0].drop_kind, streak: rows[0].streak, week: rows[0].week_minutes, chance: Number(rows[0].chance) });
     if (!r) localStorage.removeItem(roomStatusKey);
     else if (!localStorage.getItem(roomStatusKey)) localStorage.setItem(roomStatusKey, "focus");
     if (r) setSkew(Date.parse(r.server_now) - (sent + Date.now()) / 2);
@@ -159,6 +160,8 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   const badges = useContext(RequestsContext),
     [copied, setCopied] = useState(false),
     [inviting, setInviting] = useState(false),
+    [studying, setStudying] = useState<{ subject: string; topic: string }>(() => { try { return { subject: "", topic: "", ...JSON.parse(localStorage.getItem("medquest.room.topic") ?? "{}") }; } catch { return { subject: "", topic: "" }; } }),
+    seen = useRef(new Set<string>()),
     [pick, setPick] = useState<TimerKind | "ring">("ring"), [len, setLen] = useState(60),
     [ring3, setRing3] = useState({ focus: room.focus_minutes, rest: room.break_minutes, total: room.rounds }), [won, setWon] = useState(""),
     p = phaseAt(room, now),
@@ -170,6 +173,19 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   const timer = (action: string, args: object = {}) => supabase?.rpc("room_timer", { action, ...args }).then(({ error }) => { if (error) setWon(`Could not start: ${error.message}`); reload(); });
   const kind = room.timer_kind, sessionDone = p.phase === "idle" ? 0 : p.phase === "done" ? room.focus_minutes * 60 : p.length - p.left,
     grown = fraction(room, sessionDone), art7 = kind ? art(`timers/${kind}-${stageOf(grown)}`) : "";
+  // Each focus round I sat through becomes a Focus Lab sample (a label with my own subject and topic), so room time counts in
+  // my study stats, streak and weekly total. shortcut: only counted while this page is open, move it to the server with the wallet.
+  useEffect(() => {
+    if (!room.timer_start || me?.status !== "focus") return;
+    const base = `room-${room.code}-${Date.parse(room.timer_start)}-${p.round}`;
+    if (p.phase === "focus") seen.current.add(base);
+    else if ((p.phase === "break" || p.phase === "done") && seen.current.has(base)) {
+      seen.current.delete(base);
+      const friends = people.length - 1;
+      storeSample(localStorage, { id: base, subject: studying.subject.trim() || "Study room", topic: studying.topic.trim() || "Group study", minutes: room.focus_minutes,
+        completedAt: Date.now(), note: friends > 0 ? `Studied with ${friends} friend${friends > 1 ? "s" : ""} in ${room.name}` : `Studied in ${room.name}` });
+    }
+  }, [p.phase, p.round, room.timer_start, me?.status]);
   // The server records the prize and Account.tsx credits it; this just shows the message.
   useEffect(() => {
     const on = (e: Event) => setWon(String((e as CustomEvent).detail));
@@ -283,6 +299,11 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             <h3>Timers</h3>
             <p className="room-goal-text">{dropToday.rolled ? (dropToday.drop ? `Today's drop: ${timers[dropToday.drop].name}!` : "No drop today. Try again tomorrow.")
               : `Study 60 min in a room for today's drop: ${Math.min(60, Math.floor(dropToday.minutes))} / 60`}</p>
+            <ul className="room-streak">
+              <li><Flame /> Streak <b>{dropToday.streak} {dropToday.streak === 1 ? "day" : "days"}</b><em>+{Math.min(10, dropToday.streak * 2)}%</em></li>
+              <li><Clock /> This week <b>{hm(dropToday.week)}</b><em>+{Math.min(10, Math.floor(dropToday.week / 300))}%</em></li>
+              <li><Dices /> Drop chance now <b>{Math.round(dropToday.chance * 100)}%</b></li>
+            </ul>
             <TimerCards owned={owned} host={room.i_am_host} players={people.length} pick={pick} onPick={setPick} active={kind} grown={grown} now={now} />
             {room.i_am_host && pick === "ring" && (
               <div className="room-ring-set">
@@ -316,6 +337,15 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           {me && (
             <section className="room-panel">
               <h3>My status</h3>
+              <div className="room-ring-set studying">
+                {(["subject", "topic"] as const).map((k) => (
+                  <label key={k}>{k === "subject" ? "I am studying (subject)" : "Topic"}
+                    <input value={studying[k]} maxLength={60} placeholder={k === "subject" ? "e.g. Anatomy" : "e.g. Brachial plexus"}
+                      onChange={(e) => { const v = { ...studying, [k]: e.target.value }; setStudying(v); localStorage.setItem("medquest.room.topic", JSON.stringify(v)); }} />
+                  </label>
+                ))}
+              </div>
+              <small className="room-goal-text">Each finished focus round is saved to your Focus Lab with this label.</small>
               <div className="room-switch" role="radiogroup" aria-label="My status">
                 <button role="radio" aria-checked={me.status === "focus"} onClick={() => setStatus("focus")}>Focusing</button>
                 <button role="radio" aria-checked={me.status === "break"} onClick={() => setStatus("break")}>On break</button>
@@ -379,7 +409,7 @@ function TimerCards({ owned, host, players, pick, onPick, active, grown, now }: 
       </button>
     );
   };
-  const [more, setMore] = useState(false),
+  const [more, setMore] = useState(false), [help, setHelp] = useState(false),
     ready = timerKinds.filter((k) => !why(k)).sort((a, b) => Number(b === pick) - Number(a === pick)), locked = timerKinds.filter((k) => why(k)),
     shown = ready.slice(0, 2), rest = [...ready.slice(2), ...locked];
   return (
@@ -392,9 +422,22 @@ function TimerCards({ owned, host, players, pick, onPick, active, grown, now }: 
       </div>
       {rest.length > 0 && (
         <>
-          <button className="tc-more" aria-expanded={more} onClick={() => setMore(!more)}>
-            <ChevronDown className={more ? "open" : ""} /> {more ? "Fewer timers" : `${rest.length} more timers`}
-          </button>
+          <div className="tc-more-row">
+            <button className="tc-more" aria-expanded={more} onClick={() => setMore(!more)}>
+              <ChevronDown className={more ? "open" : ""} /> {more ? "Fewer timers" : `${rest.length} more timers`}
+            </button>
+            <button className="tc-help" aria-expanded={help} aria-label="How timers work" onClick={() => setHelp(!help)}><Info /></button>
+          </div>
+          {help && (
+            <ul className="tc-help-text">
+              <li><b>Where they come from:</b> study 60 minutes inside a room and the server rolls one drop a day. More students, a longer streak and more study hours this week raise your chance.</li>
+              <li><b>Streak:</b> every day in a row you reach 60 room minutes adds +2% (up to +10%).</li>
+              <li><b>This week:</b> every 5 hours you studied in the last 7 days, with the normal timer or a room, adds +1% (up to +10%).</li>
+              <li><b>Tree and Fireplace:</b> your progress is saved, continue them in any room.</li>
+              <li><b>Candle, Ice, Potion, Hourglass:</b> breaks are fine, but they vanish if you do not finish within twice their time.</li>
+              <li><b>Prizes</b> are paid to every student who sat in the room from the start.</li>
+            </ul>
+          )}
           {more && <div className="tc-grid">{rest.map(card)}</div>}
         </>
       )}

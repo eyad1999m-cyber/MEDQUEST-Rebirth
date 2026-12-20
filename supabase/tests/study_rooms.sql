@@ -156,6 +156,20 @@ end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b5","role":"authenticated"}';
 do $$ begin perform public.room_heartbeat('focus'); assert (select count(*) from public.claim_room_prizes()) = 0, 'late joiner gets nothing'; end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+-- Drop chance: 5% + 5% per student, plus streak and weekly study bonuses.
+reset role;
+insert into public.room_minutes (user_id, day, minutes, rolled) values
+  ('00000000-0000-0000-0000-0000000000b3', current_date - 1, 70, true), ('00000000-0000-0000-0000-0000000000b3', current_date - 2, 70, true);
+insert into public.player_daily (user_id, day, level, study_minutes) values
+  ('00000000-0000-0000-0000-0000000000b3', current_date - 8, 1, 100), ('00000000-0000-0000-0000-0000000000b3', current_date, 1, 700);
+do $$ begin
+  assert public.room_streak('00000000-0000-0000-0000-0000000000b3') = 3, 'streak counts today and the two days before';
+  assert public.week_minutes('00000000-0000-0000-0000-0000000000b3') = 600, 'week minutes from running totals';
+  assert abs(public.drop_chance('00000000-0000-0000-0000-0000000000b3', 3) - (0.05 + 0.15 + 0.06 + 0.02)) < 0.0001, 'chance = base + students + streak + weekly';
+  assert public.drop_chance('00000000-0000-0000-0000-0000000000b4', 4) = 0.25, 'plain chance for 4 students';
+end $$;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 -- Everyone leaves: the room is gone.
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 do $$ begin perform public.room_leave(); end $$;
