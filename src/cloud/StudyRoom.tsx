@@ -4,7 +4,7 @@ import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
-import { playEnd, readSound, startAlpha, startAmbient, writeSound, youtubeId } from "./roomSound";
+import { playEnd, readSound, startAlpha, writeSound, youtubeId } from "./roomSound";
 import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
@@ -227,8 +227,9 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     addEventListener(roomPrizeEvent, on);
     return () => removeEventListener(roomPrizeEvent, on);
   }, []);
-  const room_theme = room.theme;
-  useEffect(() => { if (!sound.ambient) return; return startAmbient(room_theme, sound.vol); }, [room_theme, sound.ambient, sound.vol]);
+  const player = useRef<HTMLIFrameElement>(null);
+  const setVideoVolume = () => player.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "setVolume", args: [Math.round(sound.vol * 100)] }), "*");
+  useEffect(setVideoVolume, [sound.vol]);
   useEffect(() => { if (sound.alpha) return startAlpha(sound.vol); }, [sound.alpha, sound.vol]);
   const videoId = youtubeId(sound.link);
   function changeSound(next: Partial<typeof sound>) { const v = { ...sound, ...next }; setSound(v); writeSound(v); }
@@ -392,18 +393,17 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             )}
                         {won && <p className="room-notice" role="status">{won}</p>}
           </Fold>
-          <Fold id="room-sound" title={<>Sound</>}>
-            <label className="fl-check"><input type="checkbox" checked={sound.ambient} onChange={(e) => changeSound({ ambient: e.target.checked })} /> Room ambience ({{ night: "rain", cafe: "cafe murmur", rooftop: "wind", lab: "lab hum" }[room.theme]})</label>
+          <Fold id="room-sound" title={<>Sound</>} keep>
             <label className="fl-check"><input type="checkbox" checked={sound.alerts} onChange={(e) => changeSound({ alerts: e.target.checked })} /> Sound when a round ends</label>
             <label>Volume <input type="range" min="0" max="1" step="0.05" value={sound.vol} onChange={(e) => changeSound({ vol: +e.target.value })} /></label>
             <label className="fl-check"><input type="checkbox" checked={sound.alpha} onChange={(e) => changeSound({ alpha: e.target.checked })} /> Alpha waves (10 Hz, use headphones)</label>
-            <label>Focus music from YouTube (paste a link)
+            <label>Focus sound (YouTube link)
               <input value={sound.link} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => changeSound({ link: e.target.value })} />
             </label>
-            {videoId && <iframe className="room-video" title="Focus music" src={`https://www.youtube-nocookie.com/embed/${videoId}?loop=1&playlist=${videoId}`} allow="autoplay; encrypted-media" />}
+            {videoId && <iframe ref={player} onLoad={() => { player.current?.contentWindow?.postMessage('{"event":"listening"}', "*"); setTimeout(setVideoVolume, 800); }} className="room-video" title="Focus music" src={`https://www.youtube-nocookie.com/embed/${videoId}?loop=1&playlist=${videoId}&enablejsapi=1`} allow="autoplay; encrypted-media" />}
             {sound.link.trim() && !videoId && <small className="room-goal-text">That does not look like a YouTube link.</small>}
-            <button type="button" onClick={() => { const stop = startAmbient(room_theme, Math.max(sound.vol, .4)); setTimeout(stop, 3000); playEnd(kind, false); }}>Test sound</button>
-            <small className="room-goal-text">Hear nothing? Browsers keep sound off until you click or tap the page once. Press Test sound, and check the tab is not muted.</small>
+            <button type="button" onClick={() => { playEnd(kind, false); }}>Test end sound</button>
+            <small className="room-goal-text">The volume slider controls the YouTube sound, alpha waves and end-of-round sounds. Press Play on the video to start it.</small>
           </Fold>
           {me && (
             <Fold id="my-status" title={<>My status</>}>
@@ -492,7 +492,7 @@ function Left({ until, goal, now }: { until: string; goal: number; now: number }
   );
 }
 // A side panel (or a part of one) that folds with an arrow; the choice is remembered on this device.
-function Fold({ id, title, className = "", sub, children }: { id: string; title: ReactNode; className?: string; sub?: boolean; children: ReactNode }) {
+function Fold({ id, title, className = "", sub, keep, children }: { id: string; title: ReactNode; className?: string; sub?: boolean; keep?: boolean; children: ReactNode }) {
   const key = `medquest.room.fold.${id}`, [open, setOpen] = useState(() => localStorage.getItem(key) !== "closed"),
     Tag = sub ? "div" : "section";
   return (
@@ -500,7 +500,7 @@ function Fold({ id, title, className = "", sub, children }: { id: string; title:
       <button className="fold-head" aria-expanded={open} onClick={() => { setOpen(!open); localStorage.setItem(key, open ? "closed" : "open"); }}>
         {sub ? <h4>{title}</h4> : <h3>{title}</h3>}<ChevronDown className={open ? "open" : ""} />
       </button>
-      {open && children}
+      {keep ? <div hidden={!open}>{children}</div> : open && children} {/* keep: stays mounted when folded, so the video keeps playing */}
     </Tag>
   );
 }

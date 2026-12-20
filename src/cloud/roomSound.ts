@@ -1,12 +1,13 @@
 import type { TimerKind } from "./roomTimers";
-import type { Theme } from "./roomArt";
 
-// Study room sounds, all made with Web Audio so no sound files ship: a different jingle for each timer kind and a quiet ambience for each room design.
-export type SoundSettings = { ambient: boolean; alerts: boolean; vol: number; alpha: boolean; link: string };
+// Study room sounds, all made with Web Audio so no sound files ship: a different jingle for each timer kind and the end sound of each special timer.
+export type SoundSettings = { alerts: boolean; vol: number; alpha: boolean; link: string };
 const key = "medquest.room.sound.v1";
+const defaultLink = "https://www.youtube.com/watch?v=GmHrbefiiSI"; // the owner's focus sound
+
 export function readSound(): SoundSettings {
-  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { ambient: s.ambient ?? true, alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5, alpha: s.alpha === true, link: typeof s.link === "string" ? s.link : "" }; }
-  catch { return { ambient: true, alerts: true, vol: .5, alpha: false, link: "" }; }
+  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5, alpha: s.alpha === true, link: typeof s.link === "string" ? s.link : defaultLink }; }
+  catch { return { alerts: true, vol: .5, alpha: false, link: defaultLink }; }
 }
 export const writeSound = (s: SoundSettings) => localStorage.setItem(key, JSON.stringify(s));
 
@@ -35,37 +36,6 @@ export function playEnd(kind: TimerKind | null, finalRound: boolean) {
       }
     setTimeout(() => ctx.close(), (finalRound ? 5000 : 3000));
   } catch { /* no audio: stay silent */ }
-}
-
-// Quiet ambience that helps focus: rain at night, a murmur in the cafe, wind on the rooftop, a low hum in the lab. Returns a stop function.
-export function startAmbient(theme: Theme, vol: number): () => void {
-  let ctx: AudioContext;
-  try { ctx = new AudioContext(); } catch { return () => {}; }
-  const resume = () => ctx.resume();
-  resume();
-  addEventListener("pointerdown", resume, { once: true });
-  const noise = ctx.createBufferSource(), buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = theme === "night" ? w : last * 3.5; } // white for rain, brown for the rest
-  noise.buffer = buf; noise.loop = true;
-  const master = ctx.createGain(); master.gain.value = vol * .25; // measured: about -28 dBFS rms at the default slider, gentle but audible
-  master.connect(ctx.destination);
-  const filter = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
-  const shape: Record<Theme, [BiquadFilterType, number, number, number]> = { // filter, frequency, slow movement (Hz), movement depth
-    night: ["bandpass", 2500, 0, 0], cafe: ["bandpass", 500, .1, .25], rooftop: ["lowpass", 350, .05, .4], lab: ["lowpass", 180, 0, 0] };
-  const [type, freq, rate, depth] = shape[theme];
-  filter.type = type; filter.frequency.value = freq; if (type === "bandpass") filter.Q.value = theme === "night" ? .3 : .7; // rain is wide, a murmur narrower
-  const level = ctx.createGain(); level.gain.value = { night: 1, cafe: 3, rooftop: 2, lab: 2 }[theme]; // each filter leaves a different amount of the noise
-  lfo.frequency.value = rate || .01; lfoGain.gain.value = depth * freq;
-  lfo.connect(lfoGain).connect(filter.frequency); lfo.start();
-  noise.connect(filter).connect(level).connect(master); noise.start();
-  let hum: OscillatorNode | undefined;
-  if (theme === "lab") { hum = ctx.createOscillator(); const g = ctx.createGain(); hum.frequency.value = 60; g.gain.value = .03; hum.connect(g).connect(master); hum.start(); }
-  // Rain: soft drops tapping on top of the steady hiss, so it sounds like rain and not just noise.
-  let alive = true, timer = 0;
-  const drop = () => { if (!alive) return; burst(ctx, master, .012, 3500 + Math.random() * 3000, .12 + Math.random() * .25); timer = window.setTimeout(drop, 25 + Math.random() * 110); };
-  if (theme === "night") drop();
-  return () => { alive = false; clearTimeout(timer); removeEventListener("pointerdown", resume); noise.stop(); lfo.stop(); hum?.stop(); ctx.close(); };
 }
 
 // The sound a special timer ends with: candle flame, dripping ice, bubbling potion, falling sand, crackling fire, a breeze with birds.
