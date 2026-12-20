@@ -621,7 +621,7 @@ export default function Reader({
   }
   /** Says the text aloud. Same voice on every device: Google's translate voice, played from the student's own browser (no server cost);
    *  if that is blocked or fails it falls back to the voices installed on the device. shortcut: unofficial endpoint, 180 characters per piece, swap for a licensed TTS if it ever stops working. */
-  const voice = useRef<HTMLAudioElement | null>(null);
+  const voice = useRef<HTMLAudioElement | null>(null), stopVoice = useRef<() => void>(() => {});
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   useEffect(() => {
     if (!("speechSynthesis" in window)) return;
@@ -633,12 +633,25 @@ export default function Reader({
   /** Natural / online neural voices (Edge, Windows, Android) sound far better than the old robotic ones. */
   const nice = (v: SpeechSynthesisVoice) => /natural|neural|online/i.test(v.name) ? 2 : /google/i.test(v.name) ? 1 : 0;
   function speak(text: string, lang: string, noKokoro = false) {
-    voice.current?.pause();
+    stopVoice.current(); voice.current?.pause();
     speechSynthesis?.cancel?.();
     if (!noKokoro && (tr.voice === "kokoro" || (tr.voice === "auto" && kokoroReady())) && (lang === "auto" || lang.startsWith("en"))) {
       setNotice("Preparing the voice…");
-      kokoroSay(text, tr.rate).then(url => { setNotice(""); const a = voice.current = new Audio(url); a.onended = () => URL.revokeObjectURL(url); return a.play(); })
-        .catch(() => { setNotice(""); speak(text, lang, true); });
+      // Speak sentence by sentence: the next one is made while the current one plays, so it starts sooner.
+      const parts = text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?]+[.!?]*\s*/g) ?? [text];
+      let alive = true; stopVoice.current = () => { alive = false; };
+      const make = (i: number) => i < parts.length ? kokoroSay(parts[i], tr.rate) : Promise.resolve("");
+      (async () => {
+        let ready = make(0);
+        for (let i = 0; i < parts.length && alive; i++) {
+          const url = await ready; ready = make(i + 1);
+          if (!alive) return;
+          setNotice("");
+          const a = voice.current = new Audio(url);
+          await new Promise<void>((done, fail) => { a.onended = () => done(); a.onerror = () => fail(new Error("audio")); a.play().catch(fail); });
+          URL.revokeObjectURL(url);
+        }
+      })().catch(() => { setNotice(""); if (alive) speak(text, lang, true); });
       return;
     }
     const pick = tr.voice === "google" ? undefined : voicesFor(lang).find(v => v.name === tr.voice) ?? (tr.voice === "auto" ? [...voicesFor(lang)].sort((a, b) => nice(b) - nice(a)).find(v => nice(v) === 2) : undefined);
