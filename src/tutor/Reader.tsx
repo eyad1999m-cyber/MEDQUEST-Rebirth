@@ -268,8 +268,12 @@ export default function Reader({
         }
         // No topics yet (or only ones read automatically before indexes were named): use every index page in the book.
         const b = readBook(id), found = findIndexPages(t);
-        if (found.length && !b?.indexes && (b?.topics ?? []).every(x => x.id.startsWith("T-outline-")))
-          saveBook({ fileId: id, fileName: name, read: b?.read ?? [], indexes: indexGroups(found).map((g, n) => ({ page: g[0], name: indexName(t, g[0], `Index ${n + 1}`) })), topics: topicsFromIndexes(found, t) });
+        const groups = indexGroups(found);
+        // indexes saved by an older version (one per page, never renamed) are grouped again
+        const stale = !!b?.indexes && b.indexes.length > groups.length && b.indexes.every(i => /^Index \d+$/.test(i.name));
+        if (found.length && (stale || (!b?.indexes && (b?.topics ?? []).every(x => x.id.startsWith("T-outline-")))))
+          saveBook({ fileId: id, fileName: name, read: b?.read ?? [], indexes: groups.map((g, n) => ({ page: g[0], name: indexName(t, g[0], `Index ${n + 1}`) })),
+            topics: [...(stale ? b!.topics.filter(x => !x.index && !x.id.startsWith("T-outline-")) : []), ...topicsFromIndexes(found, t)].sort((x, y) => x.from - y.from) });
       }, () => setTexts([]));
       const saved = readBook(id);
       setBook(saved);
