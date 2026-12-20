@@ -32,3 +32,7 @@
 @keyframes pet-hop { to { transform: translateY(-5px); } }
 @keyframes pet-heart { from { transform: translate(-50%, 0) scale(.6); opacity: 1; } to { transform: translate(-50%, -26px) scale(1.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pet-buddy.hop img, .room-pet.hop img, .pet-heart { animation: none; } }
+.cosmetic-grid.skins { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.cosmetic-card .skin-art { width: 100%; aspect-ratio: 424 / 912; object-fit: contain; max-height: 260px; image-rendering: pixelated; border-radius: 10px; background: radial-gradient(circle at 50% 45%, #24314d, #111a2c); }
+.shop-wear.locked { border-color: var(--line); color: var(--muted); }
+a.shop-wear { text-decoration: none; font-size: 13px; }

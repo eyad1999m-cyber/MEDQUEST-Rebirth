@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import "./shop-page.css";
 import { Check, Coins, Lock } from "lucide-react";
 import { Portrait } from "../avatar/Portrait";
+import { loadLook, outfits, unlockedOutfits, type Outfit } from "../avatar/colors";
 import { backgroundArt, backgrounds, buyCosmetic, frameArt, frames, owns, petArt, pets, useCosmetics, wear, type Background, type Frame, type Pet } from "./cosmetics";
 import { Shop as DrinkShop } from "../missions/Drinks";
 import { items, readItems, type Item } from "../battle/fight";
@@ -115,16 +116,39 @@ function Cosmetics({ petsOnly = false }: { petsOnly?: boolean }) {
   );
 }
 
+// Student skins: every outfit from src/avatar on the student's own doctor, with its lock state. Wearing happens in the Profile editor.
+// shortcut: read-only until the owner picks the unlock rule (coins, XP or both).
+function Skins() {
+  const base = loadLook(localStorage);
+  return (
+    <div className="drinks-page">
+      <p className="mp-intro">Every outfit your doctor can wear. The medical student outfit is free; the others unlock later.</p>
+      <div className="cosmetic-grid skins">
+        {(Object.keys(outfits) as Outfit[]).map((o) => {
+          const open = unlockedOutfits.includes(o);
+          return (
+            <article key={o} className={`cosmetic-card skin${open ? " on" : ""}`}>
+              <Portrait className="skin-art" look={{ ...base, outfit: o }} />
+              <b>{outfits[o].label}</b>
+              {open ? <a className="shop-wear" href="#profile"><Check /> Yours · wear in Profile</a> : <span className="shop-wear locked"><Lock /> Locked</span>}
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // Shop page: one tab per kind of goods. room is the study room shop once Study Rooms ship.
 export default function ShopPage({ room }: { room?: ReactNode }) {
-  const tabs = [["drinks", "Drinks"], ["helpers", "Battle helpers"], ["cosmetics", "Frames & backgrounds"], ["pets", "Pets"], ...(room ? [["room", "Study room"]] : [])] as const;
+  const tabs = [["drinks", "Drinks"], ["helpers", "Battle helpers"], ["cosmetics", "Frames & backgrounds"], ["pets", "Pets"], ["skins", "Student skins"], ...(room ? [["room", "Study room"]] : [])] as const;
   const [tab, setTab] = useState<string>("drinks");
   return (
     <div className="shop-page">
       <div className="hs-tabs shop-tabs" role="tablist" aria-label="Shop">
         {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
       </div>
-      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "cosmetics" ? <Cosmetics /> : tab === "pets" ? <Cosmetics key="pets" petsOnly /> : room}
+      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "cosmetics" ? <Cosmetics /> : tab === "pets" ? <Cosmetics key="pets" petsOnly /> : tab === "skins" ? <Skins /> : room}
     </div>
   );
 }
