@@ -20,7 +20,15 @@ export const isDrink = (id: unknown): id is DrinkId => typeof id === "string" &&
 export type Wallet = { xp: number; coins: number; solved: string[]; boostUntil: number; pills: number; drinks: Partial<Record<DrinkId, number>>; drink: { id: DrinkId; until: number } | null };
 export const boostMinutes = 30;
 type Store = Pick<Storage, "getItem" | "setItem">;
-export function readWallet(storage: Pick<Storage, "getItem">): Wallet {
+// XP from confirmed My Studies topics lives in its own key; readWallet adds it so level and unlocks see one total, and save() takes it back out.
+const studyXP = (storage: Pick<Storage, "getItem">) => {
+  try { const x = JSON.parse(storage.getItem("medquest.studytotals.v1") ?? "null")?.xp; return Number.isSafeInteger(x) && x > 0 ? x : 0; } catch { return 0; }
+};
+export const readWallet = (storage: Pick<Storage, "getItem">): Wallet => {
+  const w = readStored(storage);
+  return { ...w, xp: w.xp + studyXP(storage) };
+};
+function readStored(storage: Pick<Storage, "getItem">): Wallet {
   try {
     const w = JSON.parse(storage.getItem(key) ?? "null");
     if (Number.isInteger(w?.xp) && w.xp >= 0 && Number.isInteger(w?.coins) && w.coins >= 0 && Array.isArray(w?.solved))
@@ -34,7 +42,7 @@ export function readWallet(storage: Pick<Storage, "getItem">): Wallet {
   return { xp: 0, coins: 0, solved: [], boostUntil: 0, pills: 0, drinks: {}, drink: null };
 }
 function save(storage: Store, w: Wallet) {
-  try { storage.setItem(key, JSON.stringify(w)); } catch { /* storage blocked */ }
+  try { storage.setItem(key, JSON.stringify({ ...w, xp: Math.max(0, w.xp - studyXP(storage)) })); } catch { /* storage blocked */ }
   if (typeof window !== "undefined") window.dispatchEvent(new Event(changed));
 }
 // Records a right answer; returns the XP it earned (0 when the question was solved before).

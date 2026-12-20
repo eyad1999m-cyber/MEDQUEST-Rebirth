@@ -21,3 +21,9 @@ d.setItem('medquest.rewards.v1',JSON.stringify({xp:0,coins:0,solved:[],drinks:{t
 import {buy,prices} from '../src/wallet.ts'
 const p=mem();grant(p,{xp:1000,coins:0,pills:10});assert.equal(buy(p,'nescafe'),false,'too expensive');assert.equal(buy(p,'coffee'),true)
 assert.deepEqual([readWallet(p).pills,readWallet(p).drinks],[2,{coffee:1}]);assert.ok(prices.monster>prices.redbull&&prices.redbull>prices.nescafe)
+
+{ // My Studies xp counts toward the total without being stored twice
+  const m=new Map([['medquest.studytotals.v1',JSON.stringify({coins:5,xp:30})]]);const t={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}
+  assert.equal(readWallet(t).xp,30);grant(t,{xp:4,coins:0});assert.equal(readWallet(t).xp,34)
+  assert.equal(JSON.parse([...m].find(([k])=>k!=='medquest.studytotals.v1')[1]).xp,4)
+}
