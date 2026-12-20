@@ -1,12 +1,35 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Lock, Sparkles, Trophy } from "lucide-react";
-import { levelOf, MAX_LEVEL, milestones, rankAt } from "./levels";
+import { Award, Crown, IdCard, Lock, Shirt, Sparkles, Trophy } from "lucide-react";
+import { gates, levelOf, MAX_LEVEL, milestones, rankAt } from "./levels";
+import { backgroundArt, frameArt, nameColors, nameFonts, petArt, type Background, type Frame, type NameColor, type NameFont, type Pet } from "./shop/cosmetics";
+import { DrinkIcon } from "./missions/Drinks";
+import type { DrinkId } from "./wallet";
 import { Modal } from "./ui";
 import { useWallet } from "./wallet";
 import { play } from "./battle/sfx";
 import "./levels.css";
 
 const marks = milestones;
+type Gate = (typeof gates)[number];
+/** Gates by level, so each road card can show the thing's own picture. */
+const gatesAt = new Map<number, Gate[]>();
+for (const g of gates) if (g.level > 1) gatesAt.set(g.level, [...(gatesAt.get(g.level) ?? []), g]);
+const img = (src: string) => <img src={src} alt="" loading="lazy" />;
+/** A small picture of what opens: its art where there is some, a swatch, a sample or an icon where there is not. */
+function Thumb({ g }: { g: Gate }) {
+  switch (g.kind) {
+    case "frame": return img(frameArt(g.id as Frame));
+    case "background": return img(backgroundArt(g.id as Background));
+    case "pet": return img(petArt(g.id as Pet, "idle"));
+    case "helper": return img(`./shop/${g.id}.webp`);
+    case "drink": return <DrinkIcon id={g.id as DrinkId} />;
+    case "color": return <i className="lv-swatch" style={{ background: nameColors[g.id as NameColor].css }} />;
+    case "font": return <b className="lv-aa" style={{ fontFamily: nameFonts[g.id as NameFont].family }}>Aa</b>;
+    case "title": return <Award />;
+    case "card": return <IdCard />;
+    default: return <Shirt />;
+  }
+}
 
 /** The whole road, top = level 100 so you can see where it ends: blue up to where you are, a card wherever something opens. */
 function Track({ xp }: { xp: number }) {
@@ -32,7 +55,10 @@ function Track({ xp }: { xp: number }) {
                 <span className="lv-dot" />
                 <span className="lv-num">Level {n}</span>
                 {n === level && <span className="lv-here">You are here</span>}
-                {m && <span className="lv-items">{m.map((x) => <span key={x} className={n <= level ? "open" : ""}>{n > level && <Lock />}{x}</span>)}</span>}
+                {m && <span className="lv-items">{m.map((x) => {
+                  const g = gatesAt.get(n)?.find((y) => x.endsWith(y.name));
+                  return <span key={x} className={"lv-item" + (n <= level ? " open" : "")}>{g ? <Thumb g={g} /> : <Crown />}<em>{x}</em>{n > level && <Lock />}</span>;
+                })}</span>}
               </div>
             );
           })}

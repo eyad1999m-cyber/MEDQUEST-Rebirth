@@ -28,7 +28,7 @@ import ShopPage, { WornFrame } from "./shop/ShopPage";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
-import { LevelUp } from "./LevelTrack";
+import { LevelJourney, LevelUp } from "./LevelTrack";
 import { playChime, RequestsContext } from "./cloud/requests";
 import { Notices } from "./cloud/Notices";
 import { useCardReminder } from "./practice/useCardReminder";
@@ -185,7 +185,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             <PanelLeft />
           </button>
           <div className="resources row">
-            <b className="badge">LVL {level(demo.xp)}</b>
+            <LevelJourney xp={demo.xp} className="badge level-badge">LVL {level(demo.xp)}</LevelJourney>
             <XP xp={demo.xp} />
             <Coins />
             <PillChip />

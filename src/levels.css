@@ -14,11 +14,18 @@
 .lv-num { width: 80px; flex: none; font-weight: 700; color: var(--muted); }
 .lv-row.done .lv-num, .lv-row.here .lv-num { color: #fff; }
 .lv-here { font-size: 12px; font-weight: 700; color: #04101e; background: #38dfef; padding: 3px 10px; border-radius: 8px; }
-.lv-items { display: flex; flex-wrap: wrap; gap: 6px; }
-.lv-items span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; background: var(--rail); border: 1px solid var(--line); color: var(--muted); padding: 5px 10px; border-radius: 8px; }
-.lv-items span.open { color: var(--gold); border-color: var(--gold); }
-.lv-items svg { width: 13px; height: 13px; }
-.lv-row.top .lv-items span { background: linear-gradient(#3a2a08, #1c1404); color: var(--gold); border-color: var(--gold); }
+.lv-items { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Glass cards: see-through so the road shows behind them. */
+.lv-item { display: inline-flex; align-items: center; gap: 8px; min-width: 150px; padding: 6px 12px 6px 6px; border-radius: 12px; background: linear-gradient(135deg, #ffffff1c, #ffffff08); border: 1px solid #ffffff2e; backdrop-filter: blur(8px); box-shadow: inset 0 1px 0 #ffffff26, 0 4px 14px #0006; color: var(--muted); }
+.lv-item em { font-style: normal; font-size: 13px; font-weight: 600; flex: 1; }
+.lv-item > img, .lv-item > .drink-icon, .lv-item > svg:first-child, .lv-swatch, .lv-aa { flex: none; width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center; background: #0b1628aa; object-fit: contain; }
+.lv-item > svg:first-child { padding: 9px; color: var(--cyan); }
+.lv-item > .drink-icon { transform: scale(.8); }
+.lv-item > svg:last-child { width: 14px; height: 14px; flex: none; opacity: .8; }
+.lv-aa { font-size: 17px; color: #fff; }
+.lv-item.open { color: var(--gold); border-color: #ffcf5e88; background: linear-gradient(135deg, #ffcf5e22, #ffffff08); }
+.lv-row.top .lv-item { border-color: var(--gold); color: var(--gold); box-shadow: inset 0 1px 0 #ffffff26, 0 0 18px #ffcf5e44; }
+.lv-row:not(.done):not(.here):not(.mark) { opacity: .75; }
 @keyframes lv-pulse { 50% { box-shadow: 0 0 0 9px #38dfef22, 0 0 30px #38dfef; } }
 .drink-card.locked, .cosmetic-card.locked { opacity: .55; }
 .level-link { all: unset; display: contents; cursor: pointer; }
@@ -39,3 +46,5 @@
 @keyframes lv-pop { from { transform: scale(.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lv-up, .lv-card, .lv-burst i, .lv-node.here { animation: none; } }
 dialog:has(.lv-scroll) { width: min(560px, 94vw); }
+button.level-badge { border: 0; cursor: pointer; font: inherit; color: inherit; }
+button.level-badge:hover { filter: brightness(1.2); }
