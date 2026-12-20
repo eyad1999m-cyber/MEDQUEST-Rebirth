@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
-  Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Highlighter, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import "./reader.css";
@@ -23,7 +23,9 @@ import {
 } from "../bookTopics";
 
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
-const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0"];
+const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#b388ff", "#ffffff", "#222222"];
+const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
+const MARKER = 0.022; // bar height, as a share of the page width
 const kinds: [Kind, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"]];
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
@@ -109,6 +111,9 @@ export default function Reader({
     [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
+    [tool, setTool] = useState<"pen" | "marker">("pen"),
+    [penW, setPenW] = useState(0.004),
+    [mark, setMark] = useState<{ id: string; n: number; x: number; y: number; text: string } | null>(null), // what a clicked marker covers
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Kind | "all">("all"),
     [colors, setColors] = useState<Set<Category>>(new Set()), // empty: every highlight colour
@@ -483,7 +488,8 @@ export default function Reader({
     }
     if (!draw || !file) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    stroke.current = { ...base(n), kind: "drawing", color: ink, width: 0.004, points: [point(e)] };
+    stroke.current = { ...base(n), kind: "drawing", tool, color: ink, width: tool === "marker" ? MARKER : penW, points: [point(e)] };
+    setMark(null);
     setLiveN(n);
     setLive(stroke.current.points);
   }
@@ -495,7 +501,9 @@ export default function Reader({
   }
   function endStroke() {
     if (box) { pickArea(box); setBox(null); return; }
-    if (stroke.current && stroke.current.points.length > 1) save(stroke.current);
+    const st = stroke.current;
+    if (st && st.tool === "marker" && st.points.length > 1) { const a = st.points[0], z = st.points.at(-1)!; st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; } // a marker is one flat bar, left to right
+    if (st && st.points.length > 1) save(st);
     stroke.current = null;
     setLive([]);
   }
@@ -516,6 +524,26 @@ export default function Reader({
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
       y: (r.y + r.h) * h + 8,
     });
+  }
+  /** Click on a marker: show the words under it. */
+  function showMarker(e: React.MouseEvent<SVGPathElement>, a: Drawing, n: number) {
+    e.stopPropagation();
+    const sheet = e.currentTarget.closest<HTMLElement>(".sheet")!, sr = sheet.getBoundingClientRect(), box = e.currentTarget.getBoundingClientRect(), half = (a.width * sr.width) / 2;
+    const bar = { left: box.left, right: box.right, top: box.top - half, bottom: box.bottom + half }; // a flat path has no height of its own
+    let text = "";
+    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
+      const t = sp.firstChild;
+      const r = sp.getBoundingClientRect();
+      if (t?.nodeType !== 3 || r.right < bar.left || r.left > bar.right || r.bottom < bar.top || r.top > bar.bottom) return;
+      const range = document.createRange(), s = t.textContent ?? "";
+      for (let i = 0; i < s.length; i++) {
+        range.setStart(t, i); range.setEnd(t, i + 1);
+        const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+        if (cx >= bar.left && cx <= bar.right && cy >= bar.top && cy <= bar.bottom) text += s[i];
+      }
+      text += " ";
+    });
+    setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: text.replace(/\s+/g, " ").trim() });
   }
   function undoStroke() {
     const mine = notes.filter(a => a.kind === "drawing" && a.page === page).sort((a, b) => b.created - a.created)[0];
@@ -600,8 +628,11 @@ export default function Reader({
 
       {draw && (
         <div className="reader-strip">
-          <span>Draw</span>
-          {inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Ink " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
+          <button aria-pressed={tool === "pen"} onClick={() => setTool("pen")}><PenLine /> Pen</button>
+          <button aria-pressed={tool === "marker"} onClick={() => setTool("marker")}><Highlighter /> Marker</button>
+          {tool === "pen" && widths.map(([l, w]) => <button key={l} aria-pressed={penW === w} onClick={() => setPenW(w)}>{l}</button>)}
+          {inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
+          <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />
           <button onClick={undoStroke}><Undo2 /> Undo</button>
           <button onClick={() => setDraw(false)}><X /> Done</button>
         </div>
@@ -658,8 +689,10 @@ export default function Reader({
                     : [])}
                 </div>
                 <svg className="ink-layer" width={w} height={h} onPointerDown={e => startStroke(e, n)} onPointerMove={moveStroke} onPointerUp={endStroke} onPointerCancel={endStroke}>
-                  {here.map(a => a.kind === "drawing" && <path key={a.id} d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} />)}
-                  {liveN === n && live.length > 1 && <path d={path(live, w, h)} stroke={ink} strokeWidth={0.004 * w} />}
+                  {here.map(a => a.kind === "drawing" && (a.tool === "marker"
+                    ? <path key={a.id} className="marker" d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
+                    : <path key={a.id} d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} />))}
+                  {liveN === n && live.length > 1 && <path className={tool === "marker" ? "marker" : ""} d={path(tool === "marker" ? [live[0], [live.at(-1)![0], live[0][1]]] : live, w, h)} stroke={ink} strokeWidth={(tool === "marker" ? MARKER : penW) * w} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>
@@ -670,6 +703,16 @@ export default function Reader({
                     {a.kind === "note" ? <StickyNote /> : <Bookmark />}
                   </button>
                 ) : null)}
+            {mark?.n === n && (
+              <div className="sel-pop mark-pop" style={{ left: mark.x, top: mark.y }} role="dialog" aria-label="Marked text">
+                <small className="sel-lecture">Marked text</small>
+                <p dir="auto">{mark.text || "No text under this marker (a scanned page?)."}</p>
+                <div className="row">
+                  <button className="primary" onClick={() => { remove(mark.id); setMark(null); }}><Trash2 /> Delete marker</button>
+                  <button onClick={() => setMark(null)}><X /> Close</button>
+                </div>
+              </div>
+            )}
             {selection?.page === n && (
               <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label="Selected text">
                 {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
