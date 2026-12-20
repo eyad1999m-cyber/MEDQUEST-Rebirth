@@ -218,3 +218,9 @@
 .tc-help-text { margin: 0; padding: 10px 12px 10px 26px; display: grid; gap: 6px; border-radius: 10px; background: #0a1428; font-size: 12px; color: var(--muted); }
 .tc-help-text b { color: var(--text); }
 .room-ring-set.studying { grid-template-columns: 1fr 1fr; }
+.fold-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; text-align: left; color: inherit; }
+.fold-head h3, .fold-head h4 { margin: 0; }
+.fold-head > svg { width: 16px; height: 16px; color: var(--muted); transition: rotate .2s; rotate: -90deg; }
+.fold-head > svg.open { rotate: 0deg; }
+.fold-sub { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.fold-sub .fold-head h4 { font-size: 12px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }

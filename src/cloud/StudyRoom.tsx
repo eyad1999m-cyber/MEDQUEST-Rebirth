@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Clock, Dices, Flame, Info, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
@@ -268,8 +268,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
         </section>
 
         <div className="room-side">
-          <section className="room-panel">
-            <h3>In the room</h3>
+          <Fold id="in-the-room" title={<>In the room</>}>
             <ul className="room-people">
               {people.map((x) => (
                 <li key={x.id}>
@@ -286,33 +285,35 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                 </li>
               ))}
             </ul>
-          </section>
-          <section className="room-panel">
-            <h3>Room goal</h3>
+          </Fold>
+          <Fold id="room-goal" title={<>Room goal</>}>
             <p className="room-goal-text">Study {goal / 60} hours together today, {hm(together)} done</p>
             <div className="room-goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(together, goal)}>
               <i style={{ width: `${Math.min(100, (together / goal) * 100)}%` }} />
             </div>
             <small className="room-goal-pct">{Math.min(100, Math.round((together / goal) * 100))}%</small>
-          </section>
-          <section className="room-panel room-timers">
-            <h3>Timers</h3>
+          </Fold>
+          <Fold id="timers" title={<>Timers</>} className="room-timers">
             <p className="room-goal-text">{dropToday.rolled ? (dropToday.drop ? `Today's drop: ${timers[dropToday.drop].name}!` : "No drop today. Try again tomorrow.")
               : `Study 60 min in a room for today's drop: ${Math.min(60, Math.floor(dropToday.minutes))} / 60`}</p>
+            <Fold sub id="chance" title="Drop chance">
             <ul className="room-streak">
               <li><Flame /> Streak <b>{dropToday.streak} {dropToday.streak === 1 ? "day" : "days"}</b><em>+{Math.min(10, dropToday.streak * 2)}%</em></li>
               <li><Clock /> This week <b>{hm(dropToday.week)}</b><em>+{Math.min(10, Math.floor(dropToday.week / 300))}%</em></li>
               <li><Dices /> Drop chance now <b>{Math.round(dropToday.chance * 100)}%</b></li>
             </ul>
+            </Fold>
+            <Fold sub id="my-timers" title="My timers">
             <TimerCards owned={owned} host={room.i_am_host} players={people.length} pick={pick} onPick={setPick} active={kind} grown={grown} now={now} />
-            {room.i_am_host && pick === "ring" && (
+            </Fold>
+            {room.i_am_host && pick === "ring" && (<Fold sub id="timer-length" title="Timer length">
               <div className="room-ring-set">
                 {([["focus", "Focus min", 5, 120], ["rest", "Break min", 1, 60], ["total", "Rounds", 1, 12]] as const).map(([k, label, lo, hi]) => (
                   <label key={k}>{label}
                     <input type="number" min={lo} max={hi} value={ring3[k]} onChange={(e) => setRing3({ ...ring3, [k]: Math.min(hi, Math.max(lo, Math.round(Number(e.target.value) || lo))) })} />
                   </label>
                 ))}
-              </div>
+              </div></Fold>
             )}
             {kind && (
               <div className="room-timer-progress">
@@ -333,10 +334,9 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
               </>
             )}
                         {won && <p className="room-notice" role="status">{won}</p>}
-          </section>
+          </Fold>
           {me && (
-            <section className="room-panel">
-              <h3>My status</h3>
+            <Fold id="my-status" title={<>My status</>}>
               <div className="room-ring-set studying">
                 {(["subject", "topic"] as const).map((k) => (
                   <label key={k}>{k === "subject" ? "I am studying (subject)" : "Topic"}
@@ -350,11 +350,10 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                 <button role="radio" aria-checked={me.status === "focus"} onClick={() => setStatus("focus")}>Focusing</button>
                 <button role="radio" aria-checked={me.status === "break"} onClick={() => setStatus("break")}>On break</button>
               </div>
-            </section>
+            </Fold>
           )}
           {room.i_am_host && (
-            <section className="room-panel">
-              <h3>Room design <Crown className="room-crown" /></h3>
+            <Fold id="room-design" title={<>Room design <Crown className="room-crown" /></>}>
               <div className="room-themes">
                 {(Object.keys(themes) as Theme[]).map((t) => {
                   const owned = loadDesk(localStorage).themes.includes(t);
@@ -366,7 +365,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                 })}
               </div>
               <a className="room-shop-link" href="#shop"><Store /> More designs in the Shop</a>
-            </section>
+            </Fold>
           )}
           {me && <MyDesk onChange={(placed) => setStatus(me.status, placed)} />}
         </div>
@@ -389,6 +388,19 @@ function Left({ until, goal, now }: { until: string; goal: number; now: number }
       <small>Vanishes in {h ? `${h}h ` : ""}{Math.floor(left % 60)}m</small>
       <i style={{ width: `${Math.min(100, (left / (goal * 2)) * 100)}%` }} />
     </span>
+  );
+}
+// A side panel (or a part of one) that folds with an arrow; the choice is remembered on this device.
+function Fold({ id, title, className = "", sub, children }: { id: string; title: ReactNode; className?: string; sub?: boolean; children: ReactNode }) {
+  const key = `medquest.room.fold.${id}`, [open, setOpen] = useState(() => localStorage.getItem(key) !== "closed"),
+    Tag = sub ? "div" : "section";
+  return (
+    <Tag className={sub ? "fold-sub" : `room-panel ${className}`}>
+      <button className="fold-head" aria-expanded={open} onClick={() => { setOpen(!open); localStorage.setItem(key, open ? "closed" : "open"); }}>
+        {sub ? <h4>{title}</h4> : <h3>{title}</h3>}<ChevronDown className={open ? "open" : ""} />
+      </button>
+      {open && children}
+    </Tag>
   );
 }
 // One card per special timer: its picture inside a progress ring (minutes kept so far), ready ones first, then the ones that cannot be used now and why.
@@ -460,8 +472,7 @@ function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
     onChange(next.placed);
   }
   return (
-    <section className="room-panel">
-      <h3>My desk</h3>
+    <Fold id="my-desk" title={<>My desk</>}>
       {desk.owned.length ? (
         <div className="room-shop">
           {desk.owned.map((it) => {
@@ -477,7 +488,7 @@ function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
         </div>
       ) : <p className="room-goal-text">Your desk is empty. Get a laptop, iPad, books or a lamp in the Shop.</p>}
       <a className="room-shop-link" href="#shop"><Store /> Shop desk items</a>
-    </section>
+    </Fold>
   );
 }
 
