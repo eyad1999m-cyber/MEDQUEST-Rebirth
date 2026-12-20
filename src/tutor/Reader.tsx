@@ -7,7 +7,7 @@ import {
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
-import { cachedWords, cacheWords, looksScanned, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
+import { cachedWords, cacheWords, looksScanned, ocrCanvas, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import "./reader.css";
 import {
@@ -670,7 +670,7 @@ export default function Reader({
     out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
     const w = s.clientWidth, h = s.clientHeight;
     setCardPick(false);
-    if (areaTr) { translateBox(b.n, r, out.toDataURL("image/jpeg", 0.85).split(",")[1]); return; }
+    if (areaTr) { const image = out.toDataURL("image/jpeg", 0.85).split(",")[1]; setResult({ n: b.n, r }); ocrCanvas(out).catch(() => "").then(t => translateBox(b.n, r, image, t)); return; }
     setSelection({
       text: `Area on page ${b.n}`, page: b.n, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),

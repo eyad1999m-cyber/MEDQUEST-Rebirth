@@ -108,8 +108,19 @@ export const translateGuidelines = `You translate medical textbook text for an E
 /** Languages of the page translator: code, name, flag. */
 export const languages: [string, string, string][] = [["en", "English", "🇺🇸"], ["ar-EG", "Arabic (Egyptian)", "🇪🇬"], ["ar", "Arabic (Standard)", "🇸🇦"], ["fr", "French", "🇫🇷"], ["de", "German", "🇩🇪"], ["es", "Spanish", "🇪🇸"], ["tr", "Turkish", "🇹🇷"]];
 const langName = (c: string) => languages.find(l => l[0] === c)?.[1] ?? c;
+/** Google's free translate endpoint, called from the student's own browser (no server cost, no AI quota). shortcut: unofficial, up to ~1500 characters per call. */
+export async function googleTranslate(text: string, from: string, to: string, signal: AbortSignal) {
+  const code = (c: string) => (c === "auto" ? "auto" : c.split("-")[0]);
+  try {
+    const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${code(from)}&tl=${code(to)}&dt=t&q=${encodeURIComponent(text.slice(0, 1500))}`, { signal });
+    if (!r.ok) return null;
+    const d = await r.json() as [[string, string][]];
+    return d[0].map(x => x[0]).join("").trim() || null;
+  } catch { return null; }
+}
 /** Translate an area of a page (a JPEG) between two languages: returns the text read from the image and its translation. */
 export async function translateArea(image: string | undefined, from: string, to: string, signal: AbortSignal, text?: string) {
+  if (text?.trim()) { const t = await googleTranslate(text, from, to, signal); if (t) return { source: text.trim(), text: t }; }
   const target = to === "ar-EG" ? "natural Egyptian Arabic, keeping medical terms, drug names, numbers and abbreviations in English" : langName(to);
   const system = `You translate text read from a picture of a textbook page. Translate into ${target}. Be faithful: add, explain or skip nothing; keep the order and lists.${from === "auto" ? "" : ` The text is ${langName(from)}.`}
 Reply in exactly this format and nothing else:
