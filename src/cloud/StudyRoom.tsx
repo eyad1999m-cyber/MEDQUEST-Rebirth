@@ -16,6 +16,7 @@ import "./studyroom.css";
 // shortcut: polls every 5 s instead of Supabase Realtime; R3 moves chat, reactions and presence to Realtime.
 type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string; timer_kind: TimerKind | null; timer_done: number };
 // Special timers I own and today's room minutes (the server counts them; at 60 minutes it rolls one daily drop).
+type Owned = Partial<Record<TimerKind, { qty: number; saved: number }>>; // saved = minutes kept from an unfinished tree or fireplace
 type Today = { minutes: number; rolled: boolean; drop: TimerKind | null };
 const noToday: Today = { minutes: 0, rolled: false, drop: null };
 type Person = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; host: boolean; me: boolean;
@@ -47,7 +48,7 @@ export function StudyRoom() {
   const account = useContext(CardContext), badges = useContext(RequestsContext),
     [room, setRoom] = useState<Room | null | undefined>(undefined),
     [people, setPeople] = useState<Person[]>([]),
-    [owned, setOwned] = useState<Partial<Record<TimerKind, number>>>({}), [today, setToday] = useState<Today>(noToday),
+    [owned, setOwned] = useState<Owned>({}), [today, setToday] = useState<Today>(noToday),
     [skew, setSkew] = useState(0), // server clock minus this device's clock
     [, setTick] = useState(0),
     [error, setError] = useState("");
@@ -60,8 +61,8 @@ export function StudyRoom() {
     const r = (data as Room[])[0] ?? null;
     setRoom(r);
     setPeople((crowd.data ?? []) as Person[]);
-    const rows = (mine.data ?? []) as { kind: string; qty: number; minutes: number; rolled: boolean; drop_kind: TimerKind | null }[];
-    setOwned(Object.fromEntries(rows.filter((x) => x.qty > 0).map((x) => [x.kind, x.qty])));
+    const rows = (mine.data ?? []) as { kind: string; qty: number; saved: number; minutes: number; rolled: boolean; drop_kind: TimerKind | null }[];
+    setOwned(Object.fromEntries(rows.filter((x) => x.qty > 0 || x.saved > 0).map((x) => [x.kind, { qty: x.qty, saved: x.saved }])));
     if (rows[0]) setToday({ minutes: Number(rows[0].minutes), rolled: rows[0].rolled, drop: rows[0].drop_kind });
     if (!r) localStorage.removeItem(roomStatusKey);
     else if (!localStorage.getItem(roomStatusKey)) localStorage.setItem(roomStatusKey, "focus");
@@ -154,7 +155,7 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
   );
 }
 
-function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: Room; people: Person[]; now: number; reload: () => void; owned: Partial<Record<TimerKind, number>>; today: Today }) {
+function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: Room; people: Person[]; now: number; reload: () => void; owned: Owned; today: Today }) {
   const badges = useContext(RequestsContext),
     [copied, setCopied] = useState(false),
     [inviting, setInviting] = useState(false),
@@ -282,16 +283,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             <h3>Timers</h3>
             <p className="room-goal-text">{dropToday.rolled ? (dropToday.drop ? `Today's drop: ${timers[dropToday.drop].name}!` : "No drop today. Try again tomorrow.")
               : `Study 60 min in a room for today's drop: ${Math.min(60, Math.floor(dropToday.minutes))} / 60`}</p>
-            {timerKinds.some((k) => owned[k]) || room.i_am_host ? (
-              <div className="room-timer-picks">
-                {(["ring", ...timerKinds.filter((k) => owned[k])] as (TimerKind | "ring")[]).map((k) => (
-                  <button key={k} aria-pressed={pick === k} disabled={!room.i_am_host} onClick={() => setPick(k)} title={k === "ring" ? "The plain ring timer" : `${timers[k].name}: ${timers[k].reward}, ${timers[k].players}`}>
-                    {k === "ring" ? <span className="ring-icon" /> : <img src={art(`timers/${k}-6`)} alt="" />}
-                    <span>{k === "ring" ? "Ring" : `${timers[k].name} ×${owned[k]}`}</span>
-                  </button>
-                ))}
-              </div>
-            ) : <p className="room-goal-text">You have no special timers yet.</p>}
+            <TimerCards owned={owned} host={room.i_am_host} players={people.length} pick={pick} onPick={setPick} active={kind} grown={grown} />
             {room.i_am_host && pick === "ring" && (
               <div className="room-ring-set">
                 {([["focus", "Focus min", 5, 120], ["rest", "Break min", 1, 60], ["total", "Rounds", 1, 12]] as const).map(([k, label, lo, hi]) => (
@@ -318,8 +310,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                 )}
               </>
             )}
-            {!room.i_am_host && <p className="room-goal-text">The host picks the timer.</p>}
-            {won && <p className="room-notice" role="status">{won}</p>}
+                        {won && <p className="room-notice" role="status">{won}</p>}
           </section>
           {me && (
             <section className="room-panel">
@@ -355,6 +346,39 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
         <strong>{hm(today)}</strong>
       </footer>
       {inviting && <InviteFriends people={people} close={() => setInviting(false)} />}
+    </div>
+  );
+}
+
+// One card per special timer: its picture inside a progress ring (minutes kept so far), ready ones first, then the ones that cannot be used now and why.
+const need: Partial<Record<TimerKind, number>> = { tree: 4, fireplace: 3, candle: 2, hourglass: 2 };
+function TimerCards({ owned, host, players, pick, onPick, active, grown }: { owned: Owned; host: boolean; players: number; pick: TimerKind | "ring"; onPick: (k: TimerKind | "ring") => void; active: TimerKind | null; grown: number }) {
+  const why = (k: TimerKind) => !owned[k] ? "You don't have one yet" : !host ? "Only the host starts it" : players < (need[k] ?? 0) ? `Needs ${need[k]} students (${players} here)` : "";
+  const card = (k: TimerKind) => {
+    const o = owned[k], t = timers[k], f = active === k ? grown : (o?.saved ?? 0) / t.goal, reason = why(k), r = 30, c = 2 * Math.PI * r;
+    return (
+      <button key={k} className={reason ? "locked" : "ready"} aria-pressed={pick === k} disabled={!!reason} onClick={() => onPick(k)} title={`${t.reward}, ${t.players}`}>
+        <span className="tc-ring">
+          <svg viewBox="0 0 72 72" aria-hidden><circle cx="36" cy="36" r={r} className="track" /><circle cx="36" cy="36" r={r} className="fill" strokeDasharray={`${c * f} ${c}`} /></svg>
+          <img src={art(`timers/${k}-${f >= 1 ? 7 : 6}`)} alt="" />
+        </span>
+        <b>{t.name}{o?.qty ? ` ×${o.qty}` : ""}</b>
+        <small>{reason || (o?.saved ? `Continue: ${o.saved} / ${t.goal} min` : `${t.goal} min · ${t.reward}`)}</small>
+        <small className="tc-rule">{t.sessions ? "Progress is saved, continue anywhere" : "Finish it in one go (lost if stopped after 5 min)"}</small>
+      </button>
+    );
+  };
+  const ready = timerKinds.filter((k) => !why(k)), locked = timerKinds.filter((k) => why(k));
+  return (
+    <div className="room-timer-cards">
+      <h4>Ready to use</h4>
+      <div className="tc-grid">
+        <button className="ready" aria-pressed={pick === "ring"} disabled={!host} onClick={() => onPick("ring")}>
+          <span className="tc-ring"><span className="ring-icon" /></span><b>Ring</b><small>{host ? "Your own minutes" : "Only the host starts it"}</small>
+        </button>
+        {ready.map(card)}
+      </div>
+      {locked.length > 0 && <><h4>Not available now</h4><div className="tc-grid">{locked.map(card)}</div></>}
     </div>
   );
 }

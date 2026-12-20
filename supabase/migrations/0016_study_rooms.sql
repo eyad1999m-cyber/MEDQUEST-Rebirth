@@ -47,6 +47,15 @@ create table public.timer_inventory (
   qty integer not null default 0 check (qty >= 0),
   primary key (user_id, kind)
 );
+-- A tree or fireplace stopped half way keeps its minutes here, so the student continues it in another room later.
+create table public.timer_progress (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('tree', 'fireplace')),
+  done integer not null check (done > 0),
+  primary key (user_id, kind)
+);
+alter table public.timer_progress enable row level security;
+revoke all on public.timer_progress from public, anon, authenticated;
 -- Focus minutes in rooms per day, counted by the server from heartbeats. One drop roll a day, after 60 minutes.
 create table public.room_minutes (
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -82,13 +91,33 @@ language sql stable set search_path = '' as $$
 $$;
 revoke execute on function public.are_friends(uuid, uuid) from public, anon, authenticated;
 
+-- Banks the running session of a tree or fireplace into the host's saved progress (unless it is finished).
+create function public.timer_save(room uuid, host_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare s public.study_rooms; ran integer;
+begin
+  select * into s from public.study_rooms where id = room and host = host_id for update;
+  if s.id is null or s.timer_kind not in ('tree', 'fireplace') then return; end if;
+  ran := case when s.timer_start is null then 0
+    else floor(least(s.focus_minutes, extract(epoch from coalesce(s.timer_paused, now()) - s.timer_start) / 60.0)) end;
+  if s.timer_done + ran > 0 and s.timer_done + ran < public.timer_goal(s.timer_kind) then
+    insert into public.timer_progress (user_id, kind, done) values (host_id, s.timer_kind, s.timer_done + ran)
+      on conflict (user_id, kind) do update set done = excluded.done;
+  end if;
+  update public.study_rooms set timer_kind = null, timer_done = 0, timer_start = null, timer_paused = null where id = s.id;
+end $$;
+revoke execute on function public.timer_save(uuid, uuid) from public, anon, authenticated;
+
 -- Remove me from my room. The oldest remaining member becomes host; an empty room is deleted.
 create function public.room_leave() returns void
 language plpgsql volatile security definer set search_path = '' as $$
 declare r uuid;
 begin
-  delete from public.room_members where user_id = auth.uid() returning room_id into r;
+  select room_id into r from public.room_members where user_id = auth.uid();
   if r is null then return; end if;
+  -- A host leaving with a tree or fireplace half done keeps its minutes for later.
+  perform public.timer_save(r, auth.uid());
+  delete from public.room_members where user_id = auth.uid();
   update public.study_rooms s set host = m.user_id
     from (select user_id from public.room_members where room_id = r order by joined_at limit 1) m
     where s.id = r and s.host = auth.uid();
@@ -237,10 +266,15 @@ $$;
 
 -- My special timers and today's room minutes (drop_kind shows what today's roll gave, once rolled).
 create function public.my_timers()
-returns table (kind text, qty integer, minutes numeric, rolled boolean, drop_kind text)
+returns table (kind text, qty integer, saved integer, minutes numeric, rolled boolean, drop_kind text)
 language sql stable security definer set search_path = '' as $$
-  select i.kind, i.qty, coalesce(d.minutes, 0), coalesce(d.rolled, false), d.drop_kind
-  from (select 'none'::text as kind, 0 as qty union all select kind, qty from public.timer_inventory where user_id = auth.uid() and qty > 0) i
+  select i.kind, i.qty, i.saved, coalesce(d.minutes, 0), coalesce(d.rolled, false), d.drop_kind
+  from (select 'none'::text as kind, 0 as qty, 0 as saved
+    union all select k.kind, coalesce(v.qty, 0), coalesce(g.done, 0)
+      from (select distinct kind from (select kind from public.timer_inventory where user_id = auth.uid() union all select kind from public.timer_progress where user_id = auth.uid()) u) k
+      left join public.timer_inventory v on v.user_id = auth.uid() and v.kind = k.kind
+      left join public.timer_progress g on g.user_id = auth.uid() and g.kind = k.kind
+      where coalesce(v.qty, 0) > 0 or g.done is not null) i
   left join public.room_minutes d on d.user_id = auth.uid() and d.day = current_date;
 $$;
 
@@ -251,15 +285,24 @@ $$;
 create function public.room_timer(action text, focus integer default null, rest integer default null, total integer default null, kind text default null)
 returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare s public.study_rooms; n integer; goal integer; len integer; ran integer;
+declare s public.study_rooms; n integer; goal integer; len integer; ran integer; saved integer;
 begin
   select r.* into s from public.study_rooms r join public.room_members m on m.room_id = r.id
     where m.user_id = auth.uid() and r.host = auth.uid() for update of r;
   if s.id is null then raise exception 'host only'; end if;
   -- Bank the focus minutes of a session that is over or being stopped.
-  if action in ('start', 'stop') and s.timer_kind is not null and s.timer_start is not null then
+  if action = 'start' and s.timer_kind is not null and s.timer_start is not null then
     ran := floor(least(s.focus_minutes, extract(epoch from coalesce(s.timer_paused, now()) - s.timer_start) / 60.0));
     update public.study_rooms set timer_done = timer_done + ran where id = s.id returning * into s;
+  end if;
+  -- Stopping a candle, ice, potion or hourglass after the first 5 minutes loses it (a quick mistake gets it back);
+  -- a tree or fireplace keeps its minutes for another room.
+  if action = 'stop' and s.timer_kind is not null and s.timer_start is not null then
+    if s.timer_kind in ('tree', 'fireplace') then perform public.timer_save(s.id, auth.uid());
+    elsif now() - s.timer_start < interval '5 minutes' then
+      insert into public.timer_inventory (user_id, kind, qty) values (auth.uid(), s.timer_kind, 1)
+        on conflict on constraint timer_inventory_pkey do update set qty = public.timer_inventory.qty + 1;
+    end if;
   end if;
   if action = 'start' then
     select count(*) into n from public.room_members where room_id = s.id;
@@ -268,9 +311,12 @@ begin
       if goal is null then raise exception 'unknown timer'; end if;
       if (kind = 'tree' and n < 4) or (kind = 'fireplace' and n < 3) or (kind in ('candle', 'hourglass') and n < 2) then raise exception 'not enough students'; end if;
       if s.timer_kind is distinct from kind or s.timer_done >= goal or kind not in ('tree', 'fireplace') then -- a new item; only tree and fireplace continue
-        update public.timer_inventory set qty = qty - 1 where user_id = auth.uid() and timer_inventory.kind = room_timer.kind and qty > 0;
-        if not found then raise exception 'no such timer'; end if;
-        update public.study_rooms set timer_kind = kind, timer_done = 0 where id = s.id returning * into s;
+        delete from public.timer_progress where user_id = auth.uid() and timer_progress.kind = room_timer.kind returning done into saved;
+        if saved is null then -- no saved progress: spend a new item
+          update public.timer_inventory set qty = qty - 1 where user_id = auth.uid() and timer_inventory.kind = room_timer.kind and qty > 0;
+          if not found then raise exception 'no such timer'; end if;
+        end if;
+        update public.study_rooms set timer_kind = kind, timer_done = coalesce(saved, 0) where id = s.id returning * into s;
       end if;
       len := least(coalesce(focus, goal), goal - s.timer_done); -- tree and fireplace sessions: 30, 60 or 90
       if len < 1 then raise exception 'timer finished'; end if;
