@@ -3,6 +3,8 @@ import { Award, Crown, IdCard, Lock, Shirt, Sparkles, Trophy } from "lucide-reac
 import { gates, levelOf, MAX_LEVEL, milestones, rankAt } from "./levels";
 import { backgroundArt, frameArt, nameColors, nameFonts, petArt, type Background, type Frame, type NameColor, type NameFont, type Pet } from "./shop/cosmetics";
 import { DrinkIcon } from "./missions/Drinks";
+import { SHOP_TAB } from "./shop/ShopPage";
+import { href } from "./navigation";
 import type { DrinkId } from "./wallet";
 import { Modal } from "./ui";
 import { useWallet } from "./wallet";
@@ -31,8 +33,15 @@ function Thumb({ g }: { g: Gate }) {
   }
 }
 
+const shopTab: Partial<Record<Gate["kind"], string>> = { drink: "drinks", helper: "helpers", frame: "looks", background: "looks", pet: "pets", outfit: "skins", title: "names", color: "names", font: "names" };
+const where = (g: Gate) => (g.kind === "card" ? { page: "Profile" } : shopTab[g.kind] ? { page: "Shop", tab: shopTab[g.kind] } : null);
+function go(to: { page: string; tab?: string }) {
+  if (to.tab) { sessionStorage.setItem(SHOP_TAB, to.tab); dispatchEvent(new CustomEvent(SHOP_TAB, { detail: to.tab })); }
+  location.hash = href(to.page);
+}
+
 /** The whole road, top = level 100 so you can see where it ends: blue up to where you are, a card wherever something opens. */
-function Track({ xp }: { xp: number }) {
+function Track({ xp, close }: { xp: number; close: () => void }) {
   const { level, fraction, left } = levelOf(xp), ref = useRef<HTMLDivElement>(null);
   // The dialog is only laid out after showModal(), so scroll to your level on the next frame.
   useEffect(() => {
@@ -57,7 +66,11 @@ function Track({ xp }: { xp: number }) {
                 {n === level && <span className="lv-here">You are here</span>}
                 {m && <span className="lv-items">{m.map((x) => {
                   const g = gatesAt.get(n)?.find((y) => x.endsWith(y.name));
-                  return <span key={x} className={"lv-item" + (n <= level ? " open" : "")}>{g ? <Thumb g={g} /> : <Crown />}<em>{x}</em>{n > level && <Lock />}</span>;
+                  const to = g && where(g);
+                  const cls = "lv-item" + (n <= level ? " open" : ""), body = <>{g ? <Thumb g={g} /> : <Crown />}<em>{x}</em>{n > level && <Lock />}</>;
+                  const tip = n > level ? `Opens at level ${n}` : `Open since level ${n}`;
+                  // Ranks have nowhere to go; everything else opens in the Shop (cards on the Profile).
+                  return to ? <button key={x} className={cls} title={`${tip} · click to see it${to.page === "Shop" ? " in the Shop" : ""}`} onClick={() => { go(to); close(); }}>{body}</button> : <span key={x} className={cls} title={tip}>{body}</span>;
                 })}</span>}
               </div>
             );
@@ -74,7 +87,7 @@ export function LevelJourney({ xp, className, children }: { xp: number; classNam
   return (
     <>
       <button className={className} onClick={() => setOpen(true)} title="Your level journey">{children}</button>
-      {open && <Modal title="Level journey" close={() => setOpen(false)}><Track xp={xp} /></Modal>}
+      {open && <Modal title="Level journey" close={() => setOpen(false)}><Track xp={xp} close={() => setOpen(false)} /></Modal>}
     </>
   );
 }

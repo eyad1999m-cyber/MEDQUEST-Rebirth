@@ -191,13 +191,20 @@ function Skins() {
   );
 }
 
+export const SHOP_TAB = "medquest:shoptab";
 const tabs = [
   ["drinks", "Drinks", CupSoda], ["helpers", "Battle helpers", Shield], ["looks", "Frames & backgrounds", ImageIcon],
   ["pets", "Pets", PawPrint], ["skins", "Student skins", Shirt], ["names", "Names", Type],
 ] as const;
 // Shop page: a hero with your balances, then one tab per kind of goods. room is the study room shop once Study Rooms ship.
 export default function ShopPage({ room }: { room?: ReactNode }) {
-  const [tab, setTab] = useState<string>("drinks"), w = useWallet(), [wallet, setWallet] = useState(coins);
+  // The level road opens a tab by name: a stored pick when the Shop mounts, an event when it is already open.
+  const [tab, setTab] = useState<string>(() => { const t = sessionStorage.getItem(SHOP_TAB); sessionStorage.removeItem(SHOP_TAB); return t ?? "drinks"; }), w = useWallet(), [wallet, setWallet] = useState(coins);
+  useEffect(() => {
+    const open = (e: Event) => { setTab((e as CustomEvent<string>).detail); sessionStorage.removeItem(SHOP_TAB); };
+    addEventListener(SHOP_TAB, open);
+    return () => removeEventListener(SHOP_TAB, open);
+  }, []);
   useEffect(() => {
     const sync = () => setWallet(coins());
     addEventListener(WALLET_EVENT, sync);

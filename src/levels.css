@@ -48,3 +48,5 @@
 dialog:has(.lv-scroll) { width: min(560px, 94vw); }
 button.level-badge { border: 0; cursor: pointer; font: inherit; color: inherit; }
 button.level-badge:hover { filter: brightness(1.2); }
+button.lv-item { font: inherit; text-align: left; cursor: pointer; }
+button.lv-item:hover, button.lv-item:focus-visible { border-color: var(--cyan); transform: translateY(-1px); outline: none; }
