@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import "./shop-page.css";
 import "./fonts.css";
-import { Check, Coins, CupSoda, Image as ImageIcon, Lock, PawPrint, Shield, Shirt, Type } from "lucide-react";
+import { Armchair, Check, Coins, CupSoda, Image as ImageIcon, Lock, PawPrint, Shield, Shirt, Type } from "lucide-react";
 import { CardContext } from "../cloud/card";
 import { PillIcon } from "../missions/Drinks";
 import { level, useWallet } from "../wallet";
@@ -209,7 +209,7 @@ export default function ShopPage({ room }: { room?: ReactNode }) {
       </section>
       <div className="shop-tabs" role="tablist" aria-label="Shop">
         {tabs.map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon />{label}</button>)}
-        {room && <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}><Shirt />Study room</button>}
+        {room && <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}><Armchair />Study room</button>}
       </div>
       {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "looks" ? <Looks /> : tab === "pets" ? <Pets /> : tab === "skins" ? <Skins /> : tab === "names" ? <Names /> : room}
     </div>
