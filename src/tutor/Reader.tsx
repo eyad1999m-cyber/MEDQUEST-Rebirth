@@ -722,26 +722,27 @@ export default function Reader({
           )}
         </li>
   );
-  /** Covers by topic (closed: how many covers it holds), then by page (closed: how many on that page), then the covers themselves. */
-  function coverGroups() {
-    const groups = new Map<string, { name: string; range: string; pages: Map<number, Annotation[]>; n: number }>();
+  /** Everything in the list by topic (closed: how many highlights, covers… it holds), then by page (closed: how many on that page), then the items themselves. */
+  function groupedList() {
+    const groups = new Map<string, { name: string; range: string; pages: Map<number, Annotation[]>; all: Annotation[] }>();
     for (const a of listed) {
-      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? "Front pages" : "Other pages"), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), n: 0 };
-      g.pages.set(a.page, [...(g.pages.get(a.page) ?? []), a]); g.n++; groups.set(key, g);
+      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? "Front pages" : "Other pages"), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), all: [] as Annotation[] };
+      g.pages.set(a.page, [...(g.pages.get(a.page) ?? []), a]); g.all.push(a); groups.set(key, g);
     }
     const flip = (k: string) => setOpenGroups(o => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; });
-    const count = (n: number) => `${n} cover${n === 1 ? "" : "s"}`;
+    const names: Record<Chip, [string, string]> = { highlight: ["highlight", "highlights"], note: ["note", "notes"], bookmark: ["bookmark", "bookmarks"], drawing: ["drawing", "drawings"], cover: ["cover", "covers"] };
+    const count = (items: Annotation[]) => (Object.keys(names) as Chip[]).map(k => [k, items.filter(a => chipOf(a) === k).length] as const).filter(x => x[1]).map(([k, n]) => `${n} ${names[k][n === 1 ? 0 : 1]}`).join(" · ");
     return [...groups].map(([key, g]) => (
       <li key={key} className="cgroup">
         <button className="cgroup-head" aria-expanded={openGroups.has(key)} onClick={() => flip(key)}>
-          {openGroups.has(key) ? <ChevronDown /> : <ChevronRight />}<b dir="auto">{g.name}</b><small>{g.range && g.range + " · "}{count(g.n)}</small>
+          {openGroups.has(key) ? <ChevronDown /> : <ChevronRight />}<b dir="auto">{g.name}</b><small>{g.range && g.range + " · "}{count(g.all)}</small>
         </button>
         {openGroups.has(key) && (
           <ul className="notes cgroup-pages">
             {[...g.pages].sort((x, y) => x[0] - y[0]).map(([pg, items]) => (
               <li key={pg} className="cpage">
                 <button className="cgroup-head" aria-expanded={openGroups.has(key + pg)} onClick={() => flip(key + pg)}>
-                  {openGroups.has(key + pg) ? <ChevronDown /> : <ChevronRight />}<b>p. {pg}</b><small>{count(items.length)}</small>
+                  {openGroups.has(key + pg) ? <ChevronDown /> : <ChevronRight />}<b>p. {pg}</b><small>{count(items)}</small>
                 </button>
                 {openGroups.has(key + pg) && <ul className="notes">{items.map(annItem)}</ul>}
               </li>
@@ -1100,7 +1101,7 @@ export default function Reader({
             </div>
             {!listed.length && <small>Nothing yet. Select text on the page to highlight it or add a note.</small>}
             <ul className="notes">
-              {filter === "cover" ? coverGroups() : listed.map(annItem)}
+              {groupedList()}
             </ul>
           </aside>
         )}
