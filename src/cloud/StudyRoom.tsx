@@ -3,7 +3,8 @@ import { Check, ChevronDown, ChevronRight, Clock, Dices, Flame, Info, Copy, Crow
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
-import { RequestsContext, playChime, roomStatusKey } from "./requests";
+import { RequestsContext, roomStatusKey } from "./requests";
+import { playEnd, readSound, startAmbient, writeSound } from "./roomSound";
 import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
@@ -28,7 +29,6 @@ type Person = { id: string; student_no: number; full_name: string; avatar: Recor
   status: "focus" | "break"; items: Item[]; online: boolean; level: number | null; today_minutes: number | null };
 // Rounds studied with friends wait here (outside the Focus Lab cabinet) until the student puts them in storage by hand.
 const readHeld = () => readHeldIn(localStorage);
-const pitch: Record<TimerKind, number> = { tree: 600, candle: 660, potion: 740, hourglass: 800, ice: 1000, fireplace: 520 }; // each timer rings differently
 type Invite = { code: number; room_name: string; invited_by: string; players: number };
 type Friend = { id: string; full_name: string; state: string };
 const seats = 4;
@@ -169,7 +169,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     [copied, setCopied] = useState(false),
     [inviting, setInviting] = useState(false),
     [studying, setStudying] = useState<{ subject: string; topic: string }>(() => { try { return { subject: "", topic: "", ...JSON.parse(localStorage.getItem("medquest.room.topic") ?? "{}") }; } catch { return { subject: "", topic: "" }; } }),
-    seen = useRef(new Set<string>()), books = useMemo(() => listBooks(), []), [bookId, setBookId] = useState(""), [held, setHeld] = useState<Sample[]>(readHeld), [happyAt, setHappyAt] = useState(0),
+    seen = useRef(new Set<string>()), [alertAt, setAlertAt] = useState(0), [sound, setSound] = useState(readSound), books = useMemo(() => listBooks(), []), [bookId, setBookId] = useState(""), [held, setHeld] = useState<Sample[]>(readHeld), [happyAt, setHappyAt] = useState(0),
     [pick, setPick] = useState<TimerKind | "ring">("ring"), [len, setLen] = useState(60),
     [ring3, setRing3] = useState({ focus: room.focus_minutes, rest: room.break_minutes, total: room.rounds }), [won, setWon] = useState(""),
     p = phaseAt(room, now),
@@ -216,7 +216,8 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     if (!(p.phase === "break" || p.phase === "done")) return;
     setHappyAt(Date.now());
     if (!ended) return;
-    playChime(kind ? pitch[kind] : 880);
+    playEnd(kind, p.phase === "done");
+    setAlertAt(Date.now()); setTimeout(() => setAlertAt(0), 8000);
     if (typeof Notification !== "undefined" && Notification.permission === "granted")
       new Notification(p.phase === "done" ? "Study room timer finished" : "Focus round finished", { body: `${room.name}: time for a break.` });
   }, [p.phase, p.round]);
@@ -226,6 +227,9 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     addEventListener(roomPrizeEvent, on);
     return () => removeEventListener(roomPrizeEvent, on);
   }, []);
+  const room_theme = room.theme;
+  useEffect(() => { if (!sound.ambient) return; return startAmbient(room_theme, sound.vol); }, [room_theme, sound.ambient, sound.vol]);
+  function changeSound(next: Partial<typeof sound>) { const v = { ...sound, ...next }; setSound(v); writeSound(v); }
   function saveStudying(v: { subject: string; topic: string }) { setStudying(v); localStorage.setItem("medquest.room.topic", JSON.stringify(v)); }
   // Moves a held sample into the Focus Lab cabinet (the cabinet places it on the first free slot).
   function store(ids: string[]) {
@@ -274,7 +278,8 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           {seatX.map((x, i) => <img key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art("chair")} alt="" style={{ left: `${x}%` }} />)}
           <div className="room-caption"><b>{room.name}</b><small>Max {seats} players · one desk</small></div>
           <div className="room-caption right"><b>Everyone focuses together</b>{room.i_am_host && <small className="room-host-chip"><Crown /> Host control</small>}</div>
-          <div className={`room-timer ${p.phase}${p.paused ? " paused" : ""}${kind ? ` special ${kind}` : ""}`}>
+          <div className={`room-timer ${p.phase}${p.paused ? " paused" : ""}${kind ? ` special ${kind}` : ""}${Date.now() - alertAt < 8000 ? " alert" : ""}`}>
+            {Date.now() - alertAt < 8000 && <div className="room-alert" role="alert">{p.phase === "done" ? "Timer finished!" : "Round finished — take a break"}</div>}
             {kind
               ? <img className="room-timer-art" src={art7} alt="" />
               : <svg viewBox="0 0 160 160" aria-hidden>
@@ -384,6 +389,11 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
               </>
             )}
                         {won && <p className="room-notice" role="status">{won}</p>}
+          </Fold>
+          <Fold id="room-sound" title={<>Sound</>}>
+            <label className="fl-check"><input type="checkbox" checked={sound.ambient} onChange={(e) => changeSound({ ambient: e.target.checked })} /> Room ambience ({{ night: "rain", cafe: "cafe murmur", rooftop: "wind", lab: "lab hum" }[room.theme]})</label>
+            <label className="fl-check"><input type="checkbox" checked={sound.alerts} onChange={(e) => changeSound({ alerts: e.target.checked })} /> Sound when a round ends</label>
+            <label>Volume <input type="range" min="0" max="1" step="0.05" value={sound.vol} onChange={(e) => changeSound({ vol: +e.target.value })} /></label>
           </Fold>
           {me && (
             <Fold id="my-status" title={<>My status</>}>

@@ -32,7 +32,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     [topic, topicSet] = useState("Cardiac Cycle"),
     [minutes, duration] = useState("90"),
     [breakMinutes, breakSet] = useState("20"),
-    [autoBreak, autoBreakSet] = useState(false);
+    [autoBreak, autoBreakSet] = useState(() => localStorage.getItem("medquest.lab.autobreak") === "1"),
+    [autoNext, autoNextSet] = useState(() => localStorage.getItem("medquest.lab.autonext") === "1"); // start the next focus session when a break ends
   const [session, setSession] = useState<StudySession | null>(null),
     [samples, list] = useState<ReturnType<typeof cabinetSamples>>([]),
     [last, completed] = useState<Sample | null>(null),
@@ -109,6 +110,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [petHappy, setPetHappy] = useState(0);
   const timer = useTimer((phase, date) => {
     if (!phase) setPetHappy(Date.now());
+    if (phase === 1 && autoNext && valid && !pending) setTimeout(start, 0);
     if (!phase && session) {
       counting.current = false;
       const read = sessionPages.current.size;
@@ -520,7 +522,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   }
   function toggle() {
     if (active) pauseOrResume();
-    else if (!locked && timer.phase === 1)
+    // A break may start while the centrifuge is still winding down after the session (the animation takes several seconds).
+    else if (!active && timer.phase === 1)
       // A fresh break picks up the latest Break (minutes) value.
       !timer.running && timer.remaining === timer.total && breakValid ? timer.start(+breakMinutes * 60000, 1) : timer.toggle();
     else if (!locked && !active) start();
@@ -690,8 +693,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   </form>
                 )}
                 <label className="fl-check">
-                  <input type="checkbox" checked={autoBreak} onChange={(e) => autoBreakSet(e.target.checked)} />
+                  <input type="checkbox" checked={autoBreak} onChange={(e) => { autoBreakSet(e.target.checked); localStorage.setItem("medquest.lab.autobreak", e.target.checked ? "1" : "0"); }} />
                   Start break automatically
+                </label>
+                <label className="fl-check">
+                  <input type="checkbox" checked={autoNext} onChange={(e) => { autoNextSet(e.target.checked); localStorage.setItem("medquest.lab.autonext", e.target.checked ? "1" : "0"); }} />
+                  Start the next session after the break
                 </label>
               </section>
               <div

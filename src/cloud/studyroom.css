@@ -235,3 +235,11 @@
 .room-held > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; background: hsl(280 45% 22% / .55); border: 1px solid hsl(280 60% 60% / .5); font-size: .8em; }
 .room-held small { display: block; opacity: .75; }
 .room-held button { cursor: pointer; border: 0; border-radius: 6px; padding: 4px 8px; background: hsl(280 60% 60%); color: #fff; font: inherit; }
+
+/* Round or timer finished: the clock shakes and a banner pulses above it for a few seconds. */
+.room-alert { position: absolute; bottom: 104%; left: 50%; translate: -50% 0; white-space: nowrap; padding: .5em 1em; border-radius: 999px; font-weight: 800; font-size: 1.6cqw;
+  color: #0d1b36; background: var(--gold); box-shadow: 0 0 24px var(--gold); animation: room-alert-pulse .7s ease-in-out infinite alternate; }
+.room-timer.alert { animation: room-alert-shake .5s ease-in-out 4; }
+@keyframes room-alert-pulse { from { scale: 1; } to { scale: 1.12; } }
+@keyframes room-alert-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: -4deg; } 75% { rotate: 4deg; } }
+@media (prefers-reduced-motion: reduce) { .room-alert, .room-timer.alert { animation: none; } }
