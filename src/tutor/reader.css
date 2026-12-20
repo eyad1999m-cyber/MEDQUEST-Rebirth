@@ -487,3 +487,7 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .topics .part-head { position: sticky; top: 0; z-index: 2; margin: 10px 0 4px; padding: 8px 12px; border-radius: 12px; background: linear-gradient(135deg, #5b8cff, #7a5bff); box-shadow: 0 4px 14px #5b8cff55; }
 .topics .part-head b { color: #fff; font-size: 14px; letter-spacing: .5px; text-transform: uppercase; }
 .topic-search { width: 100%; margin: 6px 0; padding: 8px 12px; border-radius: 10px; border: 1px solid #5b8cff55; background: #0b1424; color: inherit; }
+.topics .chapter { position: relative; }
+.topics .chapter-del { position: absolute; top: 6px; right: 6px; padding: 4px; background: transparent; border: 0; color: var(--muted); }
+.topics .chapter-del svg { width: 16px; height: 16px; }
+.topics .chapter-head { padding-right: 34px; }

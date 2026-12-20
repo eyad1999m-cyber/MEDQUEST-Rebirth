@@ -1442,6 +1442,7 @@ export default function Reader({
                         <b dir="auto">{r.chapter}</b>
                         <small>{r.items.length} topics · {read}/{all} pages read</small>
                       </button>
+                      <button className="chapter-del" title={"Remove " + r.chapter + " and its topics"} onClick={() => { const ids = new Set(r.items.map(t => t.id)); book && saveBook({ ...book, topics: book.topics.filter(x => !ids.has(x.id)) }); }}><Trash2 /></button>
                       {isOpen && <ul className="chapter-items">{r.items.map(item)}</ul>}
                     </li>
                   );
