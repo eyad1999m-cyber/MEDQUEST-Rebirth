@@ -101,5 +101,19 @@ export async function readFront(doc: PDFDocumentProxy, fileId: string, texts: st
   }
   return out;
 }
+/** Reads the few pages after an index page that have no text yet (a contents list often runs on to the next page). */
+export async function readAhead(doc: PDFDocumentProxy, fileId: string, texts: string[], from: number, count = 3) {
+  const out = [...texts];
+  for (let i = from; i < Math.min(from + count, out.length); i++) {
+    if (out[i].trim().length > 3) continue;
+    let words = await cachedWords(fileId, i + 1);
+    if (!words) {
+      words = (await readPicture(async () => pictureOf(await doc.getPage(i + 1)), () => true)) ?? undefined;
+      if (words) cacheWords(fileId, i + 1, words);
+    }
+    if (words) out[i] = ocrText(words);
+  }
+  return out;
+}
 /** True when the first pages carry no text at all: a scanned book. */
 export const looksScanned = (texts: string[]) => texts.length > 0 && texts.slice(0, 8).filter(t => t.trim().length < 3).length >= Math.min(6, texts.length);

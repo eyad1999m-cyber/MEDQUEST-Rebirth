@@ -7,7 +7,7 @@ import {
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
-import { cachedWords, cacheWords, looksScanned, ocrCanvas, ocrText, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
+import { cachedWords, cacheWords, looksScanned, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
@@ -452,16 +452,23 @@ export default function Reader({
   useEffect(() => { try { localStorage.setItem(penKey, JSON.stringify(pen)); } catch { /* storage blocked */ } }, [pen]);
   const indexes = book?.indexes ?? [];
   /** Saves the book's indexes and rebuilds their topics; topics added by hand stay. */
-  function saveIndexes(list: BookIndex[]) {
+  function saveIndexes(list: BookIndex[], pages = texts) {
     if (!file) return;
     list = [...list].sort((a, b) => a.page - b.page);
     const own = topics.filter(t => !t.index && !t.id.startsWith("T-outline-"));
     saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], indexes: list,
-      topics: [...own, ...topicsFromIndexes(list.flatMap(i => { const all = findIndexPages(texts), run = [i.page]; for (let n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3); n; n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3)) run.push(n); return run; }), texts)].sort((a, b) => a.from - b.from) });
+      topics: [...own, ...topicsFromIndexes(list.flatMap(i => { const all = findIndexPages(pages), run = [i.page]; for (let n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3); n; n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3)) run.push(n); return run; }), pages)].sort((a, b) => a.from - b.from) });
   }
   /** Adds this page as one more index of the book, and shows its topics. */
-  function readIndexPage(at: number) {
-    if (!indexes.some(i => i.page === at)) saveIndexes([...indexes, { page: at, name: indexName(texts, at, `Index ${indexes.length + 1}`) }]);
+  async function readIndexPage(at: number) {
+    let t = texts;
+    if (file && looksScanned(t)) {
+      setNotice("Reading the pages after the index…");
+      t = await readAhead(file.doc, file.id, t, at).catch(() => texts);
+      setTexts(t);
+      setNotice("");
+    }
+    if (!indexes.some(i => i.page === at)) saveIndexes([...indexes, { page: at, name: indexName(t, at, `Index ${indexes.length + 1}`) }], t);
     setShownIndex(at);
   }
   // index pages read so far (OCR reads scanned pages as they are seen) that are not saved yet: stay offered while scrolling
