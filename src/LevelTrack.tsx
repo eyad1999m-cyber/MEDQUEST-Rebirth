@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Lock, Sparkles, Trophy } from "lucide-react";
 import { levelOf, MAX_LEVEL, milestones, rankAt } from "./levels";
 import { Modal } from "./ui";
@@ -6,15 +6,17 @@ import { useWallet } from "./wallet";
 import { play } from "./battle/sfx";
 import "./levels.css";
 
-const STEP = 52;
 const marks = milestones;
 
-/** The whole road from level 1 to 100: blue up to where you are, a label wherever something opens. */
+/** The whole road, top = level 100 so you can see where it ends: blue up to where you are, a card wherever something opens. */
 function Track({ xp }: { xp: number }) {
   const { level, fraction, left } = levelOf(xp), ref = useRef<HTMLDivElement>(null);
   // The dialog is only laid out after showModal(), so scroll to your level on the next frame.
-  useEffect(() => { const id = requestAnimationFrame(() => { const el = ref.current; el?.scrollTo({ left: Math.max(0, (level - 1) * STEP - el.clientWidth / 2) }); }); return () => cancelAnimationFrame(id); }, []);
-  const next = [...marks].find(([l]) => l > level);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => { const el = ref.current, row = el?.querySelector<HTMLElement>(".here"); if (el && row) el.scrollTo({ top: row.offsetTop - el.clientHeight / 2 }); });
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const next = [...marks].filter(([l]) => l > level).sort((a, b) => a[0] - b[0])[0];
   return (
     <>
       <p className="lv-sum">
@@ -22,17 +24,16 @@ function Track({ xp }: { xp: number }) {
         {level < MAX_LEVEL && <> · {left.toLocaleString("en-US")} XP to level {level + 1}{next && <>, then <b>{next[1].join(" + ")}</b> at level {next[0]}</>}</>}
       </p>
       <div className="lv-scroll" ref={ref}>
-        <div className="lv-road" style={{ width: MAX_LEVEL * STEP }}>
-          <i className="lv-line" />
-          <i className="lv-fill" style={{ width: (level - 1 + fraction) * STEP + STEP / 2 }} />
+        <div className="lv-road">
           {Array.from({ length: MAX_LEVEL }, (_, i) => {
-            const n = i + 1, m = marks.get(n), cls = n < level ? "done" : n === level ? "here" : "";
+            const n = MAX_LEVEL - i, m = marks.get(n), cls = n < level ? "done" : n === level ? "here" : "";
             return (
-              <span key={n} className={`lv-node ${cls}` + (m ? " mark" : "")} style={{ left: i * STEP + STEP / 2 }}>
-                {n === level && <em>You are here</em>}
-                {m && <strong className={n <= level ? "open" : ""}>{n > level && <Lock />}{m.map((x) => <span key={x}>{x}</span>)}</strong>}
-                <small>{n === 1 || n % 5 === 0 || n === level ? n : ""}</small>
-              </span>
+              <div key={n} className={`lv-row ${cls}` + (m ? " mark" : "") + (n === MAX_LEVEL ? " top" : "")} style={n === level ? { "--p": `${50 + fraction * 50}%` } as CSSProperties : undefined}>
+                <span className="lv-dot" />
+                <span className="lv-num">Level {n}</span>
+                {n === level && <span className="lv-here">You are here</span>}
+                {m && <span className="lv-items">{m.map((x) => <span key={x} className={n <= level ? "open" : ""}>{n > level && <Lock />}{x}</span>)}</span>}
+              </div>
             );
           })}
         </div>

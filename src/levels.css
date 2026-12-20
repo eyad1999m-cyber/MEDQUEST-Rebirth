@@ -1,22 +1,26 @@
 .lv-sum { margin: 4px 0 12px; color: var(--muted); }
 .lv-sum b { color: var(--cyan); }
-.lv-scroll { overflow-x: auto; padding-bottom: 8px; }
-.lv-road { position: relative; height: 190px; }
-.lv-line, .lv-fill { position: absolute; top: 110px; left: 0; height: 6px; border-radius: 3px; }
-.lv-line { width: 100%; background: #1d2b46; }
-.lv-fill { background: linear-gradient(90deg, #1f7bff, #38dfef); box-shadow: 0 0 12px #20caff88; }
-.lv-node { position: absolute; top: 106px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #1d2b46; border: 2px solid #2a3c5f; }
-.lv-node.done { background: #38dfef; border-color: #38dfef; }
-.lv-node.here { width: 22px; height: 22px; margin: -4px 0 0 -11px; background: #fff; border-color: #38dfef; box-shadow: 0 0 0 5px #38dfef55, 0 0 22px #38dfef; animation: lv-pulse 1.6s infinite; }
-.lv-node.mark { width: 18px; height: 18px; margin: -2px 0 0 -9px; border-radius: 5px; transform: rotate(45deg); }
-.lv-node small { position: absolute; top: 24px; left: 50%; transform: translateX(-50%) rotate(var(--r, 0deg)); font-size: 11px; color: var(--muted); }
-.lv-node.mark small { transform: translateX(-50%) rotate(-45deg); top: 28px; }
-.lv-node em { position: absolute; bottom: 36px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 12px; font-weight: 700; color: #04101e; background: #38dfef; padding: 3px 8px; border-radius: 8px; }
-.lv-node strong { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%) rotate(-45deg); display: grid; gap: 2px; width: max-content; font-size: 12px; font-weight: 600; background: var(--rail); border: 1px solid var(--line); color: var(--muted); padding: 6px 10px; border-radius: 8px; }
-.lv-node strong.open { color: var(--gold); border-color: var(--gold); }
-.lv-node strong svg { width: 13px; height: 13px; }
-.lv-node.here strong { bottom: 70px; }
+.lv-scroll { overflow-y: auto; max-height: min(62vh, 560px); padding-right: 8px; }
+.lv-road { position: relative; }
+.lv-row { position: relative; display: flex; align-items: center; gap: 16px; height: 44px; }
+.lv-row.mark { height: auto; min-height: 66px; padding: 6px 0; }
+.lv-row::before { content: ""; position: absolute; left: 19px; top: 0; bottom: 0; width: 6px; background: #1d2b46; }
+.lv-row.done::before { background: #1f7bff; box-shadow: 0 0 10px #20caff66; }
+.lv-row.here::before { background: linear-gradient(0deg, #38dfef var(--p), #1d2b46 var(--p)); }
+.lv-dot { flex: none; width: 14px; height: 14px; margin: 0 13px; border-radius: 50%; background: #1d2b46; border: 2px solid #2a3c5f; z-index: 1; }
+.lv-row.done .lv-dot { background: #38dfef; border-color: #38dfef; }
+.lv-row.mark .lv-dot { width: 20px; height: 20px; margin: 0 10px; border-radius: 6px; transform: rotate(45deg); }
+.lv-row.here .lv-dot { width: 24px; height: 24px; margin: 0 8px; background: #fff; border-color: #38dfef; box-shadow: 0 0 0 5px #38dfef55, 0 0 22px #38dfef; animation: lv-pulse 1.6s infinite; }
+.lv-num { width: 80px; flex: none; font-weight: 700; color: var(--muted); }
+.lv-row.done .lv-num, .lv-row.here .lv-num { color: #fff; }
+.lv-here { font-size: 12px; font-weight: 700; color: #04101e; background: #38dfef; padding: 3px 10px; border-radius: 8px; }
+.lv-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.lv-items span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; background: var(--rail); border: 1px solid var(--line); color: var(--muted); padding: 5px 10px; border-radius: 8px; }
+.lv-items span.open { color: var(--gold); border-color: var(--gold); }
+.lv-items svg { width: 13px; height: 13px; }
+.lv-row.top .lv-items span { background: linear-gradient(#3a2a08, #1c1404); color: var(--gold); border-color: var(--gold); }
 @keyframes lv-pulse { 50% { box-shadow: 0 0 0 9px #38dfef22, 0 0 30px #38dfef; } }
+.drink-card.locked, .cosmetic-card.locked { opacity: .55; }
 .level-link { all: unset; display: contents; cursor: pointer; }
 .level-link > * { cursor: pointer; }
 .level-link:focus-visible > * { outline: 2px solid var(--cyan); outline-offset: 4px; border-radius: 8px; }
@@ -34,5 +38,4 @@
 @keyframes lv-in { from { opacity: 0; } }
 @keyframes lv-pop { from { transform: scale(.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lv-up, .lv-card, .lv-burst i, .lv-node.here { animation: none; } }
-dialog:has(.lv-scroll) { width: min(920px, 94vw); max-width: none; }
-.lv-scroll { width: 100%; }
+dialog:has(.lv-scroll) { width: min(560px, 94vw); }

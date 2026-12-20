@@ -19,5 +19,5 @@ const w2=readWallet(d);w2.boostUntil=10**13;assert.equal(multiplier(w2,'xp',60*6
 d.setItem('medquest.rewards.v1',JSON.stringify({xp:0,coins:0,solved:[],drinks:{tea:2,beer:3,coffee:-1},drink:{id:'x',until:5}}));assert.deepEqual([readWallet(d).drinks,readWallet(d).drink],[{tea:2},null])
 // Pills buy drinks in the Shop.
 import {buy,prices} from '../src/wallet.ts'
-const p=mem();grant(p,{xp:0,coins:0,pills:10});assert.equal(buy(p,'nescafe'),false,'too expensive');assert.equal(buy(p,'coffee'),true)
+const p=mem();grant(p,{xp:1000,coins:0,pills:10});assert.equal(buy(p,'nescafe'),false,'too expensive');assert.equal(buy(p,'coffee'),true)
 assert.deepEqual([readWallet(p).pills,readWallet(p).drinks],[2,{coffee:1}]);assert.ok(prices.monster>prices.redbull&&prices.redbull>prices.nescafe)

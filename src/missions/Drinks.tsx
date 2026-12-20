@@ -7,6 +7,8 @@ import { href } from "../navigation";
 import { claimPlanDay, drops, planDrops } from "./missions";
 import { countdown } from "./useMissions";
 import { departments, MAX_LEVEL, writeLevels } from "../hospital/departments";
+import { gateLevel, level } from "../levels";
+import "../levels.css";
 
 // Boost drinks. Icons stand in if a drink picture fails to load.
 const looks: Record<DrinkId, { icon: LucideIcon; rarity: string }> = {
@@ -193,7 +195,7 @@ function HowToGet() {
 
 // Shop: pills for drinks.
 export function Shop() {
-  const w = useWallet(), [got, setGot] = useState<DrinkId | null>(null);
+  const w = useWallet(), [got, setGot] = useState<DrinkId | null>(null), lvl = level(w.xp);
   return (
     <div className="drinks-page">
       <div className="drink-head">
@@ -202,15 +204,15 @@ export function Shop() {
       </div>
       <div className="drink-grid">
         {ids.map((id) => {
-          const short = prices[id] - w.pills;
+          const short = prices[id] - w.pills, need = gateLevel("drink", id), locked = lvl < need;
           return (
-            <article key={id} className={`drink-card ${id}`}>
+            <article key={id} className={`drink-card ${id}${locked ? " locked" : ""}`}>
               <span className="drink-rarity">{looks[id].rarity}</span>
               <DrinkIcon id={id} />
               <b>{drinks[id].name}</b>
               <small>{effect(id)}</small>
               <strong className="drink-count"><PillIcon /> {prices[id]}</strong>
-              <button className="mp-claim" disabled={short > 0} onClick={() => buy(localStorage, id) && setGot(id)}>{short > 0 ? `${short} more pills` : "Buy"}</button>
+              <button className="mp-claim" disabled={locked || short > 0} onClick={() => buy(localStorage, id) && setGot(id)}>{locked ? `Level ${need}` : short > 0 ? `${short} more pills` : "Buy"}</button>
             </article>
           );
         })}

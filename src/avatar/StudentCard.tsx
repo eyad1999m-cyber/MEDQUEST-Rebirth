@@ -6,10 +6,11 @@ import { playerId, type Card, type CardDetails as Details } from "../cloud/card"
 import { level, readWallet } from "../wallet";
 import { backgroundArt, nameStyle, titles, useCosmetics } from "../shop/cosmetics";
 import "../shop/fonts.css";
+import { gateLevel } from "../levels";
 import "./card.css";
 
 // Card looks from the owner's three designs; the better ones unlock with level.
-const tiers = { standard: { label: "Standard", level: 1 }, plus: { label: "Plus", level: 25 }, premium: { label: "Premium", level: 75 } } as const;
+const tiers = { standard: { label: "Standard", level: 1 }, plus: { label: "Plus", level: gateLevel("card", "plus") }, premium: { label: "Premium", level: gateLevel("card", "premium") } } as const;
 export type Tier = keyof typeof tiers;
 const tierKey = "medquest.card.v1";
 const savedTier = (lvl: number): Tier => {
