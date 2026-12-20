@@ -617,12 +617,26 @@ export default function Reader({
     stroke.current = null;
     setLive([]);
   }
-  /** Says the text aloud with the browser's own voice (needs an installed voice for the language). */
+  /** Says the text aloud. Same voice on every device: Google's translate voice, played from the student's own browser (no server cost);
+   *  if that is blocked or fails it falls back to the voices installed on the device. shortcut: unofficial endpoint, 180 characters per piece, swap for a licensed TTS if it ever stops working. */
+  const voice = useRef<HTMLAudioElement | null>(null);
   function speak(text: string, lang: string) {
-    if (!("speechSynthesis" in window)) { setNotice("This browser cannot read aloud."); return; }
-    const u = new SpeechSynthesisUtterance(text.slice(0, 2000));
-    u.lang = lang === "auto" ? "en-US" : lang;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    voice.current?.pause();
+    speechSynthesis?.cancel?.();
+    const code = lang === "auto" ? "en" : lang.split("-")[0];
+    const pieces = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?؟۔:;\n]+[.!?؟۔:;]?\s*/g) ?? []).flatMap(t => t.match(/.{1,180}(\s|$)/g) ?? []).map(t => t.trim()).filter(Boolean);
+    const device = () => {
+      if (!("speechSynthesis" in window)) { setNotice("This browser cannot read aloud."); return; }
+      const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.lang = lang === "auto" ? "en-US" : lang; speechSynthesis.speak(u);
+    };
+    const next = (i: number) => {
+      if (i >= pieces.length) return;
+      const a = voice.current = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code}&q=${encodeURIComponent(pieces[i])}`);
+      a.onended = () => next(i + 1);
+      a.onerror = () => { if (i === 0) device(); };
+      a.play().catch(() => { if (i === 0) device(); });
+    };
+    next(0);
   }
   const trAbort = useRef<AbortController | null>(null);
   /** Translates the picture of a box and shows the result over the page for a while; can read it aloud. */
