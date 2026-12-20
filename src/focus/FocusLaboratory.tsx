@@ -20,8 +20,8 @@ import {
 } from "./samples";
 import { machineLayers } from "./calibration";
 import { listBooks, PAGE_READ, type Book } from "../bookTopics";
-import { labRunKey, labStart, readLabRun, type LabStart } from "./labRun";
-import { playChime } from "../cloud/requests";
+import { labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
+import { playChime, roomStatusKey } from "../cloud/requests";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import "./focus.css";
 
@@ -111,7 +111,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const timer = useTimer((phase, date) => {
     if (!phase) setPetHappy(Date.now());
     setRang(true); setTimeout(() => setRang(false), 6000); // flash the header clock so the student notices it finished
-    if (phase === 1 && autoNext && valid && !pending) setTimeout(start, 0);
+    if (phase === 1 && autoNext && valid && !pending && !localStorage.getItem(roomStatusKey)) setTimeout(start, 0); // not while in a study room: the room starts the next round
     if (!phase && session) {
       counting.current = false;
       const read = sessionPages.current.size;
@@ -148,6 +148,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   // Start on a study planner task: set the book, topic and duration (never while a session runs).
   const sessionRef = useRef(session);
   sessionRef.current = session;
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
   useEffect(() => {
     const onPlan = (e: Event) => {
       if (sessionRef.current) return;
@@ -188,11 +190,20 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       }
     }
     const onRoom = (e: Event) => {
-      const { ms, session: s } = (e as CustomEvent<LabStart>).detail;
-      if (!sessionRef.current && ms > 0) resume(s, ms);
+      const { ms, session: s } = (e as CustomEvent<LabStart>).detail, cur = sessionRef.current, t = timerRef.current;
+      if (!cur) { if (ms > 0) resume(s, ms); }
+      // Same room round already running here: only fix the clock when it drifted or was paused (never touch the student's own session).
+      else if (cur.id === s.id && (!t.running || Math.abs(t.remaining - ms) > 2000)) t.start(ms, 0);
     };
-    addEventListener(labStart, onRoom);
-    return () => removeEventListener(labStart, onRoom);
+    const onSync = (e: Event) => {
+      const { action, ms } = (e as CustomEvent<LabSync>).detail, cur = sessionRef.current, t = timerRef.current, mine = !cur || cur.id.startsWith("room-");
+      if (!mine) return;
+      if (action === "pause") { if (t.running && (cur || t.phase === 1)) t.toggle(); }
+      else if (action === "break") { if (!cur && ms && (!t.running || t.phase !== 1 || Math.abs(t.remaining - ms) > 2000)) t.start(ms, 1); }
+      else if (cur) { t.reset(0); counting.current = false; setSession(null); completed(null); stageSet("idle"); }
+    };
+    addEventListener(labStart, onRoom); addEventListener(labSync, onSync);
+    return () => { removeEventListener(labStart, onRoom); removeEventListener(labSync, onSync); };
   }, []);
   useEffect(() => {
     refresh();

@@ -12,7 +12,7 @@ import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
 import { holdSample, readHeld as readHeldIn, readSamples, storeSample, writeHeld, type Sample } from "../focus/samples.ts";
 import { listBooks } from "../bookTopics";
-import { labStart } from "../focus/labRun";
+import { labStart, labSync } from "../focus/labRun";
 import { fraction, roomPrizeEvent, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
 import { PetBuddy } from "../shop/Pet";
 import type { Pet } from "../shop/cosmetics";
@@ -187,15 +187,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   useEffect(() => {
     if (!room.timer_start || me?.status !== "focus") return;
     const base = `room-${room.code}-${Date.parse(room.timer_start)}-${p.round}`;
-    if (p.phase === "focus") {
-      // First sight of this round: start the Focus Lab machine too, with the same subject and topic (it resumes after a refresh).
-      if (!seen.current.has(base)) {
-        const friends = people.length - 1;
-        dispatchEvent(new CustomEvent(labStart, { detail: { ms: p.left * 1000, session: { id: base, subject: studying.subject.trim() || "Study room", topic: studying.topic.trim() || "Group study",
-          minutes: room.focus_minutes, ...(friends > 0 ? { friends } : {}), note: friends > 0 ? `Studied with ${friends} friend${friends > 1 ? "s" : ""} in ${room.name}` : `Studied in ${room.name}` } } }));
-      }
-      seen.current.add(base);
-    }
+    if (p.phase === "focus") seen.current.add(base);
     else if ((p.phase === "break" || p.phase === "done") && seen.current.has(base)) {
       seen.current.delete(base);
       const friends = people.length - 1;
@@ -208,6 +200,21 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
       } else storeSample(localStorage, sample);
     }
   }, [p.phase, p.round, room.timer_start, me?.status]);
+  // Keep the Focus Lab machine in step with the room timer: start, pause, break, stop (the lab also realigns its clock to the room's).
+  const linked = useRef("");
+  useEffect(() => {
+    const live = !!room.timer_start && (p.phase === "focus" || p.phase === "break");
+    const action = !live ? "stop" : p.paused || (p.phase === "focus" && me?.status === "break") ? "pause" : p.phase;
+    if (action === "stop") { if (p.phase === "idle" && linked.current) dispatchEvent(new CustomEvent(labSync, { detail: { action: "stop" } })); }
+    else if (action === "pause") dispatchEvent(new CustomEvent(labSync, { detail: { action: "pause" } }));
+    else if (action === "break") dispatchEvent(new CustomEvent(labSync, { detail: { action: "break", ms: p.left * 1000 } }));
+    else {
+      const friends = people.length - 1, base = `room-${room.code}-${Date.parse(room.timer_start!)}-${p.round}`;
+      dispatchEvent(new CustomEvent(labStart, { detail: { ms: p.left * 1000, session: { id: base, subject: studying.subject.trim() || "Study room", topic: studying.topic.trim() || "Group study",
+        minutes: room.focus_minutes, ...(friends > 0 ? { friends } : {}), note: friends > 0 ? `Studied with ${friends} friend${friends > 1 ? "s" : ""} in ${room.name}` : `Studied in ${room.name}` } } }));
+    }
+    linked.current = live ? action : "";
+  }, [p.phase, p.paused, p.round, room.timer_start, me?.status]);
   // Pets cheer for a few seconds when a focus round or the whole timer ends.
   // Same moment: a sound (different for each timer kind) and a browser notification, unless the page just opened on a finished round.
   const lastPhase = useRef(p.phase);

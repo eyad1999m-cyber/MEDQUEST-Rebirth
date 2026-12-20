@@ -2,6 +2,9 @@ import type { StudySession } from "./samples";
 // The study room starts the Focus Lab machine through this event, and the lab keeps its running session here so a refresh does not stop it.
 export const labStart = "medquest:lab-start";
 export type LabStart = { ms: number; session: StudySession };
+/** The study room tells the lab machine what its own timer does, so the two stay together. */
+export const labSync = "medquest:lab-sync";
+export type LabSync = { action: "pause" | "break" | "stop"; ms?: number };
 export const labRunKey = "medquest.lab.run.v1";
 /** A running session ends at `end`; a paused one keeps `left` milliseconds. */
 export type LabRun = { session: StudySession; end?: number; left?: number };
