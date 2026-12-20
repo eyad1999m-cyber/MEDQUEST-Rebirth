@@ -48,7 +48,8 @@ export function startAmbient(theme: Theme, vol: number): () => void {
   let last = 0;
   for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = theme === "night" ? w : last * 3.5; } // white for rain, brown for the rest
   noise.buffer = buf; noise.loop = true;
-  const master = ctx.createGain(); master.gain.value = vol * .25; // measured: about -28 dBFS rms at the default slider, gentle but audible master.connect(ctx.destination);
+  const master = ctx.createGain(); master.gain.value = vol * .25; // measured: about -28 dBFS rms at the default slider, gentle but audible
+  master.connect(ctx.destination);
   const filter = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
   const shape: Record<Theme, [BiquadFilterType, number, number, number]> = { // filter, frequency, slow movement (Hz), movement depth
     night: ["bandpass", 2500, 0, 0], cafe: ["bandpass", 500, .1, .25], rooftop: ["lowpass", 350, .05, .4], lab: ["lowpass", 180, 0, 0] };
@@ -60,7 +61,11 @@ export function startAmbient(theme: Theme, vol: number): () => void {
   noise.connect(filter).connect(level).connect(master); noise.start();
   let hum: OscillatorNode | undefined;
   if (theme === "lab") { hum = ctx.createOscillator(); const g = ctx.createGain(); hum.frequency.value = 60; g.gain.value = .03; hum.connect(g).connect(master); hum.start(); }
-  return () => { removeEventListener("pointerdown", resume); noise.stop(); lfo.stop(); hum?.stop(); ctx.close(); };
+  // Rain: soft drops tapping on top of the steady hiss, so it sounds like rain and not just noise.
+  let alive = true, timer = 0;
+  const drop = () => { if (!alive) return; burst(ctx, master, .012, 3500 + Math.random() * 3000, .12 + Math.random() * .25); timer = window.setTimeout(drop, 25 + Math.random() * 110); };
+  if (theme === "night") drop();
+  return () => { alive = false; clearTimeout(timer); removeEventListener("pointerdown", resume); noise.stop(); lfo.stop(); hum?.stop(); ctx.close(); };
 }
 
 // The sound a special timer ends with: candle flame, dripping ice, bubbling potion, falling sand, crackling fire, a breeze with birds.
