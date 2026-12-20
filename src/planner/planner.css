@@ -303,3 +303,12 @@
 .pl-head-opts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 18px; padding-top: 14px; border-top: 1px solid #ffffff14; }
 .pl-head-opts .pl-review-days small { max-width: 230px; }
 .pl-head-opts .pl-delete { margin-left: auto; }
+/* Drag a task onto another day */
+.pl-table tr[draggable="true"] { cursor: grab; }
+.pl-table tr.dragging { opacity: .4; }
+.pl-grip { display: inline-flex; vertical-align: middle; margin-right: 4px; color: var(--muted); opacity: .6; }
+.planner .pl-grip svg { width: 14px; height: 14px; }
+.pl-table tr:hover .pl-grip { opacity: 1; color: var(--cyan); }
+.pl-day.drop { border-color: var(--cyan); background: linear-gradient(180deg, #38dfef1f, #0d1b30); box-shadow: 0 0 0 2px #38dfef55, 0 10px 28px #38dfef22; }
+.pl-table td:first-child { white-space: nowrap; }
+@media (max-width: 800px) { .pl-grip { display: none; } }

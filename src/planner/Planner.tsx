@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, Layers, CalendarDays, Check, Inbox, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowRight, BookOpen, Layers, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
@@ -288,7 +288,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
 function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sample[]; update: (p: Plan) => void; remove: () => void }) {
   const fx = focused(plan, sessions), focusTotal = Object.values(fx.byTopic).reduce((a, m) => a + m, 0);
   const studyTotal = plan.topics.reduce((a, t) => a + t.minutes, 0), span = Math.max(1, daysBetween(plan.start, plan.examDate));
-  const now = today(), [adding, setAdding] = useState(""), [draft, setDraft] = useState({ topicId: plan.topics[0]?.id ?? "", minutes: "60" });
+  const now = today(), [dragging, setDragging] = useState(""), [over, setOver] = useState(""), [adding, setAdding] = useState(""), [draft, setDraft] = useState({ topicId: plan.topics[0]?.id ?? "", minutes: "60" });
   const name = (id: string) => plan.topics.find(t => t.id === id)?.title ?? "Removed topic";
   const days = [...new Set([...studyDays(plan.start, plan.examDate, plan.offDays), ...plan.tasks.map(t => t.day)])].sort();
   const byDay = (d: string) => plan.tasks.filter(t => t.day === d);
@@ -323,8 +323,9 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
     setAdding("");
   }
   const row = (t: Task) => (
-    <tr key={t.id} className={t.done ? "done" : ""}>
-      <td><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
+    <tr key={t.id} className={(t.done ? "done" : "") + (dragging === t.id ? " dragging" : "")} draggable
+      onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.id); setDragging(t.id); }} onDragEnd={() => { setDragging(""); setOver(""); }}>
+      <td><span className="pl-grip" title="Drag to another day" aria-hidden="true"><GripVertical /></span><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
       <td><b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b></td>
       <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}</td>
       <td className="pl-min">{hours(t.minutes)}</td>
@@ -341,7 +342,9 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
   const day = (d: string) => {
     const list = byDay(d), total = list.reduce((a, t) => a + t.minutes, 0), done = list.filter(t => t.done).length;
     return (
-      <details key={d} id={"pl-day-" + d} className={"pl-day" + (d === now ? " today" : "")} open={d === now}>
+      <details key={d} id={"pl-day-" + d} className={"pl-day" + (d === now ? " today" : "") + (over === d ? " drop" : "")} open={d === now}
+        onDragOver={e => { if (dragging && d >= now) { e.preventDefault(); setOver(d); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(""); }}
+        onDrop={e => { e.preventDefault(); if (dragging && d >= now && plan.tasks.find(t => t.id === dragging)?.day !== d) setTask(dragging, { day: d }); setDragging(""); setOver(""); }}>
         <summary>
           <b>{d === now ? "Today · " : ""}{label(d)}</b>
           <span className="pl-chips">{(Object.keys(kinds) as Task["kind"][]).map(k => {
