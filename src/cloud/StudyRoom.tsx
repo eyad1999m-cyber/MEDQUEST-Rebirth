@@ -158,7 +158,8 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   const badges = useContext(RequestsContext),
     [copied, setCopied] = useState(false),
     [inviting, setInviting] = useState(false),
-    [pick, setPick] = useState<TimerKind | "ring">("ring"), [len, setLen] = useState(60), [won, setWon] = useState(""),
+    [pick, setPick] = useState<TimerKind | "ring">("ring"), [len, setLen] = useState(60),
+    [ring3, setRing3] = useState({ focus: room.focus_minutes, rest: room.break_minutes, total: room.rounds }), [won, setWon] = useState(""),
     p = phaseAt(room, now),
     me = people.find((x) => x.me),
     empty = Math.max(0, seats - people.length),
@@ -231,7 +232,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           {room.i_am_host && (
             <div className="room-controls">
               {p.phase === "idle" || p.phase === "done"
-                ? <button onClick={() => timer("start", pick === "ring" ? {} : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) })}><Play /> Start</button>
+                ? <button onClick={() => timer("start", pick === "ring" ? ring3 : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) })}><Play /> Start</button>
                 : <>
                     <button onClick={() => timer(p.paused ? "resume" : "pause")}>{p.paused ? <><Play /> Resume</> : <><Pause /> Pause</>}</button>
                     <button onClick={() => timer("stop")}><Square /> Stop</button>
@@ -291,6 +292,22 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                 ))}
               </div>
             ) : <p className="room-goal-text">You have no special timers yet.</p>}
+            {room.i_am_host && pick === "ring" && (
+              <div className="room-ring-set">
+                {([["focus", "Focus min", 5, 120], ["rest", "Break min", 1, 60], ["total", "Rounds", 1, 12]] as const).map(([k, label, lo, hi]) => (
+                  <label key={k}>{label}
+                    <input type="number" min={lo} max={hi} value={ring3[k]} onChange={(e) => setRing3({ ...ring3, [k]: Math.min(hi, Math.max(lo, Math.round(Number(e.target.value) || lo))) })} />
+                  </label>
+                ))}
+              </div>
+            )}
+            {kind && (
+              <div className="room-timer-progress">
+                <b>{timers[kind].name}: {Math.min(timers[kind].goal, Math.round(room.timer_done + sessionDone / 60))} of {timers[kind].goal} min ({Math.round(grown * 100)}%)</b>
+                {timers[kind].sessions && p.phase !== "idle" && <small>This session: {Math.round(sessionDone / 60)} / {room.focus_minutes} min</small>}
+                <div className="room-goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(grown * 100)}><i style={{ width: `${grown * 100}%` }} /></div>
+              </div>
+            )}
             {room.i_am_host && pick !== "ring" && (
               <>
                 <p className="room-goal-text">{timers[pick].goal} min · {timers[pick].players} · {timers[pick].reward}</p>
