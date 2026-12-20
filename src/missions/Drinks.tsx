@@ -8,6 +8,7 @@ import { claimPlanDay, drops, planDrops } from "./missions";
 import { countdown } from "./useMissions";
 import { departments, MAX_LEVEL, writeLevels } from "../hospital/departments";
 import { gateLevel, level } from "../levels";
+import MyStuff from "../shop/MyStuff";
 import "../levels.css";
 
 // Boost drinks. Icons stand in if a drink picture fails to load.
@@ -139,6 +140,7 @@ export default function Inventory() {
       )}
       {reveal && <DrinkReveal id={reveal} close={() => setReveal(null)} />}
       {sip.overlay}
+      <MyStuff />
       <p className="avatar-note">One drink at a time. Boosts multiply XP from new right answers and coins from game wins; mission and achievement rewards stay as they are. Double XP from achievements does not add to a drink: the stronger one counts.</p>
     </div>
   );

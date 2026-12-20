@@ -20,3 +20,6 @@ export function useCampusGift() {
   }, []);
   return has;
 }
+const seenKey = "medquest.gift.campus.seen.v1";
+export const giftSeen = () => { try { return localStorage.getItem(seenKey) === "1"; } catch { return true; } };
+export const markGiftSeen = () => { try { localStorage.setItem(seenKey, "1"); } catch { /* storage blocked */ } };

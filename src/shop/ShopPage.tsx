@@ -14,6 +14,7 @@ import { balance, WALLET_EVENT } from "../economy/wallet";
 import { readSamples } from "../focus/samples";
 import { buyHelper, helperPrices } from "./helpers";
 import { gateLevel } from "../levels";
+import { href } from "../navigation";
 import "../levels.css";
 
 // Owner art in public/shop, keyed with scripts/drink-art.py.
@@ -94,7 +95,7 @@ function useShelf() {
         <div className="cosmetic-art">{art}</div>
         <b>{name}</b>
         {mine
-          ? <button className="shop-wear" aria-pressed={on} onClick={act}>{on ? <><Check /> Wearing</> : "Wear"}</button>
+          ? <a className="shop-wear" href={href("Inventory")} title="Wear or take it off in your Inventory">{on ? <><Check /> Wearing</> : "Owned"} · Inventory</a>
           : <button className="mp-claim" disabled={locked || short > 0} onClick={act}>{locked ? <><Lock /> Level {need}</> : <>{short > 0 ? <Lock /> : <Coins />} {price.toLocaleString("en-US")}</>}</button>}
       </article>
     );
@@ -169,7 +170,7 @@ function Skins() {
   }, []);
   return (
     <div className="drinks-page">
-      <p className="mp-intro">Your level is {lvl}. Each outfit opens at a level, then you buy it with coins and wear it from your Profile.</p>
+      <p className="mp-intro">Your level is {lvl}. Each outfit opens at a level, then you buy it with coins and wear it from your Inventory.</p>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
       <div className="cosmetic-grid skins">
         {(Object.keys(outfits) as Outfit[]).map((o) => {
@@ -178,9 +179,9 @@ function Skins() {
             <article key={o} className={`cosmetic-card skin${open ? " on" : ""}`}>
               <Portrait className="skin-art" look={{ ...base, outfit: o }} />
               <b>{outfits[o].label}</b>
-              {open ? <a className="shop-wear" href="#profile"><Check /> Yours · wear in Profile</a>
+              {open ? <a className="shop-wear" href={href("Inventory")}><Check /> Yours · wear in Inventory</a>
                 : rule && lvl < rule.level ? <span className="shop-wear locked"><Lock /> Level {rule.level}</span>
-                : rule ? <button className="mp-claim" disabled={wallet < rule.price} onClick={() => setNotice(buyOutfit(localStorage, o) ? `${outfits[o].label} is yours. Wear it from your Profile.` : `You need ${(rule.price - wallet).toLocaleString("en-US")} more coins.`)}>{wallet < rule.price ? <Lock /> : <Coins />} {rule.price.toLocaleString("en-US")}</button>
+                : rule ? <button className="mp-claim" disabled={wallet < rule.price} onClick={() => setNotice(buyOutfit(localStorage, o) ? `${outfits[o].label} is yours. Wear it from your Inventory.` : `You need ${(rule.price - wallet).toLocaleString("en-US")} more coins.`)}>{wallet < rule.price ? <Lock /> : <Coins />} {rule.price.toLocaleString("en-US")}</button>
                 : <span className="shop-wear locked"><Lock /> Locked</span>}
               {rule && !open && lvl < rule.level && <small className="skin-price"><Coins /> {rule.price.toLocaleString("en-US")}</small>}
             </article>

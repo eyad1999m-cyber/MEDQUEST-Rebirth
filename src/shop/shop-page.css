@@ -77,3 +77,7 @@ a.shop-wear { text-decoration: none; font-size: 13px; }
 .shop-wear.locked { border-color: var(--line); color: var(--muted); }
 a.shop-wear { text-decoration: none; font-size: 13px; }
 .name-styled { filter: drop-shadow(0 0 1px #0d1a2e) drop-shadow(0 1px 1px #0d1a2e99); }
+a.shop-wear { display: inline-flex; align-items: center; justify-content: center; gap: 5px; text-decoration: none; }
+.my-stuff .cosmetic-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.my-stuff .cosmetic-art img { max-width: 100%; max-height: 96px; object-fit: contain; }
+.my-stuff small { color: var(--muted); font-size: 11px; text-transform: uppercase; }

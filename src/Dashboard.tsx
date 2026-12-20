@@ -14,6 +14,7 @@ import {
   Upload,
   History,
   Check,
+  Gift,
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
@@ -29,7 +30,7 @@ import { recordAnswer, studyAnalytics } from "./stats";
 import { care, readWard } from "./hospital/care";
 import { answer, dailyReward, dayKey, today } from "./dailyQuestion";
 import { href } from "./navigation";
-import { useCampusGift } from "./gift";
+import { giftSeen, markGiftSeen, useCampusGift } from "./gift";
 import { PlanCard } from "./planner/Planner";
 import { useStudies } from "./studies/Studies";
 import { percent } from "./studies/progress";
@@ -37,7 +38,7 @@ import { openBook } from "./library/shelf";
 
 function Player({ xp }: { xp: number }) {
   const account = useContext(CardContext), card = account?.card;
-  const { current } = studyAnalytics(readSamples(localStorage)), worn = useCosmetics().background, campus = useCampusGift();
+  const { current } = studyAnalytics(readSamples(localStorage)), worn = useCosmetics().background, campus = useCampusGift(), [seen, setSeen] = useState(giftSeen);
   // Plain blue by default; the campus picture is a gift (src/gift.ts); a background worn from the Shop wins.
   const name = card ? `Dr. ${card.full_name.split(/\s+/).slice(0, 2).join(" ")}` : "Doctor";
   return (
@@ -64,6 +65,11 @@ function Player({ xp }: { xp: number }) {
         </div>
       </div>
       {card && <small className="temp">{playerId(card.student_no)}</small>}
+      {campus && !seen && (
+        <button className="gift-note" onClick={() => { markGiftSeen(); setSeen(true); }}>
+          <Gift /> Gift for finishing your first weekly challenges: the hospital campus card. Tap to dismiss.
+        </button>
+      )}
     </article>
   );
 }
