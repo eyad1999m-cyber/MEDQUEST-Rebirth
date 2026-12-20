@@ -363,8 +363,9 @@
 
 /* Cover: a solid bar that hides text; click to peek (dashed outline), click again to hide */
 .ink-layer path.cover-live { stroke-linecap: butt; opacity: .9; }
-.ink-layer rect.cover { cursor: pointer; pointer-events: all; }
-.ink-layer rect.cover.open { fill-opacity: 0; stroke-width: 2; stroke-dasharray: 6 4; }
+.ink-layer rect.cover { cursor: pointer; pointer-events: all; stroke: #ffffff59; stroke-width: 1; filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--cover) 55%, transparent)); transition: opacity .15s; }
+.ink-layer rect.cover:hover { opacity: .92; }
+.ink-layer rect.cover.open { fill-opacity: 0; stroke: var(--cover); stroke-width: 2; stroke-dasharray: 6 4; filter: none; }
 .sheet.drawing .ink-layer rect.cover { pointer-events: none; }
 .ink-layer .cover-x { cursor: pointer; pointer-events: all; }
 .ink-layer .cover-x circle { fill: #1b2540; stroke: #ffffff88; }

@@ -24,8 +24,9 @@ import {
 } from "../bookTopics";
 
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
-const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#b388ff", "#ffffff", "#222222"];
+const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
+const COVER_INK = "#7c5cff";
 const MARKER = 0.022; // bar height, as a share of the page width
 const kinds: [Kind, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"]];
 
@@ -540,7 +541,11 @@ export default function Reader({
   function endStroke() {
     if (box) { pickArea(box); setBox(null); return; }
     const st = stroke.current;
-    if (st && st.tool !== "pen" && st.points.length > 1) { const a = st.points[0], z = st.points.at(-1)!; st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; } // a marker is one flat bar, left to right
+    if (st && st.tool !== "pen" && st.points.length > 1) {
+      const a = st.points[0], z = st.points.at(-1)!;
+      st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
+      if (st.points.length && st.tool === "cover") snapToLine(st);
+    }
     if (st && st.points.length > 1) save(st);
     stroke.current = null;
     setLive([]);
@@ -562,6 +567,24 @@ export default function Reader({
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
       y: (r.y + r.h) * h + 8,
     });
+  }
+  /** Fits a cover to the text line where it was started, so it never spills onto the line above or below. */
+  function snapToLine(st: Drawing) {
+    const sheet = sheetAt(st.page);
+    if (!sheet) return;
+    const r = sheet.getBoundingClientRect(), x = r.left + st.points[0][0] * r.width, y = r.top + st.points[0][1] * r.height;
+    let best: DOMRect | null = null, gap = Infinity;
+    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
+      const b = sp.getBoundingClientRect();
+      if (b.height < 2 || y < b.top || y > b.bottom) return;
+      const d = x < b.left ? b.left - x : x > b.right ? x - b.right : 0;
+      if (d < gap) { gap = d; best = b; }
+    });
+    const b = best as DOMRect | null;
+    if (!b || gap > 60) return; // no text here (a scanned page without OCR yet): keep the drawn height
+    const yc = (b.top + b.bottom) / 2, h = (b.bottom - b.top) * 1.08;
+    st.points = st.points.map(([px]) => [px, Math.round(((yc - r.top) / r.height) * 10000) / 10000] as [number, number]);
+    st.width = Math.round((h / r.width) * 10000) / 10000;
   }
   /** Click on a marker: show the words under it. */
   function showMarker(e: React.MouseEvent<SVGPathElement>, a: Drawing, n: number) {
@@ -667,8 +690,7 @@ export default function Reader({
       {draw && (
         <div className="reader-strip">
           <button aria-pressed={tool === "pen"} onClick={() => setTool("pen")}><PenLine /> Pen</button>
-          <button aria-pressed={tool === "marker"} onClick={() => setTool("marker")}><Highlighter /> Marker</button>
-          <button aria-pressed={tool === "cover"} title="A solid bar that hides text; click it later to peek" onClick={() => { setTool("cover"); setInk(c => (c === inks[0] || c === inks[5] ? c : inks[0])); }}><EyeOff /> Cover</button>
+          <button aria-pressed={tool === "cover"} title="A solid bar that hides text; click it later to peek" onClick={() => { setTool("cover"); setInk(COVER_INK); }}><EyeOff /> Cover</button>
           {tool === "pen" && widths.map(([l, w]) => <button key={l} aria-pressed={penW === w} onClick={() => setPenW(w)}>{l}</button>)}
           {inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
           <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />
@@ -732,7 +754,8 @@ export default function Reader({
                       const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
                       return (
                         <g key={a.id}>
-                          <rect className={"cover" + (open ? " open" : "")} x={x} y={y} width={bw} height={bh} rx={3} fill={open ? "transparent" : a.color} stroke={a.color}
+                          <linearGradient id={"cg" + a.id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={a.color} /><stop offset="1" stopColor={`color-mix(in srgb, ${a.color} 45%, #140a3a)`} /></linearGradient>
+                          <rect className={"cover" + (open ? " open" : "")} x={x} y={y} width={bw} height={bh} rx={Math.min(6, bh / 3)} fill={open ? "transparent" : `url(#cg${a.id})`} style={{ "--cover": a.color } as React.CSSProperties}
                             onClick={() => !draw && !area && setRevealed(r => { const n = new Set(r); n.has(a.id) ? n.delete(a.id) : n.add(a.id); return n; })} />
                           {open && <g className="cover-x" onClick={() => remove(a.id)}><circle cx={x + bw} cy={y} r={9} /><text x={x + bw} y={y + 4} textAnchor="middle">×</text></g>}
                         </g>
