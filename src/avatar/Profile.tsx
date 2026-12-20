@@ -39,6 +39,11 @@ function tint(src: HTMLImageElement, i: number, cw: number, ramp: Ramp) {
   return layer;
 }
 
+/** Floating sparkles and caduceus of the Legendary outfit, animated over the doctor (art cut by scripts/avatar-legendary.py). */
+export function Sparkles({ style }: { style?: React.CSSProperties }) {
+  return <i className="legend-fx" aria-hidden style={{ backgroundImage: "url(./avatar/outfit-legendary-fx.png)", ...style }} />;
+}
+
 // Draws the doctor for a look into a canvas sized to the art. live() lets a caller drop a stale draw.
 export function drawDoctor(c: HTMLCanvasElement, look: Look, shown: View, live = () => true) {
   const outfit = look.outfit, art = outfitArt[outfit];
@@ -150,6 +155,7 @@ export function Profile() {
       <div>
         <div className="avatar-stage">
           <canvas ref={canvas} role="img" aria-label={`Your doctor, ${views[shown].toLowerCase()} view`} />
+          {outfit === "legendary" && shown === "front" && <Sparkles />}
           {failed && <p className="avatar-note" style={{ position: "absolute", bottom: 8, left: 12 }}>Could not load this view. Check your connection and pick it again.</p>}
         </div>
         <div className="avatar-views">{row("View", Object.entries(views), shown, (v) => setView(v as View), outfit !== "resident" ? "Only the front view is drawn for this outfit so far." : frontOnly.includes(look.style) ? "Only the front view is drawn for this hairstyle so far." : (look.beard !== "none" || look.mustache !== "none") && shown !== "front" ? "Facial hair shows in the front view for now." : undefined)}</div>

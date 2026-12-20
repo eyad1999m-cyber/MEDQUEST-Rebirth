@@ -18,3 +18,11 @@
 .avatar-tabs button:focus-visible{outline:2px solid #29dfec;outline-offset:2px}
 .avatar-panel{min-height:150px}
 .swatch:disabled{opacity:.4;cursor:not-allowed}
+
+.legend-fx{position:absolute;pointer-events:none;background-repeat:no-repeat;image-rendering:pixelated;animation:legend-float 4s ease-in-out infinite alternate,legend-twinkle 1.6s ease-in-out infinite alternate}
+.avatar-stage .legend-fx{inset:4%;background-size:contain;background-position:center}
+.legend-wrap{position:relative;display:inline-block}
+.legend-wrap .legend-fx{inset:0}
+@keyframes legend-float{to{transform:translateY(-3%)}}
+@keyframes legend-twinkle{from{opacity:.55;filter:brightness(1)}to{opacity:1;filter:brightness(1.5) drop-shadow(0 0 4px #ffe08a)}}
+@media (prefers-reduced-motion:reduce){.legend-fx{animation:none}}

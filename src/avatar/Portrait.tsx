@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { drawDoctor } from "./Profile";
+import { drawDoctor, Sparkles } from "./Profile";
 import { loadLook, playerLook, LOOK_EVENT, type Look } from "./colors";
 import { CardContext } from "../cloud/card";
 
@@ -21,7 +21,15 @@ export function Portrait({ className = "player-portrait", crop = "body", look }:
     }, () => {});
     return () => { live = false; };
   }, [look, crop]);
-  return <canvas ref={ref} className={className} role="img" aria-label="Your doctor" />;
+  const canvas = <canvas ref={ref} className={className} role="img" aria-label="Your doctor" />;
+  if (crop !== "body" || (look ?? loadLook(localStorage)).outfit !== "legendary") return canvas;
+  const [x, y, w, h] = crops.body;
+  return (
+    <span className="legend-wrap">
+      {canvas}
+      <Sparkles style={{ backgroundSize: `${(1024 / w) * 100}% ${(1024 / h) * 100}%`, backgroundPosition: `${(x / (1024 - w)) * 100}% ${(y / (1024 - h)) * 100}%` }} />
+    </span>
+  );
 }
 
 /** Header avatar: the player's doctor's head, redrawn when the Profile editor changes it. */
