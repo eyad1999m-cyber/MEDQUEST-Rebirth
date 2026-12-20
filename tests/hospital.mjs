@@ -73,3 +73,23 @@ assert.deepEqual(pick.ids, ["b", "d", "e", "f"]); assert.equal(pick.minutes, 200
 pick = transfusionTubes(tubes.slice(0, 4), {}, at(5, 13));
 assert.deepEqual(pick.ids, ["b", "c", "d"]); assert.equal(pick.minutes, 105); assert.equal(pick.enough, false);
 console.log("Hospital care rules passed");
+
+// Statistics: history of patients who left the ward, plus the current one.
+{
+  const { hospitalStats, logOutcome, readHistory } = await import("../src/hospital/care.ts");
+  const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const dead = care(null, [], start).ward; // no visits: last day alive is day 4, shown dead on day 5
+  logOutcome(st, dead, [], at(7)); logOutcome(st, dead, [], at(8));
+  assert.deepEqual(readHistory(st), [{ patient: 0, since: start, end: midnight(4), died: true }], "logged once, ends on the last day alive");
+  const next = nextPatient(dead, at(7));
+  const cured = [at(7), at(8), at(9), at(10)]; // 4 care days: discharged on day 10
+  assert.equal(care(next, cured, at(10, 20)).complete, true);
+  logOutcome(st, next, cured, at(11));
+  logOutcome(st, { patient: 2, since: at(11) }, [], at(11)); // still in care: not logged
+  assert.equal(readHistory(st).length, 2);
+  assert.deepEqual(hospitalStats(readHistory(st), null, at(11)), { days: 5 + 4, discharged: 1, died: 1 });
+  const now = care({ patient: 2, since: at(11) }, [], at(12));
+  assert.deepEqual(hospitalStats(readHistory(st), now, at(12)), { days: 11, discharged: 1, died: 1 }, "current patient: 2 days so far");
+  assert.deepEqual(hospitalStats([], care(dead, [], at(9)), at(9)), { days: 5, discharged: 0, died: 1 }, "dead patient still in the ward counts");
+  mem.set("medquest.hospital.history.v1", "{bad"); assert.deepEqual(readHistory(st), []);
+}
