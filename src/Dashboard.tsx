@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
-import { useContext, useState } from "react";
+import { useContext, useState, type CSSProperties } from "react";
+import { backgroundArt, useCosmetics } from "./shop/cosmetics";
 import { CardContext, playerId } from "./cloud/card";
 import { Portrait } from "./avatar/Portrait";
 import { playerLook } from "./avatar/colors";
@@ -30,10 +31,10 @@ import { openBook } from "./library/shelf";
 
 function Player({ xp }: { xp: number }) {
   const account = useContext(CardContext), card = account?.card;
-  const { current } = studyAnalytics(readSamples(localStorage));
+  const { current } = studyAnalytics(readSamples(localStorage)), worn = useCosmetics().background;
   const name = card ? `Dr. ${card.full_name.split(/\s+/).slice(0, 2).join(" ")}` : "Doctor";
   return (
-    <article className="hero row" style={bannerStyle("campus")}>
+    <article className="hero row" style={worn ? { "--scene": `url("${new URL(backgroundArt(worn), location.href)}")`, "--scene-position": "center", "--scene-mobile": "center" } as CSSProperties : bannerStyle("campus")}>
       <DoctorFrame badge={level(xp)}>
         <Portrait crop="head" look={playerLook(card)} className="" />
       </DoctorFrame>
