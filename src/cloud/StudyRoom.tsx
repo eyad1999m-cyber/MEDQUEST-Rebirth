@@ -269,7 +269,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           {people.slice(0, seats).map((x, i) => {
             const id = (x.items as string[]).find((it) => it.startsWith("pet-"))?.slice(4) as Pet | undefined;
             return id && (
-              <div key={`${x.id}pet`} className="room-pet-spot" style={{ left: `${seatX[i] - 8}%` }}>
+              <div key={`${x.id}pet`} className="room-pet-spot" style={{ left: `${seatX[i] - 11.5}%` }}>
                 <PetBuddy pet={id} sleeping={x.status === "break" || p.phase === "break" || !x.online} happyAt={happyAt} className="room-pet" />
               </div>
             );
