@@ -453,10 +453,6 @@ figure {
 .question .gold {
   color: var(--gold);
 }
-.question mark.pr-cue {
-  background: linear-gradient(transparent 55%, #ffe14dcc 55%);
-  color: inherit;
-}
 .question .action {
   margin-top: 8px;
   display: inline-flex;
