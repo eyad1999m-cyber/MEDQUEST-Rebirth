@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CardContext } from "../cloud/card";
-import { CircleAlert, Coffee, CupSoda, Flame, Leaf, Zap, type LucideIcon } from "lucide-react";
+import { CircleAlert, Coffee, CupSoda, Flame, Image as ImageIcon, Leaf, PawPrint, Shield, Shirt, Type, Zap, type LucideIcon } from "lucide-react";
 import { buy, drink, drinks, grant, prices, useWallet, type DrinkId } from "../wallet";
 import { playCoins, playDrink, playPills, playReveal } from "../battle/sfx";
 import { href } from "../navigation";
@@ -79,11 +79,21 @@ export function DrinkChip() {
 }
 
 // Inventory page: drinks the student owns, drunk one at a time.
+const invTabs = [["drinks", "Drinks", CupSoda], ["helpers", "Battle helpers", Shield], ["looks", "Frames & backgrounds", ImageIcon], ["pets", "Pets", PawPrint], ["skins", "Student skins", Shirt], ["names", "Names", Type]] as const;
 export default function Inventory() {
   const w = useWallet(), now = useNow(), running = w.drink && now < w.drink.until ? w.drink : null, testTools = useTestTools();
-  const sip = useDrinking(), [reveal, setReveal] = useState<DrinkId | null>(null), [help, setHelp] = useState(false);
+  const sip = useDrinking(), [reveal, setReveal] = useState<DrinkId | null>(null), [help, setHelp] = useState(false), [tab, setTab] = useState<(typeof invTabs)[number][0]>("drinks");
+  const drinkCount = ids.reduce((n, d) => n + (w.drinks[d] ?? 0), 0);
   return (
-    <div className="drinks-page">
+    <div className="shop-page">
+      <section className="shop-hero-bar">
+        <div><small>MEDQUEST Inventory</small><h2>Everything you own</h2><p>Drink, wear and switch your things here. Buy new ones in the Shop.</p></div>
+        <div className="shop-balances"><span><DrinkIcon id="coffee" />{drinkCount}<small>drinks</small></span><span><PillIcon />{w.pills}<small>pills</small></span></div>
+      </section>
+      <div className="shop-tabs" role="tablist" aria-label="Inventory">
+        {invTabs.map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon />{label}</button>)}
+      </div>
+      {tab !== "drinks" ? <MyStuff tab={tab} /> : <div className="drinks-page">
       <div className="drink-head">
         <p className="mp-intro">Drink one when you are ready to study: the boost starts right away.</p>
         <span className="pill-balance"><PillIcon />{w.pills} pills</span>
@@ -140,8 +150,8 @@ export default function Inventory() {
       )}
       {reveal && <DrinkReveal id={reveal} close={() => setReveal(null)} />}
       {sip.overlay}
-      <MyStuff />
       <p className="avatar-note">One drink at a time. Boosts multiply XP from new right answers and coins from game wins; mission and achievement rewards stay as they are. Double XP from achievements does not add to a drink: the stronger one counts.</p>
+      </div>}
     </div>
   );
 }
