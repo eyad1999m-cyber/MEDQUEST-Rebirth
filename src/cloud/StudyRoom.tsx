@@ -394,6 +394,8 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             <label className="fl-check"><input type="checkbox" checked={sound.ambient} onChange={(e) => changeSound({ ambient: e.target.checked })} /> Room ambience ({{ night: "rain", cafe: "cafe murmur", rooftop: "wind", lab: "lab hum" }[room.theme]})</label>
             <label className="fl-check"><input type="checkbox" checked={sound.alerts} onChange={(e) => changeSound({ alerts: e.target.checked })} /> Sound when a round ends</label>
             <label>Volume <input type="range" min="0" max="1" step="0.05" value={sound.vol} onChange={(e) => changeSound({ vol: +e.target.value })} /></label>
+            <button type="button" onClick={() => { const stop = startAmbient(room_theme, Math.max(sound.vol, .4)); setTimeout(stop, 3000); playEnd(kind, false); }}>Test sound</button>
+            <small className="room-goal-text">Hear nothing? Browsers keep sound off until you click or tap the page once. Press Test sound, and check the tab is not muted.</small>
           </Fold>
           {me && (
             <Fold id="my-status" title={<>My status</>}>
