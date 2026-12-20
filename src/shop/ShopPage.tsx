@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import "./shop-page.css";
-import { Coins, Lock } from "lucide-react";
+import { Check, Coins, Lock } from "lucide-react";
+import { Portrait } from "../avatar/Portrait";
+import { backgroundArt, backgrounds, buyCosmetic, frameArt, frames, owns, useCosmetics, wear, type Background, type Frame } from "./cosmetics";
 import { Shop as DrinkShop } from "../missions/Drinks";
 import { items, readItems, type Item } from "../battle/fight";
 import { balance, WALLET_EVENT } from "../economy/wallet";
@@ -50,16 +52,73 @@ function Helpers() {
   );
 }
 
+// The student's head inside the worn frame, over the worn background. Also used by the header avatar.
+export function FramedHead({ frame, background, children }: { frame: Frame | null; background?: Background | null; children?: ReactNode }) {
+  return (
+    <span className="framed-head" style={background ? { backgroundImage: `url(${backgroundArt(background)})` } : undefined}>
+      {children ?? <Portrait className="avatar" crop="head" />}
+      {frame && <img className="frame-art" src={frameArt(frame)} alt="" />}
+    </span>
+  );
+}
+
+// Header avatar wearing the student's frame.
+export function WornFrame({ children }: { children: ReactNode }) {
+  return <FramedHead frame={useCosmetics().frame}>{children}</FramedHead>;
+}
+
+// Avatar frames and profile backgrounds for coins; wear or take them off here.
+function Cosmetics() {
+  const c = useCosmetics(), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState("");
+  useEffect(() => {
+    const sync = () => setWallet(coins());
+    addEventListener(WALLET_EVENT, sync);
+    return () => removeEventListener(WALLET_EVENT, sync);
+  }, []);
+  function card<K extends "frame" | "background">(kind: K, id: string, name: string, price: number, art: string) {
+    const mine = owns(c, kind, id), on = c[kind] === id, short = price - wallet;
+    const act = () => {
+      if (mine) return wear(localStorage, kind, on ? null : id);
+      setNotice(buyCosmetic(localStorage, kind, id) ? `${name} is yours and you are wearing it.` : `You need ${short.toLocaleString("en-US")} more coins for ${name}.`);
+    };
+    return (
+      <article key={id} className={`cosmetic-card ${kind}${on ? " on" : ""}`}>
+        <img src={art} alt="" loading="lazy" />
+        <b>{name}</b>
+        {mine
+          ? <button className="shop-wear" aria-pressed={on} onClick={act}>{on ? <><Check /> Wearing</> : "Wear"}</button>
+          : <button className="mp-claim" disabled={short > 0} onClick={act}>{short > 0 ? <Lock /> : <Coins />} {price.toLocaleString("en-US")}</button>}
+      </article>
+    );
+  }
+  return (
+    <div className="drinks-page cosmetics">
+      <div className="drink-head">
+        <div className="cosmetic-preview">
+          <FramedHead frame={c.frame} background={c.background} />
+          <p className="mp-intro">Frames go around your avatar at the top of every page. Backgrounds go behind your doctor on your student card.</p>
+        </div>
+        <span className="pill-balance"><Coins />{wallet.toLocaleString("en-US")} coins</span>
+      </div>
+      {notice && <p className="shop-notice" role="status">{notice}</p>}
+      <h3>Avatar frames</h3>
+      <div className="cosmetic-grid">{(Object.keys(frames) as Frame[]).map((f) => card("frame", f, frames[f].name, frames[f].price, frameArt(f)))}</div>
+      <h3>Profile backgrounds</h3>
+      <div className="cosmetic-grid wide">{(Object.keys(backgrounds) as Background[]).map((b) => card("background", b, backgrounds[b].name, backgrounds[b].price, backgroundArt(b)))}</div>
+    </div>
+  );
+}
+
 // Shop page: one tab per kind of goods. room is the study room shop once Study Rooms ship.
 export default function ShopPage({ room }: { room?: ReactNode }) {
-  const tabs = [["drinks", "Drinks"], ["helpers", "Battle helpers"], ...(room ? [["room", "Study room"]] : [])] as const;
+  const tabs = [["drinks", "Drinks"], ["helpers", "Battle helpers"], ["cosmetics", "Frames & backgrounds"], ...(room ? [["room", "Study room"]] : [])] as const;
   const [tab, setTab] = useState<string>("drinks");
   return (
     <div className="shop-page">
       <div className="hs-tabs shop-tabs" role="tablist" aria-label="Shop">
         {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
       </div>
-      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : room}
+      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "cosmetics" ? <Cosmetics /> : room}
     </div>
   );
 }

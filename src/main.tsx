@@ -24,7 +24,7 @@ import { level } from "./wallet";
 import { BattleAchievements } from "./battle/BattleAchievements";
 import MissionsPage from "./missions/Missions.tsx";
 import Inventory, { CoinGain, DrinkChip, PillChip } from "./missions/Drinks";
-import ShopPage from "./shop/ShopPage";
+import ShopPage, { WornFrame } from "./shop/ShopPage";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
@@ -213,7 +213,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
           </button>
           <details className="user-menu" ref={userMenu}>
             <summary className="row" aria-label="Your menu">
-              <HeaderAvatar />
+              <WornFrame><HeaderAvatar /></WornFrame>
               <ChevronDown />
             </summary>
             <nav>

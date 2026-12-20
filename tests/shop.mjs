@@ -14,3 +14,18 @@ assert.equal(buyHelper(s, "shield"), true); assert.equal(readItems(s).shield, 1)
 assert.equal(buyHelper(s, "heart"), false); assert.deepEqual(readItems(s), { hint: 1, fifty: 0, shield: 1, heart: 0 });
 assert.equal(buyHelper(s, "toString"), false);
 console.log("Shop helpers passed");
+
+import { buyCosmetic, readCosmetics, wear } from "../src/shop/cosmetics.ts";
+const c = store();
+assert.equal(buyCosmetic(c, "frame", "gold"), false); // no coins
+addTestCoins(c, 1000);
+assert.equal(buyCosmetic(c, "frame", "gold"), true);
+assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: "gold", background: null });
+assert.equal(buyCosmetic(c, "frame", "gold"), false); // already owned, not charged twice
+assert.equal(buyCosmetic(c, "background", "gold"), false); // a frame id is not a background
+assert.equal(buyCosmetic(c, "background", "campus"), false); // 300 left, costs 400
+assert.equal(wear(c, "background", "campus"), false); // not owned
+assert.equal(wear(c, "frame", null), true); assert.equal(readCosmetics(c).frame, null);
+c.setItem("medquest.cosmetics.v1", JSON.stringify({ owned: ["frame:gold", "frame:hack"], frame: "hack", background: "galaxy" }));
+assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: null, background: null });
+console.log("Shop cosmetics passed");

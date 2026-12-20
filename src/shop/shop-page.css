@@ -6,3 +6,19 @@
 .shop-page .drink-card .drink-count svg, .shop-page .pill-balance svg { color: var(--gold); }
 .shop-page .mp-claim:disabled { animation: none; opacity: .6; cursor: default; }
 .shop-page .shop-notice { margin: 0; color: var(--cyan); font-weight: 700; }
+.shop-page h3 { margin: 8px 0 0; }
+.cosmetic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.cosmetic-grid.wide { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.cosmetic-card { display: grid; gap: 8px; justify-items: center; padding: 14px; border-radius: 16px; background: #0e1930; border: 1px solid var(--line); text-align: center; }
+.cosmetic-card.on { border-color: var(--cyan); box-shadow: 0 0 16px #00d9ff33; }
+.cosmetic-card.frame img { width: 110px; height: 110px; image-rendering: pixelated; }
+.cosmetic-card.background img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
+.shop-wear { display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 30px; border: 1px solid var(--cyan); color: var(--cyan); font-weight: 800; }
+.shop-wear[aria-pressed="true"] { background: #00d9ff1a; }
+.shop-wear svg, .cosmetic-card .mp-claim svg { width: 16px; height: 16px; }
+.cosmetic-preview { display: flex; align-items: center; gap: 18px; }
+.cosmetic-preview .framed-head { --size: 72px; }
+/* Head canvas centred in the frame's hole (about 54% of the art). */
+.framed-head { --size: 36px; position: relative; display: inline-grid; place-items: center; width: var(--size); height: var(--size); border-radius: 50%; background: center / cover; }
+.framed-head canvas.avatar { width: 100%; height: 100%; }
+.framed-head .frame-art { position: absolute; width: 186%; height: 186%; max-width: none; left: -43%; top: -43%; pointer-events: none; image-rendering: pixelated; }

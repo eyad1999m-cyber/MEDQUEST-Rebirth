@@ -4,6 +4,7 @@ import type { Look } from "./colors";
 import { code39 } from "../focus/samples";
 import { playerId, type Card, type CardDetails as Details } from "../cloud/card";
 import { level, readWallet } from "../wallet";
+import { backgroundArt, useCosmetics } from "../shop/cosmetics";
 import "./card.css";
 
 // Card looks from the owner's three designs; the better ones unlock with level.
@@ -45,7 +46,7 @@ export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier:
   card: Card | null; look: Look; onEdit?: () => void; save?: (details: Details) => Promise<string | null>; level?: number; tier?: Tier;
 }) {
   const portrait = useBust(look),
-    own = !!onEdit,
+    own = !!onEdit, worn = useCosmetics().background,
     lvl = own ? level(readWallet(localStorage).xp) : shownLevel ?? null,
     [tier, setTier] = useState<Tier>(() => (own ? savedTier(lvl!) : shownTier ?? "standard")), [preview, setPreview] = useState<Tier | null>(null),
     [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [note, setNote] = useState("");
@@ -82,7 +83,7 @@ export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier:
       <div className="card-body">
         <figure>
           <figcaption>Student ID portrait</figcaption>
-          <button className="card-portrait" onClick={onEdit} disabled={!own} title={own ? "Customize your doctor" : undefined}>
+          <button className="card-portrait" onClick={onEdit} disabled={!own} title={own ? "Customize your doctor" : undefined} style={own && worn ? { background: `url(${backgroundArt(worn)}) center / cover` } : undefined}>
             <canvas ref={portrait} role="img" aria-label={own ? "Your doctor. Opens the doctor editor." : "Student portrait"} />
           </button>
           <p>
