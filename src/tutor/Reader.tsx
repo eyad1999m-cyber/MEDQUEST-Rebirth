@@ -26,7 +26,7 @@ import {
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
 const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
-const COVER_INK = "#7c5cff";
+const COVER_INK = "#ff5d73";
 const MARKER = 0.022; // bar height, as a share of the page width
 const kinds: [Kind, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"]];
 
@@ -568,22 +568,41 @@ export default function Reader({
       y: (r.y + r.h) * h + 8,
     });
   }
-  /** Fits a cover to the text line where it was started, so it never spills onto the line above or below. */
+  /** Fits a cover to the text line where it was started: its height follows that line, and each end grows to the edge of the letter it touches, so no letter peeks out. */
   function snapToLine(st: Drawing) {
     const sheet = sheetAt(st.page);
     if (!sheet) return;
-    const r = sheet.getBoundingClientRect(), x = r.left + st.points[0][0] * r.width, y = r.top + st.points[0][1] * r.height;
-    let best: DOMRect | null = null, gap = Infinity;
-    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
-      const b = sp.getBoundingClientRect();
-      if (b.height < 2 || y < b.top || y > b.bottom) return;
-      const d = x < b.left ? b.left - x : x > b.right ? x - b.right : 0;
-      if (d < gap) { gap = d; best = b; }
+    const r = sheet.getBoundingClientRect(), x0 = r.left + st.points[0][0] * r.width, x1 = r.left + st.points[1][0] * r.width, y = r.top + st.points[0][1] * r.height;
+    // A text box can hold several lines: use its per-line rectangles, and take the line whose middle is nearest the pen.
+    let sp: HTMLElement | null = null, b: DOMRect | null = null, gap = Infinity;
+    const range = document.createRange();
+    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(el => {
+      if (el.firstChild?.nodeType !== 3) return;
+      range.selectNodeContents(el);
+      for (const c of range.getClientRects()) {
+        if (c.height < 2 || y < c.top || y > c.bottom) continue;
+        if ((x0 < c.left ? c.left - x0 : x0 > c.right ? x0 - c.right : 0) > 60) continue;
+        const off = Math.abs((c.top + c.bottom) / 2 - y);
+        if (off < gap) { gap = off; sp = el; b = c; }
+      }
     });
-    const b = best as DOMRect | null;
-    if (!b || gap > 60) return; // no text here (a scanned page without OCR yet): keep the drawn height
-    const yc = (b.top + b.bottom) / 2, h = (b.bottom - b.top) * 1.08;
-    st.points = st.points.map(([px]) => [px, Math.round(((yc - r.top) / r.height) * 10000) / 10000] as [number, number]);
+    if (!sp || !b) return; // no text here (a scanned page without OCR yet): keep the drawn height
+    const t = (sp as HTMLElement).firstChild, line = b as DOMRect;
+    // The letter's edge under a point: its left edge for the start, its right edge for the end.
+    const edge = (x: number, side: "left" | "right") => {
+      if (t?.nodeType !== 3) return x;
+      const n = (t.textContent ?? "").length;
+      for (let i = 0; i < n; i++) {
+        range.setStart(t, i); range.setEnd(t, i + 1);
+        const c = range.getBoundingClientRect();
+        if (x >= c.left && x <= c.right && y >= c.top && y <= c.bottom) return c[side];
+      }
+      return x;
+    };
+    const pad = 2, left = Math.min(edge(Math.min(x0, x1), "left"), Math.min(x0, x1)) - pad, right = Math.max(edge(Math.max(x0, x1), "right"), Math.max(x0, x1)) + pad;
+    const lh = line.bottom - line.top, yc = (line.top + line.bottom) / 2 + lh * 0.06, h = lh * 1.32; // letters sit a little low in their box, and some hang below it
+    const fy = Math.round(((yc - r.top) / r.height) * 10000) / 10000;
+    st.points = [[Math.round(((left - r.left) / r.width) * 10000) / 10000, fy], [Math.round(((right - r.left) / r.width) * 10000) / 10000, fy]];
     st.width = Math.round((h / r.width) * 10000) / 10000;
   }
   /** Click on a marker: show the words under it. */
@@ -754,8 +773,8 @@ export default function Reader({
                       const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
                       return (
                         <g key={a.id}>
-                          <linearGradient id={"cg" + a.id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={a.color} /><stop offset="1" stopColor={`color-mix(in srgb, ${a.color} 45%, #140a3a)`} /></linearGradient>
-                          <rect className={"cover" + (open ? " open" : "")} x={x} y={y} width={bw} height={bh} rx={Math.min(6, bh / 3)} fill={open ? "transparent" : `url(#cg${a.id})`} style={{ "--cover": a.color } as React.CSSProperties}
+                          <pattern id={"cg" + a.id} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="12" height="12" fill="#fff" /><rect width="6" height="12" fill={a.color} /></pattern>
+                          <rect className={"cover" + (open ? " open" : "")} x={x} y={y} width={bw} height={bh} rx={Math.min(5, bh / 4)} fill={open ? "transparent" : `url(#cg${a.id})`} style={{ "--cover": a.color } as React.CSSProperties}
                             onClick={() => !draw && !area && setRevealed(r => { const n = new Set(r); n.has(a.id) ? n.delete(a.id) : n.add(a.id); return n; })} />
                           {open && <g className="cover-x" onClick={() => remove(a.id)}><circle cx={x + bw} cy={y} r={9} /><text x={x + bw} y={y + 4} textAnchor="middle">×</text></g>}
                         </g>
