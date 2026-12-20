@@ -394,16 +394,22 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                         {won && <p className="room-notice" role="status">{won}</p>}
           </Fold>
           <Fold id="room-sound" title={<>Sound</>} keep>
-            <label className="fl-check"><input type="checkbox" checked={sound.alerts} onChange={(e) => changeSound({ alerts: e.target.checked })} /> Sound when a round ends</label>
-            <label>Volume <input type="range" min="0" max="1" step="0.05" value={sound.vol} onChange={(e) => changeSound({ vol: +e.target.value })} /></label>
-            <label className="fl-check"><input type="checkbox" checked={sound.alpha} onChange={(e) => changeSound({ alpha: e.target.checked })} /> Alpha waves (10 Hz, use headphones)</label>
-            <label>Focus sound (YouTube link)
-              <input value={sound.link} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => changeSound({ link: e.target.value })} />
-            </label>
-            {videoId && <iframe ref={player} onLoad={() => { player.current?.contentWindow?.postMessage('{"event":"listening"}', "*"); setTimeout(setVideoVolume, 800); }} className="room-video" title="Focus music" src={`https://www.youtube-nocookie.com/embed/${videoId}?loop=1&playlist=${videoId}&enablejsapi=1`} allow="autoplay; encrypted-media" />}
-            {sound.link.trim() && !videoId && <small className="room-goal-text">That does not look like a YouTube link.</small>}
-            <button type="button" onClick={() => { playEnd(kind, false); }}>Test end sound</button>
-            <small className="room-goal-text">The volume slider controls the YouTube sound, alpha waves and end-of-round sounds. Press Play on the video to start it.</small>
+            <div className="snd">
+              <label className="snd-vol"><span>Volume <b>{Math.round(sound.vol * 100)}%</b></span>
+                <input type="range" min="0" max="1" step="0.05" value={sound.vol} style={{ "--fill": `${sound.vol * 100}%` } as React.CSSProperties} onChange={(e) => changeSound({ vol: +e.target.value })} />
+              </label>
+              <label className="snd-row"><span>Round-end sounds<small>Each timer rings its own sound</small></span>
+                <input type="checkbox" role="switch" checked={sound.alerts} onChange={(e) => changeSound({ alerts: e.target.checked })} /></label>
+              <label className="snd-row"><span>Alpha waves<small>10 Hz beat · use headphones</small></span>
+                <input type="checkbox" role="switch" checked={sound.alpha} onChange={(e) => changeSound({ alpha: e.target.checked })} /></label>
+              <label className="snd-link"><span>Focus sound (YouTube link)</span>
+                <input value={sound.link} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => changeSound({ link: e.target.value })} />
+              </label>
+              {videoId && <iframe ref={player} onLoad={() => { player.current?.contentWindow?.postMessage('{"event":"listening"}', "*"); setTimeout(setVideoVolume, 800); }} className="room-video" title="Focus music" src={`https://www.youtube-nocookie.com/embed/${videoId}?loop=1&playlist=${videoId}&enablejsapi=1`} allow="autoplay; encrypted-media" />}
+              {sound.link.trim() && !videoId && <small className="snd-hint">That does not look like a YouTube link.</small>}
+              <button type="button" className="snd-test" onClick={() => playEnd(kind, false)}>Test end sound</button>
+              <small className="snd-hint">The volume controls the YouTube sound, alpha waves and end-of-round sounds. Press Play on the video to start it.</small>
+            </div>
           </Fold>
           {me && (
             <Fold id="my-status" title={<>My status</>}>
