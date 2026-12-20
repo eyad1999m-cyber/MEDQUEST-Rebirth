@@ -325,3 +325,5 @@
 @container (max-width: 440px) {
   .pl-table .pl-acts { grid-column: 2 / -1; grid-row: 3; text-align: left; padding-top: 0; }
 }
+.pl-drag-topic { cursor: grab; box-shadow: inset 0 0 0 1px #38dfef26; }
+.pl-drag-topic:hover { box-shadow: inset 0 0 0 1px #38dfef80; }

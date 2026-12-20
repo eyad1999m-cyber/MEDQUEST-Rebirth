@@ -138,6 +138,19 @@ const num = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 
 /** Unfinished tasks from days before `from`: the backlog. */
 export const backlog = (plan: Plan, from: string) => plan.tasks.filter(t => !t.done && t.day < from);
 
+/** Study minutes of a topic not yet placed on any day. */
+export const unplaced = (plan: Plan, topicId: string) =>
+  Math.max(0, (plan.topics.find(t => t.id === topicId)?.minutes ?? 0) - plan.tasks.filter(t => t.topicId === topicId && t.kind === "study").reduce((a, t) => a + t.minutes, 0));
+
+/** Puts what is left of a topic on a day (by hand): as much as that day has room for under the daily time, at least 15 minutes. */
+export function placeTopic(plan: Plan, topicId: string, day: string): Plan {
+  const left = unplaced(plan, topicId);
+  if (!left || !plan.topics.some(t => t.id === topicId)) return plan;
+  const used = plan.tasks.filter(t => t.day === day).reduce((a, t) => a + t.minutes, 0);
+  const minutes = Math.min(left, Math.max(15, plan.dailyMinutes - used));
+  return { ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId, day, kind: "study" as const, minutes }].sort((a, b) => a.day.localeCompare(b.day)) };
+}
+
 export type Move = { taskId: string; day: string; minutes: number };
 /** Proposes where the backlog could go: free time on study days from `from` to the exam, never past the daily time.
  *  A task is split across days when needed, in parts of at least 15 minutes. `left` is what found no room. */

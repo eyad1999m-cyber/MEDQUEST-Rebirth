@@ -10,7 +10,7 @@ import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, focused, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, focused, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import "./planner.css";
 
@@ -289,7 +289,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
 function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sample[]; update: (p: Plan) => void; remove: () => void }) {
   const fx = focused(plan, sessions), focusTotal = Object.values(fx.byTopic).reduce((a, m) => a + m, 0);
   const studyTotal = plan.topics.reduce((a, t) => a + t.minutes, 0), span = Math.max(1, daysBetween(plan.start, plan.examDate));
-  const now = today(), [dragging, setDragging] = useState(""), [over, setOver] = useState(""), [adding, setAdding] = useState(""), [draft, setDraft] = useState({ topicId: plan.topics[0]?.id ?? "", minutes: "60" });
+  const now = today(), [dragging, setDragging] = useState(""), [dragTopic, setDragTopic] = useState(""), [over, setOver] = useState(""), [adding, setAdding] = useState(""), [draft, setDraft] = useState({ topicId: plan.topics[0]?.id ?? "", minutes: "60" });
   const name = (id: string) => plan.topics.find(t => t.id === id)?.title ?? "Removed topic";
   const days = [...new Set([...studyDays(plan.start, plan.examDate, plan.offDays), ...plan.tasks.map(t => t.day)])].sort();
   const byDay = (d: string) => plan.tasks.filter(t => t.day === d);
@@ -346,8 +346,13 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
     const list = byDay(d), total = list.reduce((a, t) => a + t.minutes, 0), done = list.filter(t => t.done).length;
     return (
       <details key={d} id={"pl-day-" + d} className={"pl-day" + (d === now ? " today" : "") + (over === d ? " drop" : "")} open={d === now}
-        onDragOver={e => { if (dragging && d >= now) { e.preventDefault(); setOver(d); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(""); }}
-        onDrop={e => { e.preventDefault(); if (dragging && d >= now && plan.tasks.find(t => t.id === dragging)?.day !== d) setTask(dragging, { day: d }); setDragging(""); setOver(""); }}>
+        onDragOver={e => { if ((dragging || dragTopic) && d >= now) { e.preventDefault(); setOver(d); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(""); }}
+        onDrop={e => {
+          e.preventDefault();
+          if (dragTopic && d >= now) update(placeTopic(plan, dragTopic, d));
+          else if (dragging && d >= now && plan.tasks.find(t => t.id === dragging)?.day !== d) setTask(dragging, { day: d });
+          setDragging(""); setDragTopic(""); setOver("");
+        }}>
         <summary>
           <b>{d === now ? "Today · " : ""}{label(d)}</b>
           <span className="pl-chips">{(Object.keys(kinds) as Task["kind"][]).map(k => {
@@ -386,21 +391,22 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         <label className="pl-review-days">Hours a day (most)
           <input type="number" min="0.25" max="16" step="0.25" defaultValue={plan.dailyMinutes / 60}
             onBlur={e => { const m = Math.round(+e.target.value * 60); if (m >= 15 && m <= 960 && m !== plan.dailyMinutes) update({ ...plan, dailyMinutes: m }); else e.target.value = String(plan.dailyMinutes / 60); }} />
-          <small>Replan to apply. The plan spreads the content evenly, this is only the ceiling.</small>
+          <small>{plan.mode === "auto" ? "Replan to apply. The plan spreads the content evenly, this is only the ceiling." : "The most a day takes when you place a topic on it."}</small>
         </label>
-        <label className="pl-review-days">Review after (days)
+        {plan.mode === "auto" && <label className="pl-review-days">Review after (days)
           <input defaultValue={(plan.reviewAfter ?? REVIEW_AFTER).join(", ")} placeholder="none"
             onBlur={e => { const n = parseReviewDays(e.target.value); e.target.value = n.join(", "); if (n.join() !== (plan.reviewAfter ?? REVIEW_AFTER).join()) update({ ...plan, reviewAfter: n }); }} />
           <small>Replan to apply</small>
-        </label>
+        </label>}
         {(plan.mode === "auto" || !plan.tasks.length) && <button onClick={() => update({ ...plan, mode: "auto", tasks: replan(plan, now).tasks })}
           title="Keep finished tasks and spread the rest from today"><RefreshCw /> {plan.mode === "auto" ? "Replan from today" : "Fill the plan for me"}</button>}
+        {plan.mode === "auto" && <button onClick={() => update({ ...plan, mode: "manual" })} title="Keep the days as they are, and place everything yourself from now on">Make it my own plan</button>}
         <button className="pl-delete" onClick={remove} aria-label="Delete this plan"><Trash2 /></button>
         </div>
       </section>
       {!!check?.short && <p className="pl-warn" role="alert">The content does not fit before the revision days: {hours(check.short)} are left out. About {hours(check.need)} a day would fit it, or move the exam date or drop topics.</p>}
       {missed > 0 && <Backlog plan={plan} now={now} name={name} update={update} />}
-      {plan.mode === "manual" && !plan.tasks.length && <p className="pl-hint">Use + on a day to place a topic, or let MEDQUEST fill the plan.</p>}
+      {plan.mode === "manual" && !plan.tasks.length && <p className="pl-hint">Your own plan: drag a topic from Topics onto a day (or use Add a task on a day), or let MEDQUEST fill the plan.</p>}
 
       <div className="pl-grid">
         <div className="pl-agenda">
@@ -411,17 +417,19 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         <Overview plan={plan} days={days} now={now} show={showDay} focusByDay={fx.byDay} />
         <section className="pl-card" aria-label="Topics">
           <h3>Topics</h3>
+          {plan.topics.some(t => unplaced(plan, t.id)) && <p className="pl-hint">Drag a topic onto a day to place it there.</p>}
           <ul className="pl-progress">
             {plan.topics.map(t => {
               const book = t.fileId && t.from && t.to ? readBook(t.fileId) : null;
               const spent = fx.byTopic[t.id] ?? 0;
               return (
-                <li key={t.id}>
+                <li key={t.id} className={unplaced(plan, t.id) ? "pl-drag-topic" : ""} draggable={!!unplaced(plan, t.id)}
+                  onDragStart={e => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", t.id); setDragTopic(t.id); }} onDragEnd={() => { setDragTopic(""); setOver(""); }}>
                   <span title={t.title}>{t.title}</span>
                   <progress max={t.minutes} value={Math.min(spent, t.minutes)} aria-label={`${t.title}: focus minutes of planned`} />
                   <button className="pl-delete" aria-label={`Remove topic ${t.title}`} title="Remove this topic and its tasks"
                     onClick={() => { if (confirm(`Remove "${t.title}" and its tasks from this plan?`)) update({ ...plan, topics: plan.topics.filter(x => x.id !== t.id), tasks: plan.tasks.filter(x => x.topicId !== t.id) }); }}><Trash2 /></button>
-                  <small>{hours(spent)} focused of {hours(t.minutes)}{book ? ` · ${book.read.filter(n => n >= t.from! && n <= t.to!).length}/${t.to! - t.from! + 1} pages` : ""}</small>
+                  <small>{hours(spent)} focused of {hours(t.minutes)}{unplaced(plan, t.id) ? ` · ${hours(unplaced(plan, t.id))} not on a day yet` : ""}{book ? ` · ${book.read.filter(n => n >= t.from! && n <= t.to!).length}/${t.to! - t.from! + 1} pages` : ""}</small>
                 </li>
               );
             })}

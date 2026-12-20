@@ -129,4 +129,20 @@ const { tickFromSessions } = await import("../src/planner/plan.ts");
   assert.deepEqual(tight.tasks.map(t => t.minutes), [60, 60, 60, 60]);
   assert.equal(tight.short, 160);
 }
+{
+  const { placeTopic, unplaced } = await import("../src/planner/plan.ts");
+  const own = { id: "p", exam: "X", start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 120, offDays: [], revisionShare: 0, mode: "manual",
+    topics: [{ id: "a", title: "A", minutes: 200 }], tasks: [{ id: "x", topicId: "a", day: "2027-01-05", kind: "study", minutes: 30 }] };
+  assert.equal(unplaced(own, "a"), 170);
+  const one = placeTopic(own, "a", "2027-01-06");
+  assert.deepEqual(one.tasks.map(t => [t.day, t.minutes]), [["2027-01-05", 30], ["2027-01-06", 120]], "an empty day takes up to the daily time");
+  const two = placeTopic(one, "a", "2027-01-06");
+  assert.equal(unplaced(two, "a"), 35, "a full day still takes 15 minutes, the rest waits");
+  const three = placeTopic(two, "a", "2027-01-07");
+  assert.deepEqual(three.tasks.at(-1), { ...three.tasks.at(-1), day: "2027-01-07", minutes: 35 });
+  assert.equal(unplaced(three, "a"), 0);
+  assert.equal(placeTopic(three, "a", "2027-01-09"), three, "nothing left to place");
+  const busy = placeTopic({ ...own, tasks: [{ id: "y", topicId: "a", day: "2027-01-08", kind: "study", minutes: 115 }] }, "a", "2027-01-08");
+  assert.equal(busy.tasks.at(-1).minutes, 15, "a nearly full day still takes at least 15 minutes");
+}
 console.log("planner ok");
