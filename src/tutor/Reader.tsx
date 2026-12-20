@@ -614,6 +614,23 @@ export default function Reader({
     const fy = Math.round(((yc - r.top) / r.height) * 10000) / 10000;
     st.points = [[Math.round(((left - r.left) / r.width) * 10000) / 10000, fy], [Math.round(((right - r.left) / r.width) * 10000) / 10000, fy]];
     st.width = Math.round((h / r.width) * 10000) / 10000;
+    // The words under the bar become its title in the list.
+    let hidden = "";
+    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(el => {
+      const tn = el.firstChild;
+      if (tn?.nodeType !== 3) return;
+      const eb = el.getBoundingClientRect();
+      if (eb.right < left || eb.left > right || eb.bottom < line.top || eb.top > line.bottom) return;
+      const txt = tn.textContent ?? "";
+      for (let i = 0; i < txt.length; i++) {
+        range.setStart(tn, i); range.setEnd(tn, i + 1);
+        const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+        if (cx >= left && cx <= right && cy >= line.top && cy <= line.bottom) hidden += txt[i];
+      }
+      hidden += " ";
+    });
+    hidden = hidden.replace(/\s+/g, " ").trim().slice(0, 160);
+    if (hidden) st.text = hidden;
   }
   /** Click on a marker: show the words under it. */
   function showMarker(e: React.MouseEvent<SVGPathElement>, a: Drawing, n: number) {

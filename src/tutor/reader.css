@@ -382,3 +382,5 @@
 /* The contents topic an annotation sits in */
 .ann-where { display: flex; align-items: center; gap: 5px; color: #5aa9ff; font-size: 11px; line-height: 1.4; }
 .ann-where svg { width: 13px; height: 13px; flex: none; }
+
+.reader-panel .ann-where { text-transform: none; letter-spacing: 0; font-weight: 600; }
