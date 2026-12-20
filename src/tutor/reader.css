@@ -484,3 +484,5 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .pic-bar { position: absolute; z-index: 7; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: linear-gradient(160deg, #1d2a4d, #141d36); box-shadow: 0 10px 30px #000a; border: 1px solid #ffffff22; }
 .pic-bar button { padding: 5px 9px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; border-radius: 8px; white-space: nowrap; }
 .pic-bar button svg { width: 14px; height: 14px; }
+.topics .part-head { position: sticky; top: 0; z-index: 2; margin: 10px 0 4px; padding: 8px 12px; border-radius: 12px; background: linear-gradient(135deg, #5b8cff, #7a5bff); box-shadow: 0 4px 14px #5b8cff55; }
+.topics .part-head b { color: #fff; font-size: 14px; letter-spacing: .5px; text-transform: uppercase; }

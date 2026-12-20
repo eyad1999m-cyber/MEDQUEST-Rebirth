@@ -1365,8 +1365,11 @@ export default function Reader({
             <ul className="topics">
               {(() => {
                 // Chapters (the blue headings of the contents) fold their lectures away; lectures without a chapter stay in the list.
-                const rows: ({ chapter: string; items: BookTopic[] } | BookTopic)[] = [];
+                const rows: ({ chapter: string; items: BookTopic[] } | { part: string } | BookTopic)[] = [];
+                let partOf: number | undefined = -1;
                 for (const t of shownTopics) {
+                  // a title line where a new index (part of the book) begins, when several indexes are shown together
+                  if (indexes.length > 1 && !shownIndex && t.index !== partOf) { partOf = t.index; const nm = indexes.find(i => i.page === t.index)?.name; if (nm) rows.push({ part: nm }); }
                   const last = rows.at(-1);
                   if (!t.chapter) rows.push(t);
                   else if (last && "items" in last && last.chapter === t.chapter) last.items.push(t);
@@ -1386,6 +1389,7 @@ export default function Reader({
                   );
                 };
                 return rows.map(r => {
+                  if ("part" in r) return <li key={"p-" + r.part} className="part-head"><b dir="auto">{r.part}</b></li>;
                   if (!("items" in r)) return item(r);
                   const here = r.items.some(t => page >= t.from && page <= t.to), isOpen = openChapters.has(r.chapter) || (here && !closedChapters.has(r.chapter));
                   const read = r.items.reduce((n, t) => n + pagesRead(t, book?.read ?? []), 0), all = r.items.reduce((n, t) => n + topicPages(t), 0);
