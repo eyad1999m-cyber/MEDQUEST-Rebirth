@@ -383,3 +383,14 @@ figure {
   border: 2px solid var(--mint);
   background: #f4f6f9 no-repeat 86% 12% / 400%;
 }
+.portrait-link {
+  display: contents;
+  cursor: pointer;
+}
+.portrait-link:hover .portrait img,
+.portrait-link:hover .portrait canvas {
+  filter: brightness(1.12);
+}
+.portrait-link:focus-visible .portrait canvas {
+  outline-offset: 5px;
+}

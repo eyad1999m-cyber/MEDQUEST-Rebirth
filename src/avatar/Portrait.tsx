@@ -4,7 +4,7 @@ import { loadLook, playerLook, LOOK_EVENT, type Look } from "./colors";
 import { CardContext } from "../cloud/card";
 
 // Crops of the 1024px front art: the body for result screens, the head for the header.
-const crops = { body: [300, 64, 424, 912], head: [342, 96, 340, 340] } as const;
+const crops = { body: [300, 64, 424, 912], head: [342, 96, 340, 340], face: [382, 140, 260, 260] } as const;
 
 /** The player's doctor as built in the Profile editor. */
 export function Portrait({ className = "player-portrait", crop = "body", look }: { className?: string; crop?: keyof typeof crops; look?: Look }) {
