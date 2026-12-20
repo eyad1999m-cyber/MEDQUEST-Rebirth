@@ -9,6 +9,7 @@ import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
 import { storeSample, type Sample } from "../focus/samples.ts";
+import { listBooks } from "../bookTopics";
 import { fraction, roomPrizeEvent, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
 import { PetBuddy } from "../shop/Pet";
 import type { Pet } from "../shop/cosmetics";
@@ -168,7 +169,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     [copied, setCopied] = useState(false),
     [inviting, setInviting] = useState(false),
     [studying, setStudying] = useState<{ subject: string; topic: string }>(() => { try { return { subject: "", topic: "", ...JSON.parse(localStorage.getItem("medquest.room.topic") ?? "{}") }; } catch { return { subject: "", topic: "" }; } }),
-    seen = useRef(new Set<string>()), [held, setHeld] = useState<Sample[]>(readHeld), [happyAt, setHappyAt] = useState(0),
+    seen = useRef(new Set<string>()), books = useMemo(() => listBooks(), []), [bookId, setBookId] = useState(""), [held, setHeld] = useState<Sample[]>(readHeld), [happyAt, setHappyAt] = useState(0),
     [pick, setPick] = useState<TimerKind | "ring">("ring"), [len, setLen] = useState(60),
     [ring3, setRing3] = useState({ focus: room.focus_minutes, rest: room.break_minutes, total: room.rounds }), [won, setWon] = useState(""),
     p = phaseAt(room, now),
@@ -217,6 +218,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     addEventListener(roomPrizeEvent, on);
     return () => removeEventListener(roomPrizeEvent, on);
   }, []);
+  function saveStudying(v: { subject: string; topic: string }) { setStudying(v); localStorage.setItem("medquest.room.topic", JSON.stringify(v)); }
   // Moves a held sample into the Focus Lab cabinet (the cabinet places it on the first free slot).
   function store(ids: string[]) {
     const rest = readHeld().filter((s) => { if (!ids.includes(s.id)) return true; storeSample(localStorage, s); return false; });
@@ -377,11 +379,33 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           </Fold>
           {me && (
             <Fold id="my-status" title={<>My status</>}>
+              {books.length > 0 && (
+                <div className="room-ring-set studying">
+                  <label>Book (from your library)
+                    <select value={bookId} onChange={(e) => {
+                      setBookId(e.target.value);
+                      const b = books.find((x) => x.fileId === e.target.value);
+                      if (b) saveStudying({ subject: b.fileName.replace(/\.pdf$/i, "").slice(0, 60), topic: "" });
+                    }}>
+                      <option value="">Other (type it)</option>
+                      {books.map((b) => <option key={b.fileId} value={b.fileId}>{b.fileName.replace(/\.pdf$/i, "")}</option>)}
+                    </select>
+                  </label>
+                  {bookId && (
+                    <label>Topic from the book
+                      <select value="" onChange={(e) => { const t = books.find((x) => x.fileId === bookId)?.topics.find((x) => x.id === e.target.value); if (t) saveStudying({ ...studying, topic: t.title.slice(0, 60) }); }}>
+                        <option value="">Choose a topic…</option>
+                        {books.find((x) => x.fileId === bookId)?.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              )}
               <div className="room-ring-set studying">
                 {(["subject", "topic"] as const).map((k) => (
                   <label key={k}>{k === "subject" ? "I am studying (subject)" : "Topic"}
                     <input value={studying[k]} maxLength={60} placeholder={k === "subject" ? "e.g. Anatomy" : "e.g. Brachial plexus"}
-                      onChange={(e) => { const v = { ...studying, [k]: e.target.value }; setStudying(v); localStorage.setItem("medquest.room.topic", JSON.stringify(v)); }} />
+                      onChange={(e) => saveStudying({ ...studying, [k]: e.target.value })} />
                   </label>
                 ))}
               </div>
