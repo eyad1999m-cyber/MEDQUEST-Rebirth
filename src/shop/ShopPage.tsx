@@ -146,7 +146,12 @@ function Names() {
       <h3>Name colors</h3>
       <div className="cosmetic-grid">{(Object.keys(nameColors) as NameColor[]).map((k) => card("color", k, nameColors[k].name, nameColors[k].price, sample(nameStyle({ ...c, color: k, font: null }))))}</div>
       <h3>Name fonts</h3>
-      <div className="cosmetic-grid">{(Object.keys(nameFonts) as NameFont[]).map((k) => card("font", k, nameFonts[k].name, nameFonts[k].price, sample({ fontFamily: nameFonts[k].family })))}</div>
+      <div className="cosmetic-grid">
+        <article className={`cosmetic-card font${c.font ? "" : " on"}`}>
+          <div className="cosmetic-art">{sample({})}</div>
+          <b>Original font</b>
+          <button className="shop-wear" aria-pressed={!c.font} onClick={() => wear(localStorage, "font", null)}>{c.font ? "Use" : <><Check /> Wearing</>}</button>
+        </article>{(Object.keys(nameFonts) as NameFont[]).map((k) => card("font", k, nameFonts[k].name, nameFonts[k].price, sample({ fontFamily: nameFonts[k].family })))}</div>
     </div>
   );
 }
