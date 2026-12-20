@@ -8,11 +8,17 @@ let engine: Promise<Engine> | null = null;
 /** Downloads (first time) and starts the voice; onProgress gets 0-100. */
 export function loadKokoro(onProgress: (pct: number) => void = () => {}) {
   engine ??= import("kokoro-js").then(async m => {
-    const files = new Map<string, number>();
+    const files = new Map<string, [number, number]>(); // file -> [bytes loaded, bytes total]
     const e = await m.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
       dtype: "q8", device: "wasm",
-      progress_callback: (p: { status: string; file?: string; progress?: number }) => {
-        if (p.status === "progress" && p.file) { files.set(p.file, p.progress ?? 0); onProgress(Math.round(Math.max(...files.values()))); }
+      progress_callback: (p: { status: string; file?: string; loaded?: number; total?: number }) => {
+        if ((p.status === "progress" || p.status === "done") && p.file) {
+          const old = files.get(p.file);
+          files.set(p.file, p.status === "done" ? [old?.[1] ?? 1, old?.[1] ?? 1] : [p.loaded ?? 0, p.total ?? 1]);
+          // the big model file dominates: count bytes over all files seen, never reaching 100 until the engine has started
+          const got = [...files.values()].reduce((a, f) => a + f[0], 0), all = [...files.values()].reduce((a, f) => a + f[1], 0);
+          onProgress(all < 5e6 ? 0 : Math.min(99, Math.floor((got / all) * 100))); // small config files come first
+        }
       },
     });
     try { localStorage.setItem(READY, "1"); } catch { /* storage blocked */ }

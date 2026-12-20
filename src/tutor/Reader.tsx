@@ -1045,7 +1045,7 @@ export default function Reader({
                   {voicesFor(tr.to).map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
                 </select>
                 {!kokoroReady() && <button className="primary" disabled={kokoroPct !== null} onClick={() => { setKokoroPct(0); loadKokoro(setKokoroPct).then(() => { setKokoroPct(null); setTr(t => ({ ...t, voice: "kokoro" })); }).catch(() => { setKokoroPct(null); setNotice("The natural voice could not be downloaded. Check the internet and try again."); }); }}>
-                  {kokoroPct === null ? "Download natural English voice (about 90 MB, once)" : `Downloading… ${kokoroPct}%`}</button>}
+                  {kokoroPct === null ? "Download natural English voice (about 90 MB, once)" : kokoroPct >= 99 ? "Starting the voice…" : `Downloading… ${kokoroPct}%`}</button>}
                 <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label="Speaking speed" onChange={e => setTr({ ...tr, rate: +e.target.value })} />
                 <div className="row"><small>Speed {tr.rate.toFixed(1)}×</small><button onClick={() => speak(tr.to.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice.", tr.to)}><Volume2 /> Try</button></div></div>
               <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
