@@ -901,7 +901,8 @@ export default function Reader({
                 {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
                 <div className="row">
                   <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> Explain</button>
-                  <button title="Translate to Egyptian Arabic, here in the site" onClick={() => send("Translate", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Languages /> Translate</button>
+                  <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate with Google Translate in a small window"} disabled={!!selection.image}
+                    onClick={() => window.open(`https://translate.google.com/?sl=auto&tl=ar&op=translate&text=${encodeURIComponent(selection.text.slice(0, 1500))}`, "medquest-translate", "popup,width=460,height=640")}><Languages /> Translate</button>
                   <select aria-label="Other AI tool" value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
                     <option value="" disabled>Tools…</option>
                     {tools.slice(1).map(t => <option key={t}>{t}</option>)}
