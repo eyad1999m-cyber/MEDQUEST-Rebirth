@@ -6,7 +6,8 @@
 export type BookTopic = { id: string; title: string; from: number; to: number; index?: number; chapter?: string };
 /** indexes: the book's index pages, each with a name the student can change (e.g. "Obstetrics"). */
 export type Book = { fileId: string; fileName: string; topics: BookTopic[]; read: number[]; indexes?: BookIndex[] };
-export type BookIndex = { page: number; name: string };
+/** An index of the book: its first page, its name, and (when the student chose them) exactly which pages it covers. */
+export type BookIndex = { page: number; name: string; pages?: number[] };
 
 const prefix = "medquest.book.v1.";
 /** Fired on window when a page counts as read: detail is { fileId, page }. */
@@ -103,8 +104,7 @@ export function topicsFromIndex(text: string, texts: string[]) {
 /** Topics from every given index page (book page numbers), each topic tagged with its index page. */
 export function topicsFromIndexes(pages: number[], texts: string[], only?: string) {
   // Neighbouring index pages belong to one part of the book and share one page shift.
-  const groups: number[][] = [];
-  for (const p of [...pages].sort((a, b) => a - b)) (groups.at(-1)?.at(-1) === p - 1 ? groups.at(-1)! : groups[groups.push([]) - 1]).push(p);
+  const groups = indexGroups(pages);
   const entries = groups.flatMap(g => {
     const rows = g.flatMap(p => indexEntries(only ?? texts[p - 1] ?? "").map(e => ({ ...e, index: only ? p || undefined : g[0] })));
     // Chapters often print no titles in the body, so fall back to: the first listed page is the page right after the index.

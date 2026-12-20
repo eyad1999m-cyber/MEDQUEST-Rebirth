@@ -457,7 +457,7 @@ export default function Reader({
     list = [...list].sort((a, b) => a.page - b.page);
     const own = topics.filter(t => !t.index && !t.id.startsWith("T-outline-"));
     saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], indexes: list,
-      topics: [...own, ...topicsFromIndexes(list.flatMap(i => { const all = findIndexPages(pages), run = [i.page]; for (let n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3); n; n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3)) run.push(n); return run; }), pages)].sort((a, b) => a.from - b.from) });
+      topics: [...own, ...topicsFromIndexes(list.flatMap(i => { if (i.pages) return i.pages; const all = findIndexPages(pages), run = [i.page]; for (let n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3); n; n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3)) run.push(n); return run; }), pages)].sort((a, b) => a.from - b.from) });
   }
   /** Adds this page as one more index of the book, and shows its topics. */
   async function readIndexPage(at: number) {
@@ -470,6 +470,22 @@ export default function Reader({
     }
     if (!indexes.some(i => i.page === at)) saveIndexes([...indexes, { page: at, name: indexName(t, at, `Index ${indexes.length + 1}`) }], t);
     setShownIndex(at);
+  }
+  const [range, setRange] = useState({ from: "", to: "" });
+  /** The student names the pages of an index (one or more): they are read (OCR for a scanned book) and become one index. */
+  async function readRange() {
+    const total = file?.doc.numPages ?? 0, from = Number(range.from) || page, to = Math.min(Number(range.to) || from, from + 7, total);
+    if (!file || !from || from > total || to < from) return;
+    let t = texts;
+    if (looksScanned(t)) {
+      setNotice("Reading the index pages…");
+      t = await readAhead(file.doc, file.id, t, from - 1, to - from + 1).catch(() => texts);
+      setTexts(t);
+      setNotice("");
+    }
+    const pages = Array.from({ length: to - from + 1 }, (_, k) => from + k);
+    saveIndexes([...indexes.filter(i => !pages.includes(i.page)), { page: from, pages, name: indexName(t, from, `Index ${indexes.length + 1}`) }], t);
+    setShownIndex(from); setRange({ from: "", to: "" });
   }
   // index pages read so far (OCR reads scanned pages as they are seen) that are not saved yet: stay offered while scrolling
   const newIndexes = indexGroups(findIndexPages(texts)).filter(g => !g.some(p => indexes.some(i => Math.abs(i.page - p) <= 3)));
@@ -1345,6 +1361,11 @@ export default function Reader({
         {panel === "topics" && (
           <aside className="reader-panel">
             <div className="split"><h3>Book topics</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <div className="row" title="Choose which pages hold a contents list">
+              <label>Index pages from p.<input inputMode="numeric" value={range.from} placeholder={String(page)} onChange={e => /^\d*$/.test(e.target.value) && setRange({ ...range, from: e.target.value })} /></label>
+              <label>to p.<input inputMode="numeric" value={range.to} placeholder="same" onChange={e => /^\d*$/.test(e.target.value) && setRange({ ...range, to: e.target.value })} /></label>
+              <button className="primary" onClick={readRange}>Read these pages</button>
+            </div>
             {newIndexes.map(g => (
               <button key={g[0]} className="primary" onClick={() => readIndexPage(g[0])}>Add index on p. {g[0]} ({indexEntries(texts[g[0] - 1]).length} topics)</button>
             ))}
