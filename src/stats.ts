@@ -81,6 +81,8 @@ export function studyAnalytics(samples: Pick<Sample, "minutes" | "completedAt">[
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()),
     minutesOn = (d: Date) => byDay.get(dayKey(d)) ?? 0;
   const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i - 6); return { date: d, minutes: minutesOn(d) }; });
+  const prevWeek = Array.from({ length: 7 }, (_, i) => minutesOn(addDays(today, i - 13))).reduce((m, x) => m + x, 0);
+  const month = Array.from({ length: 30 }, (_, i) => { const d = addDays(today, i - 29); return { date: d, minutes: minutesOn(d) }; });
   const year = Array.from({ length: 12 }, (_, i) => {
     const m = new Date(today.getFullYear(), today.getMonth() - 11 + i, 1);
     let minutes = 0;
@@ -97,5 +99,34 @@ export function studyAnalytics(samples: Pick<Sample, "minutes" | "completedAt">[
   let longest = 0, run = 0;
   days.forEach((t, i) => { run = i && addDays(new Date(days[i - 1]), 1).getTime() === t ? run + 1 : 1; longest = Math.max(longest, run); });
   const top = (a: number[]) => (a.some(Boolean) ? a.indexOf(Math.max(...a)) : null);
-  return { week, year, heatmap, current, longest, bestDay: top(byWeekday), bestHour: top(byHour) };
+  return { week, prevWeek, month, year, heatmap, current, longest, bestDay: top(byWeekday), bestHour: top(byHour) };
+}
+
+// Motivation for the Statistics page, picked from the student's own numbers.
+const tips = [
+  "Small sessions, every day, make great doctors.",
+  "Consistency beats intensity. Show up again today.",
+  "Every sample in your cabinet is a step toward the white coat.",
+  "Hard topics get easier the third time. Keep going back.",
+  "Your future patients are counting on today's study.",
+  "One focused hour beats three distracted ones.",
+  "Progress, not perfection.",
+];
+export function motivation(a: Pick<ReturnType<typeof studyAnalytics>, "week" | "prevWeek" | "current" | "longest">, accuracy: number | null, now = new Date()) {
+  const today = a.week[6].minutes, thisWeek = a.week.reduce((m, d) => m + d.minutes, 0), n = a.current;
+  const title =
+    !a.longest ? "Your journey starts with one sample"
+    : n >= 3 && n === a.longest && today ? `New record: ${n} days in a row!`
+    : n >= 3 && today ? `${n} days in a row. Keep the chain alive!`
+    : n && !today ? `Your ${n}-day streak needs you today`
+    : today ? "Great work today, doctor"
+    : "Every comeback starts with one session";
+  const line =
+    !a.longest ? "Finish your first Focus Lab sample and your statistics come alive."
+    : thisWeek > a.prevWeek && a.prevWeek ? `You studied ${Math.round((thisWeek / a.prevWeek - 1) * 100)}% more than last week.`
+    : thisWeek > a.prevWeek ? `${hours(thisWeek)} this week. You are ahead of last week.`
+    : a.prevWeek > thisWeek ? `${hours(a.prevWeek - thisWeek)} to match last week. You can do it.`
+    : accuracy !== null && accuracy >= 0.8 ? `${Math.round(accuracy * 100)}% accuracy. Your answers are sharp.`
+    : tips[Math.floor(now.getTime() / 86_400_000) % tips.length];
+  return { title, line };
 }
