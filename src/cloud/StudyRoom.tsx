@@ -30,8 +30,7 @@ const seats = 4;
 // Seat centers along the desk, in % of the scene width (layers: room, chairs, students, desk, desk items).
 // Pants and shoes from the same 1024px front art, shown under the desk.
 const seatX = [19, 39.7, 60.3, 81];
-// Open floor between the desk legs where each pet stands (in % of the scene width), so no pet overlaps the desk.
-const petX = [8, 36, 64, 92];
+// Each pet stands on the floor in front of the desk, right under its student, below the feet (never over the desk wood or the legs).
 const art = (name: string) => `./study-room/${name}.webp`;
 // The study item (laptop, iPad or books) stands in front of the student, the lamp beside them.
 function deskSpots(placed: Item[]): [Item, number][] {
@@ -271,7 +270,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           {people.slice(0, seats).map((x, i) => {
             const id = (x.items as string[]).find((it) => it.startsWith("pet-"))?.slice(4) as Pet | undefined;
             return id && (
-              <div key={`${x.id}pet`} className="room-pet-spot" style={{ left: `${petX[i]}%` }}>
+              <div key={`${x.id}pet`} className="room-pet-spot" style={{ left: `${seatX[i]}%` }}>
                 <PetBuddy pet={id} sleeping={x.status === "break" || p.phase === "break" || !x.online} happyAt={happyAt} className="room-pet" />
               </div>
             );
