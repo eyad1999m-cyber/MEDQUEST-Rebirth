@@ -81,7 +81,7 @@ const focusLab = lazyFeature(
 
 function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
-  const { count: friendRequests, invites, duels, rooms } = useContext(RequestsContext), social = friendRequests + invites.length + duels.length, requests = social + rooms.length;
+  const { count: friendRequests, invites, duels, rooms, decks } = useContext(RequestsContext), social = friendRequests + invites.length + duels.length, requests = social + rooms.length + decks.length;
   // Chime and ring the bell when a new request or invitation arrives (not for ones already waiting at sign-in).
   const seen = useRef<number | null>(null), [ring, setRing] = useState(false);
   useEffect(() => {
@@ -278,7 +278,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
       </div>
       {modal && (
         <Modal title={modal} close={() => show("")}>
-          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} rooms={rooms} cards={cardsDue} close={() => show("")} /> : <Empty>
+          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} rooms={rooms} decks={decks} cards={cardsDue} close={() => show("")} /> : <Empty>
             {modal === "XP booster"
                 ? `Questions answered right for the first time pay double XP for ${demo.boostLeft} more minutes. Earned from a third achievement star.`
                 : modal === "About this demo"

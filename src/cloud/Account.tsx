@@ -9,10 +9,11 @@ import { Brand, GoogleLogo } from "./Brand";
 import { roomItems } from "./roomArt";
 import { potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
 import { grant } from "../wallet";
-import { RequestsContext, roomStatusKey, type RoomInvite, type TeamInvite } from "./requests";
+import { RequestsContext, roomStatusKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import "./account.css";
 export { Friends } from "./Friends";
+export { SendDeck, IncomingDecks } from "./DeckShare";
 export { GlobalLeaderboard } from "./GlobalLeaderboard";
 export { StudyRoom } from "./StudyRoom";
 
@@ -72,7 +73,8 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     [won, setWon] = useState<Award[]>([]),
     [invites, setInvites] = useState<TeamInvite[]>([]),
     [duels, setDuels] = useState<string[]>([]),
-    [rooms, setRooms] = useState<RoomInvite[]>([]);
+    [rooms, setRooms] = useState<RoomInvite[]>([]),
+    [decks, setDecks] = useState<DeckShare[]>([]);
   const refresh = useCallback(() => {
     supabase?.rpc("friends").then(({ data }) => {
       if (Array.isArray(data)) setCount(data.filter((f: { state: string }) => f.state === "incoming").length);
@@ -84,6 +86,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       if (Array.isArray(data)) setDuels(data.filter((c: { state: string }) => c.state === "incoming").map((c: { other_name: string }) => c.other_name));
     });
     supabase?.rpc("my_room_invites").then(({ data }) => { if (Array.isArray(data)) setRooms(data); });
+    supabase?.rpc("my_deck_shares").then(({ data }) => { if (Array.isArray(data)) setDecks(data); });
   }, []);
   useEffect(() => {
     const tick = () => {
@@ -120,7 +123,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     return () => { clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); };
   }, [refresh, userId]);
   return (
-    <RequestsContext.Provider value={{ count, invites, duels, rooms, refresh }}>
+    <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, refresh }}>
       {children}
       {won.length > 0 && (
         <div className="award-pop" role="dialog" aria-label="Leaderboard prize">

@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bell, ChevronDown, ChevronRight, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { readReminder, writeReminder, type Reminder } from "./reminders";
 import { addDeck, CARDS_EVENT, counts, deckTree, deleteDeck, grades, intervalLabel, kindOf, newCardId, nextInterval, pick, putCard, rate, readCards, readDeckNames, removeCard, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
 import { shrinkImage } from "./cardImage";
 import { COLORS, paint, paintWith, removes, type Color } from "./cardHl";
 import { OPEN_DECK_KEY } from "./reminders";
+import { LazyBoundary, lazyFeature } from "../LazyBoundary";
+
+// Sending decks needs the account (Supabase) chunk, which loads only when cloud accounts are on.
+const cloudOn = !!import.meta.env.VITE_SUPABASE_URL;
+const sendDeck = lazyFeature(() => import("../cloud/Account"), (m) => m.SendDeck);
+const incoming = lazyFeature(() => import("../cloud/Account"), (m) => m.IncomingDecks);
 
 type Tab = "study" | "cards" | "add";
 const tabs: [Tab, string, typeof Layers][] = [["study", "Study cards", Layers], ["cards", "All cards", RotateCcw], ["add", "Add card", PenLine]];
@@ -64,6 +70,7 @@ export default function Flashcards() {
     [lecture, setLecture] = useState(start?.lecture ?? ""),
     [editing, setEditing] = useState<Card | null>(null),
     [naming, setNaming] = useState<"" | "new" | "sub" | "rename">(""),
+    [sending, setSending] = useState(false),
     [draft, setDraft] = useState("");
   useEffect(() => {
     const sync = () => { setCards(readCards(localStorage)); setNames(readDeckNames(localStorage)); };
@@ -77,7 +84,7 @@ export default function Flashcards() {
   const chosen = pick(cards, deck, lecture === "" ? "" : lecture);
   const lectures = [...new Map(chosen.map(c => [c.lecture.toLowerCase(), c.lecture])).values()].sort((a, b) => a.localeCompare(b));
   const total = counts(chosen, now), all = counts(cards, now);
-  const open = (path: string) => { setSubject(path); setOpened(true); setLecture(""); setTab("study"); setNaming(""); };
+  const open = (path: string) => { setSubject(path); setOpened(true); setLecture(""); setTab("study"); setNaming(""); setSending(false); };
   function name(e: React.FormEvent) {
     e.preventDefault();
     const d = draft.split(SEP).map(x => x.trim()).filter(Boolean).join(SEP);
@@ -99,6 +106,7 @@ export default function Flashcards() {
           {([[(shown ? total : all).new, "New"], [(shown ? total : all).learn, "Learn"], [(shown ? total : all).due, "Due"]] as const).map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
         </dl>
       </section>
+      {!shown && cloudOn && <LazyBoundary label="Decks from friends" feature={incoming} render={() => <incoming.current />} failure={() => null} />}
       {!shown ? (
         <section className="pr-card fc-table-wrap">
           <table className="fc-table">
@@ -130,12 +138,14 @@ export default function Flashcards() {
             <span className="fc-deck-title"><b>{deck ? deck.split(SEP).join(" › ") : "Every deck"}</b></span>
             {deck && !naming && (
               <>
+                {cloudOn && chosen.length > 0 && <button className="pr-ghost" onClick={() => setSending(s => !s)}><Send /> Send to friend</button>}
                 <button className="pr-ghost" onClick={() => { setNaming("rename"); setDraft(deck); }}><Pencil /> Rename</button>
                 <button className="pr-ghost" onClick={() => { setNaming("sub"); setDraft(deck + SEP); }}><Plus /> Subdeck</button>
                 <button className="pr-ghost" onClick={() => { if (confirm(`Delete "${deck}", its subdecks and their ${total.total} cards?`)) { deleteDeck(localStorage, deck); setOpened(false); } }}><Trash2 /> Delete</button>
               </>
             )}
           </div>
+          {sending && deck && <LazyBoundary label="Send deck" feature={sendDeck} render={() => <sendDeck.current deck={deck} close={() => setSending(false)} />} failure={() => null} />}
           {naming && (
             <form className="fc-name" onSubmit={name}>
               <input autoFocus aria-label="Deck name" value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} />

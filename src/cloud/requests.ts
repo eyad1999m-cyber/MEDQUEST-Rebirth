@@ -4,10 +4,12 @@ import { createContext } from "react";
 // Kept free of supabase-js so main.tsx can read it without loading the account chunk.
 // invites: team invitations waiting (migration 0012), shown in the bell's notifications.
 export type TeamInvite = { name: string; invited_by: string | null };
+// decks: flashcard decks friends sent me, waiting to be accepted (migration 0018).
+export type DeckShare = { id: string; deck_name: string; card_count: number; sender_name: string; sent_at: string };
 // duels: names of friends whose challenge waits for my answer (migration 0015).
 // rooms: study room invitations waiting (migration 0016).
 export type RoomInvite = { code: number; room_name: string; invited_by: string };
-export const RequestsContext = createContext<{ count: number; invites: TeamInvite[]; duels: string[]; rooms: RoomInvite[]; refresh: () => void }>({ count: 0, invites: [], duels: [], rooms: [], refresh: () => {} });
+export const RequestsContext = createContext<{ count: number; invites: TeamInvite[]; duels: string[]; rooms: RoomInvite[]; decks: DeckShare[]; refresh: () => void }>({ count: 0, invites: [], duels: [], rooms: [], decks: [], refresh: () => {} });
 // My chip in a study room (focus or break), sent with each heartbeat so the seat stays mine on other pages.
 export const roomStatusKey = "medquest.room.status";
 // The Friends page opens on this tab once, when a notification sends the student there.

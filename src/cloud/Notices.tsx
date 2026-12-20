@@ -1,11 +1,11 @@
 import { DoorOpen, Layers, Swords, UserPlus, Users } from "lucide-react";
 import { OPEN_CARDS, OPEN_CARDS_KEY } from "../practice/reminders";
 import { href } from "../navigation";
-import { friendsTabKey, type RoomInvite, type TeamInvite } from "./requests";
+import { friendsTabKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 
-// Notification cards for the bell: friend requests, team and study room invitations, challenges, cards to review.
-export function Notices({ requests, invites, duels, rooms, cards = { total: 0, groups: [] }, close }: { requests: number; invites: TeamInvite[]; duels: string[]; rooms: RoomInvite[]; cards?: { total: number; groups: { subject: string; lecture: string; count: number }[] }; close: () => void }) {
-  if (!requests && !invites.length && !duels.length && !rooms.length && !cards.total) return <p className="notice-empty">You are all caught up. 🎉</p>;
+// Notification cards for the bell: friend requests, team and study room invitations, challenges, shared decks, cards to review.
+export function Notices({ requests, invites, duels, rooms, decks = [], cards = { total: 0, groups: [] }, close }: { requests: number; invites: TeamInvite[]; duels: string[]; rooms: RoomInvite[]; decks?: DeckShare[]; cards?: { total: number; groups: { subject: string; lecture: string; count: number }[] }; close: () => void }) {
+  if (!requests && !invites.length && !duels.length && !rooms.length && !decks.length && !cards.total) return <p className="notice-empty">You are all caught up. 🎉</p>;
   return (
     <ul className="notice-list">
       {cards.total > 0 && (
@@ -18,6 +18,13 @@ export function Notices({ requests, invites, duels, rooms, cards = { total: 0, g
           <a className="notice-go" href={href("Practice")} onClick={() => { sessionStorage.setItem(OPEN_CARDS_KEY, "cards"); window.dispatchEvent(new Event(OPEN_CARDS)); close(); }}>Review</a>
         </li>
       )}
+      {decks.map((d) => (
+        <li key={d.id} className="notice cards">
+          <span className="notice-icon"><Layers /></span>
+          <span className="notice-text"><b>{d.sender_name} sent you a deck</b><small><b>{d.deck_name}</b> · {d.card_count} {d.card_count === 1 ? "card" : "cards"}</small></span>
+          <a className="notice-go" href={href("Practice")} onClick={() => { sessionStorage.setItem(OPEN_CARDS_KEY, "cards"); window.dispatchEvent(new Event(OPEN_CARDS)); close(); }}>Open</a>
+        </li>
+      ))}
       {requests > 0 && (
         <li className="notice friend">
           <span className="notice-icon"><UserPlus /></span>

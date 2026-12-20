@@ -52,6 +52,8 @@ export function putCard(storage: Store, c: Partial<Card>) {
   if (at < 0) all.push(card); else all[at] = card; // an edit keeps its place
   return save(storage, all);
 }
+/** Adds many cards with one save (a received deck). False when storage is full. */
+export const putCards = (storage: Store, list: Card[]) => save(storage, [...readCards(storage), ...list]);
 export const removeCard = (storage: Store, id: string) => save(storage, readCards(storage).filter(c => c.id !== id));
 
 // A deck is a card's "subject" under a name the student picks. Empty decks are remembered here; decks with cards need no entry.
