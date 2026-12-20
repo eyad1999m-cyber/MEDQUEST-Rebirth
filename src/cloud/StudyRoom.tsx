@@ -4,7 +4,7 @@ import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
-import { playEnd, readSound, startAmbient, writeSound } from "./roomSound";
+import { playEnd, readSound, startAlpha, startAmbient, writeSound, youtubeId } from "./roomSound";
 import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
@@ -229,6 +229,8 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   }, []);
   const room_theme = room.theme;
   useEffect(() => { if (!sound.ambient) return; return startAmbient(room_theme, sound.vol); }, [room_theme, sound.ambient, sound.vol]);
+  useEffect(() => { if (sound.alpha) return startAlpha(sound.vol); }, [sound.alpha, sound.vol]);
+  const videoId = youtubeId(sound.link);
   function changeSound(next: Partial<typeof sound>) { const v = { ...sound, ...next }; setSound(v); writeSound(v); }
   function saveStudying(v: { subject: string; topic: string }) { setStudying(v); localStorage.setItem("medquest.room.topic", JSON.stringify(v)); }
   // Moves a held sample into the Focus Lab cabinet (the cabinet places it on the first free slot).
@@ -394,6 +396,12 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             <label className="fl-check"><input type="checkbox" checked={sound.ambient} onChange={(e) => changeSound({ ambient: e.target.checked })} /> Room ambience ({{ night: "rain", cafe: "cafe murmur", rooftop: "wind", lab: "lab hum" }[room.theme]})</label>
             <label className="fl-check"><input type="checkbox" checked={sound.alerts} onChange={(e) => changeSound({ alerts: e.target.checked })} /> Sound when a round ends</label>
             <label>Volume <input type="range" min="0" max="1" step="0.05" value={sound.vol} onChange={(e) => changeSound({ vol: +e.target.value })} /></label>
+            <label className="fl-check"><input type="checkbox" checked={sound.alpha} onChange={(e) => changeSound({ alpha: e.target.checked })} /> Alpha waves (10 Hz, use headphones)</label>
+            <label>Focus music from YouTube (paste a link)
+              <input value={sound.link} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => changeSound({ link: e.target.value })} />
+            </label>
+            {videoId && <iframe className="room-video" title="Focus music" src={`https://www.youtube-nocookie.com/embed/${videoId}?loop=1&playlist=${videoId}`} allow="autoplay; encrypted-media" />}
+            {sound.link.trim() && !videoId && <small className="room-goal-text">That does not look like a YouTube link.</small>}
             <button type="button" onClick={() => { const stop = startAmbient(room_theme, Math.max(sound.vol, .4)); setTimeout(stop, 3000); playEnd(kind, false); }}>Test sound</button>
             <small className="room-goal-text">Hear nothing? Browsers keep sound off until you click or tap the page once. Press Test sound, and check the tab is not muted.</small>
           </Fold>

@@ -2,11 +2,11 @@ import type { TimerKind } from "./roomTimers";
 import type { Theme } from "./roomArt";
 
 // Study room sounds, all made with Web Audio so no sound files ship: a different jingle for each timer kind and a quiet ambience for each room design.
-export type SoundSettings = { ambient: boolean; alerts: boolean; vol: number };
+export type SoundSettings = { ambient: boolean; alerts: boolean; vol: number; alpha: boolean; link: string };
 const key = "medquest.room.sound.v1";
 export function readSound(): SoundSettings {
-  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { ambient: s.ambient ?? true, alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5 }; }
-  catch { return { ambient: true, alerts: true, vol: .5 }; }
+  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { ambient: s.ambient ?? true, alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5, alpha: s.alpha === true, link: typeof s.link === "string" ? s.link : "" }; }
+  catch { return { ambient: true, alerts: true, vol: .5, alpha: false, link: "" }; }
 }
 export const writeSound = (s: SoundSettings) => localStorage.setItem(key, JSON.stringify(s));
 
@@ -112,4 +112,23 @@ export function startTimerSound(kind: TimerKind, vol: number, boost = 1): () => 
   const next = () => { timer = window.setTimeout(() => { if (!alive) return; spec.blip(ctx, master); next(); }, (spec.every[0] + Math.random() * (spec.every[1] - spec.every[0])) * 1000); };
   next();
   return () => { alive = false; clearTimeout(timer); removeEventListener("pointerdown", resume); stops.forEach((s) => s()); ctx.close(); };
+}
+
+// Alpha waves: two quiet tones, 200 Hz in the left ear and 210 Hz in the right, so the brain hears a 10 Hz beat. Needs headphones.
+export function startAlpha(vol: number): () => void {
+  let ctx: AudioContext;
+  try { ctx = new AudioContext(); } catch { return () => {}; }
+  ctx.resume();
+  const resume = () => ctx.resume();
+  addEventListener("pointerdown", resume, { once: true });
+  const master = ctx.createGain(); master.gain.value = vol * .12; master.connect(ctx.destination);
+  const oscs = [200, 210].map((f, i) => {
+    const o = ctx.createOscillator(), pan = ctx.createStereoPanner();
+    o.frequency.value = f; pan.pan.value = i ? 1 : -1; o.connect(pan).connect(master); o.start(); return o;
+  });
+  return () => { removeEventListener("pointerdown", resume); oscs.forEach((o) => o.stop()); ctx.close(); };
+}
+/** The video id of a YouTube link (watch, youtu.be or embed), or null. */
+export function youtubeId(link: string): string | null {
+  return /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(link.trim())?.[1] ?? null;
 }

@@ -243,3 +243,5 @@
 @keyframes room-alert-pulse { from { scale: 1; } to { scale: 1.12; } }
 @keyframes room-alert-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: -4deg; } 75% { rotate: 4deg; } }
 @media (prefers-reduced-motion: reduce) { .room-alert, .room-timer.alert { animation: none; } }
+
+.room-video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; margin: 6px 0; }
