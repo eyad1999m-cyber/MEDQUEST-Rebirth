@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { today, answer, pool } from "../src/dailyQuestion.ts";
+import { today, answer, pool, countRightDay, giftDays, GIFT_DAYS } from "../src/dailyQuestion.ts";
 
 const store = new Map();
 const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
@@ -17,4 +17,12 @@ assert.equal(today(storage, day).q.id, t.q.id);
 answer(storage, t.q, 1, day);
 assert.equal(today(storage, day).choice, 1);
 assert.equal(today(storage, new Date(2026, 11, 21)).choice, undefined); // a new day, a fresh question
+// A free drink every 10 different right-answer days; the same day counts once.
+const g = new Map(), gs = { getItem: (k) => g.get(k) ?? null, setItem: (k, v) => g.set(k, String(v)) };
+const d0 = new Date(2026, 11, 1);
+for (let i = 0; i < GIFT_DAYS - 1; i++) assert.equal(countRightDay(gs, new Date(2026, 11, 1 + i)), null);
+assert.equal(countRightDay(gs, new Date(2026, 11, 9)), null); // same day again
+assert.equal(giftDays(gs), GIFT_DAYS - 1);
+assert.ok(countRightDay(gs, new Date(2026, 11, 20), () => 0)); // day ten: a drink
+assert.equal(giftDays(gs), 0); // the count starts again
 console.log("daily ok");

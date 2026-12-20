@@ -15,6 +15,7 @@ import {
   History,
   Check,
   Gift,
+  CircleAlert,
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
@@ -28,7 +29,9 @@ import { playerLook } from "./avatar/colors";
 import { readSamples } from "./focus/samples";
 import { recordAnswer, studyAnalytics } from "./stats";
 import { care, readWard } from "./hospital/care";
-import { answer, dailyReward, dayKey, today } from "./dailyQuestion";
+import { answer, countRightDay, dailyReward, dayKey, giftDays, GIFT_DAYS, today } from "./dailyQuestion";
+import { marked } from "./practice/bank";
+import { drinks, type DrinkId } from "./wallet";
 import { href } from "./navigation";
 import { giftSeen, markGiftSeen, useCampusGift } from "./gift";
 import { PlanCard } from "./planner/Planner";
@@ -132,8 +135,10 @@ function Learning({ show }: { show: (s: string) => void }) {
     </>
   );
 }
+// Highlights you made in Practice show again after you answer, as a yellow line.
+const Marked = ({ text, highlights }: { text: string; highlights: string[] }) => <>{marked(text, highlights).map((p, i) => (p.mark ? <mark key={i} className="pr-cue">{p.text}</mark> : p.text))}</>;
 function Question() {
-  const [t, setT] = useState(() => today(localStorage)), [now, setNow] = useState(Date.now), [day, setDay] = useState(dayKey);
+  const [t, setT] = useState(() => today(localStorage)), [now, setNow] = useState(Date.now), [day, setDay] = useState(dayKey), [help, setHelp] = useState(false), [days, setDays] = useState(() => giftDays(localStorage)), [gift, setGift] = useState<DrinkId | null>(null);
   // Ticks the "renews in" timer; a new day brings a new question without a reload.
   useEffect(() => {
     const id = setInterval(() => { setNow(Date.now()); if (dayKey() !== day) { setDay(dayKey()); setT(today(localStorage)); } }, 1000);
@@ -152,7 +157,12 @@ function Question() {
     if (done) return;
     answer(localStorage, q, i);
     recordAnswer(localStorage, i === q.correct);
-    if (i === q.correct) grant(localStorage, dailyReward);
+    if (i === q.correct) {
+      grant(localStorage, dailyReward);
+      const drink = countRightDay(localStorage);
+      if (drink) grant(localStorage, { xp: 0, coins: 0, drink });
+      setGift(drink); setDays(giftDays(localStorage));
+    }
     setT({ q, choice: i });
   }
   return (
@@ -162,13 +172,17 @@ function Question() {
           <CircleHelp />
           Daily Question
         </h2>
-        <b className="badge">+{dailyReward.coins} coins · +{dailyReward.xp} XP</b>
+        <span className="row">
+          <b className="badge">+{dailyReward.coins} coins · +{dailyReward.xp} XP</b>
+          <button className={`daily-help${help ? " on" : ""}`} aria-expanded={help} aria-label="How the daily question rewards work" onClick={() => setHelp(!help)}><CircleAlert /></button>
+        </span>
       </div>
+      {help && <p className="daily-info" role="note">Answer right on {GIFT_DAYS} different days and you get a free drink. Your progress: <b>{days} / {GIFT_DAYS}</b>. Every right answer also pays {dailyReward.coins} coins and {dailyReward.xp} XP.</p>}
       <div className="split">
         <small className="cyan">{q.source}</small>
         <small>Renews in {renews}</small>
       </div>
-      <h4>{q.stem}</h4>
+      <h4>{done ? <Marked text={q.stem} highlights={q.highlights} /> : q.stem}</h4>
       <div className="answers">
         {q.choices.map((s, i) => (
           <button
@@ -186,8 +200,10 @@ function Question() {
       <p role="status">
         {done ? (
           <>
-            <strong>{right ? `Correct · +${dailyReward.coins} coins · +${dailyReward.xp} XP` : "Incorrect · No reward"}</strong>
-            {q.explanation && <><br />{q.explanation}</>}
+            <strong>{right ? `Correct · +${dailyReward.coins} coins · +${dailyReward.xp} XP` : "Not this time, and that is okay. Every mistake is a step toward knowing it."}</strong>
+            {q.explanation && <><br /><Marked text={q.explanation} highlights={q.highlights} /></>}
+            {gift && <><br /><b className="gold">Gift: {drinks[gift].name}! Ten right days. It is waiting in your Inventory.</b></>}
+            {!right && <><br />Come on, let's practice it again.<br /><a className="action" href={href("Practice")}>Practice it now</a></>}
           </>
         ) : (
           "Choose one answer. One attempt a day."

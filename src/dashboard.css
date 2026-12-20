@@ -421,3 +421,43 @@ figure {
 .hero:has(.gift-note) {
   flex-wrap: wrap;
 }
+.daily-help {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  cursor: pointer;
+}
+.daily-help svg {
+  width: 16px;
+  height: 16px;
+}
+.daily-help.on,
+.daily-help:hover {
+  background: #ffcf5e22;
+}
+.daily-info {
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffcf5e66;
+  background: #ffcf5e12;
+  color: var(--muted);
+  font-size: 13px;
+}
+.daily-info b,
+.question .gold {
+  color: var(--gold);
+}
+.question mark.pr-cue {
+  background: linear-gradient(transparent 55%, #ffe14dcc 55%);
+  color: inherit;
+}
+.question .action {
+  margin-top: 8px;
+  display: inline-flex;
+}
