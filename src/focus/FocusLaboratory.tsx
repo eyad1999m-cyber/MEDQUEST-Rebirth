@@ -10,6 +10,7 @@ import {
   readUsed,
   moveCabinetSample,
   storeSample,
+  holdSample,
   sampleLabel,
   updateSample,
   code39,
@@ -19,6 +20,8 @@ import {
 } from "./samples";
 import { machineLayers } from "./calibration";
 import { listBooks, PAGE_READ, type Book } from "../bookTopics";
+import { labRunKey, labStart, readLabRun, type LabStart } from "./labRun";
+import { playChime } from "../cloud/requests";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import "./focus.css";
 
@@ -112,7 +115,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       const sample: Sample = { ...session, completedAt: date, ...(linked.current || read ? { pages: read } : {}) };
       setPagesDraft(sample.pages === undefined ? "" : String(sample.pages));
       completed(sample);
-      save(sample);
+      if (sample.friends) { holdSample(localStorage, sample); notify("Studied with friends: store this sample from the study room."); } else save(sample);
+      // The study room page rings by itself (its sound depends on the timer), so the lab stays quiet while it is open.
+      if (!document.querySelector("[data-study-room]")) {
+        playChime();
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Focus session finished", { body: `${sample.subject} · ${sample.topic}` });
+      }
       doorTouched.current = false;
       stageSet("braking");
       // Runs after useTimer has switched to the break phase.
@@ -150,6 +158,38 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     };
     window.addEventListener(PLAN_FOCUS, onPlan);
     return () => window.removeEventListener(PLAN_FOCUS, onPlan);
+  }, []);
+  // Keep the running session in storage and pick it up again after a refresh; the study room can start one too.
+  useEffect(() => {
+    if (!session || timer.phase !== 0) { localStorage.removeItem(labRunKey); return; }
+    localStorage.setItem(labRunKey, JSON.stringify(timer.running ? { session, end: Date.now() + timer.remaining } : { session, left: timer.remaining }));
+  }, [session, timer.running, timer.phase]);
+  // shortcut: a session paused before the refresh comes back running; keep the pause state if students complain.
+  const savedRun = useRef(readLabRun(localStorage)); // read before the effects below clear the key
+  function resume(s: StudySession, ms: number) {
+    subjectSet(s.subject); topicSet(s.topic); duration(String(s.minutes)); setNote(s.note ?? "");
+    setBookId(""); setTopicId(""); linked.current = null; sessionPages.current = new Set(); counting.current = true;
+    setSession(s); completed(null); stageSet("running"); angle.current = 0;
+    timer.start(ms, 0);
+  }
+  useEffect(() => {
+    const saved = savedRun.current;
+    if (saved && !sessionRef.current) {
+      const left = saved.end !== undefined ? saved.end - Date.now() : saved.left!;
+      if (left > 0) resume(saved.session, left);
+      else if (saved.end !== undefined) {
+        // It finished while the page was closed: store the sample with its real finishing time.
+        const sample: Sample = { ...saved.session, completedAt: saved.end };
+        if (sample.friends) holdSample(localStorage, sample); else storeSample(localStorage, sample);
+        localStorage.removeItem(labRunKey);
+      }
+    }
+    const onRoom = (e: Event) => {
+      const { ms, session: s } = (e as CustomEvent<LabStart>).detail;
+      if (!sessionRef.current && ms > 0) resume(s, ms);
+    };
+    addEventListener(labStart, onRoom);
+    return () => removeEventListener(labStart, onRoom);
   }, []);
   useEffect(() => {
     refresh();

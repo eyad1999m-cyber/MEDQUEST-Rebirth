@@ -5,10 +5,11 @@ export type StudySession = {
   minutes: number;
   /** Free text from the student, e.g. "first time" or "review". */
   note?: string;
+  /** How many friends studied with the student (study room). Such samples wait to be stored by hand and look different in the cabinet. */
+  friends?: number;
 };
 /** pages: book pages read during the session (counted in the reader, editable by the student). */
-/** friends: how many friends studied with the student (study room). Shown in another colour in the cabinet. */
-export type Sample = StudySession & { completedAt: number; name?: string; pages?: number; friends?: number };
+export type Sample = StudySession & { completedAt: number; name?: string; pages?: number };
 export type StoredSample = Sample & { page: number; shelf: number; slot: number };
 const prefix = "medquest.focus.sample.v1.";
 export const milestones = [1, 100, 500] as const;
@@ -16,6 +17,13 @@ export function storeSample(storage: Storage, sample: Sample) {
   const key = prefix + sample.id;
   if (storage.getItem(key) === null)
     storage.setItem(key, JSON.stringify(sample));
+}
+const heldKey = "medquest.room.held.v1";
+/** Samples studied with friends wait here, outside the cabinet, until the student stores them by hand. */
+export function readHeld(storage: Storage): Sample[] { try { const a = JSON.parse(storage.getItem(heldKey) ?? "[]"); return Array.isArray(a) ? a : []; } catch { return []; } }
+export function writeHeld(storage: Storage, all: Sample[]) { storage.setItem(heldKey, JSON.stringify(all)); }
+export function holdSample(storage: Storage, sample: Sample) {
+  writeHeld(storage, [...readHeld(storage).filter(s => s.id !== sample.id), sample]);
 }
 export type LabelEdit = { name: string; subject: string; topic: string; pages?: number; note?: string };
 /** Rewrites only the editable label fields; ID, duration and completion time are kept. */

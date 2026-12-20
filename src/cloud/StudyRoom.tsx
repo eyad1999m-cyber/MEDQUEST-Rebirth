@@ -8,8 +8,9 @@ import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
-import { storeSample, type Sample } from "../focus/samples.ts";
+import { holdSample, readHeld as readHeldIn, readSamples, storeSample, writeHeld, type Sample } from "../focus/samples.ts";
 import { listBooks } from "../bookTopics";
+import { labStart } from "../focus/labRun";
 import { fraction, roomPrizeEvent, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
 import { PetBuddy } from "../shop/Pet";
 import type { Pet } from "../shop/cosmetics";
@@ -26,8 +27,7 @@ const noToday: Today = { minutes: 0, rolled: false, drop: null, streak: 0, week:
 type Person = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; host: boolean; me: boolean;
   status: "focus" | "break"; items: Item[]; online: boolean; level: number | null; today_minutes: number | null };
 // Rounds studied with friends wait here (outside the Focus Lab cabinet) until the student puts them in storage by hand.
-const heldKey = "medquest.room.held.v1";
-const readHeld = (): Sample[] => { try { const a = JSON.parse(localStorage.getItem(heldKey) ?? "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+const readHeld = () => readHeldIn(localStorage);
 const pitch: Record<TimerKind, number> = { tree: 600, candle: 660, potion: 740, hourglass: 800, ice: 1000, fireplace: 520 }; // each timer rings differently
 type Invite = { code: number; room_name: string; invited_by: string; players: number };
 type Friend = { id: string; full_name: string; state: string };
@@ -186,15 +186,23 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   useEffect(() => {
     if (!room.timer_start || me?.status !== "focus") return;
     const base = `room-${room.code}-${Date.parse(room.timer_start)}-${p.round}`;
-    if (p.phase === "focus") seen.current.add(base);
+    if (p.phase === "focus") {
+      // First sight of this round: start the Focus Lab machine too, with the same subject and topic (it resumes after a refresh).
+      if (!seen.current.has(base)) {
+        const friends = people.length - 1;
+        dispatchEvent(new CustomEvent(labStart, { detail: { ms: p.left * 1000, session: { id: base, subject: studying.subject.trim() || "Study room", topic: studying.topic.trim() || "Group study",
+          minutes: room.focus_minutes, ...(friends > 0 ? { friends } : {}), note: friends > 0 ? `Studied with ${friends} friend${friends > 1 ? "s" : ""} in ${room.name}` : `Studied in ${room.name}` } } }));
+      }
+      seen.current.add(base);
+    }
     else if ((p.phase === "break" || p.phase === "done") && seen.current.has(base)) {
       seen.current.delete(base);
       const friends = people.length - 1;
       const sample: Sample = { id: base, subject: studying.subject.trim() || "Study room", topic: studying.topic.trim() || "Group study", minutes: room.focus_minutes,
         completedAt: Date.now(), note: friends > 0 ? `Studied with ${friends} friend${friends > 1 ? "s" : ""} in ${room.name}` : `Studied in ${room.name}` };
       if (friends > 0) {
-        const all = readHeld().filter((s) => s.id !== base);
-        localStorage.setItem(heldKey, JSON.stringify([...all, { ...sample, friends }]));
+        if (readSamples(localStorage).some((s) => s.id === base)) return; // the Focus Lab already stored it
+        holdSample(localStorage, { ...sample, friends });
         setHeld(readHeld());
       } else storeSample(localStorage, sample);
     }
@@ -222,7 +230,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   // Moves a held sample into the Focus Lab cabinet (the cabinet places it on the first free slot).
   function store(ids: string[]) {
     const rest = readHeld().filter((s) => { if (!ids.includes(s.id)) return true; storeSample(localStorage, s); return false; });
-    localStorage.setItem(heldKey, JSON.stringify(rest));
+    writeHeld(localStorage, rest);
     setHeld(rest);
   }
   async function setStatus(status: "focus" | "break") {
@@ -242,7 +250,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   const ring = 2 * Math.PI * 70, done = p.phase === "idle" ? 0 : 1 - p.left / p.length;
 
   return (
-    <div className="room">
+    <div className="room" data-study-room>
       <header className="room-head">
         <div>
           <small className="room-crumb">Study rooms <ChevronRight /> {room.name}</small>
