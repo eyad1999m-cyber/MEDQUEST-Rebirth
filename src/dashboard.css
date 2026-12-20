@@ -394,3 +394,6 @@ figure {
 .portrait-link:focus-visible .portrait canvas {
   outline-offset: 5px;
 }
+.hero.plain {
+  background: linear-gradient(135deg, var(--panel), var(--rail)) !important;
+}

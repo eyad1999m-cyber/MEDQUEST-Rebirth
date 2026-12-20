@@ -29,6 +29,7 @@ import { recordAnswer, studyAnalytics } from "./stats";
 import { care, readWard } from "./hospital/care";
 import { answer, dailyReward, dayKey, today } from "./dailyQuestion";
 import { href } from "./navigation";
+import { useCampusGift } from "./gift";
 import { PlanCard } from "./planner/Planner";
 import { useStudies } from "./studies/Studies";
 import { percent } from "./studies/progress";
@@ -36,10 +37,11 @@ import { openBook } from "./library/shelf";
 
 function Player({ xp }: { xp: number }) {
   const account = useContext(CardContext), card = account?.card;
-  const { current } = studyAnalytics(readSamples(localStorage)), worn = useCosmetics().background;
+  const { current } = studyAnalytics(readSamples(localStorage)), worn = useCosmetics().background, campus = useCampusGift();
+  // Plain blue by default; the campus picture is a gift (src/gift.ts); a background worn from the Shop wins.
   const name = card ? `Dr. ${card.full_name.split(/\s+/).slice(0, 2).join(" ")}` : "Doctor";
   return (
-    <article className="hero row" style={worn ? { "--scene": `url("${new URL(backgroundArt(worn), location.href)}")`, "--scene-position": "center", "--scene-mobile": "center" } as CSSProperties : bannerStyle("campus")}>
+    <article className={"hero row" + (worn || campus ? "" : " plain")} style={worn ? { "--scene": `url("${new URL(backgroundArt(worn), location.href)}")`, "--scene-position": "center", "--scene-mobile": "center" } as CSSProperties : bannerStyle("campus")}>
       <a className="portrait-link" href={href("Profile")} title="Open your profile">
         <DoctorFrame badge={level(xp)}>
           <Portrait crop="face" look={playerLook(card)} className="" />
