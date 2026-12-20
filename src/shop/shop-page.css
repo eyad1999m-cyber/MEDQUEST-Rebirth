@@ -1,28 +1,68 @@
-.shop-page { display: grid; gap: 16px; }
-.shop-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-.shop-tabs button { padding: 9px 16px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-weight: 700; }
-.shop-tabs button[aria-selected="true"] { color: var(--cyan); border-color: var(--cyan); background: #00d9ff14; }
+.shop-page { display: grid; gap: 18px; }
+.shop-page h3 { margin: 10px 0 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+/* Hero bar: store name and your balances. */
+.shop-hero-bar { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 22px 26px; border-radius: 22px; border: 1px solid #ffffff1c;
+  background: radial-gradient(60% 140% at 100% 0, #ffcf5e26, transparent 60%), radial-gradient(50% 120% at 0 100%, #38dfef22, transparent 60%), linear-gradient(135deg, #12203d, #0b1328); box-shadow: 0 18px 40px #0008, inset 0 1px 0 #ffffff14; }
+.shop-hero-bar small { color: var(--cyan); font-weight: 800; letter-spacing: .2em; text-transform: uppercase; font-size: 11px; }
+.shop-hero-bar h2 { margin: 4px 0 4px; font-size: clamp(22px, 3.4vw, 32px); background: linear-gradient(90deg, #fff, #ffe49a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.shop-hero-bar p { margin: 0; color: var(--muted); }
+.shop-balances { display: flex; gap: 12px; }
+.shop-balances span { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 16px; background: #060c1acc; border: 1px solid #ffe49a55; font: 800 22px var(--font); color: #fff3cf; }
+.shop-balances span:last-child { border-color: #ff9be288; color: #ffd0f3; }
+.shop-balances svg { width: 22px; height: 22px; color: var(--gold); }
+.shop-balances .pill-img { width: 26px; height: 26px; }
+.shop-balances small { color: var(--muted); font: 700 11px var(--font); letter-spacing: .1em; text-transform: uppercase; }
+
+/* Tabs: one segmented glass bar. */
+.shop-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border-radius: 18px; background: #0a1328; border: 1px solid #ffffff14; }
+.shop-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border: 0; border-radius: 13px; background: none; color: var(--muted); font-weight: 800; transition: color .15s, background .15s, box-shadow .15s; }
+.shop-tabs button svg { width: 18px; height: 18px; }
+.shop-tabs button:hover { color: var(--text); background: #ffffff0d; }
+.shop-tabs button[aria-selected="true"] { color: #06121f; background: linear-gradient(135deg, #7ef0ff, #38dfef 55%, #1ab6d6); box-shadow: 0 0 18px #38dfef66; }
+
+/* Premium cards for every shop tab. */
+.shop-page .drink-card, .shop-page .cosmetic-card { position: relative; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--c, #8aa0c8) 40%, #ffffff10);
+  background: radial-gradient(90% 55% at 50% 0, color-mix(in srgb, var(--c, #8aa0c8) 20%, transparent), transparent), linear-gradient(180deg, #131f3a, #0b1327);
+  box-shadow: 0 10px 26px #0006, inset 0 1px 0 #ffffff14; transition: transform .18s, box-shadow .18s, border-color .18s; }
+.shop-page .drink-card:hover, .shop-page .cosmetic-card:hover { transform: translateY(-4px); box-shadow: 0 16px 34px #000a, 0 0 24px color-mix(in srgb, var(--c, #38dfef) 30%, transparent); border-color: color-mix(in srgb, var(--c, #38dfef) 70%, #fff2); }
 .shop-page .helper-icon { width: 96px; height: 96px; image-rendering: pixelated; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--c) 45%, transparent)); }
 .shop-page .drink-card .drink-count svg, .shop-page .pill-balance svg { color: var(--gold); }
-.shop-page .mp-claim:disabled { animation: none; opacity: .6; cursor: default; }
-.shop-page .shop-notice { margin: 0; color: var(--cyan); font-weight: 700; }
-.shop-page h3 { margin: 8px 0 0; }
-.cosmetic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-.cosmetic-grid.wide { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-.cosmetic-card { display: grid; gap: 8px; justify-items: center; padding: 14px; border-radius: 16px; background: #0e1930; border: 1px solid var(--line); text-align: center; }
-.cosmetic-card.on { border-color: var(--cyan); box-shadow: 0 0 16px #00d9ff33; }
-.cosmetic-card.frame img { width: 110px; height: 110px; image-rendering: pixelated; }
-.cosmetic-card.background img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
-.shop-wear { display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 30px; border: 1px solid var(--cyan); color: var(--cyan); font-weight: 800; }
-.shop-wear[aria-pressed="true"] { background: #00d9ff1a; }
-.shop-wear svg, .cosmetic-card .mp-claim svg { width: 16px; height: 16px; }
+.shop-page .drink-head .pill-balance { display: none; }
+.shop-page .mp-claim:disabled { animation: none; opacity: .6; cursor: default; filter: saturate(.4); }
+.shop-page .shop-notice { margin: 0; padding: 10px 14px; border-radius: 12px; background: #38dfef14; border: 1px solid #38dfef44; color: var(--cyan); font-weight: 700; }
+
+.cosmetic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; }
+.cosmetic-grid.wide { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.cosmetic-grid.skins { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.cosmetic-card { display: grid; grid-template-rows: 1fr auto auto; gap: 10px; justify-items: center; padding: 16px; text-align: center; --c: #8aa0c8; }
+.cosmetic-card.on { --c: #38dfef; box-shadow: 0 0 22px #38dfef40, 0 10px 26px #0006; }
+.cosmetic-art { display: grid; place-items: center; width: 100%; min-height: 112px; }
+.cosmetic-card.frame img, .cosmetic-card.pet img { width: 112px; height: 112px; image-rendering: pixelated; }
+.cosmetic-card.background img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+.cosmetic-card .skin-art { width: 100%; aspect-ratio: 424 / 912; object-fit: contain; max-height: 260px; image-rendering: pixelated; border-radius: 12px; background: radial-gradient(circle at 50% 45%, #24314d, #111a2c); }
+.skin-price { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-weight: 800; }
+.skin-price svg { width: 14px; height: 14px; }
+.shop-wear { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 15px; border-radius: 30px; border: 1px solid var(--cyan); color: var(--cyan); font-weight: 800; background: none; }
+.shop-wear[aria-pressed="true"] { background: #00d9ff1f; box-shadow: 0 0 12px #38dfef44; }
+.shop-wear.locked { border-color: var(--line); color: var(--muted); }
+a.shop-wear { text-decoration: none; font-size: 13px; }
+.shop-wear svg, .cosmetic-card .mp-claim svg, .cosmetic-card .skin-price svg { width: 16px; height: 16px; }
 .cosmetic-preview { display: flex; align-items: center; gap: 18px; }
 .cosmetic-preview .framed-head { --size: 72px; }
+
+/* Names tab. */
+.name-preview { display: grid; gap: 2px; justify-items: start; padding: 18px 22px; border-radius: 18px; background: linear-gradient(160deg, #f4f8fc, #dde7f1); color: #13233d; }
+.name-preview small { letter-spacing: .1em; text-transform: uppercase; opacity: .6; font-size: 11px; }
+.name-preview strong { font-size: clamp(24px, 4vw, 36px); line-height: 1.15; }
+.name-preview em { font-style: normal; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; color: #24557f; }
+.name-sample { font-size: 22px; font-weight: 800; color: #fff; }
+.title-sample { padding: 6px 12px; border-radius: 999px; border: 1px solid #ffe49a88; color: #ffe49a; font: 800 12px var(--font); letter-spacing: .08em; text-transform: uppercase; background: #ffcf5e14; }
+
 /* Head canvas centred in the frame's hole (about 54% of the art). */
 .framed-head { --size: 36px; position: relative; display: inline-grid; place-items: center; width: var(--size); height: var(--size); border-radius: 50%; background: center / cover; }
 .framed-head canvas.avatar { width: 100%; height: 100%; }
 .framed-head .frame-art { position: absolute; width: 186%; height: 186%; max-width: none; left: -43%; top: -43%; pointer-events: none; image-rendering: pixelated; }
-.cosmetic-card.pet img { width: 120px; height: 120px; image-rendering: pixelated; }
 /* Pet beside the header focus timer; it overhangs the bar a little so it reads at this size. */
 .pet-buddy { position: relative; width: 46px; height: 46px; margin: -8px -4px -8px 2px; padding: 0; border: 0; background: none; cursor: pointer; }
 .pet-buddy:hover, .pet-buddy:focus-visible { background: none; border: 0; }
@@ -36,3 +76,4 @@
 .cosmetic-card .skin-art { width: 100%; aspect-ratio: 424 / 912; object-fit: contain; max-height: 260px; image-rendering: pixelated; border-radius: 10px; background: radial-gradient(circle at 50% 45%, #24314d, #111a2c); }
 .shop-wear.locked { border-color: var(--line); color: var(--muted); }
 a.shop-wear { text-decoration: none; font-size: 13px; }
+.name-styled { filter: drop-shadow(0 0 1px #0d1a2e) drop-shadow(0 1px 1px #0d1a2e99); }

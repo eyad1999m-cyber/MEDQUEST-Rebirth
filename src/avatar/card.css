@@ -80,3 +80,6 @@ g:hover .chart-bar{fill:#8ff1f7}
 .student-card.premium .card-actions button{background:#1c180f;color:#ffe9a8;border-color:#d8b25a}
 .student-card.premium .card-actions button.on{background:linear-gradient(180deg,#f3d98a,#c39a3e);color:#1a1405}
 .card-portrait:disabled{cursor:default;opacity:1}
+.card-field .card-title{display:block;margin-top:2px;font-style:normal;font-weight:800;font-size:12px;letter-spacing:.1em;color:#24557f}
+/* A light name color stays readable on the pale card. */
+.name-styled{filter:drop-shadow(0 0 1px #0d1a2e) drop-shadow(0 1px 1px #0d1a2e99)}

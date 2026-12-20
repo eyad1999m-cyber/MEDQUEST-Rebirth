@@ -1,9 +1,12 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import "./shop-page.css";
-import { Check, Coins, Lock } from "lucide-react";
+import { Check, Coins, CupSoda, Image as ImageIcon, Lock, PawPrint, Shield, Shirt, Type } from "lucide-react";
+import { CardContext } from "../cloud/card";
+import { PillIcon } from "../missions/Drinks";
+import { level, useWallet } from "../wallet";
 import { Portrait } from "../avatar/Portrait";
-import { loadLook, outfits, unlockedOutfits, type Outfit } from "../avatar/colors";
-import { backgroundArt, backgrounds, buyCosmetic, frameArt, frames, owns, petArt, pets, useCosmetics, wear, type Background, type Frame, type Pet } from "./cosmetics";
+import { loadLook, outfitUnlocked, outfits, type Outfit } from "../avatar/colors";
+import { backgroundArt, backgrounds, buyCosmetic, buyOutfit, frameArt, frames, nameColors, nameFonts, nameStyle, outfitShop, owns, petArt, pets, titles, useCosmetics, wear, type Background, type Frame, type NameColor, type NameFont, type Pet, type Title } from "./cosmetics";
 import { Shop as DrinkShop } from "../missions/Drinks";
 import { items, readItems, type Item } from "../battle/fight";
 import { balance, WALLET_EVENT } from "../economy/wallet";
@@ -68,15 +71,16 @@ export function WornFrame({ children }: { children: ReactNode }) {
   return <FramedHead frame={useCosmetics().frame}>{children}</FramedHead>;
 }
 
-// Avatar frames and profile backgrounds for coins; wear or take them off here.
-function Cosmetics({ petsOnly = false }: { petsOnly?: boolean }) {
+type Wearable = "frame" | "background" | "pet" | "title" | "color" | "font";
+// One shop card for anything you buy once and then wear or take off. A bought item is worn at once.
+function useShelf() {
   const c = useCosmetics(), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState("");
   useEffect(() => {
     const sync = () => setWallet(coins());
     addEventListener(WALLET_EVENT, sync);
     return () => removeEventListener(WALLET_EVENT, sync);
   }, []);
-  function card<K extends "frame" | "background" | "pet">(kind: K, id: string, name: string, price: number, art: string) {
+  function card(kind: Wearable, id: string, name: string, price: number, art: ReactNode) {
     const mine = owns(c, kind, id), on = c[kind] === id, short = price - wallet;
     const act = () => {
       if (mine) return wear(localStorage, kind, on ? null : id);
@@ -84,7 +88,7 @@ function Cosmetics({ petsOnly = false }: { petsOnly?: boolean }) {
     };
     return (
       <article key={id} className={`cosmetic-card ${kind}${on ? " on" : ""}`}>
-        <img src={art} alt="" loading="lazy" />
+        <div className="cosmetic-art">{art}</div>
         <b>{name}</b>
         {mine
           ? <button className="shop-wear" aria-pressed={on} onClick={act}>{on ? <><Check /> Wearing</> : "Wear"}</button>
@@ -92,45 +96,85 @@ function Cosmetics({ petsOnly = false }: { petsOnly?: boolean }) {
       </article>
     );
   }
+  return { c, card, notice };
+}
+const img = (src: string) => <img src={src} alt="" loading="lazy" />;
+
+// Avatar frames and profile backgrounds for coins; wear or take them off here.
+function Looks() {
+  const { c, card, notice } = useShelf();
   return (
     <div className="drinks-page cosmetics">
-      <div className="drink-head">
-        {petsOnly
-          ? <p className="mp-intro">Your pet sits next to the focus timer. It watches while you study, sleeps in your breaks and cheers when you finish a session.</p>
-          : <div className="cosmetic-preview">
-              <FramedHead frame={c.frame} background={c.background} />
-              <p className="mp-intro">Frames go around your avatar at the top of every page. Backgrounds go behind your doctor on your student card.</p>
-            </div>}
-        <span className="pill-balance"><Coins />{wallet.toLocaleString("en-US")} coins</span>
+      <div className="cosmetic-preview">
+        <FramedHead frame={c.frame} background={c.background} />
+        <p className="mp-intro">Frames go around your avatar at the top of every page. Backgrounds go behind your doctor on your student card.</p>
       </div>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
-      {petsOnly ? (
-        <div className="cosmetic-grid">{(Object.keys(pets) as Pet[]).map((p) => card("pet", p, pets[p].name, pets[p].price, petArt(p, "idle")))}</div>
-      ) : <>
-        <h3>Avatar frames</h3>
-        <div className="cosmetic-grid">{(Object.keys(frames) as Frame[]).map((f) => card("frame", f, frames[f].name, frames[f].price, frameArt(f)))}</div>
-        <h3>Profile backgrounds</h3>
-        <div className="cosmetic-grid wide">{(Object.keys(backgrounds) as Background[]).map((b) => card("background", b, backgrounds[b].name, backgrounds[b].price, backgroundArt(b)))}</div>
-      </>}
+      <h3>Avatar frames</h3>
+      <div className="cosmetic-grid">{(Object.keys(frames) as Frame[]).map((f) => card("frame", f, frames[f].name, frames[f].price, img(frameArt(f))))}</div>
+      <h3>Profile backgrounds</h3>
+      <div className="cosmetic-grid wide">{(Object.keys(backgrounds) as Background[]).map((b) => card("background", b, backgrounds[b].name, backgrounds[b].price, img(backgroundArt(b))))}</div>
     </div>
   );
 }
 
-// Student skins: every outfit from src/avatar on the student's own doctor, with its lock state. Wearing happens in the Profile editor.
-// shortcut: read-only until the owner picks the unlock rule (coins, XP or both).
-function Skins() {
-  const base = loadLook(localStorage);
+function Pets() {
+  const { card, notice } = useShelf();
   return (
     <div className="drinks-page">
-      <p className="mp-intro">Every outfit your doctor can wear. The medical student outfit is free; the others unlock later.</p>
+      <p className="mp-intro">Your pet sits next to the focus timer. It watches while you study, sleeps in your breaks and cheers when you finish a session.</p>
+      {notice && <p className="shop-notice" role="status">{notice}</p>}
+      <div className="cosmetic-grid">{(Object.keys(pets) as Pet[]).map((p) => card("pet", p, pets[p].name, pets[p].price, img(petArt(p, "idle"))))}</div>
+    </div>
+  );
+}
+
+// Titles under your name, name colors and name fonts. They show on your student card.
+function Names() {
+  const { c, card, notice } = useShelf(), name = useContext(CardContext)?.card?.full_name ?? "Your name";
+  const sample = (style: CSSProperties) => <span className="name-sample" style={style}>{name}</span>;
+  return (
+    <div className="drinks-page">
+      <div className="name-preview">
+        <small>Your name on your student card</small>
+        <strong className="name-styled" style={nameStyle(c)}>{name}</strong>
+        {c.title && <em>{titles[c.title].name}</em>}
+      </div>
+      {notice && <p className="shop-notice" role="status">{notice}</p>}
+      <h3>Titles under your name</h3>
+      <div className="cosmetic-grid">{(Object.keys(titles) as Title[]).map((t) => card("title", t, titles[t].name, titles[t].price, <span className="title-sample">{titles[t].name}</span>))}</div>
+      <h3>Name colors</h3>
+      <div className="cosmetic-grid">{(Object.keys(nameColors) as NameColor[]).map((k) => card("color", k, nameColors[k].name, nameColors[k].price, sample(nameStyle({ ...c, color: k, font: null }))))}</div>
+      <h3>Name fonts</h3>
+      <div className="cosmetic-grid">{(Object.keys(nameFonts) as NameFont[]).map((k) => card("font", k, nameFonts[k].name, nameFonts[k].price, sample({ fontFamily: nameFonts[k].family })))}</div>
+    </div>
+  );
+}
+
+// Student skins: every outfit on the student's own doctor. Free ones are yours; the others need a level and coins.
+function Skins() {
+  const base = loadLook(localStorage), w = useWallet(), lvl = level(w.xp), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState(""), [, redraw] = useState(0);
+  useEffect(() => {
+    const sync = () => { setWallet(coins()); redraw((n) => n + 1); };
+    addEventListener(WALLET_EVENT, sync);
+    return () => removeEventListener(WALLET_EVENT, sync);
+  }, []);
+  return (
+    <div className="drinks-page">
+      <p className="mp-intro">Your level is {lvl}. Each outfit opens at a level, then you buy it with coins and wear it from your Profile.</p>
+      {notice && <p className="shop-notice" role="status">{notice}</p>}
       <div className="cosmetic-grid skins">
         {(Object.keys(outfits) as Outfit[]).map((o) => {
-          const open = unlockedOutfits.includes(o);
+          const open = outfitUnlocked(localStorage, o), rule = outfitShop[o];
           return (
             <article key={o} className={`cosmetic-card skin${open ? " on" : ""}`}>
               <Portrait className="skin-art" look={{ ...base, outfit: o }} />
               <b>{outfits[o].label}</b>
-              {open ? <a className="shop-wear" href="#profile"><Check /> Yours · wear in Profile</a> : <span className="shop-wear locked"><Lock /> Locked</span>}
+              {open ? <a className="shop-wear" href="#profile"><Check /> Yours · wear in Profile</a>
+                : rule && lvl < rule.level ? <span className="shop-wear locked"><Lock /> Level {rule.level}</span>
+                : rule ? <button className="mp-claim" disabled={wallet < rule.price} onClick={() => setNotice(buyOutfit(localStorage, o) ? `${outfits[o].label} is yours. Wear it from your Profile.` : `You need ${(rule.price - wallet).toLocaleString("en-US")} more coins.`)}>{wallet < rule.price ? <Lock /> : <Coins />} {rule.price.toLocaleString("en-US")}</button>
+                : <span className="shop-wear locked"><Lock /> Locked</span>}
+              {rule && !open && lvl < rule.level && <small className="skin-price"><Coins /> {rule.price.toLocaleString("en-US")}</small>}
             </article>
           );
         })}
@@ -139,16 +183,29 @@ function Skins() {
   );
 }
 
-// Shop page: one tab per kind of goods. room is the study room shop once Study Rooms ship.
+const tabs = [
+  ["drinks", "Drinks", CupSoda], ["helpers", "Battle helpers", Shield], ["looks", "Frames & backgrounds", ImageIcon],
+  ["pets", "Pets", PawPrint], ["skins", "Student skins", Shirt], ["names", "Names", Type],
+] as const;
+// Shop page: a hero with your balances, then one tab per kind of goods. room is the study room shop once Study Rooms ship.
 export default function ShopPage({ room }: { room?: ReactNode }) {
-  const tabs = [["drinks", "Drinks"], ["helpers", "Battle helpers"], ["cosmetics", "Frames & backgrounds"], ["pets", "Pets"], ["skins", "Student skins"], ...(room ? [["room", "Study room"]] : [])] as const;
-  const [tab, setTab] = useState<string>("drinks");
+  const [tab, setTab] = useState<string>("drinks"), w = useWallet(), [wallet, setWallet] = useState(coins);
+  useEffect(() => {
+    const sync = () => setWallet(coins());
+    addEventListener(WALLET_EVENT, sync);
+    return () => removeEventListener(WALLET_EVENT, sync);
+  }, []);
   return (
     <div className="shop-page">
-      <div className="hs-tabs shop-tabs" role="tablist" aria-label="Shop">
-        {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
+      <section className="shop-hero-bar">
+        <div><small>MEDQUEST Store</small><h2>Spend what you earn</h2><p>Coins come from studying and games. Pills come from achievement stars.</p></div>
+        <div className="shop-balances"><span><Coins />{wallet.toLocaleString("en-US")}<small>coins</small></span><span><PillIcon />{w.pills}<small>pills</small></span></div>
+      </section>
+      <div className="shop-tabs" role="tablist" aria-label="Shop">
+        {tabs.map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon />{label}</button>)}
+        {room && <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}><Shirt />Study room</button>}
       </div>
-      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "cosmetics" ? <Cosmetics /> : tab === "pets" ? <Cosmetics key="pets" petsOnly /> : tab === "skins" ? <Skins /> : room}
+      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "looks" ? <Looks /> : tab === "pets" ? <Pets /> : tab === "skins" ? <Skins /> : tab === "names" ? <Names /> : room}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import type { Look } from "./colors";
 import { code39 } from "../focus/samples";
 import { playerId, type Card, type CardDetails as Details } from "../cloud/card";
 import { level, readWallet } from "../wallet";
-import { backgroundArt, useCosmetics } from "../shop/cosmetics";
+import { backgroundArt, nameStyle, titles, useCosmetics } from "../shop/cosmetics";
 import "./card.css";
 
 // Card looks from the owner's three designs; the better ones unlock with level.
@@ -46,7 +46,7 @@ export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier:
   card: Card | null; look: Look; onEdit?: () => void; save?: (details: Details) => Promise<string | null>; level?: number; tier?: Tier;
 }) {
   const portrait = useBust(look),
-    own = !!onEdit, worn = useCosmetics().background,
+    own = !!onEdit, worn_ = useCosmetics(), worn = worn_.background,
     lvl = own ? level(readWallet(localStorage).xp) : shownLevel ?? null,
     [tier, setTier] = useState<Tier>(() => (own ? savedTier(lvl!) : shownTier ?? "standard")), [preview, setPreview] = useState<Tier | null>(null),
     [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [note, setNote] = useState("");
@@ -93,7 +93,9 @@ export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier:
           </p>
         </figure>
         <div className="card-fields">
-          {field("Full name", card?.full_name ?? "Not signed in", true)}
+          {own && (worn_.title || worn_.color || worn_.font)
+            ? <div className="card-field wide"><span>Full name</span><b className="name-styled" style={nameStyle(worn_)}>{card?.full_name ?? "Not signed in"}</b>{worn_.title && <em className="card-title">{titles[worn_.title].name}</em>}</div>
+            : field("Full name", card?.full_name ?? "Not signed in", true)}
           <div className="card-field wide">
             <span>Player ID</span>
             <b className="card-id">{id ?? "Sign in to get yours"}</b>

@@ -1,6 +1,7 @@
 // Gradient-map recoloring for the avatar's skin, iris and hair layers.
 // Each pixel keeps its original lightness, so the artist's shading survives.
 export type Ramp = readonly [string, string, string]; // shadow, mid, highlight
+import { readCosmetics } from "../shop/cosmetics.ts";
 const hairRamps = { Brown: null, Black: ["#141219", "#2e2a38", "#5d5870"], Blonde: ["#8c5a1e", "#d9ac55", "#fff0a8"], White: ["#8d8fa3", "#d4d6e0", "#ffffff"], Red: ["#5c140e", "#b23a1e", "#f08a4a"] } satisfies Record<string, Ramp | null>;
 export const parts = {
   skin: { label: "Skin tone", options: { Original: null, Light: ["#c98f6f", "#ffd9bf", "#fff1e6"], Tan: ["#a8673f", "#dfa06e", "#f5c99b"], Brown: ["#6e3d24", "#a96c43", "#d39a6a"], Deep: ["#3b2018", "#6b3f2a", "#9c6648"] } },
@@ -54,6 +55,8 @@ export const outfitArt = outfits as Record<Outfit, OutfitArt>;
 export const bodyMaskAt = [315, 391] as const;
 // shortcut: only the default is unlocked; the rest unlock with XP once the owner sets the XP goals.
 export const unlockedOutfits: readonly Outfit[] = ["student"];
+/** Free outfits plus the ones bought in the Shop (src/shop/cosmetics.ts). */
+export const outfitUnlocked = (storage: Pick<Storage, "getItem">, id: Outfit) => unlockedOutfits.includes(id) || readCosmetics(storage).owned.includes(`outfit:${id}`);
 export const views = { front: "Front", left: "Left", right: "Right", back: "Back" } as const;
 export type View = keyof typeof views;
 export type Look = Record<Part, string> & { style: Style; beard: Beard; mustache: Mustache; outfit: Outfit };
@@ -90,7 +93,7 @@ export function loadLook(storage: Pick<Storage, "getItem">): Look {
     if (!(typeof saved.facial === "string" && saved.facial in hairRamps)) look.facial = look.hair; // saved when beards followed the hair
     if (typeof saved.mustache === "string" && saved.mustache in mustaches) look.mustache = saved.mustache;
     else if (typeof saved.beard === "string" && saved.beard in mustaches) look.mustache = saved.beard; // saved before the split
-    if (unlockedOutfits.includes(saved.outfit)) look.outfit = saved.outfit;
+    if (outfitUnlocked(storage, saved.outfit)) look.outfit = saved.outfit;
     return look;
   } catch {
     return { ...original };
