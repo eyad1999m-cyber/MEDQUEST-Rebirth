@@ -68,8 +68,8 @@
 .pl-table td:nth-child(1) { width: 58px; padding-left: 10px; }
 .pl-table td:nth-child(2) { width: 100px; }
 .pl-table .pl-topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pl-table .pl-min { width: 76px; text-align: right; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pl-table .pl-acts { width: 262px; text-align: right; white-space: nowrap; }
+.pl-table .pl-min { width: 92px; text-align: right; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pl-table .pl-acts { width: 240px; text-align: right; white-space: nowrap; }
 .pl-table tr.done .pl-topic { text-decoration: line-through; color: var(--muted); }
 .pl-table button { padding: 4px; border: 0; vertical-align: middle; }
 .pl-table input[type="date"] { padding: 2px 4px; font-size: 12px; vertical-align: middle; }
@@ -327,3 +327,6 @@
 }
 .pl-drag-topic { cursor: grab; box-shadow: inset 0 0 0 1px #38dfef26; }
 .pl-drag-topic:hover { box-shadow: inset 0 0 0 1px #38dfef80; }
+.planner .pl-pin { width: 12px; height: 12px; margin-left: 6px; color: var(--gold); vertical-align: -1px; }
+.planner .pl-table .pl-min input { width: 58px; padding: 3px 6px; text-align: right; font-size: 13px; }
+.pl-table .pl-min small { font-size: 11px; margin-left: 3px; }

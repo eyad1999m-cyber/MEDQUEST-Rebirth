@@ -5,7 +5,8 @@
 export type PlanTopic = { id: string; title: string; minutes: number; fileId?: string; ref?: string; from?: number; to?: number };
 export type TaskKind = "study" | "review" | "revision";
 /** day: local date "YYYY-MM-DD". */
-export type Task = { id: string; topicId: string; day: string; kind: TaskKind; minutes: number; done?: boolean };
+/** pinned: the student placed or changed it by hand, so Replan keeps it where it is. */
+export type Task = { id: string; topicId: string; day: string; kind: TaskKind; minutes: number; done?: boolean; pinned?: boolean };
 /** offDays: weekdays without study, 0 = Sunday. mode "manual": the student places every task. */
 export type Plan = {
   id: string; exam: string; examDate: string; start: string; dailyMinutes: number; offDays: number[];
@@ -62,11 +63,12 @@ function pack(items: { topicId: string; minutes: number }[], days: string[], roo
  *  (reviewAfter, default 3 days; a review that finds no time before the revision days is left out),
  *  one lighter day a week with no new topic, and the last revisionShare of days for revising everything.
  *  remaining: study minutes still to do per topic (for replanning); missing topics are skipped for study. */
-export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | "offDays" | "revisionShare" | "topics" | "reviewAfter">, remaining?: Record<string, number>): Built {
+export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | "offDays" | "revisionShare" | "topics" | "reviewAfter">, remaining?: Record<string, number>, fixed: Task[] = []): Built {
   const days = studyDays(p.start, p.examDate, p.offDays), daily = Math.max(1, Math.round(p.dailyMinutes));
   const revisionCount = days.length < 2 || p.revisionShare <= 0 ? 0 : Math.max(1, Math.round(days.length * p.revisionShare));
   const learn = days.slice(0, days.length - revisionCount), revise = days.slice(learn.length);
-  const room = new Map(days.map(d => [d, daily]));
+  // Tasks kept as they are (done or placed by hand) take their time from their day first.
+  const room = new Map(days.map(d => [d, Math.max(0, daily - fixed.filter(t => t.day === d).reduce((a, t) => a + t.minutes, 0))]));
   const tasks: Task[] = [];
   // Reviews are reserved first on their day (or the next learning day with room), so new study fits around them.
   const reviews: { topicId: string; from: string; minutes: number }[] = [];
@@ -119,11 +121,12 @@ export function studied(plan: Plan) {
   return out;
 }
 
-/** Rebuilds from `from` (today): finished tasks stay, unfinished ones are dropped and what is left of each topic is planned again. */
+/** Rebuilds from `from` (today): finished tasks and tasks placed by hand stay; the rest is dropped and what is left of each topic is planned again around them. */
 export function replan(plan: Plan, from: string): Built {
-  const done = studied(plan), kept = plan.tasks.filter(t => t.done);
-  const remaining = Object.fromEntries(plan.topics.map(t => [t.id, Math.max(0, t.minutes - (done[t.id] ?? 0))]));
-  const built = buildPlan({ ...plan, start: from > plan.start ? from : plan.start }, remaining);
+  const kept = plan.tasks.filter(t => t.done || t.pinned), placed: Record<string, number> = {};
+  for (const t of kept) if (t.kind === "study") placed[t.topicId] = (placed[t.topicId] ?? 0) + t.minutes;
+  const remaining = Object.fromEntries(plan.topics.map(t => [t.id, Math.max(0, t.minutes - (placed[t.id] ?? 0))]));
+  const built = buildPlan({ ...plan, start: from > plan.start ? from : plan.start }, remaining, kept);
   return { ...built, tasks: [...kept, ...built.tasks].sort((a, b) => a.day.localeCompare(b.day)) };
 }
 
@@ -148,7 +151,7 @@ export function placeTopic(plan: Plan, topicId: string, day: string): Plan {
   if (!left || !plan.topics.some(t => t.id === topicId)) return plan;
   const used = plan.tasks.filter(t => t.day === day).reduce((a, t) => a + t.minutes, 0);
   const minutes = Math.min(left, Math.max(15, plan.dailyMinutes - used));
-  return { ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId, day, kind: "study" as const, minutes }].sort((a, b) => a.day.localeCompare(b.day)) };
+  return { ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId, day, kind: "study" as const, minutes, pinned: true }].sort((a, b) => a.day.localeCompare(b.day)) };
 }
 
 export type Move = { taskId: string; day: string; minutes: number };
@@ -184,7 +187,7 @@ export function applyMoves(plan: Plan, moves: Move[]): Plan {
     tasks = tasks.filter(x => x !== t);
     if (t.minutes - m > 0) tasks.push({ ...t, minutes: t.minutes - m });
     const same = tasks.find(x => x.day === mv.day && x.topicId === t.topicId && x.kind === t.kind && !x.done);
-    tasks = same ? tasks.map(x => (x === same ? { ...x, minutes: x.minutes + m } : x)) : [...tasks, { ...t, id: newId("K-"), day: mv.day, minutes: m }];
+    tasks = same ? tasks.map(x => (x === same ? { ...x, minutes: x.minutes + m, pinned: true } : x)) : [...tasks, { ...t, id: newId("K-"), day: mv.day, minutes: m, pinned: true }];
   }
   return { ...plan, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
 }

@@ -145,4 +145,19 @@ const { tickFromSessions } = await import("../src/planner/plan.ts");
   const busy = placeTopic({ ...own, tasks: [{ id: "y", topicId: "a", day: "2027-01-08", kind: "study", minutes: 115 }] }, "a", "2027-01-08");
   assert.equal(busy.tasks.at(-1).minutes, 15, "a nearly full day still takes at least 15 minutes");
 }
+{
+  // Replan keeps what the student placed by hand and plans the rest around it.
+  const { buildPlan, replan } = await import("../src/planner/plan.ts");
+  const b = { start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 180, offDays: [], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 400 }, { id: "b", title: "B", minutes: 200 }] };
+  const plan = { id: "p", exam: "X", mode: "auto", ...b, tasks: buildPlan(b).tasks };
+  const mine = { id: "mine", topicId: "b", day: "2027-01-10", kind: "study", minutes: 150, pinned: true };
+  const edited = { ...plan, tasks: [...plan.tasks.filter(t => t.topicId !== "b"), mine] };
+  const again = replan(edited, "2027-01-04").tasks;
+  assert.ok(again.some(t => t.id === "mine" && t.day === "2027-01-10" && t.minutes === 150), "the hand-placed task stays");
+  assert.equal(sum(again, t => t.topicId === "b" && t.kind === "study"), 200, "only what is left of B is planned around it");
+  assert.equal(sum(again, t => t.topicId === "a" && t.kind === "study"), 400);
+  const load = {};
+  for (const t of again) load[t.day] = (load[t.day] ?? 0) + t.minutes;
+  assert.ok(Math.max(...Object.values(load)) <= 180, "still never past the daily time");
+}
 console.log("planner ok");

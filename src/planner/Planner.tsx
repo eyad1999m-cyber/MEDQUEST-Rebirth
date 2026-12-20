@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, Layers, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
@@ -296,7 +296,8 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
   const missed = plan.tasks.filter(t => !t.done && t.day < now).length;
   const left = daysBetween(now, plan.examDate);
   const check = plan.mode === "auto" ? replan(plan, now) : null; // only for the "does it fit" warning
-  const setTask = (id: string, change: Partial<Task>) => update({ ...plan, tasks: plan.tasks.map(t => (t.id === id ? { ...t, ...change } : t)).sort((a, b) => a.day.localeCompare(b.day)) });
+  // Moving a task or changing its time is the student's own decision: Replan keeps it (pinned).
+  const setTask = (id: string, change: Partial<Task>) => update({ ...plan, tasks: plan.tasks.map(t => (t.id === id ? { ...t, ...change, ...("day" in change || "minutes" in change ? { pinned: true } : {}) } : t)).sort((a, b) => a.day.localeCompare(b.day)) });
 
   function start(t: Task) {
     const topic = plan.topics.find(x => x.id === t.topicId);
@@ -322,7 +323,7 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
   }
   function addTask(day: string) {
     if (!draft.topicId || !(+draft.minutes >= 1)) return;
-    update({ ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId: draft.topicId, day, kind: "study" as const, minutes: Math.round(+draft.minutes) }].sort((a, b) => a.day.localeCompare(b.day)) });
+    update({ ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId: draft.topicId, day, kind: "study" as const, minutes: Math.round(+draft.minutes), pinned: true }].sort((a, b) => a.day.localeCompare(b.day)) });
     setAdding("");
   }
   const row = (t: Task) => (
@@ -330,8 +331,9 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
       onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.id); setDragging(t.id); }} onDragEnd={() => { setDragging(""); setOver(""); }}>
       <td><span className="pl-grip" title="Drag to another day" aria-hidden="true"><GripVertical /></span><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
       <td>{t.kind === "review" ? <button className="pl-kind pl-review pl-kind-link" title="Open this lecture's flashcards, or its pages if it has none" onClick={() => cards(t)}>{kinds[t.kind]}</button> : <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>}</td>
-      <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}</td>
-      <td className="pl-min">{hours(t.minutes)}</td>
+      <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}{t.pinned && <Pin className="pl-pin" aria-label="Your change: Replan keeps it" />}</td>
+      <td className="pl-min"><input type="number" min="1" max="960" aria-label={`Minutes for ${name(t.topicId)}`} value={t.minutes}
+        onChange={e => { const m = Math.round(+e.target.value); if (m >= 1 && m <= 960) setTask(t.id, { minutes: m }); }} /><small>min</small></td>
       <td className="pl-acts">
         {fileOf(t) && <button title="Open the book in Professor AI" aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!, plan.topics.find(x => x.id === t.topicId)?.from)}><BookOpen /></button>}
         {t.kind !== "revision" && <button title={t.kind === "study" ? "Make flashcards for this lecture" : "Review this lecture (its flashcards, or its pages if it has none)"} aria-label={`Flashcards for ${name(t.topicId)}`} onClick={() => cards(t)}><Layers /></button>}
