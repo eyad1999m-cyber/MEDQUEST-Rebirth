@@ -30,15 +30,16 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
         <div key={gi} className="km-section">
           {g.name && <h5>{g.name}</h5>}
           <ol className="km-nodes">
-            {g.lectures.map(l => {
+            {g.lectures.map((l, i) => {
               const e = exams[l.id], num = list.indexOf(l) + 1;
               return (
                 <li key={l.id}>
                   <button className={"km-node" + (l.viewed ? " viewed" : "") + (l.studied ? " studied" : "") + (l.mastered ? " mastered" : "") + (e ? " in-plan" : "") + (picked === l.id ? " picked" : "")}
-                    style={{ "--read": percent(l.read, l.pages) + "%", "--exam": e ? `var(--exam-${e[0].color % 4})` : undefined } as React.CSSProperties}
+                    style={{ "--read": percent(l.read, l.pages) + "%", "--exam": e ? `var(--exam-${e[0].color % 4})` : undefined,
+                      "--y": Math.round(Math.sin(i * 1.7) * 14) + "px", "--d": (i % 5) * -1.3 + "s" } as React.CSSProperties}
                     aria-pressed={picked === l.id} onClick={() => setPicked(picked === l.id ? undefined : l.id)}
                     aria-label={`${l.title}: ${l.read} of ${l.pages} pages read${l.studied ? ", studied" : ""}${l.mastered ? ", mastered" : ""}${e ? ", in " + e.map(x => x.exam).join(", ") : ""}`}>
-                    <span className="km-orb"><b>{num}</b></span>
+                    <span className="km-orb">{e && <i className="km-orbit" />}<b>{num}</b></span>
                     {l.mastered ? <i className="km-badge mastered"><Star /></i> : l.studied ? <i className="km-badge studied"><Check /></i> : null}
                     <span className="km-title">{l.title}</span>
                   </button>
