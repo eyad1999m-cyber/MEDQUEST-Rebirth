@@ -5,6 +5,7 @@ import { code39 } from "../focus/samples";
 import { playerId, type Card, type CardDetails as Details } from "../cloud/card";
 import { level, readWallet } from "../wallet";
 import { backgroundArt, nameStyle, titles, useCosmetics } from "../shop/cosmetics";
+import "../shop/fonts.css";
 import "./card.css";
 
 // Card looks from the owner's three designs; the better ones unlock with level.

@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import "./shop-page.css";
+import "./fonts.css";
 import { Check, Coins, CupSoda, Image as ImageIcon, Lock, PawPrint, Shield, Shirt, Type } from "lucide-react";
 import { CardContext } from "../cloud/card";
 import { PillIcon } from "../missions/Drinks";

@@ -50,5 +50,5 @@ assert.equal(outfitShop.legendary.level, 80);
 const n = store(); addTestCoins(n, 2000);
 assert.equal(buyCosmetic(n, "title", "owl"), true); assert.equal(buyCosmetic(n, "color", "gold"), true); assert.equal(buyCosmetic(n, "font", "serif"), true);
 const worn = readCosmetics(n); assert.equal(worn.title, "owl");
-assert.match(nameStyle(worn).fontFamily, /Georgia/); assert.deepEqual(nameStyle({ ...worn, color: null, font: null }), {});
+assert.match(nameStyle(worn).fontFamily, /Lora/); assert.deepEqual(nameStyle({ ...worn, color: null, font: null }), {});
 console.log("Shop skins and names passed");

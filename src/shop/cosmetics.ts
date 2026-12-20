@@ -29,7 +29,7 @@ export type Mood = "idle" | "blink" | "happy" | "sleep";
 export const petArt = (id: Pet, mood: Mood) => `./shop/pets/${id}-${mood}.webp`;
 // Name styling shown on the student card: a title under the name, a name color and a name font.
 // Without a font bought and worn, the name keeps the card's original font. Poster, Elegant and Handwritten are the premium ones.
-// shortcut: fonts are system stacks (no web font download); swap in real display fonts when the owner picks them.
+// Fonts are bundled (src/shop/fonts.css), so they look the same on every phone and computer.
 export const titles = {
   rookie: { name: "Rookie Doctor", price: 100 }, owl: { name: "Night Owl", price: 250 }, caffeine: { name: "Caffeine Powered", price: 300 },
   ace: { name: "Anatomy Ace", price: 600 }, bluecode: { name: "Code Blue", price: 800 }, surgeon: { name: "The Surgeon", price: 1200 },
@@ -45,12 +45,12 @@ export const nameColors = {
   molten: { name: "Molten gold", price: 1800, css: "linear-gradient(90deg, #ffe49a, #ffb02e, #ff7a1a)" },
 } as const;
 export const nameFonts = {
-  serif: { name: "Classic serif", price: 250, family: "Georgia, 'Times New Roman', serif" },
-  mono: { name: "Typewriter", price: 300, family: "'Courier New', Courier, monospace" },
-  rounded: { name: "Friendly", price: 350, family: "'Trebuchet MS', 'Segoe UI', sans-serif" },
-  impact: { name: "Poster", price: 1000, family: "Impact, 'Arial Narrow Bold', sans-serif" },
-  elegant: { name: "Elegant", price: 1600, family: "'Palatino Linotype', Palatino, 'Book Antiqua', serif" },
-  script: { name: "Handwritten", price: 2400, family: "'Brush Script MT', 'Segoe Script', cursive" },
+  serif: { name: "Classic serif", price: 250, family: "Lora, Georgia, serif" },
+  mono: { name: "Typewriter", price: 300, family: "'Courier Prime', 'Courier New', monospace" },
+  rounded: { name: "Friendly", price: 350, family: "Nunito, 'Trebuchet MS', sans-serif" },
+  impact: { name: "Poster", price: 1000, family: "Anton, Impact, sans-serif" },
+  elegant: { name: "Elegant", price: 1600, family: "'Playfair Display', Georgia, serif" },
+  script: { name: "Handwritten", price: 2400, family: "Pacifico, 'Brush Script MT', cursive" },
 } as const;
 export type Title = keyof typeof titles;
 export type NameColor = keyof typeof nameColors;
