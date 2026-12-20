@@ -80,7 +80,7 @@ export function ocrText(words: OcrWord[]) {
   for (const w of words) lines.set(w.l ?? Math.round(w.y * 200), [...(lines.get(w.l ?? Math.round(w.y * 200)) ?? []), w]);
   return [...lines.values()].map(l => l.sort((a, b) => a.x - b.x).map((w, i) => {
     const gap = i ? w.x - (l[i - 1].x + l[i - 1].w) : 0;
-    return (gap > 1.5 * w.h || l[i - 1]?.d ? " ..... " : i ? " " : "") + w.t;
+    return ((gap > 1.5 * w.h || l[i - 1]?.d) && !(i === 1 && /^[\d.\-•·«+*]+$/.test(l[0].t)) ? " ..... " : i ? " " : "") + w.t; // a gap after a chapter number or bullet is no leader
   }).join("")).join("\n");
 }
 

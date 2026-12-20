@@ -7,7 +7,7 @@ import {
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
-import { cachedWords, cacheWords, looksScanned, ocrCanvas, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
+import { cachedWords, cacheWords, looksScanned, ocrCanvas, ocrText, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
@@ -139,7 +139,7 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
             words = (await readPicture(() => pictureOf(p), () => !cancelled)) ?? undefined;
             if (words) cacheWords(ocrKey, n, words);
           }
-          if (words && !cancelled) { paintWords(t, words, viewport.width, viewport.height); cb.current.found(n, words.map(w => w.t).join(" ")); }
+          if (words && !cancelled) { paintWords(t, words, viewport.width, viewport.height); cb.current.found(n, ocrText(words)); }
         } catch { /* the page stays a picture: Select an area still works */ }
         setReading(false);
       }
