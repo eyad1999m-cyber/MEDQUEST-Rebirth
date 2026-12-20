@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Check, ChevronRight, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
@@ -379,17 +379,25 @@ function TimerCards({ owned, host, players, pick, onPick, active, grown, now }: 
       </button>
     );
   };
-  const ready = timerKinds.filter((k) => !why(k)), locked = timerKinds.filter((k) => why(k));
+  const [more, setMore] = useState(false),
+    ready = timerKinds.filter((k) => !why(k)).sort((a, b) => Number(b === pick) - Number(a === pick)), locked = timerKinds.filter((k) => why(k)),
+    shown = ready.slice(0, 2), rest = [...ready.slice(2), ...locked];
   return (
     <div className="room-timer-cards">
-      <h4>Ready to use</h4>
       <div className="tc-grid">
         <button className="ready" aria-pressed={pick === "ring"} disabled={!host} onClick={() => onPick("ring")}>
           <span className="tc-ring"><span className="ring-icon" /></span><b>Ring</b><small>{host ? "Your own minutes" : "Only the host starts it"}</small>
         </button>
-        {ready.map(card)}
+        {shown.map(card)}
       </div>
-      {locked.length > 0 && <><h4>Not available now</h4><div className="tc-grid">{locked.map(card)}</div></>}
+      {rest.length > 0 && (
+        <>
+          <button className="tc-more" aria-expanded={more} onClick={() => setMore(!more)}>
+            <ChevronDown className={more ? "open" : ""} /> {more ? "Fewer timers" : `${rest.length} more timers`}
+          </button>
+          {more && <div className="tc-grid">{rest.map(card)}</div>}
+        </>
+      )}
     </div>
   );
 }

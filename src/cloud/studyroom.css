@@ -203,3 +203,6 @@
 .tc-left { display: grid; gap: 3px; width: 100%; }
 .tc-left i { display: block; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #ffb347, #ff5f7a); transition: width 1s linear; }
 .tc-left small { color: #ffb347; }
+.tc-more { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); font-size: 12px; font-weight: 700; }
+.tc-more svg { width: 14px; height: 14px; transition: rotate .2s; }
+.tc-more svg.open { rotate: 180deg; }
