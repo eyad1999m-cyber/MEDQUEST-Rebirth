@@ -1,0 +1,38 @@
+.lv-sum { margin: 4px 0 12px; color: var(--muted); }
+.lv-sum b { color: var(--cyan); }
+.lv-scroll { overflow-x: auto; padding-bottom: 8px; }
+.lv-road { position: relative; height: 190px; }
+.lv-line, .lv-fill { position: absolute; top: 110px; left: 0; height: 6px; border-radius: 3px; }
+.lv-line { width: 100%; background: #1d2b46; }
+.lv-fill { background: linear-gradient(90deg, #1f7bff, #38dfef); box-shadow: 0 0 12px #20caff88; }
+.lv-node { position: absolute; top: 106px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #1d2b46; border: 2px solid #2a3c5f; }
+.lv-node.done { background: #38dfef; border-color: #38dfef; }
+.lv-node.here { width: 22px; height: 22px; margin: -4px 0 0 -11px; background: #fff; border-color: #38dfef; box-shadow: 0 0 0 5px #38dfef55, 0 0 22px #38dfef; animation: lv-pulse 1.6s infinite; }
+.lv-node.mark { width: 18px; height: 18px; margin: -2px 0 0 -9px; border-radius: 5px; transform: rotate(45deg); }
+.lv-node small { position: absolute; top: 24px; left: 50%; transform: translateX(-50%) rotate(var(--r, 0deg)); font-size: 11px; color: var(--muted); }
+.lv-node.mark small { transform: translateX(-50%) rotate(-45deg); top: 28px; }
+.lv-node em { position: absolute; bottom: 36px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 12px; font-weight: 700; color: #04101e; background: #38dfef; padding: 3px 8px; border-radius: 8px; }
+.lv-node strong { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%) rotate(-45deg); display: grid; gap: 2px; width: max-content; font-size: 12px; font-weight: 600; background: var(--rail); border: 1px solid var(--line); color: var(--muted); padding: 6px 10px; border-radius: 8px; }
+.lv-node strong.open { color: var(--gold); border-color: var(--gold); }
+.lv-node strong svg { width: 13px; height: 13px; }
+.lv-node.here strong { bottom: 70px; }
+@keyframes lv-pulse { 50% { box-shadow: 0 0 0 9px #38dfef22, 0 0 30px #38dfef; } }
+.level-link { all: unset; display: contents; cursor: pointer; }
+.level-link > * { cursor: pointer; }
+.level-link:focus-visible > * { outline: 2px solid var(--cyan); outline-offset: 4px; border-radius: 8px; }
+.lv-up { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: #02060dd9; animation: lv-in .3s; }
+.lv-card { position: relative; display: grid; justify-items: center; gap: 6px; padding: 32px 48px; border-radius: 20px; background: linear-gradient(#10224a, #0a1430); border: 2px solid #38dfef; box-shadow: 0 0 60px #38dfef66; animation: lv-pop .5s cubic-bezier(.2, 1.6, .4, 1); text-align: center; }
+.lv-card > svg { width: 34px; height: 34px; color: var(--gold); }
+.lv-card small { letter-spacing: .3em; color: var(--cyan); font-weight: 700; }
+.lv-card strong { font-size: 96px; line-height: 1; background: linear-gradient(#fff, #38dfef); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px #38dfef); }
+.lv-card p { margin: 0; font-size: 18px; }
+.lv-open { color: var(--gold); display: flex; align-items: center; gap: 6px; font-size: 14px !important; }
+.lv-card .action { margin-top: 14px; }
+.lv-burst { position: absolute; left: 50%; top: 50%; }
+.lv-burst i { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 2px; background: var(--c); animation: lv-fly 1.2s ease-out forwards; }
+@keyframes lv-fly { from { transform: rotate(var(--a)) translateX(0); opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) scale(.4); opacity: 0; } }
+@keyframes lv-in { from { opacity: 0; } }
+@keyframes lv-pop { from { transform: scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lv-up, .lv-card, .lv-burst i, .lv-node.here { animation: none; } }
+dialog:has(.lv-scroll) { width: min(920px, 94vw); max-width: none; }
+.lv-scroll { width: 100%; }

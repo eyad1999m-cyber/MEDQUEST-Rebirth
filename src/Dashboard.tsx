@@ -1,4 +1,6 @@
-import { grant, level } from "./wallet";
+import { grant } from "./wallet";
+import { level } from "./levels";
+import { LevelJourney } from "./LevelTrack";
 import { bannerStyle, DoctorFrame } from "./scene";
 import { Missions, StudyActivity, Unlocks } from "./Progression";
 import {
@@ -45,10 +47,12 @@ function Player({ xp }: { xp: number }) {
         <div className="row cyan">
           <ShieldPlus /> {card ? `Year ${card.academic_year} · ${card.specialization || card.university || "Medical student"}` : "Medical student"}
         </div>
-        <div className="row level">
-          <strong>Level {level(xp)}</strong>
-          <XP xp={xp} />
-        </div>
+        <LevelJourney xp={xp} className="level-link">
+          <div className="row level">
+            <strong>Level {level(xp)}</strong>
+            <XP xp={xp} />
+          </div>
+        </LevelJourney>
         <div className="row loot">
           <Flame color="#ff9152" fill="#ff7130" />
           {current} day streak <Coins />

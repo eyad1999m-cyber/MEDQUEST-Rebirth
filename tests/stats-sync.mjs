@@ -13,7 +13,7 @@ test('snapshot sums what the browser counts', () => {
     'medquest.focus.sample.v1.a': JSON.stringify({id: 'a', subject: 'S', topic: 'T', minutes: 45, completedAt: day(14)}),
     'medquest.focus.sample.v1.b': JSON.stringify({id: 'b', subject: 'S', topic: 'T', minutes: 30, completedAt: day(13)}),
   }), now)
-  assert.deepEqual(s, {day: '2026-12-14', xp: 8100, level: 3, study_minutes: 75, questions: 20, correct: 15, bosses: 4, streak: 2})
+  assert.deepEqual(s, {day: '2026-12-14', xp: 8100, level: 17, study_minutes: 75, questions: 20, correct: 15, bosses: 4, streak: 2})
 })
 test('empty or damaged storage gives zeros', () => {
   const s = snapshot(store({'medquest.rewards.v1': '{bad', 'medquest.bestiary.v1': '[1]'}), new Date(2026, 0, 2))

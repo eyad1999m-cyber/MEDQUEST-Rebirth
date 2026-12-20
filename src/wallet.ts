@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 // A question pays XP only the first time it is answered right, so replaying the same questions earns nothing.
 const key = "medquest.rewards.v1", changed = "medquest:wallet"; // same event as the Focus Lab coin wallet (src/economy/wallet.ts, PR 8)
 export const xpPerQuestion = 10, coinsPerFreshWin = 5;
-export const xpPerLevel = 4000; // shortcut: flat levels until the level system is designed
 // Boost drinks: won from mission set bonuses, kept in the inventory, drunk when the student chooses. One drink at a time.
 export const drinks = {
   tea: { name: "Tea", xp: 1.5, coins: 1, minutes: 60 },
@@ -77,7 +76,7 @@ export function addCoins(storage: Store, coins: number, now = Date.now()) {
   const w = readWallet(storage);
   save(storage, { ...w, coins: w.coins + Math.round(coins * multiplier(w, "coins", now)) });
 }
-export const level = (xp: number) => Math.floor(xp / xpPerLevel) + 1;
+export { level } from "./levels.ts";
 export function useWallet() {
   const [w, set] = useState(() => readWallet(localStorage));
   useEffect(() => {

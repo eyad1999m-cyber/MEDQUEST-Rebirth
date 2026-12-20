@@ -7,7 +7,7 @@ assert.equal(solve(s,'Heart Sounds:sample-1'),10);addCoins(s,15);addCoins(s,-5)
 assert.deepEqual(readWallet(s),{xp:20,coins:15,solved:['Heart Sounds:sample-0','Heart Sounds:sample-1'],boostUntil:0,pills:0,drinks:{},drink:null})
 s.setItem('medquest.rewards.v1','{"xp":-1,"coins":2,"solved":[]}');assert.deepEqual(readWallet(s),{xp:0,coins:0,solved:[],boostUntil:0,pills:0,drinks:{},drink:null})
 s.setItem('medquest.rewards.v1','{bad');assert.equal(readWallet(s).xp,0)
-assert.deepEqual([0,3999,4000,8100].map(level),[1,1,2,3])
+assert.deepEqual([0,199,200,8100].map(level),[1,1,2,17])
 // Drinks: kept until drunk, one at a time, strongest boost wins, never stack.
 const d=mem();grant(d,{xp:0,coins:0,drink:'tea'});grant(d,{xp:0,coins:0,drink:'redbull'})
 assert.deepEqual(readWallet(d).drinks,{tea:1,redbull:1});assert.equal(drink(d,'monster',0),false,'not owned')
