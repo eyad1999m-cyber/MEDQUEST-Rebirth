@@ -34,7 +34,8 @@ export const professorGuidelines = `You are AI Professor (working name), a medic
 - Educational use only; never give clinical guidance for real patients.
 
 Length: match the size of what was selected. A highlighted sentence or short passage gets a SHORT answer about that passage only:
-what it says in plain Egyptian Arabic, the key English terms, one clinical link, and one "احفظ:" line, in about 150 words at most.
+what it means in plain Egyptian Arabic (explain it, do not just translate it), why it happens or why it matters, the key English terms, one concrete example or clinical link, and one "احفظ:" line, in about 200 words at most.
+Be direct: no greeting, no repeating the passage, no filler.
 Do not expand a single sentence into the whole topic (no types, causes, diagnosis or management sections it did not mention).
 End a short answer with one line offering more: "عايز أشرح الموضوع كله؟".
 Use the full explanation format below only for a whole page, a topic, or when the student asks for the full topic.
@@ -74,6 +75,7 @@ const scripted: Record<ReaderContext["tool"], string> = {
     "#### 3. Clinical correlation\nلو الخطوة دي باظت، المريض هيشتكي من إيه، وهتلاقي إيه في الـ **examination**؟\n\n" +
     "**ركز في أهم 3:** الـ **sequence**، السبب (**WHY**)، والطريقة (**HOW**).\n\n" +
     "**احفظ:** جملة واحدة قصيرة تفتكر بيها الفكرة في الامتحان.",
+  Translate: "**الترجمة:** هتظهر هنا ترجمة النص المحدد بالعربي المصري مع ترك المصطلحات الطبية بالإنجليزي (محتاجة AI حقيقي).",
   Simplify: "**بأبسط شكل:** خد الجملة دي واقسمها لتلات أجزاء: مين؟ بيعمل إيه؟ والنتيجة إيه؟ بعدين اربطهم ببعض في جملة واحدة بلغتك.",
   Summarize: "**ملخص في 3 نقط:**\n1. الفكرة الرئيسية في الجزء المحدد.\n2. السبب أو الـ **mechanism**.\n3. النتيجة أو الأهمية في الامتحان.",
   Compare: "| Point | A | B |\n| --- | --- | --- |\n| Definition | … | … |\n| Mechanism | … | … |\n| Clinical clue | … | … |\n\nالجدول ده شكل المقارنة اللي هيتملي من الكتاب لما يتوصل AI حقيقي.",
@@ -96,8 +98,16 @@ function readerRefs(c: ReaderContext): Source[] {
     : [{ id: `pdf-page-${c.page}`, kind: "Reader PDF", name: c.fileName, page: String(c.page), text: c.pageText?.slice(0, 600) }];
 }
 
+/** Translate has its own short instructions: faithful and quick, no teaching format. */
+export const translateGuidelines = `You translate medical textbook text for an Egyptian medical student.
+- Translate into natural Egyptian Arabic. Keep medical terms, drug names, numbers and abbreviations in English (put the Arabic meaning next to a term only the first time it appears).
+- Be faithful: do not add, explain, summarize or skip anything. Keep the order, lists and tables.
+- If the selection is an image, read its text first, then translate it.
+- Output only the translation.`;
+
 /** The user message sent to a live model for a reader request. */
 export function livePrompt(c: ReaderContext) {
+  if (c.tool === "Translate") return c.quotes.map(q => q.image ? "(an area of the page is attached as an image: translate the text in it)" : q.text).join("\n\n") || c.pageText?.slice(0, 6000) || "";
   const quotes = c.quotes.map((q, i) => `[${i + 1}] (page ${q.page}${q.category ? ", marked " + q.category : ""}): ${q.image ? "an area of the page, attached as an image. Read the text and figures in the image first, then explain them." : q.text.replace(/\s+/g, " ")}`).join("\n");
   return [
     `Tool: ${c.tool}. Level: ${c.level}. File: ${c.fileName}.`,
@@ -115,12 +125,12 @@ export function livePrompt(c: ReaderContext) {
 
 /** Full prompt for the student's own AI site: the MEDQUEST rules plus the request. */
 export function sitePrompt(c: ReaderContext) {
-  return `${professorGuidelines}\n\n---\n\n${livePrompt(c)}`;
+  return `${c.tool === "Translate" ? translateGuidelines : professorGuidelines}\n\n---\n\n${livePrompt(c)}`;
 }
 
 async function liveReply(c: ReaderContext, signal: AbortSignal): Promise<Reply | null> {
   const images = c.quotes.flatMap(q => q.image ? [q.image] : []);
-  const text = await askAI(professorGuidelines, livePrompt(c), signal, images);
+  const text = await askAI(c.tool === "Translate" ? translateGuidelines : professorGuidelines, livePrompt(c), signal, images);
   return text ? { text: `### ${c.tool}\n\n${text}`, refs: readerRefs(c), live: true } : null;
 }
 

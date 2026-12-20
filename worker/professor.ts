@@ -15,13 +15,15 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   const images = body.images ?? [];
   if (!Array.isArray(images) || images.length > 4 || images.some((i) => typeof i !== "string" || !/^[A-Za-z0-9+/=]{1,2000000}$/.test(i)))
     return reply(400, { error: "images must be up to 4 base64 JPEGs (about 1.5 MB each)" });
-  const call = (m: string) =>
+  // Flash "thinks" before it answers, which is most of the wait: switch that off, and cap the length.
+  const call = (m: string, thinking = true) =>
     fetch(endpoint(m), {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: body.system }] },
         contents: [{ role: "user", parts: [...images.map((data: string) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: body.prompt }] }],
+        generationConfig: { maxOutputTokens: 3000, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
       }),
       signal: AbortSignal.timeout(45_000), // never leave the student waiting forever
     });
@@ -29,11 +31,13 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
     // Gemini's free tier often answers 503 (busy) or 429 (this model's quota): wait and retry,
     // then try the lighter Flash model, which has its own quota.
     let r = await call(model);
+    if (r.status === 400) r = await call(model, false); // a model that cannot switch thinking off
     for (const [wait, m] of [[1000, model], [3000, model], [0, FALLBACK]] as const) {
       if (r.status !== 503 && r.status !== 429) break;
       if (r.status === 429 && m === model) continue; // retrying the same model's spent quota is pointless
       await new Promise((ok) => setTimeout(ok, wait));
       r = await call(m);
+      if (r.status === 400) r = await call(m, false);
     }
     const data = (await r.json().catch(() => ({}))) as {
       error?: { message?: string };

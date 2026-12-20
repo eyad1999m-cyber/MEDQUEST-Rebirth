@@ -93,6 +93,7 @@ export function sortForList(list: Annotation[]) {
 
 export const tools = [
   "Explain",
+  "Translate",
   "Simplify",
   "Summarize",
   "Compare",
