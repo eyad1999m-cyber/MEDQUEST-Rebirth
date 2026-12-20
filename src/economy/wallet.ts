@@ -11,13 +11,15 @@ export const earned = (sessions: { minutes: number }[]) =>
 const record = (storage: Storage) => {
   try { const r = JSON.parse(storage.getItem(KEY) ?? "null"); return r && typeof r === "object" ? r : {}; } catch { return {}; }
 };
+/** Coins from topics confirmed in My Studies: a running total kept by src/studies/rewards.ts. */
+const studyCoins = (storage: Storage) => count((() => { try { return JSON.parse(storage.getItem("medquest.studytotals.v1") ?? "{}").coins; } catch { return 0; } })());
 const count = (n: unknown) => (Number.isSafeInteger(n) && (n as number) > 0 ? (n as number) : 0);
 export const spent = (storage: Storage) => count(record(storage).spent);
 /** Test coins added from the local dev build only (see HospitalMap); never earned in the real app. */
 export const bonus = (storage: Storage) => count(record(storage).bonus);
 
-// preview/all: game coins from src/wallet.ts (battles, missions) join the same balance, so the header and Hospital show one number.
-export const balance = (storage: Storage, sessions: { minutes: number }[]) => Math.max(0, earned(sessions) + bonus(storage) + readWallet(storage).coins - spent(storage));
+// preview/all: game coins from src/wallet.ts (battles, missions) and coins for topics confirmed in My Studies join the same balance, so the header and Hospital show one number.
+export const balance = (storage: Storage, sessions: { minutes: number }[]) => Math.max(0, earned(sessions) + studyCoins(storage) + bonus(storage) + readWallet(storage).coins - spent(storage));
 
 export function addTestCoins(storage: Storage, amount: number) {
   if (!Number.isSafeInteger(amount) || amount <= 0) return;

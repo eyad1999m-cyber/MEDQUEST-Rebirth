@@ -75,3 +75,22 @@ const { readLinks, toggleLink, linkedTo } = await import("../src/studies/progres
   assert.deepEqual(wrapTitle("Hyperemesisgravidarumlongword", 10), ["Hyperemesisgravidarumlongword"]);
   console.log("titles ok");
 }
+{
+  const { rewardFor, claimStudy, studyCoins, studyXP, readPaid } = await import("../src/studies/rewards.ts");
+  const m = new Map(), st = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
+  assert.deepEqual(rewardFor("studied", 4), { coins: 8, xp: 4 });
+  assert.deepEqual(rewardFor("mastered", 4), { coins: 16, xp: 8 });
+  assert.deepEqual(claimStudy(st, "b|a", "studied", 4), { coins: 8, xp: 4 });
+  assert.equal(claimStudy(st, "b|a", "studied", 4), null); // toggling the mark again pays nothing
+  assert.deepEqual(claimStudy(st, "b|a", "mastered", 4), { coins: 16, xp: 8 }); // studied already paid
+  assert.deepEqual(claimStudy(st, "b|c", "mastered", 2), { coins: 12, xp: 6 }); // skipped studied: both paid
+  assert.equal(claimStudy(st, "b|c", "mastered", 2), null);
+  assert.equal(claimStudy(st, "b|z", "studied", 0), null);
+  assert.equal(studyCoins(st), 8 + 16 + 12);
+  assert.equal(studyXP(st), 4 + 8 + 6);
+  assert.deepEqual(JSON.parse(m.get("medquest.studytotals.v1")), { coins: 36, xp: 18 });
+  m.set("medquest.studyrewards.v1", "{bad");
+  assert.deepEqual(readPaid(st), {});
+  assert.equal(studyCoins(st), 0);
+  console.log("rewards ok");
+}

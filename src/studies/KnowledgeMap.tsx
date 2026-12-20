@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BookOpen, Check, Eye, Link2, Network, Star, X, ZoomOut } from "lucide-react";
 import type { Book } from "../bookTopics";
 import { openBook } from "../library/shelf";
+import { WALLET_EVENT } from "../economy/wallet";
+import { claimStudy, rewardFor, type Reward } from "./rewards";
 import { bodySize, cleanTitle, wrapTitle, examsByTopic, galaxyLayout, linkedTo, markKey, percent, readLinks, sections, setMark, toggleLink, type Lecture } from "./progress";
 
 const fmtDay = (d: string) => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -21,7 +23,15 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
   const exams = examsByTopic(plans, book.fileId), groups = sections(book, list), layout = galaxyLayout(groups.map(g => ({ ...g, name: g.name || book.fileName.replace(/\.pdf$/i, "") }))),
     sel = list.find(l => l.id === picked), near = sel ? linkedTo(links, key(sel.id)) : [],
     mine = links.filter(([a, b]) => byKey.has(a) && byKey.has(b));
-  const mark = (kind: "studied" | "mastered", on: boolean) => { if (sel) { setMark(localStorage, key(sel.id), kind, on); changed(); } };
+  const [paid, setPaid] = useState<{ id: string; r: Reward }>();
+  const mark = (kind: "studied" | "mastered", on: boolean) => {
+    if (!sel) return;
+    setMark(localStorage, key(sel.id), kind, on);
+    const r = on ? claimStudy(localStorage, key(sel.id), kind, sel.pages) : null;
+    if (r) window.dispatchEvent(new Event(WALLET_EVENT)); // the header coin count refreshes
+    setPaid(r ? { id: sel.id, r } : undefined);
+    changed();
+  };
   function choose(id: string) {
     if (linking && sel && id !== sel.id) { setLinks(toggleLink(localStorage, key(sel.id), key(id))); setLinking(false); return; }
     setLinking(false);
@@ -126,9 +136,10 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
             <h4>{cleanTitle(sel.title)}</h4>
             <div className="km-states">
               <span className={sel.viewed ? "on" : ""}><Eye /> Viewed · {sel.read}/{sel.pages} pages</span>
-              <span className={sel.studied ? "on studied" : ""}><Check /> {sel.studied ? "Studied" : "Not studied yet"}</span>
-              <span className={sel.mastered ? "on mastered" : ""}><Star /> {sel.mastered ? "Mastered" : "Not mastered"}</span>
+              <span className={sel.studied ? "on studied" : ""}><Check /> {sel.studied ? "Studied" : `Not studied yet · +${rewardFor("studied", sel.pages).coins} coins`}</span>
+              <span className={sel.mastered ? "on mastered" : ""}><Star /> {sel.mastered ? "Mastered" : `Not mastered · +${rewardFor("mastered", sel.pages).coins} more`}</span>
             </div>
+            {paid?.id === sel.id && <p className="km-reward" role="status">+{paid.r.coins} coins · +{paid.r.xp} XP</p>}
             {(exams[sel.id] ?? []).map(x => <p key={x.id} className="km-exam" style={{ "--exam": examColor(x.color) } as React.CSSProperties}>{x.exam} · {fmtDay(x.examDate)}</p>)}
             <div className="km-links">
               <small>Linked topics</small>
