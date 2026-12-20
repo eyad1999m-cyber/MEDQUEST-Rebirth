@@ -149,6 +149,7 @@ export default function Reader({
     [revealed, setRevealed] = useState<Set<string>>(new Set()), // covers the student has opened while studying (not saved: they close again on reload)
     [openChapters, setOpenChapters] = useState<Set<string>>(new Set()), // contents chapters unfolded in the Book topics panel
     [closedChapters, setClosedChapters] = useState<Set<string>>(new Set()), // ... and ones folded by hand even though the current page is inside
+    [openGroups, setOpenGroups] = useState<Set<string>>(new Set()), // folded topics and pages of the Covers list
     [mark, setMark] = useState<{ id: string; n: number; x: number; y: number; text: string } | null>(null), // what a clicked marker covers
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Chip | "all">("all"),
@@ -688,6 +689,69 @@ export default function Reader({
   }
   const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
 
+  const annItem = (a: Annotation) => (
+        <li key={a.id} className={a.kind}>
+          <div className="row">
+            {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
+            <button className="go" onClick={() => go(a.page)} title={whereIs(a.page)}>p. {a.page}</button>
+            <span className="reader-spacer" />
+            {a.kind === "highlight" && (
+              <>
+                <select aria-label="Category" value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
+                  {Object.keys(categories).map(c => <option key={c}>{c}</option>)}
+                </select>
+                <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
+                <button title="Explain this highlight" onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
+              </>
+            )}
+            <button title="Delete" onClick={() => remove(a.id)}><Trash2 /></button>
+          </div>
+          {whereIs(a.page) && <small className="ann-where" dir="auto"><ListTree /> {whereIs(a.page)}</small>}
+          {a.kind === "note" && a.quote && <blockquote>{a.quote}</blockquote>}
+          {editing?.id === a.id ? (
+            <form onSubmit={e => { e.preventDefault(); commitEdit(); }}>
+              {a.kind === "note"
+                ? <textarea autoFocus rows={3} aria-label="Note" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />
+                : <input autoFocus aria-label="Bookmark title" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />}
+              <div className="row"><button className="primary">Save</button><button type="button" onClick={() => setEditing(null)}>Cancel</button></div>
+            </form>
+          ) : (
+            <p dir="auto" onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
+              {label(a) || <em>Empty note. Click to write.</em>}
+            </p>
+          )}
+        </li>
+  );
+  /** Covers by topic (closed: how many covers it holds), then by page (closed: how many on that page), then the covers themselves. */
+  function coverGroups() {
+    const groups = new Map<string, { name: string; range: string; pages: Map<number, Annotation[]>; n: number }>();
+    for (const a of listed) {
+      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? "Front pages" : "Other pages"), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), n: 0 };
+      g.pages.set(a.page, [...(g.pages.get(a.page) ?? []), a]); g.n++; groups.set(key, g);
+    }
+    const flip = (k: string) => setOpenGroups(o => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; });
+    const count = (n: number) => `${n} cover${n === 1 ? "" : "s"}`;
+    return [...groups].map(([key, g]) => (
+      <li key={key} className="cgroup">
+        <button className="cgroup-head" aria-expanded={openGroups.has(key)} onClick={() => flip(key)}>
+          {openGroups.has(key) ? <ChevronDown /> : <ChevronRight />}<b dir="auto">{g.name}</b><small>{g.range && g.range + " · "}{count(g.n)}</small>
+        </button>
+        {openGroups.has(key) && (
+          <ul className="notes cgroup-pages">
+            {[...g.pages].sort((x, y) => x[0] - y[0]).map(([pg, items]) => (
+              <li key={pg} className="cpage">
+                <button className="cgroup-head" aria-expanded={openGroups.has(key + pg)} onClick={() => flip(key + pg)}>
+                  {openGroups.has(key + pg) ? <ChevronDown /> : <ChevronRight />}<b>p. {pg}</b><small>{count(items.length)}</small>
+                </button>
+                {openGroups.has(key + pg) && <ul className="notes">{items.map(annItem)}</ul>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+    ));
+  }
+
   return (
     <section ref={section} className={"reader " + side + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label="Book reader">
       {full && barOff && <button className="bar-peek" title="Show the top bar" onClick={() => setBarOff(false)}><ChevronDown /></button>}
@@ -1036,39 +1100,7 @@ export default function Reader({
             </div>
             {!listed.length && <small>Nothing yet. Select text on the page to highlight it or add a note.</small>}
             <ul className="notes">
-              {listed.map(a => (
-                <li key={a.id} className={a.kind}>
-                  <div className="row">
-                    {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
-                    <button className="go" onClick={() => go(a.page)} title={whereIs(a.page)}>p. {a.page}</button>
-                    <span className="reader-spacer" />
-                    {a.kind === "highlight" && (
-                      <>
-                        <select aria-label="Category" value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
-                          {Object.keys(categories).map(c => <option key={c}>{c}</option>)}
-                        </select>
-                        <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
-                        <button title="Explain this highlight" onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
-                      </>
-                    )}
-                    <button title="Delete" onClick={() => remove(a.id)}><Trash2 /></button>
-                  </div>
-                  {whereIs(a.page) && <small className="ann-where" dir="auto"><ListTree /> {whereIs(a.page)}</small>}
-                  {a.kind === "note" && a.quote && <blockquote>{a.quote}</blockquote>}
-                  {editing?.id === a.id ? (
-                    <form onSubmit={e => { e.preventDefault(); commitEdit(); }}>
-                      {a.kind === "note"
-                        ? <textarea autoFocus rows={3} aria-label="Note" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />
-                        : <input autoFocus aria-label="Bookmark title" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />}
-                      <div className="row"><button className="primary">Save</button><button type="button" onClick={() => setEditing(null)}>Cancel</button></div>
-                    </form>
-                  ) : (
-                    <p dir="auto" onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
-                      {label(a) || <em>Empty note. Click to write.</em>}
-                    </p>
-                  )}
-                </li>
-              ))}
+              {filter === "cover" ? coverGroups() : listed.map(annItem)}
             </ul>
           </aside>
         )}

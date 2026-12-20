@@ -384,3 +384,12 @@
 .ann-where svg { width: 13px; height: 13px; flex: none; }
 
 .reader-panel .ann-where { text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+/* Covers list: topic > page > covers */
+.cgroup-head { display: grid; grid-template-columns: 18px 1fr; column-gap: 6px; align-items: center; width: 100%; text-align: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #38dfef12; }
+.cgroup-head svg { width: 16px; height: 16px; color: #5aa9ff; }
+.cgroup-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cgroup-head small { grid-column: 2; color: var(--muted); }
+.cgroup-pages { margin: 6px 0 0 12px; padding-inline-start: 8px; border-inline-start: 2px solid #5aa9ff55; }
+li.cgroup, li.cpage { list-style: none; padding: 0; border: 0; background: none; }
+.cpage > ul { margin: 6px 0 0 10px; }
