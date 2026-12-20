@@ -24,7 +24,11 @@
 .framed-head .frame-art { position: absolute; width: 186%; height: 186%; max-width: none; left: -43%; top: -43%; pointer-events: none; image-rendering: pixelated; }
 .cosmetic-card.pet img { width: 120px; height: 120px; image-rendering: pixelated; }
 /* Pet beside the header focus timer; it overhangs the bar a little so it reads at this size. */
-.pet-buddy { width: 46px; height: 46px; margin: -8px -4px -8px 2px; image-rendering: pixelated; }
-.pet-buddy.happy { animation: pet-hop .5s ease-in-out infinite alternate; }
+.pet-buddy { position: relative; width: 46px; height: 46px; margin: -8px -4px -8px 2px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pet-buddy:hover, .pet-buddy:focus-visible { background: none; border: 0; }
+.pet-buddy img, .room-pet img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.pet-buddy.hop img, .room-pet.hop img { animation: pet-hop .25s ease-in-out infinite alternate; }
+.pet-heart { position: absolute; left: 50%; top: -6px; color: #ff5a7a; font-style: normal; font-size: 16px; pointer-events: none; animation: pet-heart 1.5s ease-out forwards; }
 @keyframes pet-hop { to { transform: translateY(-5px); } }
-@media (prefers-reduced-motion: reduce) { .pet-buddy.happy { animation: none; } }
+@keyframes pet-heart { from { transform: translate(-50%, 0) scale(.6); opacity: 1; } to { transform: translate(-50%, -26px) scale(1.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pet-buddy.hop img, .room-pet.hop img, .pet-heart { animation: none; } }

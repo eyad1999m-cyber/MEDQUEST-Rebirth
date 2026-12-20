@@ -543,7 +543,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
         >
           <Square />
         </button>
-        <PetBuddy phase={timer.phase} happyAt={petHappy} />
+        <PetBuddy sleeping={timer.phase === 1} happyAt={petHappy} />
       </div>
       {target &&
         createPortal(
