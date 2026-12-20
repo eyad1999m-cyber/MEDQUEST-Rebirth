@@ -200,3 +200,6 @@
 .tc-ring .track { stroke: rgb(56 223 239 / .16); }
 .tc-ring .fill { stroke: var(--cyan); stroke-linecap: round; }
 .tc-ring img { height: 36px; width: auto; max-width: 40px; object-fit: contain; image-rendering: pixelated; }
+.tc-left { display: grid; gap: 3px; width: 100%; }
+.tc-left i { display: block; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #ffb347, #ff5f7a); transition: width 1s linear; }
+.tc-left small { color: #ffb347; }

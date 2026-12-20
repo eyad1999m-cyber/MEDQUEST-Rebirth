@@ -14,9 +14,9 @@ import "./studyroom.css";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
 // shortcut: polls every 5 s instead of Supabase Realtime; R3 moves chat, reactions and presence to Realtime.
-type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string; timer_kind: TimerKind | null; timer_done: number };
+type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string; timer_kind: TimerKind | null; timer_done: number; timer_expires: string | null };
 // Special timers I own and today's room minutes (the server counts them; at 60 minutes it rolls one daily drop).
-type Owned = Partial<Record<TimerKind, { qty: number; saved: number }>>; // saved = minutes kept from an unfinished tree or fireplace
+type Owned = Partial<Record<TimerKind, { qty: number; saved: number; expires: string | null }>>; // saved = minutes kept from an unfinished tree or fireplace
 type Today = { minutes: number; rolled: boolean; drop: TimerKind | null };
 const noToday: Today = { minutes: 0, rolled: false, drop: null };
 type Person = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; host: boolean; me: boolean;
@@ -61,8 +61,8 @@ export function StudyRoom() {
     const r = (data as Room[])[0] ?? null;
     setRoom(r);
     setPeople((crowd.data ?? []) as Person[]);
-    const rows = (mine.data ?? []) as { kind: string; qty: number; saved: number; minutes: number; rolled: boolean; drop_kind: TimerKind | null }[];
-    setOwned(Object.fromEntries(rows.filter((x) => x.qty > 0 || x.saved > 0).map((x) => [x.kind, { qty: x.qty, saved: x.saved }])));
+    const rows = (mine.data ?? []) as { kind: string; qty: number; saved: number; expires: string | null; minutes: number; rolled: boolean; drop_kind: TimerKind | null }[];
+    setOwned(Object.fromEntries(rows.filter((x) => x.qty > 0 || x.saved > 0).map((x) => [x.kind, { qty: x.qty, saved: x.saved, expires: x.expires }])));
     if (rows[0]) setToday({ minutes: Number(rows[0].minutes), rolled: rows[0].rolled, drop: rows[0].drop_kind });
     if (!r) localStorage.removeItem(roomStatusKey);
     else if (!localStorage.getItem(roomStatusKey)) localStorage.setItem(roomStatusKey, "focus");
@@ -283,7 +283,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             <h3>Timers</h3>
             <p className="room-goal-text">{dropToday.rolled ? (dropToday.drop ? `Today's drop: ${timers[dropToday.drop].name}!` : "No drop today. Try again tomorrow.")
               : `Study 60 min in a room for today's drop: ${Math.min(60, Math.floor(dropToday.minutes))} / 60`}</p>
-            <TimerCards owned={owned} host={room.i_am_host} players={people.length} pick={pick} onPick={setPick} active={kind} grown={grown} />
+            <TimerCards owned={owned} host={room.i_am_host} players={people.length} pick={pick} onPick={setPick} active={kind} grown={grown} now={now} />
             {room.i_am_host && pick === "ring" && (
               <div className="room-ring-set">
                 {([["focus", "Focus min", 5, 120], ["rest", "Break min", 1, 60], ["total", "Rounds", 1, 12]] as const).map(([k, label, lo, hi]) => (
@@ -296,6 +296,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             {kind && (
               <div className="room-timer-progress">
                 <b>{timers[kind].name}: {Math.min(timers[kind].goal, Math.round(room.timer_done + sessionDone / 60))} of {timers[kind].goal} min ({Math.round(grown * 100)}%)</b>
+                {room.timer_expires && <Left until={room.timer_expires} goal={timers[kind].goal} now={now} />}
                 {timers[kind].sessions && p.phase !== "idle" && <small>This session: {Math.round(sessionDone / 60)} / {room.focus_minutes} min</small>}
                 <div className="room-goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(grown * 100)}><i style={{ width: `${grown * 100}%` }} /></div>
               </div>
@@ -350,9 +351,19 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   );
 }
 
+// Shrinking bar: how long a candle, ice, potion or hourglass has left before it vanishes (twice its length after the first start).
+function Left({ until, goal, now }: { until: string; goal: number; now: number }) {
+  const left = Math.max(0, Date.parse(until) - now) / 60000, h = Math.floor(left / 60);
+  return (
+    <span className="tc-left" title="It vanishes if it is not finished in time">
+      <small>Vanishes in {h ? `${h}h ` : ""}{Math.floor(left % 60)}m</small>
+      <i style={{ width: `${Math.min(100, (left / (goal * 2)) * 100)}%` }} />
+    </span>
+  );
+}
 // One card per special timer: its picture inside a progress ring (minutes kept so far), ready ones first, then the ones that cannot be used now and why.
 const need: Partial<Record<TimerKind, number>> = { tree: 4, fireplace: 3, candle: 2, hourglass: 2 };
-function TimerCards({ owned, host, players, pick, onPick, active, grown }: { owned: Owned; host: boolean; players: number; pick: TimerKind | "ring"; onPick: (k: TimerKind | "ring") => void; active: TimerKind | null; grown: number }) {
+function TimerCards({ owned, host, players, pick, onPick, active, grown, now }: { owned: Owned; host: boolean; players: number; pick: TimerKind | "ring"; onPick: (k: TimerKind | "ring") => void; active: TimerKind | null; grown: number; now: number }) {
   const why = (k: TimerKind) => !owned[k] ? "You don't have one yet" : !host ? "Only the host starts it" : players < (need[k] ?? 0) ? `Needs ${need[k]} students (${players} here)` : "";
   const card = (k: TimerKind) => {
     const o = owned[k], t = timers[k], f = active === k ? grown : (o?.saved ?? 0) / t.goal, reason = why(k), r = 30, c = 2 * Math.PI * r;
@@ -364,7 +375,7 @@ function TimerCards({ owned, host, players, pick, onPick, active, grown }: { own
         </span>
         <b>{t.name}{o?.qty ? ` ×${o.qty}` : ""}</b>
         <small>{reason || (o?.saved ? `Continue: ${o.saved} / ${t.goal} min` : `${t.goal} min · ${t.reward}`)}</small>
-        <small className="tc-rule">{t.sessions ? "Progress is saved, continue anywhere" : "Finish it in one go (lost if stopped after 5 min)"}</small>
+        {o?.expires ? <Left until={o.expires} goal={t.goal} now={now} /> : <small className="tc-rule">{t.sessions ? "Progress is saved, continue anywhere" : "Finish within twice its time, breaks allowed"}</small>}
       </button>
     );
   };

@@ -86,15 +86,16 @@ do $$ begin
   assert (select timer_kind = 'candle' and focus_minutes = 90 and rounds = 1 from public.my_room()), 'candle is one 90 minute session';
   assert (select qty from public.my_timers() where kind = 'candle') is null, 'candle spent';
   perform public.room_timer('stop');
-  assert (select qty from public.my_timers() where kind = 'candle') = 1, 'stopped in the first 5 minutes: candle refunded';
+  assert (select saved = 0 and expires > now() + interval '170 minutes' from public.my_timers() where kind = 'candle'), 'stopped candle is kept for twice its time';
   perform public.room_timer('start', null, null, null, 'candle');
+  assert (select timer_kind = 'candle' and timer_expires is not null from public.my_room()), 'candle continued, not respent';
+  perform public.room_timer('stop');
 end $$;
 reset role;
-update public.study_rooms set timer_start = now() - interval '20 minutes' where timer_kind = 'candle';
+update public.timer_progress set expires = now() - interval '1 minute' where kind = 'candle';
 set local role authenticated;
 do $$ begin
-  perform public.room_timer('stop');
-  assert not exists (select 1 from public.my_timers() where kind = 'candle'), 'candle lost after 5 minutes';
+  assert not exists (select 1 from public.my_timers() where kind = 'candle'), 'expired candle vanished';
   begin perform public.room_timer('start', null, null, null, 'candle'); assert false, 'no second candle';
   exception when raise_exception then assert sqlerrm = 'no such timer', sqlerrm; end;
   perform public.room_timer('start', 60, null, null, 'fireplace');
