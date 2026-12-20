@@ -260,7 +260,8 @@ figure {
       var(--scene);
   }
   .portrait,
-  .portrait img {
+  .portrait img,
+  .portrait canvas {
     width: clamp(105px, 9vw, 140px);
   }
   .level .xp {
@@ -373,4 +374,12 @@ figure {
   .care .action {
     padding-block: 6px;
   }
+}
+.ward-face {
+  flex: none;
+  width: 62px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--mint);
+  background: #f4f6f9 no-repeat 86% 12% / 400%;
 }

@@ -1,5 +1,5 @@
-import { level } from "./wallet";
-import { bannerStyle, DoctorFrame, PatientScene } from "./scene";
+import { level, solve } from "./wallet";
+import { bannerStyle, DoctorFrame } from "./scene";
 import { Missions, StudyActivity, Unlocks } from "./Progression";
 import {
   BookOpen,
@@ -14,20 +14,33 @@ import {
   Check,
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
-import { type Demo, options } from "./demo";
+import { type Demo } from "./demo";
+import { useContext, useState } from "react";
+import { CardContext, playerId } from "./cloud/card";
+import { Portrait } from "./avatar/Portrait";
+import { playerLook } from "./avatar/colors";
+import { readSamples } from "./focus/samples";
+import { recordAnswer, studyAnalytics } from "./stats";
+import { care, readWard } from "./hospital/care";
+import { answer, dayKey, today } from "./dailyQuestion";
 import { PlanCard } from "./planner/Planner";
 import { useStudies } from "./studies/Studies";
 import { percent } from "./studies/progress";
 import { openBook } from "./library/shelf";
 
 function Player({ xp }: { xp: number }) {
+  const account = useContext(CardContext), card = account?.card;
+  const { current } = studyAnalytics(readSamples(localStorage));
+  const name = card ? `Dr. ${card.full_name.split(/\s+/).slice(0, 2).join(" ")}` : "Doctor";
   return (
     <article className="hero row" style={bannerStyle("campus")}>
-      <DoctorFrame />
+      <DoctorFrame badge={level(xp)}>
+        <Portrait crop="head" look={playerLook(card)} className="" />
+      </DoctorFrame>
       <div className="player">
-        <h2>Dr. Eyad Hassan</h2>
+        <h2>{name}</h2>
         <div className="row cyan">
-          <ShieldPlus /> Senior Resident
+          <ShieldPlus /> {card ? `Year ${card.academic_year} · ${card.specialization || card.university || "Medical student"}` : "Medical student"}
         </div>
         <div className="row level">
           <strong>Level {level(xp)}</strong>
@@ -35,10 +48,10 @@ function Player({ xp }: { xp: number }) {
         </div>
         <div className="row loot">
           <Flame color="#ff9152" fill="#ff7130" />
-          14 day streak <Coins />
+          {current} day streak <Coins />
         </div>
       </div>
-      <small className="temp">Demo portrait</small>
+      {card && <small className="temp">{playerId(card.student_no)}</small>}
     </article>
   );
 }
@@ -74,7 +87,7 @@ function Learning({ show }: { show: (s: string) => void }) {
           <Sparkles />
           Professor AI
         </h2>
-        <p>Your personal medical tutor · Local demo</p>
+        <p>Your personal medical tutor</p>
         <div className="prompts">
           <button
             className="action"
@@ -101,7 +114,23 @@ function Learning({ show }: { show: (s: string) => void }) {
     </>
   );
 }
-function Question({ demo: d }: { demo: Demo }) {
+function Question() {
+  const [t, setT] = useState(() => today(localStorage)), [xp, setXp] = useState(0);
+  if (!t) return (
+    <article className="question">
+      <h2><CircleHelp />Daily Question</h2>
+      <p>Your daily question comes from what you study. Add questions in Practice or a question book in the Library.</p>
+      <Action to="Practice">Practice</Action>
+    </article>
+  );
+  const { q, choice } = t, done = choice !== undefined, right = choice === q.correct;
+  function submit(i: number) {
+    if (done) return;
+    answer(localStorage, q, i);
+    recordAnswer(localStorage, i === q.correct);
+    if (i === q.correct) setXp(solve(localStorage, `daily:${dayKey()}`));
+    setT({ q, choice: i });
+  }
   return (
     <article className="question">
       <div className="split">
@@ -111,40 +140,37 @@ function Question({ demo: d }: { demo: Demo }) {
         </h2>
         <b className="badge">+10 XP</b>
       </div>
-      <h4>Which valve lies between the left atrium and the left ventricle?</h4>
+      <small className="cyan">{q.source}</small>
+      <h4>{q.stem}</h4>
       <div className="answers">
-        {options.map((s, i) => (
+        {q.choices.map((s, i) => (
           <button
-            key={s}
-            disabled={!!d.answer}
-            className={d.answer && !i ? "right" : s === d.answer ? "wrong" : ""}
-            onClick={() => d.submit(s)}
+            key={i}
+            disabled={done}
+            className={done && i === q.correct ? "right" : i === choice ? "wrong" : ""}
+            onClick={() => submit(i)}
           >
-            <b>{"ABCD"[i]}</b>
+            <b>{"ABCDEF"[i]}</b>
             {s}
-            {d.answer === s && <Check />}
+            {choice === i && <Check />}
           </button>
         ))}
       </div>
       <p role="status">
-        {d.answer ? (
+        {done ? (
           <>
-            <strong>
-              {d.correct ? "Correct · +10 XP" : "Incorrect · No XP earned"}
-            </strong>
-            <br />
-            The mitral valve allows blood to flow from the left atrium into the
-            left ventricle and closes during ventricular contraction to prevent
-            backflow.
+            <strong>{right ? `Correct${xp ? ` · +${xp} XP` : ""}` : "Incorrect · No XP earned"}</strong>
+            {q.explanation && <><br />{q.explanation}</>}
           </>
         ) : (
-          "Choose one answer. One attempt in this demo."
+          "Choose one answer. One attempt a day."
         )}
       </p>
     </article>
   );
 }
 function Patient() {
+  const c = care(readWard(localStorage), readSamples(localStorage).map((s) => s.completedAt), Date.now());
   return (
     <article className="care">
       <div className="split">
@@ -152,20 +178,20 @@ function Patient() {
           <HeartPulse />
           Patient Care
         </h2>
-        <small>Preview</small>
+        <small>{c.condition}</small>
       </div>
       <div className="row patient">
-        <PatientScene />
+        <i className="ward-face" role="img" aria-label={c.patient.name} style={{ backgroundImage: `url(/hospital/${c.patient.sex}_awake.webp)` }} />
         <div>
-          <h3>Omar Mansour</h3>
-          <p>Pneumonia · Simulated case</p>
+          <h3>{c.patient.name}</h3>
+          <p>{c.died ? "Lost · a new patient is waiting" : c.complete ? "Recovered · ready to go home" : c.visitedToday ? "Visited today" : "Waiting for your visit today"}</p>
         </div>
       </div>
       <div className="split">
-        Recovery <b>57%</b>
+        Blood <b>{c.blood}%</b>
       </div>
-      <Bar value={57} label="Recovery" />
-      <p>3 of 7 days left &nbsp; · &nbsp; 8 h focused care</p>
+      <Bar value={c.blood} label="Blood level" />
+      <p>{c.done} of {c.length} care days done</p>
       <Action to="My Hospital">Visit Hospital</Action>
     </article>
   );
@@ -184,7 +210,7 @@ export default function Dashboard({
       <Patient />
       <PlanCard />
       <StudyActivity />
-      <Question demo={demo} />
+      <Question />
       <Unlocks xp={demo.xp} />
       <Missions />
     </div>
