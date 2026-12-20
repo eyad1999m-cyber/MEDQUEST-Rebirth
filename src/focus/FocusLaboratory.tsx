@@ -27,6 +27,8 @@ import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import "./focus.css";
 
 const art = (name: string) => "/focus/" + name + ".webp";
+// Where a sample was studied: in the lab (teal cap), alone in a study room (gold cap) or with friends in one (purple cap).
+const origin = (s: Sample) => s.friends ? "friends" : s.id.startsWith("room-") ? "room" : "";
 const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [subject, subjectSet] = useState("Cardiology"),
@@ -400,7 +402,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     };
     if (!src || !dest || !rack) { finish(); return; }
     const flight = document.createElement("img");
-    flight.src = art("sample");
+    flight.src = art(last && origin(last) ? "sample-" + origin(last) : "sample");
     flight.alt = "";
     flight.className = "sample-flight";
     rack.insertBefore(flight, dest);
@@ -577,14 +579,14 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
             key={s.id}
             data-cabinet-slot={s.slot}
             ref={s.id === arriving && pageNumber === page ? landing : undefined}
-            className={"stored" + (s.id === arriving ? " arriving" : "") + (s.friends ? " with-friends" : "")}
+            className={"stored" + (s.id === arriving ? " arriving" : "")}
             disabled={!door || !!moving || s.id === arriving || !!pageMotion}
             title={`${s.name?.trim() || "Unnamed Sample"} · ${s.subject} · ${s.topic}`}
             aria-label={labelText(sampleLabel(s, s.id === arriving))}
             style={{ "--slot": i } as React.CSSProperties}
             onClick={() => { select(s.id); setDraft(null); detailDialog.current?.showModal(); }}
           >
-            <img src={art("sample")} alt="" />
+            <img src={art(origin(s) ? "sample-" + origin(s) : "sample")} alt="" />
             <PaperLabel sample={s} inTransfer={s.id === arriving} compact />
           </button>
         ) : (
@@ -755,7 +757,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       {...(side === 1 && held ? { role: "button", tabIndex: 0, "aria-pressed": picked, "aria-label": "Pick up the finished sample",
                         onClick: () => pick(p => !p), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(p => !p); } } } : {})}>
                       <span className="rotor-vial">
-                        <img src={side === -1 ? art("tube") : last ? art("sample") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
+                        <img src={side === -1 ? art("tube") : last ? art(origin(last) ? "sample-" + origin(last) : "sample") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
                         {side === 1 && !last && progress > 0 && <img className="plasma-layer" src="/focus/tube_whole_blood_v2.png" alt="" style={{clipPath: `inset(36% 0 ${64 - 33 * progress}% 0)`}} />}
                       </span>
                     </div>)}
@@ -833,7 +835,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                         <span className="rear-rack">
                           <img src={art("rack")} alt="" />
                           {samples.filter(s => s.page * 3 + s.shelf === next && s.id !== held).map(s => (
-                            <img key={s.id} className="rear-tube" src={art("sample")} alt="" style={{ "--slot": s.slot } as React.CSSProperties} />
+                            <img key={s.id} className="rear-tube" src={art(origin(s) ? "sample-" + origin(s) : "sample")} alt="" style={{ "--slot": s.slot } as React.CSSProperties} />
                           ))}
                         </span>
                       </button>
@@ -909,7 +911,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <button type="button" onClick={() => setDraft(null)}>Cancel</button></div>
                   </form>}
                   {selected && <div className="sample-record">
-                    <img src="/focus/tube_whole_blood_v2.png" alt="Blood sample tube" />
+                    <img src={origin(selected) ? `/focus/tube-${origin(selected)}.webp` : "/focus/tube_whole_blood_v2.png"} alt="Blood sample tube" />
+                    <div>
+                    <p className="sample-origin">{{ "": "Studied in the Focus Lab", room: "Studied in a study room", friends: `Studied with ${selected.friends} friend${selected.friends! > 1 ? "s" : ""} in a study room` }[origin(selected)]} · {selected.minutes} min</p>
+                    <details className="sample-more"><summary>More details <ChevronDown /></summary>
                     <dl>
                       <dt>Sample ID</dt><dd>{selected.id}</dd>
                       <dt>Sample name / type</dt><dd>{selected.name?.trim() || "Unnamed Sample"}</dd>
@@ -924,6 +929,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <dt>Storage location</dt><dd>{sampleLabel(selected).location}</dd>
                       <dt>Separation progress</dt><dd>100%</dd>
                     </dl>
+                    </details>
+                    </div>
                   </div>}
                   <button type="button" disabled={!selected || !!arriving} onClick={() => {
                     if (selected) move(selected.id);
