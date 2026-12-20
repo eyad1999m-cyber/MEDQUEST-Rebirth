@@ -20,7 +20,7 @@ import {
 } from "./readerStore";
 import {
   findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
-  writeBook, type Book, type BookIndex, type BookTopic,
+  writeBook, indexGroups, indexName, type Book, type BookIndex, type BookTopic,
 } from "../bookTopics";
 
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
@@ -218,7 +218,7 @@ export default function Reader({
         // No topics yet (or only ones read automatically before indexes were named): use every index page in the book.
         const b = readBook(id), found = findIndexPages(t);
         if (found.length && !b?.indexes && (b?.topics ?? []).every(x => x.id.startsWith("T-outline-")))
-          saveBook({ fileId: id, fileName: name, read: b?.read ?? [], indexes: found.map((p, n) => ({ page: p, name: `Index ${n + 1}` })), topics: topicsFromIndexes(found, t) });
+          saveBook({ fileId: id, fileName: name, read: b?.read ?? [], indexes: indexGroups(found).map((g, n) => ({ page: g[0], name: indexName(t, g[0], `Index ${n + 1}`) })), topics: topicsFromIndexes(found, t) });
       }, () => setTexts([]));
       const saved = readBook(id);
       setBook(saved);
@@ -402,7 +402,7 @@ export default function Reader({
     list = [...list].sort((a, b) => a.page - b.page);
     const own = topics.filter(t => !t.index && !t.id.startsWith("T-outline-"));
     saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], indexes: list,
-      topics: [...own, ...topicsFromIndexes(list.map(i => i.page), texts)].sort((a, b) => a.from - b.from) });
+      topics: [...own, ...topicsFromIndexes(list.flatMap(i => { const all = findIndexPages(texts), run = [i.page]; while (all.includes(run.at(-1)! + 1)) run.push(run.at(-1)! + 1); return run; }), texts)].sort((a, b) => a.from - b.from) });
   }
   /** Adds this page as one more index of the book, and shows its topics. */
   function readIndexPage() {

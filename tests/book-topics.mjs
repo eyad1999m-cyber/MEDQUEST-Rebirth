@@ -88,3 +88,13 @@ console.log("several indexes ok");
   const e = indexEntries("3. INFERTILITY ..... 45\n4. FEMALE SEXUAL DYSFUNCTION AND FEMALE GENITAL MUTILATION55\n5. CONTRACEPTION ..... 58");
   assert.deepEqual(e.map(x => x.page), [45, 55, 58], "a numbered heading with no dot leader is still read");
 }
+{
+  const { indexName, indexGroups, topicsFromIndexes } = await import("../src/bookTopics.ts");
+  assert.deepEqual(indexGroups([6, 4, 5, 187, 188]), [[4, 5, 6], [187, 188]]);
+  const gy = "CONTENTS\n1. ANATOMY\nPelvis .......... 1\nUterus .......... 6\nOvary .......... 10\n";
+  assert.equal(indexName(["OBSTETRICS", gy], 2, "Index 2"), "Obstetrics", "title on the page before");
+  assert.equal(indexName(["x", "Gynecology\n" + gy], 2, "Index 2"), "Gynecology", "title on the index page");
+  assert.equal(indexName(["x", "Menstrual cycle .... 1\nOvary .... 4\nContraception .... 7"], 2, "Index 2"), "Gynecology", "guessed from the titles");
+  assert.equal(indexName(["x", "Intro .... 1\nOutro .... 4\nMore .... 7"], 2, "Index 2"), "Index 2");
+  assert.ok(topicsFromIndexes([2, 3], ["c", gy, gy, "x"]).every(t => t.index === 2), "topics of neighbouring pages share one index");
+}

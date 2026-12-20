@@ -106,7 +106,7 @@ export function topicsFromIndexes(pages: number[], texts: string[], only?: strin
   const groups: number[][] = [];
   for (const p of [...pages].sort((a, b) => a - b)) (groups.at(-1)?.at(-1) === p - 1 ? groups.at(-1)! : groups[groups.push([]) - 1]).push(p);
   const entries = groups.flatMap(g => {
-    const rows = g.flatMap(p => indexEntries(only ?? texts[p - 1] ?? "").map(e => ({ ...e, index: p || undefined })));
+    const rows = g.flatMap(p => indexEntries(only ?? texts[p - 1] ?? "").map(e => ({ ...e, index: only ? p || undefined : g[0] })));
     // Chapters often print no titles in the body, so fall back to: the first listed page is the page right after the index.
     const shift = pageShift(rows, texts, g.at(-1)! + 1 - Math.min(...rows.map(r => r.page), Infinity));
     // "3. BLEEDING IN EARLY PREGNANCY" followed by its lectures is a chapter heading: the lectures sit under it.
@@ -120,6 +120,18 @@ export function topicsFromIndexes(pages: number[], texts: string[], only?: strin
     });
   });
   return topicsFromOutline(entries, texts.length, pages.filter(page));
+}
+/** Groups of neighbouring index pages: one group per part of the book. */
+export const indexGroups = (pages: number[]) => [...pages].sort((a, b) => a - b).reduce<number[][]>((g, p) => (g.at(-1)?.at(-1) === p - 1 ? g.at(-1)!.push(p) : g.push([p]), g), []);
+const parts: [string, RegExp][] = [["Obstetrics", /obstetric|توليد/i], ["Gynecology", /gyn[ae]colog|نساء|نسا\b/i]];
+/** A name for the index starting at this page: a part title written on it or on the page before ("Obstetrics"), else the words its titles use. */
+export function indexName(texts: string[], first: number, fallback: string) {
+  const heads = [first - 1, first].map(p => (texts[p - 1] ?? "").split("\n").filter(l => l.trim() && l.trim().length < 60 && !/(\.{2,}|…)/.test(l)).join("\n"));
+  for (const h of heads.reverse()) for (const [n, re] of parts) if (re.test(h)) return n;
+  const titles = indexEntries(texts[first - 1] ?? "").map(e => e.title).join(" ");
+  const ob = (titles.match(/pregnan|labou?r|fetal|fetus|placent|abortion|puerper|delivery|obstetric/gi) ?? []).length;
+  const gy = (titles.match(/menstru|menopaus|infertil|contracep|ovar|cervi|uter|vagin|gyn[ae]colog|amenorrh|endometri|pelvic/gi) ?? []).length;
+  return ob > gy ? "Obstetrics" : gy > ob ? "Gynecology" : fallback;
 }
 /** Book pages that look like an index (three or more "Title ..... 12" lines). */
 export const findIndexPages = (texts: string[]) => texts.flatMap((t, i) => (indexEntries(t).length >= 3 ? [i + 1] : []));
