@@ -297,3 +297,9 @@
 .pl-scan .pl-row { align-items: end; }
 .pl-scan .pl-primary { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .pl-scan [role="alert"] { color: var(--gold); }
+.pl-progress li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.pl-progress li progress, .pl-progress li small { grid-column: 1 / -1; }
+.planner .pl-progress .pl-delete { grid-column: 2; grid-row: 1; padding: 4px; }
+.pl-head-opts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 18px; padding-top: 14px; border-top: 1px solid #ffffff14; }
+.pl-head-opts .pl-review-days small { max-width: 230px; }
+.pl-head-opts .pl-delete { margin-left: auto; }

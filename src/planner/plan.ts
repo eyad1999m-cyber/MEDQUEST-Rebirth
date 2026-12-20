@@ -74,7 +74,7 @@ export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | 
   // Every 7th learning day is a lighter buffer day: reviews only.
   const newDays = learn.filter((_, i) => i % 7 !== 6 || learn.length < 7);
   // Walk day by day: place due reviews, then new study in the room left.
-  let s = 0, left = study[0]?.minutes ?? 0;
+  let s = 0, left = study[0]?.minutes ?? 0, todo = study.reduce((a, t) => a + t.minutes, 0);
   for (const day of learn) {
     for (const r of reviews.filter(r => r.from <= day && r.minutes > 0)) {
       const m = Math.min(r.minutes, room.get(day)!);
@@ -84,10 +84,13 @@ export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | 
       r.minutes -= m;
     }
     if (!newDays.includes(day)) continue;
-    while (s < study.length && room.get(day)! >= 1) {
-      const m = Math.min(left, room.get(day)!);
+    // Even pace: today's share is what is left to study divided by the learning days left; dailyMinutes is only the ceiling.
+    let budget = Math.min(room.get(day)!, Math.ceil(todo / newDays.filter(d => d >= day).length));
+    while (s < study.length && budget >= 1) {
+      const m = Math.min(left, budget);
       tasks.push({ id: newId("K-"), topicId: study[s].topicId, day, kind: "study", minutes: m });
       room.set(day, room.get(day)! - m);
+      budget -= m; todo -= m;
       left -= m;
       if (left <= 0) {
         const review = Math.max(10, Math.round(study[s].minutes * 0.1));
@@ -99,8 +102,11 @@ export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | 
   const short = s >= study.length ? 0 : left + study.slice(s + 1).reduce((a, t) => a + t.minutes, 0);
   // Revision covers every topic, in proportion to its size.
   const total = p.topics.reduce((a, t) => a + t.minutes, 0);
-  const capacity = revise.length * daily;
-  if (total > 0) pack(p.topics.map(t => ({ topicId: t.id, minutes: Math.max(1, Math.floor(capacity * t.minutes / total)) })), revise, room, "revision", tasks);
+  // Half of the study time, spread evenly over the revision days (never past the daily time).
+  const capacity = Math.min(revise.length * daily, Math.ceil(total * 0.5));
+  const share = Math.ceil(capacity / Math.max(1, revise.length));
+  const reviseRoom = new Map(revise.map(d => [d, Math.min(room.get(d)!, share)]));
+  if (total > 0) pack(p.topics.map(t => ({ topicId: t.id, minutes: Math.max(1, Math.floor(capacity * t.minutes / total)) })), revise, reviseRoom, "revision", tasks);
   const studyTotal = study.reduce((a, t) => a + t.minutes, 0);
   const need = short ? Math.ceil(studyTotal / Math.max(1, newDays.length)) : 0;
   return { tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)), short, need };

@@ -112,4 +112,21 @@ const { tickFromSessions } = await import("../src/planner/plan.ts");
   assert.deepEqual(topicsFromAi('{"topics":[{"title":"A","page":999}]}', 60), [{ title: "A" }], "a page past the end is dropped");
   assert.deepEqual(topicsFromAi("Sorry, I can't read it.", 60), []);
 }
+{
+  // 6 hours of content over 12 learning days with a 3 h ceiling: about 30 min a day, not 2 full days then nothing.
+  const even = buildPlan({ start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 180, offDays: [5], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 360 }] });
+  const per = {};
+  for (const t of even.tasks) per[t.day] = (per[t.day] ?? 0) + t.minutes;
+  const loads = Object.values(per);
+  assert.equal(sum(even.tasks), 360);
+  assert.ok(Math.max(...loads) - Math.min(...loads) <= 1, "even share per day: " + loads);
+  assert.ok(loads.length >= 12, "uses all the learning days");
+  // More hours a day does not front-load: the same content still spreads the same way.
+  const more = buildPlan({ start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 480, offDays: [5], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 360 }] });
+  assert.equal(Math.max(...Object.values(more.tasks.reduce((m, t) => ({ ...m, [t.day]: (m[t.day] ?? 0) + t.minutes }), {}))), Math.max(...loads));
+  // Content that needs the full ceiling still gets it, and says what does not fit.
+  const tight = buildPlan({ start: "2027-01-04", examDate: "2027-01-08", dailyMinutes: 60, offDays: [], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 400 }] });
+  assert.deepEqual(tight.tasks.map(t => t.minutes), [60, 60, 60, 60]);
+  assert.equal(tight.short, 160);
+}
 console.log("planner ok");

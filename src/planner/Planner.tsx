@@ -376,6 +376,12 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         <Ring value={Math.max(0, left) / span} big={String(Math.max(0, left))} small={left === 1 ? "day left" : "days left"} tone="gold" />
         <Ring value={covered(plan)} big={Math.round(covered(plan) * 100) + "%"} small="tasks done" tone="cyan" />
         <Ring value={studyTotal ? focusTotal / studyTotal : 0} big={hours(focusTotal)} small="in Focus Lab" tone="mint" />
+        <div className="pl-head-opts">
+        <label className="pl-review-days">Hours a day (most)
+          <input type="number" min="0.25" max="16" step="0.25" defaultValue={plan.dailyMinutes / 60}
+            onBlur={e => { const m = Math.round(+e.target.value * 60); if (m >= 15 && m <= 960 && m !== plan.dailyMinutes) update({ ...plan, dailyMinutes: m }); else e.target.value = String(plan.dailyMinutes / 60); }} />
+          <small>Replan to apply. The plan spreads the content evenly, this is only the ceiling.</small>
+        </label>
         <label className="pl-review-days">Review after (days)
           <input defaultValue={(plan.reviewAfter ?? REVIEW_AFTER).join(", ")} placeholder="none"
             onBlur={e => { const n = parseReviewDays(e.target.value); e.target.value = n.join(", "); if (n.join() !== (plan.reviewAfter ?? REVIEW_AFTER).join()) update({ ...plan, reviewAfter: n }); }} />
@@ -384,6 +390,7 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         {(plan.mode === "auto" || !plan.tasks.length) && <button onClick={() => update({ ...plan, mode: "auto", tasks: replan(plan, now).tasks })}
           title="Keep finished tasks and spread the rest from today"><RefreshCw /> {plan.mode === "auto" ? "Replan from today" : "Fill the plan for me"}</button>}
         <button className="pl-delete" onClick={remove} aria-label="Delete this plan"><Trash2 /></button>
+        </div>
       </section>
       {!!check?.short && <p className="pl-warn" role="alert">The content does not fit before the revision days: {hours(check.short)} are left out. About {hours(check.need)} a day would fit it, or move the exam date or drop topics.</p>}
       {missed > 0 && <Backlog plan={plan} now={now} name={name} update={update} />}
@@ -406,6 +413,8 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
                 <li key={t.id}>
                   <span title={t.title}>{t.title}</span>
                   <progress max={t.minutes} value={Math.min(spent, t.minutes)} aria-label={`${t.title}: focus minutes of planned`} />
+                  <button className="pl-delete" aria-label={`Remove topic ${t.title}`} title="Remove this topic and its tasks"
+                    onClick={() => { if (confirm(`Remove "${t.title}" and its tasks from this plan?`)) update({ ...plan, topics: plan.topics.filter(x => x.id !== t.id), tasks: plan.tasks.filter(x => x.topicId !== t.id) }); }}><Trash2 /></button>
                   <small>{hours(spent)} focused of {hours(t.minutes)}{book ? ` · ${book.read.filter(n => n >= t.from! && n <= t.to!).length}/${t.to! - t.from! + 1} pages` : ""}</small>
                 </li>
               );
