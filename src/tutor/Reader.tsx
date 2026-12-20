@@ -9,7 +9,7 @@ import {
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, looksScanned, ocrCanvas, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
-import { kokoroReady, kokoroSay, loadKokoro } from "./kokoro";
+import { loadPiper, piperReady, piperSay } from "./piper";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
@@ -186,7 +186,7 @@ export default function Reader({
     [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase">("pen"),
     [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr">(""),
     [penTab, setPenTab] = useState<"basic" | "adv">("basic"),
-    [kokoroPct, setKokoroPct] = useState<number | null>(null),
+    [voicePct, setVoicePct] = useState<number | null>(null),
     [tr, setTr] = useState(readTr), // page translator settings
     [lasso, setLasso] = useState<{ n: number; pts: [number, number][] } | null>(null),
     [result, setResult] = useState<{ n: number; r: Rect; text?: string; source?: string; error?: string; showSource?: boolean } | null>(null),
@@ -632,16 +632,16 @@ export default function Reader({
   const voicesFor = (lang: string) => voices.filter(v => v.lang.toLowerCase().replace("_", "-").startsWith((lang === "auto" ? "en" : lang).split("-")[0].toLowerCase()));
   /** Natural / online neural voices (Edge, Windows, Android) sound far better than the old robotic ones. */
   const nice = (v: SpeechSynthesisVoice) => /natural|neural|online/i.test(v.name) ? 2 : /google/i.test(v.name) ? 1 : 0;
-  function speak(text: string, lang: string, noKokoro = false) {
+  function speak(text: string, lang: string, noNatural = false) {
     stopVoice.current(); voice.current?.pause();
     speechSynthesis?.cancel?.();
-    if (!noKokoro && (tr.voice === "kokoro" || (tr.voice === "auto" && kokoroReady())) && (lang === "auto" || lang.startsWith("en"))) {
-      setNotice("Preparing the voice… the first sentence takes the longest");
+    if (!noNatural && (tr.voice === "piper" || (tr.voice === "auto" && piperReady())) && (lang === "auto" || lang.startsWith("en"))) {
+      setNotice("Preparing the voice…");
       // Speak sentence by sentence: the next one is made while the current one plays, so it starts sooner.
       // short pieces (at most ~80 characters, cut at commas) so the first sound arrives as early as possible
       const parts = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?]+[.!?]*\s*/g) ?? [text]).flatMap(t => t.match(/.{1,80}(?:[,;:]\s|\s|$)/g) ?? [t]).map(t => t.trim()).filter(t => /\w/.test(t));
       let alive = true; stopVoice.current = () => { alive = false; };
-      const make = (i: number) => i < parts.length ? kokoroSay(parts[i], tr.rate) : Promise.resolve("");
+      const make = (i: number) => i < parts.length ? piperSay(parts[i]) : Promise.resolve("");
       (async () => {
         let ready = make(0);
         for (let i = 0; i < parts.length && alive; i++) {
@@ -1042,15 +1042,15 @@ export default function Reader({
                 <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{l}</button>)}</div></div>
               <div className="pen-row col"><span>Voice<small>{voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used."}</small></span>
                 <select aria-label="Voice" value={tr.voice} onChange={e => setTr({ ...tr, voice: e.target.value })}>
-                  <option value="auto">Best available</option><option value="kokoro">Kokoro (natural English)</option><option value="google">Google voice</option>
+                  <option value="auto">Best available</option><option value="piper">Natural English (fast)</option><option value="google">Google voice</option>
                   {[...new Set([...voicesFor(tr.from), ...voicesFor(tr.to)])].map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
                 </select>
-                {!kokoroReady() && <button className="primary" disabled={kokoroPct !== null} onClick={() => { setKokoroPct(0); loadKokoro(setKokoroPct).then(() => { setKokoroPct(null); setTr(t => ({ ...t, voice: "kokoro" })); }).catch(() => { setKokoroPct(null); setNotice("The natural voice could not be downloaded. Check the internet and try again."); }); }}>
-                  {kokoroPct === null ? "Download natural English voice (about 90 MB, once)" : kokoroPct >= 99 ? "Starting the voice…" : `Downloading… ${kokoroPct}%`}</button>}
+                {!piperReady() && <button className="primary" disabled={voicePct !== null} onClick={() => { setVoicePct(0); loadPiper(setVoicePct).then(() => { setVoicePct(null); setTr(t => ({ ...t, voice: "piper" })); }).catch(() => { setVoicePct(null); setNotice("The natural voice could not be downloaded. Check the internet and try again."); }); }}>
+                  {voicePct === null ? "Download natural English voice (about 60 MB, once)" : voicePct >= 99 ? "Starting the voice…" : `Downloading… ${voicePct}%`}</button>}
                 <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label="Speaking speed" onChange={e => setTr({ ...tr, rate: +e.target.value })} />
                 <div className="row"><small>Speed {tr.rate.toFixed(1)}×</small><button onClick={() => {
-                  // the sample is in the language of the chosen voice (Kokoro is English only)
-                  const lang = tr.voice === "kokoro" ? "en" : voices.find(v => v.name === tr.voice)?.lang ?? tr.to;
+                  // the sample is in the language of the chosen voice (the natural voice is English only)
+                  const lang = tr.voice === "piper" ? "en" : voices.find(v => v.name === tr.voice)?.lang ?? tr.to;
                   speak(lang.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice. At a resting heart rate of seventy five beats per minute.", lang);
                 }}><Volume2 /> Try</button></div></div>
               <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
