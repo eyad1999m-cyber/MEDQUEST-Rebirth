@@ -75,3 +75,42 @@ export function sections(book: Book | null, list: Lecture[]) {
   }
   return groups;
 }
+
+/** Links the student draws between two topics (both as markKey). Stored once per pair, in any order. */
+export type Link = [string, string];
+const LINKS = "medquest.topiclinks.v1";
+export function readLinks(storage: Pick<Storage, "getItem">): Link[] {
+  try {
+    const a = JSON.parse(storage.getItem(LINKS) ?? "[]");
+    return Array.isArray(a) ? a.filter((l: any) => Array.isArray(l) && l.length === 2 && l.every(k => typeof k === "string") && l[0] !== l[1]) : [];
+  } catch { return []; }
+}
+const same = (l: Link, a: string, b: string) => (l[0] === a && l[1] === b) || (l[0] === b && l[1] === a);
+/** Adds the link if missing, removes it if there. */
+export function toggleLink(storage: Storage, a: string, b: string) {
+  if (a === b) return readLinks(storage);
+  const all = readLinks(storage), next = all.some(l => same(l, a, b)) ? all.filter(l => !same(l, a, b)) : [...all, [a, b] as Link];
+  try { storage.setItem(LINKS, JSON.stringify(next)); } catch { /* storage full or blocked */ }
+  return next;
+}
+export const linkedTo = (links: Link[], key: string) => links.flatMap(l => (l[0] === key ? [l[1]] : l[1] === key ? [l[0]] : []));
+
+/** Orbit layout: each section starts its own ring around the centre; a full ring spills onto the next one.
+ *  Returns node centres (x, y), ring radii and where each section's label sits. */
+export function orbitLayout(groups: { name: string; lectures: { id: string }[] }[], first = 230, step = 130, spacing = 112) {
+  const nodes: Record<string, { x: number; y: number }> = {}, rings: number[] = [], labels: { name: string; x: number; y: number }[] = [];
+  let r = first;
+  for (const g of groups) {
+    let left = g.lectures.slice(), labelled = false;
+    while (left.length) {
+      const cap = Math.max(4, Math.floor((2 * Math.PI * r) / spacing)), here = left.splice(0, cap);
+            // Start half a step past the top, so the section's label at the top of its ring sits between two nodes.
+      const turn = -Math.PI / 2 + Math.PI / here.length;
+      here.forEach((l, i) => { const a = turn + (2 * Math.PI * i) / here.length; nodes[l.id] = { x: Math.cos(a) * r, y: Math.sin(a) * r }; });
+      if (!labelled && g.name) { labels.push({ name: g.name, x: 0, y: -r }); labelled = true; }
+      rings.push(r);
+      r += step;
+    }
+  }
+  return { nodes, rings, labels, size: 2 * ((rings.at(-1) ?? first) + 90) };
+}
