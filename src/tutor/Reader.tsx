@@ -1042,12 +1042,16 @@ export default function Reader({
               <div className="pen-row col"><span>Voice<small>{voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used."}</small></span>
                 <select aria-label="Voice" value={tr.voice} onChange={e => setTr({ ...tr, voice: e.target.value })}>
                   <option value="auto">Best available</option><option value="kokoro">Kokoro (natural English)</option><option value="google">Google voice</option>
-                  {voicesFor(tr.to).map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
+                  {[...new Set([...voicesFor(tr.from), ...voicesFor(tr.to)])].map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
                 </select>
                 {!kokoroReady() && <button className="primary" disabled={kokoroPct !== null} onClick={() => { setKokoroPct(0); loadKokoro(setKokoroPct).then(() => { setKokoroPct(null); setTr(t => ({ ...t, voice: "kokoro" })); }).catch(() => { setKokoroPct(null); setNotice("The natural voice could not be downloaded. Check the internet and try again."); }); }}>
                   {kokoroPct === null ? "Download natural English voice (about 90 MB, once)" : kokoroPct >= 99 ? "Starting the voice…" : `Downloading… ${kokoroPct}%`}</button>}
                 <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label="Speaking speed" onChange={e => setTr({ ...tr, rate: +e.target.value })} />
-                <div className="row"><small>Speed {tr.rate.toFixed(1)}×</small><button onClick={() => speak(tr.to.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice.", tr.to)}><Volume2 /> Try</button></div></div>
+                <div className="row"><small>Speed {tr.rate.toFixed(1)}×</small><button onClick={() => {
+                  // the sample is in the language of the chosen voice (Kokoro is English only)
+                  const lang = tr.voice === "kokoro" ? "en" : voices.find(v => v.name === tr.voice)?.lang ?? tr.to;
+                  speak(lang.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice. At a resting heart rate of seventy five beats per minute.", lang);
+                }}><Volume2 /> Try</button></div></div>
               <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
                 <input type="range" min={0} max={30} step={1} value={tr.secs} aria-label="Seconds on screen (0 = stays)" onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>
               <button className="pen-done" onClick={() => setSheet("")}>Done</button>
