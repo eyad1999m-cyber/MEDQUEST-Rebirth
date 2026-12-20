@@ -226,7 +226,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
             {items.map((it) => {
               const Icon = itemIcons[it.id], n = owned[it.id];
               return (
-                <button key={it.id} disabled={!n || busy || !ready} title={n ? it.about : `${it.about}. Get it in the Shop (coming soon).`} onClick={() => use(it.id)}>
+                <button key={it.id} disabled={!n || busy || !ready} title={n ? it.about : `${it.about}. Buy it in the Shop.`} onClick={() => use(it.id)}>
                   <Icon /> <span>{it.name}</span> <b>{n}</b>
                 </button>
               );

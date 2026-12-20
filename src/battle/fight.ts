@@ -32,7 +32,7 @@ export function answer(f: Fight, correct: boolean): Fight {
   return { ...f, monsterHp, hearts, shield: f.shield && !blocked, answered: f.answered + 1, correct: f.correct + (correct ? 1 : 0), damage: f.damage + (correct || blocked ? 0 : 1), result: monsterHp <= 0 ? "won" : hearts <= 0 ? "lost" : null };
 }
 
-// Helpers bought in the Shop (not built yet), so every count starts at 0.
+// Helpers bought in the Shop (src/shop/helpers.ts); every count starts at 0.
 export const items = [
   { id: "hint", name: "Hint", about: "Removes one wrong answer and shows the source lecture" },
   { id: "fifty", name: "Remove two", about: "Removes two wrong answers" },
