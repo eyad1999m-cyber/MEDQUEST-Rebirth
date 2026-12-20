@@ -489,7 +489,7 @@ export default function Reader({
   }
   // index pages read so far (OCR reads scanned pages as they are seen) that are not saved yet: stay offered while scrolling
   const newIndexes = indexGroups(findIndexPages(texts)).filter(g => !g.some(p => indexes.some(i => Math.abs(i.page - p) <= 3)));
-  const [topicQuery, setTopicQuery] = useState("");
+  const [topicQuery, setTopicQuery] = useState(""), [sureDel, setSureDel] = useState("");
   const q = topicQuery.trim().toLowerCase();
   const shownTopics = (shownIndex ? topics.filter(t => t.index === shownIndex) : topics)
     .filter(t => !q || t.title.toLowerCase().includes(q) || (t.chapter ?? "").toLowerCase().includes(q));
@@ -1442,7 +1442,10 @@ export default function Reader({
                         <b dir="auto">{r.chapter}</b>
                         <small>{r.items.length} topics · {read}/{all} pages read</small>
                       </button>
-                      <button className="chapter-del" title={"Remove " + r.chapter + " and its topics"} onClick={() => { const ids = new Set(r.items.map(t => t.id)); book && saveBook({ ...book, topics: book.topics.filter(x => !ids.has(x.id)) }); }}><Trash2 /></button>
+                      <button className={"chapter-del" + (sureDel === r.chapter ? " sure" : "")} title={"Remove " + r.chapter + " and its topics"} onClick={() => {
+                        if (sureDel !== r.chapter) { setSureDel(r.chapter); setTimeout(() => setSureDel(c => (c === r.chapter ? "" : c)), 3000); return; }
+                        const ids = new Set(r.items.map(t => t.id)); book && saveBook({ ...book, topics: book.topics.filter(x => !ids.has(x.id)) }); setSureDel("");
+                      }}>{sureDel === r.chapter ? "Tap again to delete" : <Trash2 />}</button>
                       {isOpen && <ul className="chapter-items">{r.items.map(item)}</ul>}
                     </li>
                   );

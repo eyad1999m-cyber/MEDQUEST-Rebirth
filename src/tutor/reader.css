@@ -491,3 +491,4 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .topics .chapter-del { position: absolute; top: 6px; right: 6px; padding: 4px; background: transparent; border: 0; color: var(--muted); }
 .topics .chapter-del svg { width: 16px; height: 16px; }
 .topics .chapter-head { padding-right: 34px; }
+.topics .chapter-del.sure { color: #fff; background: #d33; border-radius: 8px; font-size: 11px; padding: 4px 8px; }
