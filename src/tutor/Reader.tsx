@@ -450,7 +450,6 @@ export default function Reader({
   /** Where in the book a page is, from the contents: "Chapter › Topic", or "Front pages" before the first topic. */
   const whereIs = (n: number) => { const t = topicAt(topics, n); return t ? (t.chapter ? `${t.chapter} › ${t.title}` : t.title) : topics.length && n < Math.min(...topics.map(x => x.from)) ? "Front pages" : ""; };
   useEffect(() => { try { localStorage.setItem(penKey, JSON.stringify(pen)); } catch { /* storage blocked */ } }, [pen]);
-  const pageIndex = indexEntries(texts[page - 1] ?? "");
   const indexes = book?.indexes ?? [];
   /** Saves the book's indexes and rebuilds their topics; topics added by hand stay. */
   function saveIndexes(list: BookIndex[]) {
@@ -461,10 +460,12 @@ export default function Reader({
       topics: [...own, ...topicsFromIndexes(list.flatMap(i => { const all = findIndexPages(texts), run = [i.page]; for (let n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3); n; n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3)) run.push(n); return run; }), texts)].sort((a, b) => a.from - b.from) });
   }
   /** Adds this page as one more index of the book, and shows its topics. */
-  function readIndexPage() {
-    if (!indexes.some(i => i.page === page)) saveIndexes([...indexes, { page, name: indexName(texts, page, `Index ${indexes.length + 1}`) }]);
-    setShownIndex(page);
+  function readIndexPage(at: number) {
+    if (!indexes.some(i => i.page === at)) saveIndexes([...indexes, { page: at, name: indexName(texts, at, `Index ${indexes.length + 1}`) }]);
+    setShownIndex(at);
   }
+  // index pages read so far (OCR reads scanned pages as they are seen) that are not saved yet: stay offered while scrolling
+  const newIndexes = indexGroups(findIndexPages(texts)).filter(g => !g.some(p => indexes.some(i => Math.abs(i.page - p) <= 3)));
   const [topicQuery, setTopicQuery] = useState("");
   const q = topicQuery.trim().toLowerCase();
   const shownTopics = (shownIndex ? topics.filter(t => t.index === shownIndex) : topics)
@@ -1337,9 +1338,9 @@ export default function Reader({
         {panel === "topics" && (
           <aside className="reader-panel">
             <div className="split"><h3>Book topics</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
-            {pageIndex.length >= 2 && !indexes.some(i => i.page === page) && (
-              <button className="primary" onClick={readIndexPage}>Add this index page ({pageIndex.length} topics)</button>
-            )}
+            {newIndexes.map(g => (
+              <button key={g[0]} className="primary" onClick={() => readIndexPage(g[0])}>Add index on p. {g[0]} ({indexEntries(texts[g[0] - 1]).length} topics)</button>
+            ))}
             {indexes.length > 0 && (
               <div className="row index-pick">
                 <select aria-label="Index" value={shownIndex} onChange={e => setShownIndex(+e.target.value)}>
