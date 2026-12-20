@@ -5,6 +5,7 @@ import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
 import { parsePages, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
 import { OPEN_CARDS, OPEN_CARDS_KEY, OPEN_DECK_KEY } from "../practice/reminders";
+import { readCards } from "../practice/cards";
 import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
@@ -305,16 +306,18 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
     location.hash = "#focus-lab";
   }
   const fileOf = (t: Task) => plan.topics.find(x => x.id === t.topicId)?.fileId;
-  /** Study task: make cards for this lecture. Review task: study this lecture's cards. */
+  /** Study task: make cards for this lecture. Review task: study this lecture's cards, or open the lecture's pages when it has none. */
   function cards(t: Task) {
     const topic = plan.topics.find(x => x.id === t.topicId), subject = (topic?.fileId && readShelf(localStorage)[topic.fileId]?.subject) || plan.exam;
+    const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+    if (t.kind === "review" && topic?.fileId && !readCards(localStorage).some(c => same(c.lecture, topic.title) && same(c.subject, subject))) return openBook(topic.fileId, topic.from);
     sessionStorage.setItem(OPEN_DECK_KEY, JSON.stringify({ subject, lecture: name(t.topicId), tab: t.kind === "study" ? "add" : "study" }));
     sessionStorage.setItem(OPEN_CARDS_KEY, "cards");
     window.dispatchEvent(new Event(OPEN_CARDS));
     location.hash = "#practice";
   }
-  function openBook(id: string) {
-    window.dispatchEvent(new CustomEvent(OPEN_BOOK, { detail: id }));
+  function openBook(id: string, page?: number) {
+    window.dispatchEvent(new CustomEvent(OPEN_BOOK, { detail: page ? { id, page } : id }));
     location.hash = "#professor-ai";
   }
   function addTask(day: string) {
@@ -326,12 +329,12 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
     <tr key={t.id} className={(t.done ? "done" : "") + (dragging === t.id ? " dragging" : "")} draggable
       onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.id); setDragging(t.id); }} onDragEnd={() => { setDragging(""); setOver(""); }}>
       <td><span className="pl-grip" title="Drag to another day" aria-hidden="true"><GripVertical /></span><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
-      <td><b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b></td>
+      <td>{t.kind === "review" ? <button className="pl-kind pl-review pl-kind-link" title="Open this lecture's flashcards, or its pages if it has none" onClick={() => cards(t)}>{kinds[t.kind]}</button> : <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>}</td>
       <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}</td>
       <td className="pl-min">{hours(t.minutes)}</td>
       <td className="pl-acts">
-        {fileOf(t) && <button title="Open the book in Professor AI" aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!)}><BookOpen /></button>}
-        {t.kind !== "revision" && <button title={t.kind === "study" ? "Make flashcards for this lecture" : "Review this lecture's flashcards"} aria-label={`Flashcards for ${name(t.topicId)}`} onClick={() => cards(t)}><Layers /></button>}
+        {fileOf(t) && <button title="Open the book in Professor AI" aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!, plan.topics.find(x => x.id === t.topicId)?.from)}><BookOpen /></button>}
+        {t.kind !== "revision" && <button title={t.kind === "study" ? "Make flashcards for this lecture" : "Review this lecture (its flashcards, or its pages if it has none)"} aria-label={`Flashcards for ${name(t.topicId)}`} onClick={() => cards(t)}><Layers /></button>}
         {!t.done && <button title="Start in Focus Lab" aria-label={`Start ${name(t.topicId)} in Focus Lab`} onClick={() => start(t)}><Play /></button>}
         <input type="date" aria-label="Move to day" value={t.day} min={plan.start} max={plan.examDate} onChange={e => e.target.value && setTask(t.id, { day: e.target.value })} />
         <button aria-label={`Delete task ${name(t.topicId)}`} onClick={() => update({ ...plan, tasks: plan.tasks.filter(x => x.id !== t.id) })}><Trash2 /></button>

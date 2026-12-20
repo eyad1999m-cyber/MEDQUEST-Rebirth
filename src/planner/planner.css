@@ -312,3 +312,5 @@
 .pl-day.drop { border-color: var(--cyan); background: linear-gradient(180deg, #38dfef1f, #0d1b30); box-shadow: 0 0 0 2px #38dfef55, 0 10px 28px #38dfef22; }
 .pl-table td:first-child { white-space: nowrap; }
 @media (max-width: 800px) { .pl-grip { display: none; } }
+.planner .pl-kind-link { border: 0; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; padding: 2px 8px; }
+.planner .pl-kind-link:hover { filter: brightness(1.25); color: #f6c4d0; }
