@@ -473,3 +473,14 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 @keyframes tr-run { to { transform: scaleX(0); } }
 .tr-result .tr-src { margin-right: 6px; display: inline-flex; align-items: center; gap: 4px; }
 .tr-result .tr-src svg { width: 13px; height: 13px; }
+
+/* Pictures on a page */
+.upload-pic { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+.upload-pic input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.ink-layer image.pic { pointer-events: none; }
+.sheet.drawing .ink-layer image.pic.editable { pointer-events: all; cursor: move; }
+.ink-layer .pic-frame { fill: none; stroke: #5b8cff; stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+.ink-layer .pic-handle { fill: #5b8cff; stroke: #fff; stroke-width: 2; cursor: nwse-resize; pointer-events: all; }
+.pic-bar { position: absolute; z-index: 7; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: linear-gradient(160deg, #1d2a4d, #141d36); box-shadow: 0 10px 30px #000a; border: 1px solid #ffffff22; }
+.pic-bar button { padding: 5px 9px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; border-radius: 8px; white-space: nowrap; }
+.pic-bar button svg { width: 14px; height: 14px; }

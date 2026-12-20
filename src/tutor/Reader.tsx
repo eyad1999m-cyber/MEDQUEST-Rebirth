@@ -3,12 +3,13 @@ import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../lib
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, looksScanned, ocrCanvas, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
+import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
 import "./reader.css";
 import {
@@ -183,7 +184,9 @@ export default function Reader({
     [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
-    [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase">("pen"),
+    [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase" | "image">("pen"),
+    [pic, setPic] = useState<string | null>(null), // the uploaded picture being moved or resized
+    [picLive, setPicLive] = useState<{ id: string; points: [[number, number], [number, number]] } | null>(null),
     [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr">(""),
     [penTab, setPenTab] = useState<"basic" | "adv">("basic"),
     [voicePct, setVoicePct] = useState<number | null>(null),
@@ -589,6 +592,7 @@ export default function Reader({
     }
     if (!draw || !file) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (tool === "image") { setPic(null); return; }
     if (tool === "erase") { erasing.current = new Set(); eraseAt(n, point(e)); return; }
     stroke.current = { ...base(n), kind: "drawing", tool, color: ink, width: tool === "pen" ? penW : MARKER, points: [point(e)], ...(tool === "pen" ? { style: pen.style, opacity: pen.opacity } : {}) };
     setMark(null);
@@ -790,7 +794,7 @@ export default function Reader({
     });
     setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: text.replace(/\s+/g, " ").trim() });
   }
-  const erasing = useRef<Set<string> | null>(null), before = useRef<"pen" | "marker" | "cover">("pen");
+  const erasing = useRef<Set<string> | null>(null), before = useRef<"pen" | "marker" | "cover" | "image">("pen");
   /** Pen strokes of a page (covers and old markers are left alone). */
   const penStrokes = (n: number) => notes.filter((a): a is Drawing => a.kind === "drawing" && a.page === n && (!a.tool || a.tool === "pen"));
   const aspect = (n: number) => { const s = sheetAt(n); return s ? s.clientHeight / s.clientWidth : 1.4; };
@@ -815,6 +819,53 @@ export default function Reader({
     const hit = penStrokes(st.page).filter(a => a.points.some(q => q[0] > Math.min(...xs) - m && q[0] < Math.max(...xs) + m && q[1] > Math.min(...ys) - m && q[1] < Math.max(...ys) + m));
     hit.forEach(a => remove(a.id));
     return hit.length > 0;
+  }
+  const picDrag = useRef<{ id: string; mode: "move" | "size"; from: [number, number]; orig: [[number, number], [number, number]]; n: number; moved: boolean } | null>(null);
+  /** Puts an uploaded picture in the middle of the current page, ready to move and resize. */
+  async function addPicture(file: File) {
+    if (!file || !file.type.startsWith("image/") || !file.size || !fileRef()) return;
+    try {
+      const src = await shrinkImage(file, 1200, 0.85), img = new Image();
+      await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("Not a picture")); img.src = src; });
+      const k = aspect(page), w = 0.4, h = Math.min(0.6 / k, (w * img.height) / img.width / k); // as page shares
+      // centre it in the part of the page that is on screen
+      const sh = sheetAt(page)?.getBoundingClientRect(), sr = scroller.current?.getBoundingClientRect();
+      const cy = sh && sr ? Math.min(1 - h / 2, Math.max(h / 2, ((Math.max(sh.top, sr.top) + Math.min(sh.bottom, sr.bottom)) / 2 - sh.top) / sh.height)) : 0.5;
+      const a: Drawing = { ...base(), kind: "drawing", tool: "image", color: "#fff", width: 0, src, points: [[0.5 - w / 2, cy - h / 2], [0.5 + w / 2, cy + h / 2]] };
+      save(a); setPic(a.id); setTool("image"); setSheet("");
+    } catch { setNotice("That file is not a picture the browser can open."); }
+  }
+  const fileRef = () => file;
+  const pictures = (n: number) => notes.filter((a): a is Drawing => a.kind === "drawing" && a.tool === "image" && a.page === n);
+  function picDown(e: React.PointerEvent, a: Drawing, mode: "move" | "size", n: number) {
+    e.stopPropagation(); e.preventDefault();
+    (e.currentTarget as Element).closest("svg")!.setPointerCapture(e.pointerId);
+    setPic(a.id); picDrag.current = { id: a.id, mode, from: point(e), orig: a.points as [[number, number], [number, number]], n, moved: false };
+  }
+  function picMove(e: React.PointerEvent) {
+    const d = picDrag.current; if (!d) return false;
+    const [x, y] = point(e), dx = x - d.from[0], dy = y - d.from[1]; d.moved = true;
+    const [p0, p1] = d.orig;
+    setPicLive({ id: d.id, points: d.mode === "move" ? [[p0[0] + dx, p0[1] + dy], [p1[0] + dx, p1[1] + dy]] : [p0, [Math.max(p0[0] + 0.03, p1[0] + dx), Math.max(p0[1] + 0.03, p1[1] + dy)]] });
+    return true;
+  }
+  function picUp() {
+    const d = picDrag.current; picDrag.current = null;
+    const a = notes.find(x => x.id === d?.id);
+    if (d && picLive && a?.kind === "drawing") save({ ...a, points: picLive.points });
+    setPicLive(null);
+  }
+  function dupPicture(a: Drawing) { const c: Drawing = { ...a, id: annotationId(), created: Date.now(), points: [[a.points[0][0] + 0.03, a.points[0][1] + 0.03], [a.points[1][0] + 0.03, a.points[1][1] + 0.03]] }; save(c); setPic(c.id); }
+  /** Reads the words in a picture on the device and shows them in the result card. */
+  async function readPicture2(a: Drawing, n: number) {
+    const [p0, p1] = a.points, r: Rect = { x: p0[0], y: p0[1], w: p1[0] - p0[0], h: p1[1] - p0[1] };
+    setResult({ n, r });
+    try {
+      const img = new Image(); await new Promise<void>(ok => { img.onload = () => ok(); img.src = a.src!; });
+      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.getContext("2d")!.drawImage(img, 0, 0);
+      const text = await ocrCanvas(c);
+      setResult({ n, r, text: text || "No text found in this picture.", source: text });
+    } catch { setResult({ n, r, error: "The picture could not be read." }); }
   }
   function undoStroke() {
     const mine = notes.filter(a => a.kind === "drawing" && a.page === page).sort((a, b) => b.created - a.created)[0];
@@ -969,6 +1020,8 @@ export default function Reader({
           {tool === "cover" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
           {tool === "cover" && <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />}
           <button title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> Translate</button>
+          <label className="upload-pic" title="Add a picture from your device to this page"><ImagePlus /> Picture<input type="file" accept="image/*" aria-label="Add a picture to the page" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
+          <button aria-pressed={tool === "image"} title="Move, resize or delete pictures" onClick={() => { setTool("image"); setSheet(""); }}><Move /> Select</button>
           <button onClick={undoStroke}><Undo2 /> Undo</button>
           <button onClick={() => setDraw(false)}><X /> Done</button>
           {sheet && (
@@ -1109,8 +1162,20 @@ export default function Reader({
                     ? a.rects.map((r, i) => <i key={a.id + i} title={a.category} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: categories[a.category] }} />)
                     : [])}
                 </div>
-                <svg className="ink-layer" width={w} height={h} onPointerDown={e => startStroke(e, n)} onPointerMove={moveStroke} onPointerUp={endStroke} onPointerCancel={endStroke}>
-                  {here.map(a => a.kind === "drawing" && (a.tool === "cover" ? (() => {
+                <svg className="ink-layer" width={w} height={h} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={() => { if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={() => { if (picDrag.current) picUp(); else endStroke(); }}>
+                  {pictures(n).map(a => {
+                    const [p0, p1] = (picLive?.id === a.id ? picLive.points : a.points), x = p0[0] * w, y = p0[1] * h, bw = (p1[0] - p0[0]) * w, bh = (p1[1] - p0[1]) * h, on = pic === a.id && draw && tool === "image";
+                    return (
+                      <g key={a.id}>
+                        <image href={a.src} x={x} y={y} width={bw} height={bh} preserveAspectRatio="none" className={"pic" + (draw && tool === "image" ? " editable" : "")} onPointerDown={e => draw && tool === "image" && picDown(e, a, "move", n)} />
+                        {on && <>
+                          <rect className="pic-frame" x={x} y={y} width={bw} height={bh} />
+                          <circle className="pic-handle" cx={x + bw} cy={y + bh} r={9} onPointerDown={e => picDown(e, a, "size", n)} />
+                        </>}
+                      </g>
+                    );
+                  })}
+                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && (a.tool === "cover" ? (() => {
                       const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
                       return (
                         <g key={a.id}>
@@ -1129,6 +1194,16 @@ export default function Reader({
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>
+                {draw && tool === "image" && pictures(n).filter(a => a.id === pic).map(a => {
+                  const [p0, p1] = picLive?.id === a.id ? picLive.points : a.points;
+                  return (
+                    <div key={a.id} className="pic-bar" style={{ left: Math.max(0, Math.min(p0[0], 0.55)) * 100 + "%", top: `calc(${Math.max(0, p0[1]) * 100}% - 40px)` }}>
+                      <button title="Remove this picture" onClick={() => { remove(a.id); setPic(null); }}><Trash2 /> Delete</button>
+                      <button onClick={() => dupPicture(a)}><SquareStack /> Duplicate</button>
+                      <button title="Read the words in this picture" onClick={() => readPicture2(a, n)}><Scan /> Read text</button>
+                    </div>
+                  );
+                })}
                 {result?.n === n && (
                   <div className="tr-result" style={{ left: Math.max(0, Math.min(result.r.x, 0.5)) * 100 + "%", top: (result.r.y + result.r.h) * 100 + "%", maxWidth: "92%" }} dir="auto" role="status">
                     <button className="tr-x" aria-label="Close translation" onClick={() => { trAbort.current?.abort(); speechSynthesis?.cancel?.(); setResult(null); }}><X /></button>
