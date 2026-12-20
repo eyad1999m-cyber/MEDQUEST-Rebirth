@@ -1,37 +1,8 @@
 import { useState, useEffect, useRef } from "react";
-import { solve, useWallet, xpPerLevel } from "./wallet";
-export const options = [
-  "Mitral valve",
-  "Tricuspid valve",
-  "Aortic valve",
-  "Pulmonary valve",
-];
-const key = "medquest.demo.valve.v1";
-function saved() {
-  try {
-    const a = localStorage.getItem(key);
-    if (a && options.includes(a)) return a;
-  } catch {}
-  return "";
-}
+import { useWallet, xpPerLevel } from "./wallet";
 export function useDemo() {
-  const [answer, setAnswer] = useState(saved), wallet = useWallet();
-  useEffect(() => {
-    const sync = () => setAnswer(saved());
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, []);
-  function submit(a: string) {
-    if (answer) return;
-    const choice = saved() || a;
-    try {
-      localStorage.setItem(key, choice);
-    } catch {}
-    if (choice === options[0]) solve(localStorage, "dashboard:valve");
-    setAnswer(choice);
-  }
-  const correct = answer === options[0];
-  return { answer, submit, correct, xp: wallet.xp, coins: wallet.coins, boostLeft: Math.ceil((wallet.boostUntil - Date.now()) / 60000) }; // shortcut: minutes refresh on the next render, add a timer if the chip must tick live
+  const wallet = useWallet();
+  return { xp: wallet.xp, coins: wallet.coins, boostLeft: Math.ceil((wallet.boostUntil - Date.now()) / 60000) }; // shortcut: minutes refresh on the next render, add a timer if the chip must tick live
 }
 export type Demo = ReturnType<typeof useDemo>;
 const durations = [5400, 1200];
