@@ -378,3 +378,7 @@
 .topics .chapter-head b { color: #5aa9ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topics .chapter-head small { grid-column: 2; color: var(--muted); }
 .topics .chapter-items { list-style: none; margin: 6px 0 0 14px; padding: 0 0 0 8px; border-inline-start: 2px solid #5aa9ff55; display: grid; gap: 6px; }
+
+/* The contents topic an annotation sits in */
+.ann-where { display: flex; align-items: center; gap: 5px; color: #5aa9ff; font-size: 11px; line-height: 1.4; }
+.ann-where svg { width: 13px; height: 13px; flex: none; }

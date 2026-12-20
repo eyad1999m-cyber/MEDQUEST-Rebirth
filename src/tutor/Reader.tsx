@@ -391,6 +391,8 @@ export default function Reader({
   }, [file, page]);
   const topics = book?.topics ?? [];
   const lecture = (n: number) => topicAt(topics, n)?.title;
+  /** Where in the book a page is, from the contents: "Chapter › Topic", or "Front pages" before the first topic. */
+  const whereIs = (n: number) => { const t = topicAt(topics, n); return t ? (t.chapter ? `${t.chapter} › ${t.title}` : t.title) : topics.length && n < Math.min(...topics.map(x => x.from)) ? "Front pages" : ""; };
   const pageIndex = indexEntries(texts[page - 1] ?? "");
   const indexes = book?.indexes ?? [];
   /** Saves the book's indexes and rebuilds their topics; topics added by hand stay. */
@@ -1021,7 +1023,7 @@ export default function Reader({
                 <li key={a.id} className={a.kind}>
                   <div className="row">
                     {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
-                    <button className="go" onClick={() => go(a.page)} title={lecture(a.page)}>p. {a.page}{lecture(a.page) && <small> · {lecture(a.page)}</small>}</button>
+                    <button className="go" onClick={() => go(a.page)} title={whereIs(a.page)}>p. {a.page}</button>
                     <span className="reader-spacer" />
                     {a.kind === "highlight" && (
                       <>
@@ -1034,6 +1036,7 @@ export default function Reader({
                     )}
                     <button title="Delete" onClick={() => remove(a.id)}><Trash2 /></button>
                   </div>
+                  {whereIs(a.page) && <small className="ann-where" dir="auto"><ListTree /> {whereIs(a.page)}</small>}
                   {a.kind === "note" && a.quote && <blockquote>{a.quote}</blockquote>}
                   {editing?.id === a.id ? (
                     <form onSubmit={e => { e.preventDefault(); commitEdit(); }}>
