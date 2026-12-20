@@ -167,6 +167,7 @@ export default function Reader({
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
     [ink, setInk] = useState(inks[0]),
     [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase">("pen"),
+    [sheet, setSheet] = useState<"" | "pen" | "erase">(""), // settings sheet under the draw strip
     [pen, setPen] = useState(readPen), // pen helper: smoothing level, eraser mode and size, auto switch back, scribble to erase
 
     [penW, setPenW] = useState(0.004),
@@ -855,23 +856,42 @@ export default function Reader({
       </div>
 
       {draw && (
-        <div className="reader-strip">
-          <button aria-pressed={tool === "pen"} onClick={() => setTool("pen")}><PenLine /> Pen</button>
-          <button aria-pressed={tool === "cover"} title="A solid bar that hides text; click it later to peek" onClick={() => { setTool("cover"); setInk(COVER_INK); }}><EyeOff /> Cover</button>
-          <button aria-pressed={tool === "erase"} title="Rub out pen strokes" onClick={() => { if (tool !== "erase") before.current = tool; setTool("erase"); }}><Eraser /> Eraser</button>
-          {tool === "pen" && widths.map(([l, w]) => <button key={l} aria-pressed={penW === w} onClick={() => setPenW(w)}>{l}</button>)}
-          {tool === "pen" && smoothing.map(([l], i) => <button key={l} className="smooth" title="Steadies a shaky hand" aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{l}</button>)}
-          {tool === "erase" && <>
-            <button aria-pressed={!pen.partial} title="Remove the whole stroke" onClick={() => setPen({ ...pen, partial: false })}>Whole</button>
-            <button aria-pressed={pen.partial} title="Remove only the part you touch" onClick={() => setPen({ ...pen, partial: true })}>Partial</button>
-            <input type="range" aria-label="Eraser size" min={0.004} max={0.04} step={0.002} value={pen.size} onChange={e => setPen({ ...pen, size: +e.target.value })} />
-          </>}
-          <button aria-pressed={pen.back} title="After the eraser lifts, the pen comes back by itself" onClick={() => setPen({ ...pen, back: !pen.back })}>Auto back</button>
-          <button aria-pressed={pen.scribble} title="Scribble over your writing with the pen to erase it" onClick={() => setPen({ ...pen, scribble: !pen.scribble })}>Scribble erase</button>
+        <div className="reader-strip pen-strip">
+          <button aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> Pen</button>
+          <button aria-pressed={tool === "cover"} title="A solid bar that hides text; click it later to peek" onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> Cover</button>
+          <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> Eraser</button>
           {tool !== "erase" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
-          <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />
+          {tool !== "erase" && <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />}
           <button onClick={undoStroke}><Undo2 /> Undo</button>
           <button onClick={() => setDraw(false)}><X /> Done</button>
+          {sheet && (
+            <div className="pen-sheet" role="dialog" aria-label={sheet === "pen" ? "Pen settings" : "Eraser settings"}>
+              {sheet === "erase" && (
+                <div className="pen-modes">
+                  {([["Whole", false, "Removes the whole stroke you touch"], ["Partial", true, "Cuts out only the part you touch"]] as const).map(([l, part, tip]) => (
+                    <button key={l} className="pen-mode" aria-pressed={pen.partial === part} title={tip} onClick={() => setPen({ ...pen, partial: part })}>
+                      <svg viewBox="0 0 120 56" className={"demo " + (part ? "partial" : "whole")} aria-hidden="true">
+                        <path pathLength="100" d="M8 34 C 30 4, 50 4, 64 28 S 100 50, 112 20" />
+                        <circle className="demo-eraser" cx="8" cy="30" r="8" />
+                      </svg>
+                      <b>{l}</b><small>{tip}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {sheet === "erase" && <label className="pen-row"><span>Size</span><input type="range" min={0.004} max={0.04} step={0.002} value={pen.size} onChange={e => setPen({ ...pen, size: +e.target.value })} /><output>{Math.round(pen.size * 1000)}</output></label>}
+              {sheet === "pen" && <>
+                <div className="pen-row"><span>Thickness</span><div className="seg">{widths.map(([l, w]) => <button key={l} aria-pressed={penW === w} onClick={() => setPenW(w)}>{l}</button>)}</div></div>
+                <div className="pen-row col"><span>Smooth my writing<small>Steadies a shaky hand or a finger</small></span>
+                  <div className="seg">{smoothing.map(([l], i) => <button key={l} aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{l}</button>)}</div></div>
+              </>}
+              <label className="pen-row"><span>Auto switch back<small>When the eraser lifts, the pen comes back by itself</small></span>
+                <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
+              <label className="pen-row"><span>Scribble out to erase<small>Scribble over your writing with the pen to erase it</small></span>
+                <input type="checkbox" className="switch" checked={pen.scribble} onChange={() => setPen({ ...pen, scribble: !pen.scribble })} /></label>
+              <button className="pen-done" onClick={() => setSheet("")}>Done</button>
+            </div>
+          )}
         </div>
       )}
       {area && (
