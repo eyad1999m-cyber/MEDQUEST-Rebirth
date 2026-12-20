@@ -22,6 +22,7 @@ import { machineLayers } from "./calibration";
 import { listBooks, PAGE_READ, type Book } from "../bookTopics";
 import { labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
 import { playChime, roomStatusKey } from "../cloud/requests";
+import { readSound, startAlarm } from "../cloud/roomSound";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import "./focus.css";
 
@@ -164,6 +165,32 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     window.addEventListener(PLAN_FOCUS, onPlan);
     return () => window.removeEventListener(PLAN_FOCUS, onPlan);
   }, []);
+  // Leaving the page during a focus session: alarm after 10 s, session cancelled (no sample) after 60 s. Switch it off in the header speaker panel.
+  useEffect(() => {
+    if (!(session && timer.running && timer.phase === 0)) return;
+    let at = 0, stopAlarm: (() => void) | undefined, warn = 0, drop = 0;
+    const clear = () => { clearTimeout(warn); clearTimeout(drop); stopAlarm?.(); stopAlarm = undefined; at = 0; };
+    const cancel = () => {
+      clear();
+      if (localStorage.getItem(roomStatusKey)) localStorage.setItem(roomStatusKey, "break"); // the room heartbeat reads this
+      const t = timerRef.current; t.reset(0); counting.current = false; setSession(null); completed(null); stageSet("idle");
+      notify("Session cancelled: you left the page.");
+    };
+    const onVisible = () => {
+      if (document.hidden) {
+        if (!readSound().away) return;
+        at = Date.now();
+        warn = window.setTimeout(() => {
+          stopAlarm = startAlarm();
+          if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Come back to your session", { body: "Your focus session will be cancelled in 50 seconds." });
+        }, 10000);
+        drop = window.setTimeout(cancel, 60000);
+      } else if (at && Date.now() - at >= 60000) cancel();
+      else clear();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { document.removeEventListener("visibilitychange", onVisible); clear(); };
+  }, [!!session, timer.running, timer.phase]);
   // Keep the running session in storage and pick it up again after a refresh; the study room can start one too.
   useEffect(() => {
     if (!session || timer.phase !== 0) { localStorage.removeItem(labRunKey); return; }

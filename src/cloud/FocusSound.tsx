@@ -32,6 +32,8 @@ export function FocusSound() {
             <input type="checkbox" role="switch" checked={sound.alpha} onChange={(e) => change({ alpha: e.target.checked })} /></label>
           <label className="snd-row"><span>Round-end sounds<small>Study room timers ring their own sound</small></span>
             <input type="checkbox" role="switch" checked={sound.alerts} onChange={(e) => change({ alerts: e.target.checked })} /></label>
+          <label className="snd-row"><span>Leave-page alarm<small>Alarm after 10 s away during a focus session, cancelled after 60 s</small></span>
+            <input type="checkbox" role="switch" checked={sound.away} onChange={(e) => change({ away: e.target.checked })} /></label>
           <label className="snd-link"><span>YouTube link</span>
             <input value={sound.link} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => change({ link: e.target.value })} />
           </label>

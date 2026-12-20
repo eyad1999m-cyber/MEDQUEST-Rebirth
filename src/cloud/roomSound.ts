@@ -1,13 +1,13 @@
 import type { TimerKind } from "./roomTimers";
 
 // Study room sounds, all made with Web Audio so no sound files ship: a different jingle for each timer kind and the end sound of each special timer.
-export type SoundSettings = { alerts: boolean; vol: number; alpha: boolean; link: string };
+export type SoundSettings = { away: boolean; alerts: boolean; vol: number; alpha: boolean; link: string };
 const key = "medquest.room.sound.v1";
 const defaultLink = "https://www.youtube.com/watch?v=GmHrbefiiSI"; // the owner's focus sound
 
 export function readSound(): SoundSettings {
-  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5, alpha: s.alpha === true, link: typeof s.link === "string" ? s.link : defaultLink }; }
-  catch { return { alerts: true, vol: .5, alpha: false, link: defaultLink }; }
+  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { away: s.away ?? true, alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5, alpha: s.alpha === true, link: typeof s.link === "string" ? s.link : defaultLink }; }
+  catch { return { away: true, alerts: true, vol: .5, alpha: false, link: defaultLink }; }
 }
 export const writeSound = (s: SoundSettings) => localStorage.setItem(key, JSON.stringify(s));
 
@@ -101,4 +101,20 @@ export function startAlpha(vol: number): () => void {
 /** The video id of a YouTube link (watch, youtu.be or embed), or null. */
 export function youtubeId(link: string): string | null {
   return /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(link.trim())?.[1] ?? null;
+}
+
+// Loud, unpleasant alarm for a student who left the page during a focus session. Returns a stop function.
+export function startAlarm(): () => void {
+  let ctx: AudioContext;
+  try { ctx = new AudioContext(); } catch { return () => {}; }
+  ctx.resume();
+  const beep = () => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+    o.type = "square"; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(660, t + .15);
+    g.gain.setValueAtTime(.25, t); g.gain.setValueAtTime(.0001, t + .3);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .32);
+  };
+  beep();
+  const id = setInterval(beep, 500);
+  return () => { clearInterval(id); ctx.close(); };
 }
