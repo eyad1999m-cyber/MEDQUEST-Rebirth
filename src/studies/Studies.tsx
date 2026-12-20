@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, ChevronRight, CircleCheck, CirclePlay, Circle, ScanSearch, Star } from "lucide-react";
+import { BookOpen, ChevronRight, Orbit, CircleCheck, CirclePlay, Circle, ScanSearch, Star } from "lucide-react";
 import { readBook, type Book } from "../bookTopics";
 import { bySubject, openBook, readShelf } from "../library/shelf";
 import { listFiles, loadFile, readLayout, readState, type FileInfo } from "../tutor/readerStore";
@@ -33,8 +33,8 @@ export function useStudies() {
 const icons: Record<Status, typeof Circle> = { new: Circle, started: CirclePlay, done: CircleCheck };
 const labels: Record<Status, string> = { new: "Not started", started: "Viewed", done: "Studied" };
 
-function Book({ file, book, refresh, open }: { file: FileInfo; book: Book | null; refresh: () => void; open: boolean }) {
-  const [scanning, setScanning] = useState(false), [note, setNote] = useState("");
+function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book | null; refresh: () => void; open: boolean; map: boolean }) {
+  const [scanning, setScanning] = useState(false), [note, setNote] = useState(""), [galaxy, setGalaxy] = useState(map), [isOpen, setOpen] = useState(open);
   const list = lectures(book, readMarks(localStorage)), pages = list.reduce((n, l) => n + l.pages, 0), read = list.reduce((n, l) => n + l.read, 0);
   async function scan() {
     setScanning(true);
@@ -47,14 +47,23 @@ function Book({ file, book, refresh, open }: { file: FileInfo; book: Book | null
     refresh();
   }
   return (
-    <details className="ms-book" open={open}>
+    <details className="ms-book" open={isOpen} onToggle={e => setOpen(e.currentTarget.open)}>
       <summary className="ms-book-head">
         <ChevronRight className="ms-chev" />
         <BookOpen /> <b>{title(file.name)}</b>
         {!!list.length && <small>{list.filter(l => l.studied).length}/{list.length} studied · {percent(read, pages)}%</small>}
+        {!!list.length && book && (
+          <button className={"ms-galaxy-btn" + (galaxy ? " on" : "")} aria-pressed={galaxy}
+            onClick={e => { e.preventDefault(); const next = !galaxy; setGalaxy(next); if (next) setOpen(true); }}>
+            <Orbit /> {galaxy ? "Hide planets" : "Discover planets"}
+          </button>
+        )}
       </summary>
       <button className="ms-open" onClick={() => openBook(file.id)}>Open book in Professor AI</button>
+      {galaxy && list.length && book ? <KnowledgeMap book={book} list={list} plans={readPlans()} changed={refresh} /> : null}
       {list.length ? (
+        <details className="ms-lectures">
+        <summary><ChevronRight className="ms-chev" /> Lectures <small>{list.length}</small></summary>
         <ol>
           {list.map(l => {
             const Icon = l.mastered ? Star : icons[l.status];
@@ -71,8 +80,8 @@ function Book({ file, book, refresh, open }: { file: FileInfo; book: Book | null
             );
           })}
         </ol>
-      ) : null}
-      {list.length && book ? <KnowledgeMap book={book} list={list} plans={readPlans()} changed={refresh} /> : (
+        </details>
+      ) : (
         <p className="ms-empty-book">
           No lectures for this book yet.{" "}
           <button onClick={scan} disabled={scanning}><ScanSearch /> {scanning ? "Reading the contents…" : "Read the contents"}</button>
@@ -105,7 +114,7 @@ export default function Studies() {
       {subjects.map(s => (
         <details key={s.subject} className="ms-subject" open>
           <summary><b>{s.subject}</b> <small>{s.books.length} {s.books.length === 1 ? "book" : "books"}</small></summary>
-          {s.books.map(b => <Book key={b.file.id} {...b} refresh={refresh} open={b.file.id === (showMap ?? stop?.file.id)} />)}
+          {s.books.map(b => <Book key={b.file.id} {...b} refresh={refresh} open={b.file.id === (showMap ?? stop?.file.id)} map={b.file.id === showMap} />)}
         </details>
       ))}
     </article>

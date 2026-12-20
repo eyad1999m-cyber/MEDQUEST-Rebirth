@@ -1,23 +1,26 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { BookOpen, Check, Eye, Link2, Network, Star, X } from "lucide-react";
 import type { Book } from "../bookTopics";
 import { openBook } from "../library/shelf";
-import { examsByTopic, linkedTo, markKey, orbitLayout, percent, readLinks, sections, setMark, toggleLink, type Lecture } from "./progress";
+import { bodySize, examsByTopic, galaxyLayout, linkedTo, markKey, percent, readLinks, sections, setMark, toggleLink, type Lecture } from "./progress";
 
 const fmtDay = (d: string) => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const short = (s: string, n = 16) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
-const R = 27; // node radius in map units
+const PAD = 40;
+const SUNS = ["#8f6bff", "#2fc6d6", "#ff8a5c", "#ff6fb5", "#5fd38d", "#ffc44d"];
+/** A five-point star of outer radius r. */
+const star = (r: number) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, d = i % 2 ? r * 0.45 : r; return `${(Math.cos(a) * d).toFixed(1)},${(Math.sin(a) * d).toFixed(1)}`; }).join(" ");
 const examColor = (c: number) => `var(--exam-${c % 4})`;
 
-/** The whole book as orbits around it: sections are rings, lectures sit on them, and the student's own links join them. */
+/** The book as a galaxy: each chapter is a solar system, its lectures are planets (or stars when short), and the student's own links join them. */
 export default function KnowledgeMap({ book, list, plans, changed }: {
   book: Book; list: Lecture[]; plans: Parameters<typeof examsByTopic>[0]; changed: () => void;
 }) {
-  const [picked, setPicked] = useState<string>(), [linking, setLinking] = useState(false), [links, setLinks] = useState(() => readLinks(localStorage));
+  const uid = useId().replace(/:/g, ""), [picked, setPicked] = useState<string>(), [linking, setLinking] = useState(false), [links, setLinks] = useState(() => readLinks(localStorage));
   const key = (id: string) => markKey(book.fileId, id), byKey = new Map(list.map(l => [key(l.id), l]));
-  const exams = examsByTopic(plans, book.fileId), groups = sections(book, list), layout = orbitLayout(groups),
+  const exams = examsByTopic(plans, book.fileId), groups = sections(book, list), layout = galaxyLayout(groups.map(g => ({ ...g, name: g.name || book.fileName.replace(/\.pdf$/i, "") }))),
     sel = list.find(l => l.id === picked), near = sel ? linkedTo(links, key(sel.id)) : [],
-    mine = links.filter(([a, b]) => byKey.has(a) && byKey.has(b)), half = layout.size / 2;
+    mine = links.filter(([a, b]) => byKey.has(a) && byKey.has(b));
   const mark = (kind: "studied" | "mastered", on: boolean) => { if (sel) { setMark(localStorage, key(sel.id), kind, on); changed(); } };
   function choose(id: string) {
     if (linking && sel && id !== sel.id) { setLinks(toggleLink(localStorage, key(sel.id), key(id))); setLinking(false); return; }
@@ -28,7 +31,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
   return (
     <section className={"km" + (sel ? " has-pick" : "") + (linking ? " linking" : "")} id={"km-" + book.fileId} aria-label="Knowledge Map">
       <div className="km-head">
-        <h4><Network /> Knowledge Map</h4>
+        <h4><Network /> <span>{book.fileName.replace(/\.pdf$/i, "")} <em>Galaxy</em></span></h4>
         <div className="km-legend">
           <span><i className="km-key exam" /> In a Study Plan</span>
           <span><i className="km-key viewed" /> Viewed {n("viewed")}</span>
@@ -38,40 +41,51 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
         </div>
       </div>
       {linking && sel && <p className="km-hint" role="status">Pick a topic to link with <b>{sel.title}</b>, or pick a linked one to remove the link.</p>}
-      <svg className="km-svg" viewBox={`${-half} ${-half} ${layout.size} ${layout.size}`} role="group" aria-label={`Map of ${list.length} lectures`}>
-        {layout.rings.map((r, i) => <circle key={i} className={"km-ring" + (i ? "" : " first")} r={r} />)}
+      <svg className="km-svg" viewBox={`${-PAD} ${-PAD} ${layout.width + 2 * PAD} ${layout.height + 2 * PAD}`} style={{ aspectRatio: `${layout.width + 2 * PAD} / ${layout.height + 2 * PAD}` }}
+        role="group" aria-label={`Galaxy of ${list.length} lectures in ${layout.systems.length} chapters`}>
+        <defs>
+          {[["base", "#9fb4e6", "#3a4f86", "#141f3d"], ["viewed", "#a9d8ff", "#2f6fd0", "#0f2350"], ["studied", "#b7ffe6", "#2fb38e", "#0b3a30"], ["mastered", "#fff2c2", "#e7a93a", "#5a3608"]].map(([k, a, b, c]) => (
+            <radialGradient key={k} id={`${uid}-${k}`} cx="35%" cy="30%" r="75%"><stop offset="0" stopColor={a} /><stop offset=".45" stopColor={b} /><stop offset="1" stopColor={c} /></radialGradient>
+          ))}
+          {layout.systems.map((_, si) => (
+            <radialGradient key={si} id={`${uid}-sun${si}`} cx="38%" cy="32%" r="70%"><stop offset="0" stopColor="#fff" /><stop offset=".35" stopColor={SUNS[si % SUNS.length]} /><stop offset="1" stopColor="#120a2a" /></radialGradient>
+          ))}
+        </defs>
+        {layout.systems.map((sys, si) => (
+          <g key={si} className="km-system">
+            <circle className="km-nebula" cx={sys.x} cy={sys.y} r={sys.radius - 20} style={{ fill: SUNS[si % SUNS.length] }} />
+            {sys.rings.map((r, ri) => <circle key={ri} className="km-ring" cx={sys.x} cy={sys.y} r={r} />)}
+          </g>
+        ))}
         {mine.map(([a, b]) => {
           const p = layout.nodes[byKey.get(a)!.id], q = layout.nodes[byKey.get(b)!.id], on = !!sel && (key(sel.id) === a || key(sel.id) === b);
-          // Bend each link a little towards the centre so lines do not run over the nodes on the ring.
-          const mx = (p.x + q.x) * 0.38, my = (p.y + q.y) * 0.38;
+          const mx = (p.x + q.x) / 2 + (q.y - p.y) * 0.15, my = (p.y + q.y) / 2 - (q.x - p.x) * 0.15; // a gentle arc
           return <path key={a + b} className={"km-link" + (on ? " on" : "")} d={`M${p.x},${p.y} Q${mx},${my} ${q.x},${q.y}`} />;
         })}
-        <g className="km-core">
-          <circle r={58} />
-          <text y={-4}>{short(book.fileName.replace(/\.pdf$/i, ""), 14)}</text>
-          <text y={14} className="sub">{percent(n("studied"), list.length)}% studied</text>
-        </g>
-        {layout.labels.map(l => (
-          <g key={l.name} className="km-section" transform={`translate(${l.x},${l.y})`}>
-            <rect x={-(Math.min(28, l.name.length) * 3.9 + 12)} y={-11} width={Math.min(28, l.name.length) * 7.8 + 24} height={22} rx={11} />
-            <text y={4}>{short(l.name, 28)}</text>
+        {layout.systems.map((sys, si) => (
+          <g key={si} className="km-sun" transform={`translate(${sys.x},${sys.y})`}>
+            <circle r={40} fill={`url(#${uid}-sun${si})`} style={{ filter: `drop-shadow(0 0 18px ${SUNS[si % SUNS.length]})` }} />
+            <text y={64} className="km-sun-name">{short(sys.name, 24)}</text>
           </g>
         ))}
         {list.map((l, i) => {
           const p = layout.nodes[l.id], e = exams[l.id], k = key(l.id), dim = !!sel && sel.id !== l.id && !near.includes(k);
+          const size = bodySize(l.pages), R = size || 13, kind = l.mastered ? "mastered" : l.studied ? "studied" : l.viewed ? "viewed" : "base";
           const arc = 2 * Math.PI * (R + 5);
           return (
             <g key={l.id} transform={`translate(${p.x},${p.y})`} tabIndex={0} role="button" aria-pressed={picked === l.id}
-              className={"km-node" + (l.viewed ? " viewed" : "") + (l.studied ? " studied" : "") + (l.mastered ? " mastered" : "") + (picked === l.id ? " picked" : "") + (dim ? " dim" : "") + (near.includes(k) ? " near" : "")}
+              className={"km-node " + kind + (size ? "" : " star") + (picked === l.id ? " picked" : "") + (dim ? " dim" : "") + (near.includes(k) ? " near" : "")}
               aria-label={`${l.title}: ${l.read} of ${l.pages} pages read${l.studied ? ", studied" : ""}${l.mastered ? ", mastered" : ""}${e ? ", in " + e.map(x => x.exam).join(", ") : ""}`}
               onClick={() => choose(l.id)} onKeyDown={ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choose(l.id); } }}>
               <title>{l.title}</title>
-              {e && <circle className="km-exam-ring" r={R + 11} style={{ stroke: examColor(e[0].color) }} />}
-              {l.read > 0 && <circle className="km-read" r={R + 5} strokeDasharray={`${(arc * l.read) / l.pages} ${arc}`} />}
-              <circle className="km-dot" r={R} />
-              <text className="km-num" y={1}>{i + 1}</text>
-              <text className="km-label" y={R + 26}>{short(l.title)}</text>
-              {l.mastered ? <text className="km-badge" x={R - 4} y={-R + 8}>★</text> : l.studied ? <text className="km-badge ok" x={R - 4} y={-R + 8}>✓</text> : null}
+              <circle className="km-hit" r={R + 12} />
+              {e && <circle className="km-exam-ring" r={R + 10} style={{ stroke: examColor(e[0].color), color: examColor(e[0].color) }} />}
+              {l.read > 0 && size > 0 && <circle className="km-read" r={R + 4} strokeDasharray={`${(arc * l.read) / l.pages} ${arc}`} />}
+              {size ? <circle className="km-body" r={R} fill={`url(#${uid}-${kind})`} />
+                : <polygon className="km-body" points={star(R)} fill={`url(#${uid}-${kind})`} />}
+              {l.mastered && size > 0 && <ellipse className="km-saturn" rx={R + 10} ry={R * 0.32} transform="rotate(-18)" />}
+              {size > 0 && <text className="km-num" y={1}>{i + 1}</text>}
+              <text className="km-label" y={R + 16}>{short(l.title, 14)}</text>
             </g>
           );
         })}

@@ -37,7 +37,7 @@ assert.deepEqual(ex.a.map(e => [e.exam, e.color]), [["OB final", 0], ["Midterm",
 assert.equal(ex.b, undefined);
 assert.deepEqual(sections(book, lectures(book)).map(s => [s.name, s.lectures.length]), [["Obstetrics", 2], ["", 1]]);
 console.log("studies ok");
-const { readLinks, toggleLink, linkedTo, orbitLayout } = await import("../src/studies/progress.ts");
+const { readLinks, toggleLink, linkedTo } = await import("../src/studies/progress.ts");
 {
   const m = new Map(), st = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
   toggleLink(st, "b|a", "b|c");
@@ -46,13 +46,21 @@ const { readLinks, toggleLink, linkedTo, orbitLayout } = await import("../src/st
   toggleLink(st, "b|a", "b|c"); // same pair, other order: removes it
   assert.deepEqual(linkedTo(readLinks(st), "b|c"), ["b|b"]);
   assert.equal(toggleLink(st, "x", "x").length, 1);
+  const { galaxyLayout, bodySize } = await import("../src/studies/progress.ts");
   const many = Array.from({ length: 20 }, (_, i) => ({ id: "t" + i }));
-  const o = orbitLayout([{ name: "A", lectures: many.slice(0, 3) }, { name: "B", lectures: many.slice(3) }]);
-  assert.equal(Object.keys(o.nodes).length, 20);
-  assert.equal(o.rings.length, 2); // A, then B
-  assert.ok(Math.abs(Math.hypot(o.nodes.t0.x, o.nodes.t0.y) - 230) < 1e-9);
-  assert.deepEqual(o.labels.map(l => l.name), ["A", "B"]);
-  const big = orbitLayout([{ name: "", lectures: Array.from({ length: 40 }, (_, i) => ({ id: "x" + i })) }]);
-  assert.ok(big.rings.length >= 3 && Object.keys(big.nodes).length === 40); // a full ring spills outward
+  const g = galaxyLayout([{ name: "A", lectures: many.slice(0, 3) }, { name: "B", lectures: many.slice(3) }]);
+  assert.equal(Object.keys(g.nodes).length, 20);
+  assert.deepEqual(g.systems.map(s => [s.name, s.rings.length]), [["A", 1], ["B", 2]]); // B fills a ring and spills
+  const [A, B] = g.systems;
+  assert.ok(Math.abs(Math.hypot(g.nodes.t0.x - A.x, g.nodes.t0.y - A.y) - 120) < 1e-9);
+  assert.ok(A.x + A.radius <= B.x - B.radius); // side by side, no overlap
+  assert.ok(g.width >= 2 * (A.radius + B.radius));
+  const five = galaxyLayout(Array.from({ length: 5 }, (_, i) => ({ name: "S" + i, lectures: [{ id: "q" + i }] })));
+  assert.equal(new Set(five.systems.map(s => s.y)).size, 2); // 3 + 2 in two rows
+  const nine = galaxyLayout([{ name: "N", lectures: many.slice(0, 13) }]); // more than one ring holds
+  const dist = Object.values(nine.nodes).map(p => Math.round(Math.hypot(p.x - nine.systems[0].x, p.y - nine.systems[0].y)));
+  assert.ok(dist.filter(d => d === 192).length >= 4); // the outer ring gets a fair share
+  assert.equal(bodySize(1), 0);
+  assert.ok(bodySize(4) < bodySize(30));
   console.log("links + layout ok");
 }

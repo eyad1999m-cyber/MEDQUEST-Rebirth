@@ -95,22 +95,41 @@ export function toggleLink(storage: Storage, a: string, b: string) {
 }
 export const linkedTo = (links: Link[], key: string) => links.flatMap(l => (l[0] === key ? [l[1]] : l[1] === key ? [l[0]] : []));
 
-/** Orbit layout: each section starts its own ring around the centre; a full ring spills onto the next one.
- *  Returns node centres (x, y), ring radii and where each section's label sits. */
-export function orbitLayout(groups: { name: string; lectures: { id: string }[] }[], first = 230, step = 130, spacing = 112) {
-  const nodes: Record<string, { x: number; y: number }> = {}, rings: number[] = [], labels: { name: string; x: number; y: number }[] = [];
-  let r = first;
-  for (const g of groups) {
-    let left = g.lectures.slice(), labelled = false;
-    while (left.length) {
-      const cap = Math.max(4, Math.floor((2 * Math.PI * r) / spacing)), here = left.splice(0, cap);
-            // Start half a step past the top, so the section's label at the top of its ring sits between two nodes.
-      const turn = -Math.PI / 2 + Math.PI / here.length;
-      here.forEach((l, i) => { const a = turn + (2 * Math.PI * i) / here.length; nodes[l.id] = { x: Math.cos(a) * r, y: Math.sin(a) * r }; });
-      if (!labelled && g.name) { labels.push({ name: g.name, x: 0, y: -r }); labelled = true; }
-      rings.push(r);
-      r += step;
+/** Galaxy layout: every section (chapter) is a solar system with its lectures on rings around it.
+ *  A full ring spills onto the next one; systems sit side by side, at most `perRow` in a row. */
+export function galaxyLayout(groups: { name: string; lectures: { id: string }[] }[], first = 120, step = 72, spacing = 74, gap = 30) {
+  const nodes: Record<string, { x: number; y: number }> = {};
+  const systems = groups.map(g => {
+    const rings: number[] = [], caps: number[] = [], pos: [string, number, number][] = [];
+    for (let r = first, room = 0; room < g.lectures.length; r += step) {
+      const cap = Math.max(5, Math.floor((2 * Math.PI * r) / spacing));
+      rings.push(r); caps.push(cap); room += cap;
     }
+    // Share lectures across the rings by their size, so the outer ring is not left with one lonely planet.
+    const all = caps.reduce((a, b) => a + b, 0), left = g.lectures.slice();
+    rings.forEach((r, ri) => {
+      const here = left.splice(0, ri === rings.length - 1 ? left.length : Math.round((g.lectures.length * caps[ri]) / all)), turn = ri * 0.6 - Math.PI / 2;
+      here.forEach((l, i) => { const a = turn + (2 * Math.PI * i) / here.length; pos.push([l.id, Math.cos(a) * r, Math.sin(a) * r]); });
+    });
+    return { name: g.name, rings, pos, radius: (rings.at(-1) ?? first) + 60, x: 0, y: 0 };
+  });
+  const perRow = systems.length <= 2 ? systems.length : 3, rows: (typeof systems)[] = [];
+  for (let i = 0; i < systems.length; i += perRow) rows.push(systems.slice(i, i + perRow));
+  const rowWidth = (row: typeof systems) => row.reduce((w, s) => w + 2 * s.radius, 0) + gap * (row.length - 1);
+  const width = Math.max(0, ...rows.map(rowWidth));
+  let y = 0;
+  for (const row of rows) {
+    const tall = Math.max(...row.map(s => s.radius));
+    let x = (width - rowWidth(row)) / 2;
+    for (const s of row) {
+      s.x = x + s.radius; s.y = y + tall;
+      for (const [id, px, py] of s.pos) nodes[id] = { x: s.x + px, y: s.y + py };
+      x += 2 * s.radius + gap;
+    }
+    y += 2 * tall + gap;
   }
-  return { nodes, rings, labels, size: 2 * ((rings.at(-1) ?? first) + 90) };
+  return { systems: systems.map(({ pos, ...s }) => s), nodes, width, height: Math.max(0, y - gap) };
 }
+
+/** Small lectures (a page or two) show as stars; the rest as planets that grow with their pages. */
+export const bodySize = (pages: number) => (pages <= 2 ? 0 : Math.round(12 + Math.min(14, Math.sqrt(pages) * 3)));
