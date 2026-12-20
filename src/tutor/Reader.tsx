@@ -641,8 +641,12 @@ export default function Reader({
       // short pieces (at most ~80 characters, cut at commas) so the first sound arrives as early as possible
       const parts = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?]+[.!?]*\s*/g) ?? [text]).flatMap(t => t.match(/.{1,80}(?:[,;:]\s|\s|$)/g) ?? [t]).map(t => t.trim()).filter(t => /\w/.test(t));
       let alive = true; stopVoice.current = () => { alive = false; };
-      const make = (i: number) => i < parts.length ? piperSay(parts[i]) : Promise.resolve("");
+      // a piece that takes too long (blocked download, slow device) gives up, and the Google voice takes over
+      const late = <T,>(p: Promise<T>, s: number) => Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error("timeout")), s * 1000))]);
+      const make = (i: number) => i < parts.length ? late(piperSay(parts[i]), i ? 30 : 60) : Promise.resolve("");
       (async () => {
+        if (!piperReady()) await late(loadPiper(p => setNotice(`Downloading the voice… ${p}%`)), 180);
+        setNotice("Preparing the voice…");
         let ready = make(0);
         for (let i = 0; i < parts.length && alive; i++) {
           const url = await ready; ready = make(i + 1);
@@ -652,7 +656,7 @@ export default function Reader({
           await new Promise<void>((done, fail) => { a.onended = () => done(); a.onerror = () => fail(new Error("audio")); a.play().catch(fail); });
           URL.revokeObjectURL(url);
         }
-      })().catch(() => { setNotice(""); if (alive) speak(text, lang, true); });
+      })().catch(() => { setNotice("The natural voice did not respond, so the Google voice is used."); if (alive) speak(text, lang, true); });
       return;
     }
     const pick = tr.voice === "google" ? undefined : voicesFor(lang).find(v => v.name === tr.voice) ?? (tr.voice === "auto" ? [...voicesFor(lang)].sort((a, b) => nice(b) - nice(a)).find(v => nice(v) === 2) : undefined);
