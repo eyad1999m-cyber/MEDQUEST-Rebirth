@@ -52,15 +52,26 @@ const { readLinks, toggleLink, linkedTo } = await import("../src/studies/progres
   assert.equal(Object.keys(g.nodes).length, 20);
   assert.deepEqual(g.systems.map(s => [s.name, s.rings.length]), [["A", 1], ["B", 2]]); // B fills a ring and spills
   const [A, B] = g.systems;
-  assert.ok(Math.abs(Math.hypot(g.nodes.t0.x - A.x, g.nodes.t0.y - A.y) - 120) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(g.nodes.t0.x - A.x, g.nodes.t0.y - A.y) - 135) < 1e-9);
   assert.ok(A.x + A.radius <= B.x - B.radius); // side by side, no overlap
   assert.ok(g.width >= 2 * (A.radius + B.radius));
   const five = galaxyLayout(Array.from({ length: 5 }, (_, i) => ({ name: "S" + i, lectures: [{ id: "q" + i }] })));
   assert.equal(new Set(five.systems.map(s => s.y)).size, 2); // 3 + 2 in two rows
   const nine = galaxyLayout([{ name: "N", lectures: many.slice(0, 13) }]); // more than one ring holds
   const dist = Object.values(nine.nodes).map(p => Math.round(Math.hypot(p.x - nine.systems[0].x, p.y - nine.systems[0].y)));
-  assert.ok(dist.filter(d => d === 192).length >= 4); // the outer ring gets a fair share
+  assert.ok(dist.filter(d => d === 245).length >= 4); // the outer ring gets a fair share
   assert.equal(bodySize(1), 0);
   assert.ok(bodySize(4) < bodySize(30));
   console.log("links + layout ok");
+}
+{
+  const { cleanTitle, wrapTitle } = await import("../src/studies/progress.ts");
+  assert.equal(cleanTitle("■ Fertilization, Implantation"), "Fertilization, Implantation");
+  assert.equal(cleanTitle("15. NORMAL LABOR"), "15. NORMAL LABOR");
+  assert.equal(cleanTitle("■"), "■");
+  const w = wrapTitle("■ Anatomy of female Pelvis and Fetal Skull", 16);
+  assert.deepEqual(w, ["Anatomy of", "female Pelvis", "and Fetal Skull"]);
+  assert.equal(w.join(" "), "Anatomy of female Pelvis and Fetal Skull"); // nothing dropped
+  assert.deepEqual(wrapTitle("Hyperemesisgravidarumlongword", 10), ["Hyperemesisgravidarumlongword"]);
+  console.log("titles ok");
 }

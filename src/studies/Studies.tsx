@@ -5,7 +5,7 @@ import { bySubject, openBook, readShelf } from "../library/shelf";
 import { listFiles, loadFile, readLayout, readState, type FileInfo } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
 import { href } from "../navigation";
-import { lectures, percent, readMarks, resume, type Status } from "./progress";
+import { cleanTitle, lectures, percent, readMarks, resume, type Status } from "./progress";
 import { readPlans } from "../planner/plan";
 import KnowledgeMap from "./KnowledgeMap";
 import "./studies.css";
@@ -72,7 +72,7 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
                 <button className={"ms-lecture " + l.status + (l.mastered ? " mastered" : "")} onClick={() => openBook(file.id, l.next)}
                   title={l.read >= l.pages ? `Open at page ${l.next}` : `Continue at page ${l.next}`}>
                   <Icon aria-label={l.mastered ? "Mastered" : labels[l.status]} />
-                  <span>{l.title}</span>
+                  <span>{cleanTitle(l.title)}</span>
                   <progress value={l.read} max={l.pages} aria-label={`${l.title} pages read`} />
                   <small>{l.read}/{l.pages} p</small>
                 </button>
@@ -102,7 +102,7 @@ export default function Studies() {
       {stop && (
         <section className="ms-resume">
           <small>Continue where you stopped{stop.subject ? ` · ${stop.subject}` : ""}</small>
-          <h3>{stop.lecture?.title ?? title(stop.file.name)}</h3>
+          <h3>{stop.lecture ? cleanTitle(stop.lecture.title) : title(stop.file.name)}</h3>
           <p>{stop.lecture ? `${title(stop.file.name)} · Lecture ${stop.number} of ${stop.total} · ` : ""}Page {stop.page}</p>
           {stop.lecture && <progress value={stop.lecture.read} max={stop.lecture.pages} aria-label="Lecture pages read" />}
           <button onClick={() => openBook(stop.file.id, stop.page)}><CirclePlay /> Continue</button>

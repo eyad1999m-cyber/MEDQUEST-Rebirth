@@ -63,7 +63,7 @@
 .km-key.mastered { background: radial-gradient(circle at 35% 30%, #fff2c2, #e7a93a 50%, #5a3608); }
 .km-key.link { width: 18px; height: 2px; border-radius: 2px; background: #c9d4e6; }
 .km-hint { margin: 8px 0 0; font-size: 13px; color: var(--cyan); }
-.km-svg { display: block; width: 100% !important; height: auto !important; max-height: 900px; margin: 6px auto 0; overflow: visible; font-family: var(--font); }
+.km-svg { display: block; width: 100% !important; height: auto !important; max-height: 900px; margin: 6px auto 0; overflow: hidden; border-radius: 12px; font-family: var(--font); }
 .km-nebula { opacity: .07; filter: blur(30px); }
 .km-ring { fill: none; stroke: #a9c4ff; stroke-opacity: .22; stroke-width: 1.2; stroke-dasharray: 2 6; }
 .km-link { fill: none; stroke: #d9e4ff; stroke-opacity: .45; stroke-width: 1.8; stroke-linecap: round; transition: stroke-opacity .2s; }
@@ -118,3 +118,8 @@
 .ms-lectures > summary:hover { background: #00d9ff10; }
 .ms-lectures[open] > summary .ms-chev { transform: rotate(90deg); }
 .ms-lectures > summary .ms-chev { width: 15px !important; height: 15px !important; transition: transform .15s; }
+.km-bg { fill: transparent; }
+.km-zoomout { position: absolute; z-index: 2; right: 18px; top: 58px; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px;
+  font-size: 12px; font-weight: 700; color: #e9dcff; border: 1px solid #a88bff66; background: #1a1440cc; backdrop-filter: blur(4px); }
+.km-zoomout svg { width: 14px !important; height: 14px !important; }
+.km-label { font-size: 10px; }

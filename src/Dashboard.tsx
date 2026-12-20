@@ -36,7 +36,7 @@ import { href } from "./navigation";
 import { giftSeen, markGiftSeen, useCampusGift } from "./gift";
 import { PlanCard } from "./planner/Planner";
 import { useStudies } from "./studies/Studies";
-import { percent } from "./studies/progress";
+import { cleanTitle, percent } from "./studies/progress";
 import { openBook } from "./library/shelf";
 
 function Player({ xp }: { xp: number }) {
@@ -88,7 +88,7 @@ function Learning({ show }: { show: (s: string) => void }) {
         {stop ? (
           <>
             <small className="cyan">{stop.subject ?? stop.file.name.replace(/\.pdf$/i, "")}</small>
-            <h3>{stop.lecture?.title ?? `Page ${stop.page}`}</h3>
+            <h3>{stop.lecture ? cleanTitle(stop.lecture.title) : `Page ${stop.page}`}</h3>
             {stop.lecture && <p>Lecture {stop.number} of {stop.total}</p>}
             {stop.lecture && <div className="row lecture">
               <Bar value={percent(stop.lecture.read, stop.lecture.pages)} label="Lecture progress" />

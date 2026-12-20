@@ -1,8 +1,8 @@
-import { useId, useState } from "react";
-import { BookOpen, Check, Eye, Link2, Network, Star, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { BookOpen, Check, Eye, Link2, Network, Star, X, ZoomOut } from "lucide-react";
 import type { Book } from "../bookTopics";
 import { openBook } from "../library/shelf";
-import { bodySize, examsByTopic, galaxyLayout, linkedTo, markKey, percent, readLinks, sections, setMark, toggleLink, type Lecture } from "./progress";
+import { bodySize, cleanTitle, wrapTitle, examsByTopic, galaxyLayout, linkedTo, markKey, percent, readLinks, sections, setMark, toggleLink, type Lecture } from "./progress";
 
 const fmtDay = (d: string) => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const short = (s: string, n = 16) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
@@ -28,8 +28,28 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
     setPicked(picked === id ? undefined : id);
   }
   const n = (s: keyof Lecture) => list.filter(l => l[s]).length;
+
+  // Camera: the whole galaxy, or a closer look around the picked topic, eased between the two.
+  const W = layout.width + 2 * PAD, H = layout.height + 2 * PAD, full = [-PAD, -PAD, W, H];
+  const [vb, setVb] = useState(full), vbNow = useRef(full), frame = useRef(0);
+  useEffect(() => {
+    const p = sel && layout.nodes[sel.id], w = Math.min(W, Math.max(520, W / 2.4)), h = (w * H) / W;
+    const to = p ? [p.x - w / 2, p.y - h / 2, w, h] : full, from = vbNow.current, start = performance.now();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    cancelAnimationFrame(frame.current);
+    const step = (t: number) => {
+      const k = reduce ? 1 : Math.min(1, (t - start) / 650), e = k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+      vbNow.current = from.map((v, i) => v + (to[i] - v) * e);
+      setVb(vbNow.current);
+      if (k < 1) frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame.current);
+  }, [picked, W, H]);
+  const zoomOut = () => { setLinking(false); setPicked(undefined); };
   return (
-    <section className={"km" + (sel ? " has-pick" : "") + (linking ? " linking" : "")} id={"km-" + book.fileId} aria-label="Knowledge Map">
+    <section className={"km" + (sel ? " has-pick" : "") + (linking ? " linking" : "")} id={"km-" + book.fileId} aria-label="Knowledge Map"
+      onKeyDown={e => { if (e.key === "Escape" && sel) zoomOut(); }}>
       <div className="km-head">
         <h4><Network /> <span>{book.fileName.replace(/\.pdf$/i, "")} <em>Galaxy</em></span></h4>
         <div className="km-legend">
@@ -40,8 +60,9 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
           <span><i className="km-key link" /> Linked</span>
         </div>
       </div>
-      {linking && sel && <p className="km-hint" role="status">Pick a topic to link with <b>{sel.title}</b>, or pick a linked one to remove the link.</p>}
-      <svg className="km-svg" viewBox={`${-PAD} ${-PAD} ${layout.width + 2 * PAD} ${layout.height + 2 * PAD}`} style={{ aspectRatio: `${layout.width + 2 * PAD} / ${layout.height + 2 * PAD}` }}
+      {linking && sel && <p className="km-hint" role="status">Pick a topic to link with <b>{cleanTitle(sel.title)}</b>, or pick a linked one to remove the link.</p>}
+      {sel && <button className="km-zoomout" onClick={zoomOut}><ZoomOut /> Whole galaxy</button>}
+      <svg className="km-svg" viewBox={vb.join(" ")} style={{ aspectRatio: `${W} / ${H}` }}
         role="group" aria-label={`Galaxy of ${list.length} lectures in ${layout.systems.length} chapters`}>
         <defs>
           {[["base", "#9fb4e6", "#3a4f86", "#141f3d"], ["viewed", "#a9d8ff", "#2f6fd0", "#0f2350"], ["studied", "#b7ffe6", "#2fb38e", "#0b3a30"], ["mastered", "#fff2c2", "#e7a93a", "#5a3608"]].map(([k, a, b, c]) => (
@@ -51,6 +72,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
             <radialGradient key={si} id={`${uid}-sun${si}`} cx="38%" cy="32%" r="70%"><stop offset="0" stopColor="#fff" /><stop offset=".35" stopColor={SUNS[si % SUNS.length]} /><stop offset="1" stopColor="#120a2a" /></radialGradient>
           ))}
         </defs>
+        <rect className="km-bg" x={-PAD - W} y={-PAD - H} width={W * 3} height={H * 3} onClick={zoomOut} />
         {layout.systems.map((sys, si) => (
           <g key={si} className="km-system">
             <circle className="km-nebula" cx={sys.x} cy={sys.y} r={sys.radius - 20} style={{ fill: SUNS[si % SUNS.length] }} />
@@ -65,7 +87,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
         {layout.systems.map((sys, si) => (
           <g key={si} className="km-sun" transform={`translate(${sys.x},${sys.y})`}>
             <circle r={40} fill={`url(#${uid}-sun${si})`} style={{ filter: `drop-shadow(0 0 18px ${SUNS[si % SUNS.length]})` }} />
-            <text y={64} className="km-sun-name">{short(sys.name, 24)}</text>
+            <text y={62} className="km-sun-name">{wrapTitle(sys.name, 22).map((ln, li) => <tspan key={li} x={0} dy={li ? 15 : 0}>{ln}</tspan>)}</text>
           </g>
         ))}
         {list.map((l, i) => {
@@ -77,7 +99,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
               className={"km-node " + kind + (size ? "" : " star") + (picked === l.id ? " picked" : "") + (dim ? " dim" : "") + (near.includes(k) ? " near" : "")}
               aria-label={`${l.title}: ${l.read} of ${l.pages} pages read${l.studied ? ", studied" : ""}${l.mastered ? ", mastered" : ""}${e ? ", in " + e.map(x => x.exam).join(", ") : ""}`}
               onClick={() => choose(l.id)} onKeyDown={ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choose(l.id); } }}>
-              <title>{l.title}</title>
+              <title>{cleanTitle(l.title)}</title>
               <circle className="km-hit" r={R + 12} />
               {e && <circle className="km-exam-ring" r={R + 10} style={{ stroke: examColor(e[0].color), color: examColor(e[0].color) }} />}
               {l.read > 0 && size > 0 && <circle className="km-read" r={R + 4} strokeDasharray={`${(arc * l.read) / l.pages} ${arc}`} />}
@@ -85,7 +107,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
                 : <polygon className="km-body" points={star(R)} fill={`url(#${uid}-${kind})`} />}
               {l.mastered && size > 0 && <ellipse className="km-saturn" rx={R + 10} ry={R * 0.32} transform="rotate(-18)" />}
               {size > 0 && <text className="km-num" y={1}>{i + 1}</text>}
-              <text className="km-label" y={R + 16}>{short(l.title, 14)}</text>
+              <text className="km-label" y={R + 15}>{wrapTitle(l.title).map((ln, li) => <tspan key={li} x={0} dy={li ? 12 : 0}>{ln}</tspan>)}</text>
             </g>
           );
         })}
@@ -94,7 +116,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
         <div className="km-card" role="region" aria-label={sel.title}>
           <div>
             <small>Lecture {list.indexOf(sel) + 1} · pages {sel.from}–{sel.to}</small>
-            <h4>{sel.title}</h4>
+            <h4>{cleanTitle(sel.title)}</h4>
             <div className="km-states">
               <span className={sel.viewed ? "on" : ""}><Eye /> Viewed · {sel.read}/{sel.pages} pages</span>
               <span className={sel.studied ? "on studied" : ""}><Check /> {sel.studied ? "Studied" : "Not studied yet"}</span>
@@ -105,7 +127,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
               <small>Linked topics</small>
               {near.length ? near.map(k => { const t = byKey.get(k); return t ? (
                 <span key={k} className="km-chip">
-                  <button onClick={() => setPicked(t.id)}>{t.title}</button>
+                  <button onClick={() => setPicked(t.id)}>{cleanTitle(t.title)}</button>
                   <button aria-label={`Remove link to ${t.title}`} onClick={() => setLinks(toggleLink(localStorage, key(sel.id), k))}><X /></button>
                 </span>) : null; }) : <small> none yet</small>}
             </div>

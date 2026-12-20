@@ -97,7 +97,7 @@ export const linkedTo = (links: Link[], key: string) => links.flatMap(l => (l[0]
 
 /** Galaxy layout: every section (chapter) is a solar system with its lectures on rings around it.
  *  A full ring spills onto the next one; systems sit side by side, at most `perRow` in a row. */
-export function galaxyLayout(groups: { name: string; lectures: { id: string }[] }[], first = 120, step = 72, spacing = 74, gap = 30) {
+export function galaxyLayout(groups: { name: string; lectures: { id: string }[] }[], first = 135, step = 110, spacing = 118, gap = 40) {
   const nodes: Record<string, { x: number; y: number }> = {};
   const systems = groups.map(g => {
     const rings: number[] = [], caps: number[] = [], pos: [string, number, number][] = [];
@@ -133,3 +133,17 @@ export function galaxyLayout(groups: { name: string; lectures: { id: string }[] 
 
 /** Small lectures (a page or two) show as stars; the rest as planets that grow with their pages. */
 export const bodySize = (pages: number) => (pages <= 2 ? 0 : Math.round(12 + Math.min(14, Math.sqrt(pages) * 3)));
+
+/** Titles read from a PDF often start with a bullet or box symbol ("■ Abortion"): drop it. */
+export const cleanTitle = (s: string) => s.replace(/^[^\p{L}\p{N}(]+/u, "").trim() || s.trim();
+
+/** Splits a title into lines of about `width` characters on word breaks, never cutting it short. */
+export function wrapTitle(s: string, width = 16) {
+  const lines: string[] = [];
+  for (const word of cleanTitle(s).split(/\s+/)) {
+    const last = lines.at(-1);
+    if (last !== undefined && (last + " " + word).length <= width) lines[lines.length - 1] = last + " " + word;
+    else lines.push(word);
+  }
+  return lines;
+}
