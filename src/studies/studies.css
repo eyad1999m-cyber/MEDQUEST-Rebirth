@@ -123,3 +123,24 @@
   font-size: 12px; font-weight: 700; color: #e9dcff; border: 1px solid #a88bff66; background: #1a1440cc; backdrop-filter: blur(4px); }
 .km-zoomout svg { width: 14px !important; height: 14px !important; }
 .km-label { font-size: 10px; }
+
+/* Living background */
+.km::before { animation: km-drift 160s linear infinite; }
+.km::after { animation: km-drift-back 110s linear infinite, km-twinkle 6s ease-in-out infinite alternate; }
+@keyframes km-drift { to { background-position: -380px 280px; } }
+@keyframes km-drift-back { to { background-position: 520px -300px; } }
+.km-nebula { transform-box: fill-box; transform-origin: center; animation: km-breathe 14s ease-in-out infinite alternate; }
+.km-system:nth-child(even) .km-nebula { animation-duration: 18s; animation-delay: -6s; }
+@keyframes km-breathe { from { opacity: .05; transform: scale(.92); } to { opacity: .13; transform: scale(1.08); } }
+.km-ring { animation: km-orbit 50s linear infinite; }
+.km-ring:nth-of-type(even) { animation-direction: reverse; animation-duration: 70s; }
+@keyframes km-orbit { to { stroke-dashoffset: -400; } }
+.km-halo { opacity: .25; filter: blur(14px); transform-box: fill-box; transform-origin: center; animation: km-pulse 5s ease-in-out infinite; }
+@keyframes km-pulse { 0%, 100% { opacity: .18; transform: scale(.9); } 50% { opacity: .42; transform: scale(1.12); } }
+.km-shoot { position: absolute; z-index: 0; top: 12%; left: 70%; width: 130px; height: 1.5px; pointer-events: none; opacity: 0; border-radius: 2px;
+  background: linear-gradient(90deg, #fff, #bcd4ff88 30%, transparent); transform: rotate(-35deg); animation: km-shoot 11s ease-in infinite; }
+.km-shoot:nth-of-type(2) { top: 40%; left: 92%; animation-delay: 4.5s; animation-duration: 14s; }
+.km-shoot:nth-of-type(3) { top: 5%; left: 40%; animation-delay: 8s; animation-duration: 17s; }
+@keyframes km-shoot { 0%, 88% { opacity: 0; translate: 0 0; } 90% { opacity: 1; } 100% { opacity: 0; translate: -340px 240px; } }
+.km-svg, .km-head, .km-card, .km-hint { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .km::before, .km::after, .km-nebula, .km-ring, .km-halo, .km-shoot { animation: none; } }

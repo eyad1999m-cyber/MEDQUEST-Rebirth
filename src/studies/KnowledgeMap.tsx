@@ -31,16 +31,21 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
 
   // Camera: the whole galaxy, or a closer look around the picked topic, eased between the two.
   const W = layout.width + 2 * PAD, H = layout.height + 2 * PAD, full = [-PAD, -PAD, W, H];
-  const [vb, setVb] = useState(full), vbNow = useRef(full), frame = useRef(0);
+  const svg = useRef<SVGSVGElement>(null), vbNow = useRef(full), frame = useRef(0);
   useEffect(() => {
     const p = sel && layout.nodes[sel.id], w = Math.min(W, Math.max(520, W / 2.4)), h = (w * H) / W;
     const to = p ? [p.x - w / 2, p.y - h / 2, w, h] : full, from = vbNow.current, start = performance.now();
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, ms = 1100;
+    // Move the centre and the zoom separately, the zoom on a log scale, so it feels even all the way in or out.
+    const c0 = [from[0] + from[2] / 2, from[1] + from[3] / 2], c1 = [to[0] + to[2] / 2, to[1] + to[3] / 2];
     cancelAnimationFrame(frame.current);
     const step = (t: number) => {
-      const k = reduce ? 1 : Math.min(1, (t - start) / 650), e = k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
-      vbNow.current = from.map((v, i) => v + (to[i] - v) * e);
-      setVb(vbNow.current);
+      const k = reduce ? 1 : Math.min(1, (t - start) / ms), e = k * k * k * (k * (k * 6 - 15) + 10); // smootherstep
+      const w2 = from[2] * (to[2] / from[2]) ** e, h2 = (w2 * H) / W;
+      const cx = c0[0] + (c1[0] - c0[0]) * e, cy = c0[1] + (c1[1] - c0[1]) * e;
+      vbNow.current = [cx - w2 / 2, cy - h2 / 2, w2, h2];
+      // Set the attribute directly: re-rendering a hundred planets every frame would stutter.
+      svg.current?.setAttribute("viewBox", vbNow.current.join(" "));
       if (k < 1) frame.current = requestAnimationFrame(step);
     };
     frame.current = requestAnimationFrame(step);
@@ -61,8 +66,9 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
         </div>
       </div>
       {linking && sel && <p className="km-hint" role="status">Pick a topic to link with <b>{cleanTitle(sel.title)}</b>, or pick a linked one to remove the link.</p>}
+      <i className="km-shoot" aria-hidden /><i className="km-shoot" aria-hidden /><i className="km-shoot" aria-hidden />
       {sel && <button className="km-zoomout" onClick={zoomOut}><ZoomOut /> Whole galaxy</button>}
-      <svg className="km-svg" viewBox={vb.join(" ")} style={{ aspectRatio: `${W} / ${H}` }}
+      <svg ref={svg} className="km-svg" viewBox={vbNow.current.join(" ")} style={{ aspectRatio: `${W} / ${H}` }}
         role="group" aria-label={`Galaxy of ${list.length} lectures in ${layout.systems.length} chapters`}>
         <defs>
           {[["base", "#9fb4e6", "#3a4f86", "#141f3d"], ["viewed", "#a9d8ff", "#2f6fd0", "#0f2350"], ["studied", "#b7ffe6", "#2fb38e", "#0b3a30"], ["mastered", "#fff2c2", "#e7a93a", "#5a3608"]].map(([k, a, b, c]) => (
@@ -86,6 +92,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
         })}
         {layout.systems.map((sys, si) => (
           <g key={si} className="km-sun" transform={`translate(${sys.x},${sys.y})`}>
+            <circle className="km-halo" r={58} style={{ fill: SUNS[si % SUNS.length] }} />
             <circle r={40} fill={`url(#${uid}-sun${si})`} style={{ filter: `drop-shadow(0 0 18px ${SUNS[si % SUNS.length]})` }} />
             <text y={62} className="km-sun-name">{wrapTitle(sys.name, 22).map((ln, li) => <tspan key={li} x={0} dy={li ? 15 : 0}>{ln}</tspan>)}</text>
           </g>
