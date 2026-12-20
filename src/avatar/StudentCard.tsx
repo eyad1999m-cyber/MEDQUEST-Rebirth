@@ -22,7 +22,7 @@ const bust = [272, 100, 480, 560] as const;
 const specializations = ["Internal Medicine", "General Surgery", "Pediatrics", "Obstetrics & Gynecology", "Cardiology", "Neurology", "Orthopedics", "Dermatology", "Ophthalmology", "ENT", "Psychiatry", "Radiology", "Anesthesia", "Emergency Medicine", "Family Medicine"];
 
 // Draws the doctor's bust for a look into the returned canvas ref (student card, friends list).
-export function useBust(look: Look) {
+export function useBust(look: Look, box: readonly [number, number, number, number] = bust) {
   const portrait = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let live = true;
@@ -30,12 +30,12 @@ export function useBust(look: Look) {
     drawDoctor(full, look, "front", () => live).then(() => {
       const c = portrait.current;
       if (!live || !c) return;
-      const [x, y, w, h] = bust, s = full.width / 1024;
+      const [x, y, w, h] = box, s = full.width / 1024;
       c.width = w; c.height = h;
       c.getContext("2d")!.drawImage(full, x * s, y * s, w * s, h * s, 0, 0, w, h);
     }, () => {});
     return () => { live = false; };
-  }, [look]);
+  }, [look, box]);
   return portrait;
 }
 

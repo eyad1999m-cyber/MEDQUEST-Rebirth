@@ -854,4 +854,4 @@ dialog::backdrop,
 .notice-text small b { color: var(--text); }
 .notice-go { padding: 7px 14px; border-radius: 10px; font-weight: 800; color: #06121f; background: var(--n); text-decoration: none; }
 .notice-empty { margin: 0; color: var(--muted); text-align: center; padding: 18px; }
-.notice.duel { --n: #ff9f43; } .notice.cards { --n: #4be3ae; }
+.notice.duel { --n: #ff9f43; } .notice.cards { --n: #4be3ae; } .notice.room { --n: #ffcf5e; }
