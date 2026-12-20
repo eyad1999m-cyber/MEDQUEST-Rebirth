@@ -1,6 +1,6 @@
 // Today's running totals from what this browser already counts, for public.player_daily (migration 0006).
 // Reads the other features' storage keys directly so it needs none of their code (and runs under node --test).
-const xpPerLevel = 4000; // shortcut: same flat levels as the wallet until the level system is designed
+import { level } from "../levels.ts";
 const json = (storage: Pick<Storage, "getItem">, key: string) => {
   try { return JSON.parse(storage.getItem(key) ?? "null"); } catch { return null; }
 };
@@ -18,7 +18,7 @@ export function snapshot(storage: Storage, now = new Date()) {
   return {
     day: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
     xp,
-    level: Math.floor(xp / xpPerLevel) + 1,
+    level: level(xp),
     study_minutes: Math.round(samples.reduce((m, s) => m + s.minutes, 0)),
     questions: count(answers?.total),
     correct: Math.min(count(answers?.correct), count(answers?.total)),

@@ -1,4 +1,4 @@
-import { nextLevelXP } from "./demo";
+import { levelOf } from "./levels";
 import { type ReactNode, useRef, useEffect, useState } from "react";
 import { readSamples } from "./focus/samples";
 import { balance, WALLET_EVENT } from "./economy/wallet";
@@ -8,11 +8,11 @@ export function Bar({ value, label }: { value: number; label: string }) {
   return <progress value={value} max="100" aria-label={label} />;
 }
 export function XP({ xp }: { xp: number }) {
+  const { into, size, fraction } = levelOf(xp);
   return (
     <div className="xp">
-      <b>{(xp % nextLevelXP).toLocaleString("en-US")}</b> /{" "}
-      {nextLevelXP.toLocaleString("en-US")} XP
-      <Bar value={(100 * (xp % nextLevelXP)) / nextLevelXP} label="Level progress" />
+      {size ? <><b>{into.toLocaleString("en-US")}</b> / {size.toLocaleString("en-US")} XP</> : <b>MAX LEVEL</b>}
+      <Bar value={100 * fraction} label="Level progress" />
     </div>
   );
 }

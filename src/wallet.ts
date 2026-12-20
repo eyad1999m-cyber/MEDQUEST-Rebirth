@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
+import { gateLevel, level } from "./levels.ts";
 
 // The student's XP and coins on this device, plus the questions already answered right.
 // A question pays XP only the first time it is answered right, so replaying the same questions earns nothing.
 const key = "medquest.rewards.v1", changed = "medquest:wallet"; // same event as the Focus Lab coin wallet (src/economy/wallet.ts, PR 8)
 export const xpPerQuestion = 10, coinsPerFreshWin = 5;
-export const xpPerLevel = 4000; // shortcut: flat levels until the level system is designed
 // Boost drinks: won from mission set bonuses, kept in the inventory, drunk when the student chooses. One drink at a time.
 export const drinks = {
   tea: { name: "Tea", xp: 1.5, coins: 1, minutes: 60 },
@@ -61,7 +61,7 @@ export function drink(storage: Store, id: DrinkId, now = Date.now()) {
 // Shop: trades pills for one drink; false when the student cannot afford it.
 export function buy(storage: Store, id: DrinkId) {
   const w = readWallet(storage);
-  if (w.pills < prices[id]) return false;
+  if (w.pills < prices[id] || !unlocked(storage, "drink", id)) return false;
   save(storage, { ...w, pills: w.pills - prices[id], drinks: { ...w.drinks, [id]: (w.drinks[id] ?? 0) + 1 } });
   return true;
 }
@@ -77,7 +77,9 @@ export function addCoins(storage: Store, coins: number, now = Date.now()) {
   const w = readWallet(storage);
   save(storage, { ...w, coins: w.coins + Math.round(coins * multiplier(w, "coins", now)) });
 }
-export const level = (xp: number) => Math.floor(xp / xpPerLevel) + 1;
+export { level };
+/** Shop rule: an item opens at its level (see gates in levels.ts). */
+export const unlocked = (storage: Pick<Storage, "getItem">, kind: string, id: string) => level(readWallet(storage).xp) >= gateLevel(kind, id);
 export function useWallet() {
   const [w, set] = useState(() => readWallet(localStorage));
   useEffect(() => {

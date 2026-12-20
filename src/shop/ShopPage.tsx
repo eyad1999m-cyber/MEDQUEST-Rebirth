@@ -13,6 +13,8 @@ import { items, readItems, type Item } from "../battle/fight";
 import { balance, WALLET_EVENT } from "../economy/wallet";
 import { readSamples } from "../focus/samples";
 import { buyHelper, helperPrices } from "./helpers";
+import { gateLevel } from "../levels";
+import "../levels.css";
 
 // Owner art in public/shop, keyed with scripts/drink-art.py.
 const colors: Record<Item, string> = { hint: "#ffcf5e", fifty: "#e8dcc0", shield: "#38a8ff", heart: "#ff5a7a" };
@@ -20,7 +22,7 @@ const coins = () => balance(localStorage, readSamples(localStorage));
 
 // Battle helpers for coins; they wait in the battle bag until used in Monster Battle.
 function Helpers() {
-  const [bag, setBag] = useState(() => readItems(localStorage)), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState("");
+  const [bag, setBag] = useState(() => readItems(localStorage)), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState(""), lvl = level(useWallet().xp);
   useEffect(() => {
     const sync = () => { setBag(readItems(localStorage)); setWallet(coins()); };
     addEventListener(WALLET_EVENT, sync);
@@ -39,15 +41,15 @@ function Helpers() {
       {notice && <p className="shop-notice" role="status">{notice}</p>}
       <div className="drink-grid">
         {items.map((it) => {
-          const short = helperPrices[it.id] - wallet;
+          const short = helperPrices[it.id] - wallet, need = gateLevel("helper", it.id), locked = lvl < need;
           return (
-            <article key={it.id} className="drink-card" style={{ "--c": colors[it.id] } as CSSProperties}>
+            <article key={it.id} className={"drink-card" + (locked ? " locked" : "")} style={{ "--c": colors[it.id] } as CSSProperties}>
               <span className="drink-rarity">You have {bag[it.id]}</span>
               <img className="helper-icon" src={`./shop/${it.id}.webp`} alt="" />
               <b>{it.name}</b>
               <small>{it.about}</small>
               <strong className="drink-count"><Coins /> {helperPrices[it.id]}</strong>
-              <button className="mp-claim" disabled={short > 0} onClick={() => get(it.id, it.name)}>{short > 0 ? <><Lock />{short.toLocaleString("en-US")} more coins</> : "Buy"}</button>
+              <button className="mp-claim" disabled={locked || short > 0} onClick={() => get(it.id, it.name)}>{locked ? <><Lock />Level {need}</> : short > 0 ? <><Lock />{short.toLocaleString("en-US")} more coins</> : "Buy"}</button>
             </article>
           );
         })}
@@ -75,25 +77,25 @@ export function WornFrame({ children }: { children: ReactNode }) {
 type Wearable = "frame" | "background" | "pet" | "title" | "color" | "font";
 // One shop card for anything you buy once and then wear or take off. A bought item is worn at once.
 function useShelf() {
-  const c = useCosmetics(), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState("");
+  const c = useCosmetics(), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState(""), lvl = level(useWallet().xp);
   useEffect(() => {
     const sync = () => setWallet(coins());
     addEventListener(WALLET_EVENT, sync);
     return () => removeEventListener(WALLET_EVENT, sync);
   }, []);
   function card(kind: Wearable, id: string, name: string, price: number, art: ReactNode) {
-    const mine = owns(c, kind, id), on = c[kind] === id, short = price - wallet;
+    const mine = owns(c, kind, id), on = c[kind] === id, short = price - wallet, need = gateLevel(kind, id), locked = !mine && lvl < need;
     const act = () => {
       if (mine) return wear(localStorage, kind, on ? null : id);
       setNotice(buyCosmetic(localStorage, kind, id) ? `${name} is yours and you are wearing it.` : `You need ${short.toLocaleString("en-US")} more coins for ${name}.`);
     };
     return (
-      <article key={id} className={`cosmetic-card ${kind}${on ? " on" : ""}`}>
+      <article key={id} className={`cosmetic-card ${kind}${on ? " on" : ""}${locked ? " locked" : ""}`}>
         <div className="cosmetic-art">{art}</div>
         <b>{name}</b>
         {mine
           ? <button className="shop-wear" aria-pressed={on} onClick={act}>{on ? <><Check /> Wearing</> : "Wear"}</button>
-          : <button className="mp-claim" disabled={short > 0} onClick={act}>{short > 0 ? <Lock /> : <Coins />} {price.toLocaleString("en-US")}</button>}
+          : <button className="mp-claim" disabled={locked || short > 0} onClick={act}>{locked ? <><Lock /> Level {need}</> : <>{short > 0 ? <Lock /> : <Coins />} {price.toLocaleString("en-US")}</>}</button>}
       </article>
     );
   }

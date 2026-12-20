@@ -1,8 +1,5 @@
 import {
   Activity,
-  Gamepad2,
-  Hospital,
-  Shirt,
   Target,
   Lock,
   Sun,
@@ -14,8 +11,8 @@ import { href } from "./navigation";
 import { useMissions, countdown } from "./missions/useMissions";
 import { amount } from "./missions/Missions.tsx";
 import "./missions/missions.css";
-import { nextLevelXP } from "./demo";
-import { level } from "./wallet";
+import { levelOf, MAX_LEVEL, milestones } from "./levels";
+import { LevelJourney } from "./LevelTrack";
 import { readSamples } from "./focus/samples";
 import { logDay, readLog, studyAnalytics, weekdays } from "./stats";
 
@@ -54,38 +51,28 @@ export function Missions() {
     </a>
   );
 }
-const unlocks = [
-  { type: "Arcade mode", name: "Pulse Rush", icon: Gamepad2 },
-  { type: "Hospital dept.", name: "Cardiology", icon: Hospital },
-  { type: "Shop cosmetic", name: "Midnight Scrubs", icon: Shirt },
-];
 export function Unlocks({ xp }: { xp: number }) {
-  const progress = ((xp % nextLevelXP) / nextLevelXP) * 100, next = level(xp) + 1;
+  const { level: now, fraction, left } = levelOf(xp), next = now + 1;
+  // The next things that open: rank titles and unlocks above the current level.
+  const ahead = [...milestones].filter(([l]) => l > now).sort((a, b) => a[0] - b[0]).slice(0, 3);
   return (
     <article className="unlock">
       <div className="split">
         <h2>
           <Lock />
-          Next Level Unlock
+          Level Journey
         </h2>
-        <small>Preview</small>
+        <LevelJourney xp={xp} className="action">See all levels</LevelJourney>
       </div>
-      <p>
-        Reach Level {next} · {(nextLevelXP - (xp % nextLevelXP)).toLocaleString("en-US")} XP to go
-      </p>
+      <p>{now < MAX_LEVEL ? <>Reach Level {next} · {left.toLocaleString("en-US")} XP to go</> : "Max level. You are a Professor."}</p>
+      <Bar value={now < MAX_LEVEL ? fraction * 100 : 100} label="Level progress" />
       <div className="rewards">
-        {unlocks.map(({ type, name, icon: Icon }) => (
-          <div className="reward" key={type}>
-            <Icon />
+        {ahead.map(([l, name]) => (
+          <div className="reward" key={l}>
+            <Lock />
             <div>
-              <p>{type}</p>
-              <strong>{name}</strong>
-            </div>
-            <div className="requirement">
-              <div className="split">
-                Level {next} <b>{Math.floor(progress)}%</b>
-              </div>
-              <Bar value={progress} label={name + " level progress"} />
+              <p>Level {l}</p>
+              <strong>{name.join(" + ")}</strong>
             </div>
           </div>
         ))}

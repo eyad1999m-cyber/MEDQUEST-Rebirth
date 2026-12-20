@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { spend, WALLET_EVENT } from "../economy/wallet.ts";
 import { readSamples } from "../focus/samples.ts";
-import { level, readWallet } from "../wallet.ts";
+import { level, readWallet, unlocked } from "../wallet.ts";
 import type { Outfit } from "../avatar/colors.ts";
 
 // Avatar frames and profile backgrounds: owner art in public/shop (frames keyed from magenta), bought with coins, one of each worn.
@@ -92,7 +92,7 @@ export const owns = (c: Cosmetics, kind: Kind, id: string) => c.owned.includes(t
 // Pays and wears it at once; false when already owned, unknown, or coins are short.
 function pay(s: Storage, kind: Kind, id: string) {
   const c = readCosmetics(s), item = Object.hasOwn(catalog(kind), id) ? catalog(kind)[id] : null;
-  if (!item || owns(c, kind, id) || !spend(s, readSamples(s), item.price)) return false;
+  if (!item || owns(c, kind, id) || !unlocked(s, kind, id) || !spend(s, readSamples(s), item.price)) return false;
   save(s, { ...readCosmetics(s), owned: [...c.owned, tag(kind, id)], ...(kind === "outfit" ? {} : { [kind]: id }) });
   return true;
 }

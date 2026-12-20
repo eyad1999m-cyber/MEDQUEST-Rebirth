@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useWallet, xpPerLevel } from "./wallet";
+import { useWallet } from "./wallet";
 export function useDemo() {
   const wallet = useWallet();
   return { xp: wallet.xp, coins: wallet.coins, boostLeft: Math.ceil((wallet.boostUntil - Date.now()) / 60000) }; // shortcut: minutes refresh on the next render, add a timer if the chip must tick live
@@ -68,4 +68,3 @@ export function useTimer(
       .join(":"),
   };
 }
-export const nextLevelXP = xpPerLevel;

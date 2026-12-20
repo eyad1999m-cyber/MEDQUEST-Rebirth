@@ -28,6 +28,7 @@ import ShopPage, { WornFrame } from "./shop/ShopPage";
 import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action } from "./ui";
 import Dashboard from "./Dashboard";
+import { LevelUp } from "./LevelTrack";
 import { playChime, RequestsContext } from "./cloud/requests";
 import { Notices } from "./cloud/Notices";
 import { useCardReminder } from "./practice/useCardReminder";
@@ -124,6 +125,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
           onClick={() => open(false)}
         />
       )}
+      <LevelUp />
       <aside className={drawer ? "opened" : ""}>
         <div className="brand row">
           <svg viewBox="0 0 40 42" aria-label="Medquest">
