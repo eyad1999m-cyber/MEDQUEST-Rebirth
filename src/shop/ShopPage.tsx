@@ -1,16 +1,14 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import "./shop-page.css";
-import { Coins, Heart, Lightbulb, Lock, Scissors, Shield } from "lucide-react";
+import { Coins, Lock } from "lucide-react";
 import { Shop as DrinkShop } from "../missions/Drinks";
 import { items, readItems, type Item } from "../battle/fight";
 import { balance, WALLET_EVENT } from "../economy/wallet";
 import { readSamples } from "../focus/samples";
 import { buyHelper, helperPrices } from "./helpers";
 
-const looks: Record<Item, { icon: typeof Heart; color: string }> = {
-  hint: { icon: Lightbulb, color: "#ffcf5e" }, fifty: { icon: Scissors, color: "#38dfef" },
-  shield: { icon: Shield, color: "#8f7bff" }, heart: { icon: Heart, color: "#ff5a7a" },
-};
+// Owner art in public/shop, keyed with scripts/drink-art.py.
+const colors: Record<Item, string> = { hint: "#ffcf5e", fifty: "#e8dcc0", shield: "#38a8ff", heart: "#ff5a7a" };
 const coins = () => balance(localStorage, readSamples(localStorage));
 
 // Battle helpers for coins; they wait in the battle bag until used in Monster Battle.
@@ -34,11 +32,11 @@ function Helpers() {
       {notice && <p className="shop-notice" role="status">{notice}</p>}
       <div className="drink-grid">
         {items.map((it) => {
-          const Icon = looks[it.id].icon, short = helperPrices[it.id] - wallet;
+          const short = helperPrices[it.id] - wallet;
           return (
-            <article key={it.id} className="drink-card" style={{ "--c": looks[it.id].color } as CSSProperties}>
+            <article key={it.id} className="drink-card" style={{ "--c": colors[it.id] } as CSSProperties}>
               <span className="drink-rarity">You have {bag[it.id]}</span>
-              <span className="helper-icon"><Icon /></span>
+              <img className="helper-icon" src={`./shop/${it.id}.webp`} alt="" />
               <b>{it.name}</b>
               <small>{it.about}</small>
               <strong className="drink-count"><Coins /> {helperPrices[it.id]}</strong>
