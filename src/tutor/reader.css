@@ -471,3 +471,5 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 @keyframes tr-pulse { 50% { opacity: .35; } }
 .tr-timer { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #5b8cff, #7a5bff); transform-origin: left; animation: tr-run linear forwards; }
 @keyframes tr-run { to { transform: scaleX(0); } }
+.tr-result .tr-src { margin-right: 6px; display: inline-flex; align-items: center; gap: 4px; }
+.tr-result .tr-src svg { width: 13px; height: 13px; }

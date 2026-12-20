@@ -109,7 +109,7 @@ export const translateGuidelines = `You translate medical textbook text for an E
 export const languages: [string, string, string][] = [["en", "English", "🇺🇸"], ["ar-EG", "Arabic (Egyptian)", "🇪🇬"], ["ar", "Arabic (Standard)", "🇸🇦"], ["fr", "French", "🇫🇷"], ["de", "German", "🇩🇪"], ["es", "Spanish", "🇪🇸"], ["tr", "Turkish", "🇹🇷"]];
 const langName = (c: string) => languages.find(l => l[0] === c)?.[1] ?? c;
 /** Translate an area of a page (a JPEG) between two languages: returns the text read from the image and its translation. */
-export async function translateArea(image: string, from: string, to: string, signal: AbortSignal) {
+export async function translateArea(image: string | undefined, from: string, to: string, signal: AbortSignal, text?: string) {
   const target = to === "ar-EG" ? "natural Egyptian Arabic, keeping medical terms, drug names, numbers and abbreviations in English" : langName(to);
   const system = `You translate text read from a picture of a textbook page. Translate into ${target}. Be faithful: add, explain or skip nothing; keep the order and lists.${from === "auto" ? "" : ` The text is ${langName(from)}.`}
 Reply in exactly this format and nothing else:
@@ -117,10 +117,10 @@ Reply in exactly this format and nothing else:
 (the text you read from the picture)
 <<translation>>
 (its translation)`;
-  const text = await askAI(system, "Translate the text in the attached picture.", signal, [image]);
-  if (!text) return null;
-  const m = text.match(/<<source>>\s*([\s\S]*?)\s*<<translation>>\s*([\s\S]*)$/);
-  return { source: m ? m[1].trim() : "", text: (m ? m[2] : text).trim() };
+  const reply = await askAI(system, image ? "Translate the text in the attached picture." : `Translate this text:\n\n${text}`, signal, image ? [image] : []);
+  if (!reply) return null;
+  const m = reply.match(/<<source>>\s*([\s\S]*?)\s*<<translation>>\s*([\s\S]*)$/);
+  return { source: m ? m[1].trim() : text ?? "", text: (m ? m[2] : reply).trim() };
 }
 
 /** The user message sent to a live model for a reader request. */

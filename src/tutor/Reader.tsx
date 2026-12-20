@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
-  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, looksScanned, pictureOf, readFront, readPicture, type OcrWord } from "./ocr";
@@ -617,22 +617,25 @@ export default function Reader({
     stroke.current = null;
     setLive([]);
   }
+  /** Says the text aloud with the browser's own voice (needs an installed voice for the language). */
+  function speak(text: string, lang: string) {
+    if (!("speechSynthesis" in window)) { setNotice("This browser cannot read aloud."); return; }
+    const u = new SpeechSynthesisUtterance(text.slice(0, 2000));
+    u.lang = lang === "auto" ? "en-US" : lang;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
   const trAbort = useRef<AbortController | null>(null);
   /** Translates the picture of a box and shows the result over the page for a while; can read it aloud. */
-  async function translateBox(n: number, r: Rect, image: string) {
+  async function translateBox(n: number, r: Rect, image?: string, text?: string) {
     trAbort.current?.abort();
     const ctl = trAbort.current = new AbortController();
     setResult({ n, r });
     try {
-      const out = await translateArea(image, tr.from, tr.to, ctl.signal);
+      const out = await translateArea(image, tr.from, tr.to, ctl.signal, text);
       if (ctl.signal.aborted) return;
       if (!out) { setResult({ n, r, error: "The translator is not available right now." }); return; }
       setResult({ n, r, ...out });
-      if (tr.read !== "off" && "speechSynthesis" in window) {
-        const u = new SpeechSynthesisUtterance(tr.read === "to" ? out.text : out.source || out.text);
-        u.lang = tr.read === "to" ? tr.to : tr.from === "auto" ? "en" : tr.from;
-        speechSynthesis.cancel(); speechSynthesis.speak(u);
-      }
+      if (tr.read !== "off") tr.read === "to" ? speak(out.text, tr.to) : speak(out.source || out.text, tr.from);
     } catch { if (!ctl.signal.aborted) setResult({ n, r, error: "The translation did not finish. Try again." }); }
   }
   useEffect(() => {
@@ -1065,6 +1068,7 @@ export default function Reader({
                     <button className="tr-x" aria-label="Close translation" onClick={() => { trAbort.current?.abort(); speechSynthesis?.cancel?.(); setResult(null); }}><X /></button>
                     {result.text ? <>
                       <p>{result.showSource ? result.source : result.text}</p>
+                      <button className="tr-src" onClick={() => speak(result.showSource ? result.source ?? "" : result.text!, result.showSource ? tr.from : tr.to)}><Volume2 /> Listen</button>
                       {result.source && <button className="tr-src" onClick={() => setResult({ ...result, showSource: !result.showSource })}>{result.showSource ? "Show translation" : "Show original"}</button>}
                       {tr.secs > 0 && <i className="tr-timer" style={{ animationDuration: tr.secs + "s" }} key={result.text} />}
                     </> : result.error ? <p>{result.error}</p> : <p className="tr-wait">Translating…</p>}
@@ -1092,8 +1096,11 @@ export default function Reader({
                 {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
                 <div className="row">
                   <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> Explain</button>
-                  <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate with Google Translate in a small window"} disabled={!!selection.image}
-                    onClick={() => window.open(`https://translate.google.com/?sl=auto&tl=ar&op=translate&text=${encodeURIComponent(selection.text.slice(0, 1500))}`, "medquest-translate", "popup,width=460,height=640")}><Languages /> Translate</button>
+                  <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate here, over the page"} disabled={!!selection.image}
+                    onClick={() => { const r = selection.rects.at(-1)!; translateBox(selection.page, r, undefined, selection.text.slice(0, 3000)); clearSelection(); }}><Languages /> Translate</button>
+                  <button title={selection.image ? "An area has no text to read" : "Read the selected text aloud"} disabled={!!selection.image} onClick={() => speak(selection.text, tr.from)}><Volume2 /> Listen</button>
+                  <button title="Open Google Translate in a small window" disabled={!!selection.image}
+                    onClick={() => window.open(`https://translate.google.com/?sl=auto&tl=ar&op=translate&text=${encodeURIComponent(selection.text.slice(0, 1500))}`, "medquest-translate", "popup,width=460,height=640")}>Google</button>
                   <select aria-label="Other AI tool" value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
                     <option value="" disabled>Tools…</option>
                     {tools.slice(1).map(t => <option key={t}>{t}</option>)}
