@@ -19,6 +19,7 @@ import {
   Gem,
 } from "lucide-react";
 import { groups, menu, pages, href } from "./navigation";
+import { FocusSound } from "./cloud/FocusSound";
 import { HeaderAvatar } from "./avatar/Portrait";
 import { level } from "./wallet";
 import { BattleAchievements } from "./battle/BattleAchievements";
@@ -214,6 +215,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
               </span>
             )}
           />
+          <FocusSound />
           <button
             className={`bell${ring ? " ring" : ""}`}
             title="Notifications"

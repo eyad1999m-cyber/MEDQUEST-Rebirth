@@ -4,7 +4,8 @@ import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
-import { playEnd, readSound, startAlpha, writeSound, youtubeId } from "./roomSound";
+import { playEnd } from "./roomSound";
+import { openSoundEvent } from "./FocusSound";
 import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
@@ -169,7 +170,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     [copied, setCopied] = useState(false),
     [inviting, setInviting] = useState(false),
     [studying, setStudying] = useState<{ subject: string; topic: string }>(() => { try { return { subject: "", topic: "", ...JSON.parse(localStorage.getItem("medquest.room.topic") ?? "{}") }; } catch { return { subject: "", topic: "" }; } }),
-    seen = useRef(new Set<string>()), [alertAt, setAlertAt] = useState(0), [sound, setSound] = useState(readSound), books = useMemo(() => listBooks(), []), [bookId, setBookId] = useState(""), [held, setHeld] = useState<Sample[]>(readHeld), [happyAt, setHappyAt] = useState(0),
+    seen = useRef(new Set<string>()), [alertAt, setAlertAt] = useState(0), books = useMemo(() => listBooks(), []), [bookId, setBookId] = useState(""), [held, setHeld] = useState<Sample[]>(readHeld), [happyAt, setHappyAt] = useState(0),
     [pick, setPick] = useState<TimerKind | "ring">("ring"), [len, setLen] = useState(60),
     [ring3, setRing3] = useState({ focus: room.focus_minutes, rest: room.break_minutes, total: room.rounds }), [won, setWon] = useState(""),
     p = phaseAt(room, now),
@@ -227,12 +228,6 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     addEventListener(roomPrizeEvent, on);
     return () => removeEventListener(roomPrizeEvent, on);
   }, []);
-  const player = useRef<HTMLIFrameElement>(null);
-  const setVideoVolume = () => player.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "setVolume", args: [Math.round(sound.vol * 100)] }), "*");
-  useEffect(setVideoVolume, [sound.vol]);
-  useEffect(() => { if (sound.alpha) return startAlpha(sound.vol); }, [sound.alpha, sound.vol]);
-  const videoId = youtubeId(sound.link);
-  function changeSound(next: Partial<typeof sound>) { const v = { ...sound, ...next }; setSound(v); writeSound(v); }
   function saveStudying(v: { subject: string; topic: string }) { setStudying(v); localStorage.setItem("medquest.room.topic", JSON.stringify(v)); }
   // Moves a held sample into the Focus Lab cabinet (the cabinet places it on the first free slot).
   function store(ids: string[]) {
@@ -393,23 +388,9 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             )}
                         {won && <p className="room-notice" role="status">{won}</p>}
           </Fold>
-          <Fold id="room-sound" title={<>Sound</>} keep>
-            <div className="snd">
-              <label className="snd-vol"><span>Volume <b>{Math.round(sound.vol * 100)}%</b></span>
-                <input type="range" min="0" max="1" step="0.05" value={sound.vol} style={{ "--fill": `${sound.vol * 100}%` } as React.CSSProperties} onChange={(e) => changeSound({ vol: +e.target.value })} />
-              </label>
-              <label className="snd-row"><span>Round-end sounds<small>Each timer rings its own sound</small></span>
-                <input type="checkbox" role="switch" checked={sound.alerts} onChange={(e) => changeSound({ alerts: e.target.checked })} /></label>
-              <label className="snd-row"><span>Alpha waves<small>10 Hz beat · use headphones</small></span>
-                <input type="checkbox" role="switch" checked={sound.alpha} onChange={(e) => changeSound({ alpha: e.target.checked })} /></label>
-              <label className="snd-link"><span>Focus sound (YouTube link)</span>
-                <input value={sound.link} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => changeSound({ link: e.target.value })} />
-              </label>
-              {videoId && <iframe ref={player} onLoad={() => { player.current?.contentWindow?.postMessage('{"event":"listening"}', "*"); setTimeout(setVideoVolume, 800); }} className="room-video" title="Focus music" src={`https://www.youtube-nocookie.com/embed/${videoId}?loop=1&playlist=${videoId}&enablejsapi=1`} allow="autoplay; encrypted-media" />}
-              {sound.link.trim() && !videoId && <small className="snd-hint">That does not look like a YouTube link.</small>}
-              <button type="button" className="snd-test" onClick={() => playEnd(kind, false)}>Test end sound</button>
-              <small className="snd-hint">The volume controls the YouTube sound, alpha waves and end-of-round sounds. Press Play on the video to start it.</small>
-            </div>
+          <Fold id="room-sound" title={<>Sound</>}>
+            <small className="room-goal-text">Alpha waves and your YouTube sound now play across the whole app. Control them from the speaker button in the top bar.</small>
+            <button type="button" className="snd-test" onClick={() => dispatchEvent(new Event(openSoundEvent))}>Open sound controls</button>
           </Fold>
           {me && (
             <Fold id="my-status" title={<>My status</>}>
