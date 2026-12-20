@@ -107,9 +107,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     panel.style.marginBottom = progressOpen ? "" : Math.max(0, progressOpenHeight.current - panel.offsetHeight) + "px";
   }, [progressOpen]);
   const breakValid = Number.isInteger(+breakMinutes) && +breakMinutes >= 1 && +breakMinutes <= 120;
-  const [petHappy, setPetHappy] = useState(0);
+  const [petHappy, setPetHappy] = useState(0), [rang, setRang] = useState(false);
   const timer = useTimer((phase, date) => {
     if (!phase) setPetHappy(Date.now());
+    setRang(true); setTimeout(() => setRang(false), 6000); // flash the header clock so the student notices it finished
     if (phase === 1 && autoNext && valid && !pending) setTimeout(start, 0);
     if (!phase && session) {
       counting.current = false;
@@ -559,7 +560,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   }
   return (
     <>
-      <div className="clock row">
+      <div className={"clock row" + (rang ? " rang" : "")}>
         <a href="#focus-lab" title="Focus Lab">
           <FlaskConical />
         </a>

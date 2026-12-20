@@ -5,8 +5,8 @@ import type { Theme } from "./roomArt";
 export type SoundSettings = { ambient: boolean; alerts: boolean; vol: number };
 const key = "medquest.room.sound.v1";
 export function readSound(): SoundSettings {
-  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { ambient: s.ambient ?? true, alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5 }; }
-  catch { return { ambient: true, alerts: true, vol: .5 }; }
+  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { ambient: s.ambient ?? true, alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .2 }; }
+  catch { return { ambient: true, alerts: true, vol: .2 }; }
 }
 export const writeSound = (s: SoundSettings) => localStorage.setItem(key, JSON.stringify(s));
 
@@ -52,17 +52,17 @@ export function startAmbient(theme: Theme, vol: number): () => void {
   let last = 0;
   for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = theme === "night" ? w : last * 3.5; } // white for rain, brown for the rest
   noise.buffer = buf; noise.loop = true;
-  const master = ctx.createGain(); master.gain.value = vol * .5; master.connect(ctx.destination);
+  const master = ctx.createGain(); master.gain.value = vol * vol * .25; // squared so the slider is gentle at the low end master.connect(ctx.destination);
   const filter = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
   const shape: Record<Theme, [BiquadFilterType, number, number, number]> = { // filter, frequency, slow movement (Hz), movement depth
-    night: ["highpass", 1800, 0, 0], cafe: ["bandpass", 600, .15, .35], rooftop: ["lowpass", 500, .07, .6], lab: ["lowpass", 250, 0, 0] };
+    night: ["bandpass", 1500, 0, 0], cafe: ["bandpass", 500, .1, .25], rooftop: ["lowpass", 350, .05, .4], lab: ["lowpass", 180, 0, 0] };
   const [type, freq, rate, depth] = shape[theme];
   filter.type = type; filter.frequency.value = freq;
-  const level = ctx.createGain(); level.gain.value = theme === "night" ? .35 : 1;
+  const level = ctx.createGain(); level.gain.value = theme === "night" ? .5 : 1;
   lfo.frequency.value = rate || .01; lfoGain.gain.value = depth * freq;
   lfo.connect(lfoGain).connect(filter.frequency); lfo.start();
   noise.connect(filter).connect(level).connect(master); noise.start();
   let hum: OscillatorNode | undefined;
-  if (theme === "lab") { hum = ctx.createOscillator(); const g = ctx.createGain(); hum.frequency.value = 60; g.gain.value = .04; hum.connect(g).connect(master); hum.start(); }
+  if (theme === "lab") { hum = ctx.createOscillator(); const g = ctx.createGain(); hum.frequency.value = 60; g.gain.value = .015; hum.connect(g).connect(master); hum.start(); }
   return () => { removeEventListener("pointerdown", resume); noise.stop(); lfo.stop(); hum?.stop(); ctx.close(); };
 }
