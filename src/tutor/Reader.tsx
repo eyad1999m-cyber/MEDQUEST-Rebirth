@@ -454,7 +454,7 @@ export default function Reader({
     list = [...list].sort((a, b) => a.page - b.page);
     const own = topics.filter(t => !t.index && !t.id.startsWith("T-outline-"));
     saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], indexes: list,
-      topics: [...own, ...topicsFromIndexes(list.flatMap(i => { const all = findIndexPages(texts), run = [i.page]; while (all.includes(run.at(-1)! + 1)) run.push(run.at(-1)! + 1); return run; }), texts)].sort((a, b) => a.from - b.from) });
+      topics: [...own, ...topicsFromIndexes(list.flatMap(i => { const all = findIndexPages(texts), run = [i.page]; for (let n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3); n; n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3)) run.push(n); return run; }), texts)].sort((a, b) => a.from - b.from) });
   }
   /** Adds this page as one more index of the book, and shows its topics. */
   function readIndexPage() {

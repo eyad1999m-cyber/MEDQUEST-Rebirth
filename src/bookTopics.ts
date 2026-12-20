@@ -122,7 +122,7 @@ export function topicsFromIndexes(pages: number[], texts: string[], only?: strin
   return topicsFromOutline(entries, texts.length, pages.filter(page));
 }
 /** Groups of neighbouring index pages: one group per part of the book. */
-export const indexGroups = (pages: number[]) => [...pages].sort((a, b) => a - b).reduce<number[][]>((g, p) => (g.at(-1)?.at(-1) === p - 1 ? g.at(-1)!.push(p) : g.push([p]), g), []);
+export const indexGroups = (pages: number[]) => [...pages].sort((a, b) => a - b).reduce<number[][]>((g, p) => (g.at(-1) && p - g.at(-1)!.at(-1)! <= 3 ? g.at(-1)!.push(p) : g.push([p]), g), []); // pages within 3 of each other are one index
 const parts: [string, RegExp][] = [["Obstetrics", /obstetric|توليد/i], ["Gynecology", /gyn[ae]colog|نساء|نسا\b/i]];
 /** A name for the index starting at this page: a part title written on it or on the page before ("Obstetrics"), else the words its titles use. */
 export function indexName(texts: string[], first: number, fallback: string) {
