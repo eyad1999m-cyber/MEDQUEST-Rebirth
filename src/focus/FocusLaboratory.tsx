@@ -495,7 +495,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
             key={s.id}
             data-cabinet-slot={s.slot}
             ref={s.id === arriving && pageNumber === page ? landing : undefined}
-            className={"stored" + (s.id === arriving ? " arriving" : "")}
+            className={"stored" + (s.id === arriving ? " arriving" : "") + (s.friends ? " with-friends" : "")}
             disabled={!door || !!moving || s.id === arriving || !!pageMotion}
             title={`${s.name?.trim() || "Unnamed Sample"} · ${s.subject} · ${s.topic}`}
             aria-label={labelText(sampleLabel(s, s.id === arriving))}

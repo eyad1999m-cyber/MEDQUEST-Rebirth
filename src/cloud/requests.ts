@@ -14,10 +14,10 @@ export const roomStatusKey = "medquest.room.status";
 export const friendsTabKey = "medquest.friends.tab";
 
 // Soft two-note chime for a new notification, made with Web Audio so no sound file ships.
-export function playChime() {
+export function playChime(base = 880) {
   try {
     const ctx = new AudioContext(), now = ctx.currentTime;
-    [[880, 0], [1320, 0.12]].forEach(([f, t]) => {
+    [[base, 0], [base * 1.5, 0.12]].forEach(([f, t]) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = "sine"; o.frequency.value = f;
       g.gain.setValueAtTime(0.0001, now + t);

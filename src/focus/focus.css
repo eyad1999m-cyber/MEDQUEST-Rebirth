@@ -1066,3 +1066,6 @@ main:has(.benchlab) > .heading {
 .cab-used li { display: grid; gap: 2px; font-size: 12px; }
 .cab-used li span { color: var(--muted); }
 .cab-used li small { color: #ffb3b3; text-transform: none; letter-spacing: normal; }
+
+/* Samples studied with friends in a study room look different from solo ones. */
+.stored.with-friends img { filter: hue-rotate(110deg) saturate(1.3); }

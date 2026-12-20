@@ -3,12 +3,12 @@ import { Check, ChevronDown, ChevronRight, Clock, Dices, Flame, Info, Copy, Crow
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
-import { RequestsContext, roomStatusKey } from "./requests";
+import { RequestsContext, playChime, roomStatusKey } from "./requests";
 import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
-import { storeSample } from "../focus/samples.ts";
+import { storeSample, type Sample } from "../focus/samples.ts";
 import { fraction, roomPrizeEvent, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
 import { PetBuddy } from "../shop/Pet";
 import type { Pet } from "../shop/cosmetics";
@@ -24,6 +24,10 @@ type Today = { minutes: number; rolled: boolean; drop: TimerKind | null; streak:
 const noToday: Today = { minutes: 0, rolled: false, drop: null, streak: 0, week: 0, chance: 0 };
 type Person = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; host: boolean; me: boolean;
   status: "focus" | "break"; items: Item[]; online: boolean; level: number | null; today_minutes: number | null };
+// Rounds studied with friends wait here (outside the Focus Lab cabinet) until the student puts them in storage by hand.
+const heldKey = "medquest.room.held.v1";
+const readHeld = (): Sample[] => { try { const a = JSON.parse(localStorage.getItem(heldKey) ?? "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+const pitch: Record<TimerKind, number> = { tree: 600, candle: 660, potion: 740, hourglass: 800, ice: 1000, fireplace: 520 }; // each timer rings differently
 type Invite = { code: number; room_name: string; invited_by: string; players: number };
 type Friend = { id: string; full_name: string; state: string };
 const seats = 4;
@@ -164,7 +168,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     [copied, setCopied] = useState(false),
     [inviting, setInviting] = useState(false),
     [studying, setStudying] = useState<{ subject: string; topic: string }>(() => { try { return { subject: "", topic: "", ...JSON.parse(localStorage.getItem("medquest.room.topic") ?? "{}") }; } catch { return { subject: "", topic: "" }; } }),
-    seen = useRef(new Set<string>()), [happyAt, setHappyAt] = useState(0),
+    seen = useRef(new Set<string>()), [held, setHeld] = useState<Sample[]>(readHeld), [happyAt, setHappyAt] = useState(0),
     [pick, setPick] = useState<TimerKind | "ring">("ring"), [len, setLen] = useState(60),
     [ring3, setRing3] = useState({ focus: room.focus_minutes, rest: room.break_minutes, total: room.rounds }), [won, setWon] = useState(""),
     p = phaseAt(room, now),
@@ -185,19 +189,42 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     else if ((p.phase === "break" || p.phase === "done") && seen.current.has(base)) {
       seen.current.delete(base);
       const friends = people.length - 1;
-      storeSample(localStorage, { id: base, subject: studying.subject.trim() || "Study room", topic: studying.topic.trim() || "Group study", minutes: room.focus_minutes,
-        completedAt: Date.now(), note: friends > 0 ? `Studied with ${friends} friend${friends > 1 ? "s" : ""} in ${room.name}` : `Studied in ${room.name}` });
+      const sample: Sample = { id: base, subject: studying.subject.trim() || "Study room", topic: studying.topic.trim() || "Group study", minutes: room.focus_minutes,
+        completedAt: Date.now(), note: friends > 0 ? `Studied with ${friends} friend${friends > 1 ? "s" : ""} in ${room.name}` : `Studied in ${room.name}` };
+      if (friends > 0) {
+        const all = readHeld().filter((s) => s.id !== base);
+        localStorage.setItem(heldKey, JSON.stringify([...all, { ...sample, friends }]));
+        setHeld(readHeld());
+      } else storeSample(localStorage, sample);
     }
   }, [p.phase, p.round, room.timer_start, me?.status]);
   // Pets cheer for a few seconds when a focus round or the whole timer ends.
-  useEffect(() => { if (p.phase === "break" || p.phase === "done") setHappyAt(Date.now()); }, [p.phase, p.round]);
+  // Same moment: a sound (different for each timer kind) and a browser notification, unless the page just opened on a finished round.
+  const lastPhase = useRef(p.phase);
+  useEffect(() => {
+    const ended = (p.phase === "break" || p.phase === "done") && lastPhase.current === "focus";
+    lastPhase.current = p.phase;
+    if (!(p.phase === "break" || p.phase === "done")) return;
+    setHappyAt(Date.now());
+    if (!ended) return;
+    playChime(kind ? pitch[kind] : 880);
+    if (typeof Notification !== "undefined" && Notification.permission === "granted")
+      new Notification(p.phase === "done" ? "Study room timer finished" : "Focus round finished", { body: `${room.name}: time for a break.` });
+  }, [p.phase, p.round]);
   // The server records the prize and Account.tsx credits it; this just shows the message.
   useEffect(() => {
     const on = (e: Event) => setWon(String((e as CustomEvent).detail));
     addEventListener(roomPrizeEvent, on);
     return () => removeEventListener(roomPrizeEvent, on);
   }, []);
+  // Moves a held sample into the Focus Lab cabinet (the cabinet places it on the first free slot).
+  function store(ids: string[]) {
+    const rest = readHeld().filter((s) => { if (!ids.includes(s.id)) return true; storeSample(localStorage, s); return false; });
+    localStorage.setItem(heldKey, JSON.stringify(rest));
+    setHeld(rest);
+  }
   async function setStatus(status: "focus" | "break") {
+    if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
     localStorage.setItem(roomStatusKey, status);
     await supabase?.rpc("room_heartbeat", { my_status: status, my_items: roomItems(localStorage) });
     reload();
@@ -358,7 +385,16 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                   </label>
                 ))}
               </div>
-              <small className="room-goal-text">Each finished focus round is saved to your Focus Lab with this label.</small>
+              <small className="room-goal-text">Solo rounds go straight to your Focus Lab with this label. Rounds with friends wait below until you store them.</small>
+              {held.length > 0 && (
+                <div className="room-held">
+                  {held.map((s) => (
+                    <div key={s.id}><span><b>{s.subject}</b> · {s.topic} · {s.minutes} min<small>with {s.friends} friend{s.friends! > 1 ? "s" : ""}</small></span>
+                      <button onClick={() => store([s.id])}>Put in storage</button></div>
+                  ))}
+                  {held.length > 1 && <button onClick={() => store(held.map((s) => s.id))}>Put all in storage</button>}
+                </div>
+              )}
               <div className="room-switch" role="radiogroup" aria-label="My status">
                 <button role="radio" aria-checked={me.status === "focus"} onClick={() => setStatus("focus")}>Focusing</button>
                 <button role="radio" aria-checked={me.status === "break"} onClick={() => setStatus("break")}>On break</button>

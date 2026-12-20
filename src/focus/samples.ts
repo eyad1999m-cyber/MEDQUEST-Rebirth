@@ -7,7 +7,8 @@ export type StudySession = {
   note?: string;
 };
 /** pages: book pages read during the session (counted in the reader, editable by the student). */
-export type Sample = StudySession & { completedAt: number; name?: string; pages?: number };
+/** friends: how many friends studied with the student (study room). Shown in another colour in the cabinet. */
+export type Sample = StudySession & { completedAt: number; name?: string; pages?: number; friends?: number };
 export type StoredSample = Sample & { page: number; shelf: number; slot: number };
 const prefix = "medquest.focus.sample.v1.";
 export const milestones = [1, 100, 500] as const;
@@ -23,6 +24,7 @@ export function updateSample(storage: Storage, id: string, edit: LabelEdit) {
   const current = readSamples(storage).find(s => s.id === id);
   if (!current || !subject || !topic) return false;
   const next: Sample = { id: current.id, subject, topic, minutes: current.minutes, completedAt: current.completedAt };
+  if (current.friends) next.friends = current.friends;
   if (name) next.name = name;
   const pages = edit.pages ?? current.pages;
   if (Number.isSafeInteger(pages) && pages! >= 0) next.pages = pages;
@@ -47,7 +49,8 @@ export function readSamples(storage: Storage): Sample[] {
         Number.isFinite(s.completedAt) &&
         (s.name === undefined || typeof s.name === "string") &&
         (s.pages === undefined || (Number.isSafeInteger(s.pages) && s.pages >= 0)) &&
-        (s.note === undefined || typeof s.note === "string")
+        (s.note === undefined || typeof s.note === "string") &&
+        (s.friends === undefined || (Number.isSafeInteger(s.friends) && s.friends > 0))
       )
         samples.push(s);
     } catch {
