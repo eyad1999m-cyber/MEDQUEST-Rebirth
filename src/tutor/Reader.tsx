@@ -462,7 +462,7 @@ export default function Reader({
   }
   /** Adds this page as one more index of the book, and shows its topics. */
   function readIndexPage() {
-    if (!indexes.some(i => i.page === page)) saveIndexes([...indexes, { page, name: `Index ${indexes.length + 1}` }]);
+    if (!indexes.some(i => i.page === page)) saveIndexes([...indexes, { page, name: indexName(texts, page, `Index ${indexes.length + 1}`) }]);
     setShownIndex(page);
   }
   const [topicQuery, setTopicQuery] = useState("");
