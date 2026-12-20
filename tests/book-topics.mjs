@@ -83,3 +83,8 @@ console.log("several indexes ok");
   const t = topicsFromIndexes([2], ["cover", "CONTENTS\n1. BLEEDING .......... 1\nAbortion .......... 1\nEctopic .......... 5\n2. RH ISOIMMUNIZATION .......... 9\n", "Abortion", "x", "x", "x", "Ectopic", "x", "x", "x", "x"]);
   assert.deepEqual(t.map(x => [x.title, x.chapter]), [["Abortion", "1. BLEEDING"], ["Ectopic", "1. BLEEDING"], ["2. RH ISOIMMUNIZATION", undefined]], "lectures know their chapter; a chapter with no lectures stays a lecture");
 }
+{
+  const { indexEntries } = await import("../src/bookTopics.ts");
+  const e = indexEntries("3. INFERTILITY ..... 45\n4. FEMALE SEXUAL DYSFUNCTION AND FEMALE GENITAL MUTILATION55\n5. CONTRACEPTION ..... 58");
+  assert.deepEqual(e.map(x => x.page), [45, 55, 58], "a numbered heading with no dot leader is still read");
+}

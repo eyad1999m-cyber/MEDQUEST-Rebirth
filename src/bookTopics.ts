@@ -71,6 +71,9 @@ export function indexEntries(text: string) {
   let before = ""; // the line above, for a long heading that wraps: "2. DIAGNOSIS OF PREGNANCY, ... PRENATAL" / "DIAGNOSIS .... 10"
   for (const line of text.split("\n")) {
     const m = line.match(/^\s*(.*?\S)\s*(?:\.{2,}|…+)[.…\s]*(\d{1,4})\s*$/);
+    // An all-caps numbered heading can lose its dots: "4. FEMALE SEXUAL DYSFUNCTION55".
+    const bare = m ? null : line.match(/^\s*(\d+\s*[.\-)]\s*[A-Z][A-Z ,&/'()-]*[A-Z)])\s*(\d{1,3})\s*$/);
+    if (bare) { out.push({ title: bare[1].trim(), page: +bare[2] }); before = ""; continue; }
     if (m && /[A-Za-z\u0600-\u06FF]/.test(m[1])) out.push({ title: (/^\d+\s*[.\-)]\s*[A-Z]/.test(before) && before === before.toUpperCase() && m[1] === m[1].toUpperCase() && !/^\d+\s*[.\-)]/.test(m[1]) ? before + " " : "") + m[1].trim(), page: +m[2] });
     before = m ? "" : line.trim();
   }
