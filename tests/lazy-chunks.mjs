@@ -32,7 +32,7 @@ try {
   const lazyNames = lazy.map((c) => c.name).sort();
   // Account only loads behind the Supabase env check, so a build without those variables leaves it out.
   const env = loadEnv("production", root, "VITE_SUPABASE_"), accounts = env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY ? ["Account"] : [];
-  assert.deepEqual(lazyNames, [...accounts, "Battle", "Defuse", "FocusLaboratory", "Game", "Revenge", "pdf", "pdf.worker.min", "src", "tesseract-core-simd-lstm.wasm", "worker.min"], "Account (with Supabase), Monster Battle, Bomb Defusal, Revenge Mode, Desk Rush and Focus Lab , the PDF engine and the OCR engine stay lazy");
+  assert.deepEqual(lazyNames, [...accounts, "Battle", "Defuse", "FocusLaboratory", "Game", "Revenge", "pdf", "pdf.worker.min", "src", "tesseract-core-simd-lstm.wasm", "worker.min"], "Account (with Supabase), Monster Battle, Bomb Defusal, Revenge Mode, Desk Rush and Focus Lab and the PDF engine stay lazy");
   for (const chunk of lazy) {
     const late = [...closure(chunk.fileName)].filter((f) => f !== chunk.fileName && !initial.has(f));
     assert.deepEqual(late, [], `${chunk.name} must only import chunks loaded with the page`);
