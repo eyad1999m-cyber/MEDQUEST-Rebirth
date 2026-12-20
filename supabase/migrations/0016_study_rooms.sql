@@ -56,6 +56,17 @@ create table public.room_minutes (
   drop_kind text,
   primary key (user_id, day)
 );
+-- Prizes for finished special timers: written by the server for students who were seated from the start, paid once
+-- (the app credits claimed prizes to the wallet, the same way as leaderboard awards).
+create table public.room_prizes (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null,
+  started timestamptz not null,
+  claimed boolean not null default false,
+  primary key (user_id, kind, started)
+);
+alter table public.room_prizes enable row level security;
+revoke all on public.room_prizes from public, anon, authenticated;
 alter table public.timer_inventory enable row level security;
 alter table public.room_minutes enable row level security;
 revoke all on public.timer_inventory, public.room_minutes from public, anon, authenticated;
@@ -172,16 +183,31 @@ $$;
 
 -- Called every ~30 s while the room is open: keeps my seat, sets my chip (focus or break) and desk items,
 -- and frees seats of members who left without leaving.
+create function public.timer_goal(k text) returns integer language sql immutable set search_path = '' as $$
+  select case k when 'tree' then 300 when 'fireplace' then 180 when 'hourglass' then 120 when 'candle' then 90 when 'ice' then 90 when 'potion' then 90 end;
+$$;
+revoke execute on function public.timer_goal(text) from public, anon, authenticated;
+
 create function public.room_heartbeat(my_status text, my_items text[] default null) returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare r uuid; seen timestamptz; running boolean; n integer; m public.room_minutes; k text; w numeric;
+declare r uuid; seen timestamptz; running boolean; n integer; m public.room_minutes; k text; w numeric; s public.study_rooms; joined timestamptz;
 begin
-  select last_seen into seen from public.room_members where user_id = auth.uid();
+  select last_seen, joined_at into seen, joined from public.room_members where user_id = auth.uid();
   update public.room_members set last_seen = now(), status = my_status, items = coalesce(my_items, items)
     where user_id = auth.uid() returning room_id into r;
   if r is null then return; end if;
   perform public.room_sweep(r);
-  select (timer_start is not null and timer_paused is null) into running from public.study_rooms where id = r;
+  select * into s from public.study_rooms where id = r;
+  if s.id is null then return; end if;
+  -- The timer runs until its last round ends (the start time stays set after that).
+  running := s.timer_start is not null and s.timer_paused is null
+    and now() < s.timer_start + make_interval(mins => s.rounds * s.focus_minutes + (s.rounds - 1) * s.break_minutes);
+  -- A finished special timer pays everyone who was seated from its start and is focusing now.
+  if my_status = 'focus' and s.timer_kind is not null and s.timer_start is not null and s.timer_paused is null
+    and now() >= s.timer_start + make_interval(mins => s.focus_minutes)
+    and s.timer_done + s.focus_minutes >= public.timer_goal(s.timer_kind) and joined <= s.timer_start then
+    insert into public.room_prizes (user_id, kind, started) values (auth.uid(), s.timer_kind, s.timer_start) on conflict do nothing;
+  end if;
   -- Credit the seconds since the last heartbeat (at most 45), so calling this in a loop earns nothing extra.
   if my_status = 'focus' and running then
     insert into public.room_minutes (user_id) values (auth.uid()) on conflict do nothing;
@@ -202,6 +228,12 @@ begin
     end if;
   end if;
 end $$;
+
+-- Unclaimed prizes, marked as claimed in the same call; the app adds them to the wallet.
+create function public.claim_room_prizes() returns table (kind text)
+language sql volatile security definer set search_path = '' as $$
+  update public.room_prizes set claimed = true where user_id = auth.uid() and not claimed returning room_prizes.kind;
+$$;
 
 -- My special timers and today's room minutes (drop_kind shows what today's roll gave, once rolled).
 create function public.my_timers()
@@ -232,7 +264,7 @@ begin
   if action = 'start' then
     select count(*) into n from public.room_members where room_id = s.id;
     if kind is not null then
-      goal := case kind when 'tree' then 300 when 'fireplace' then 180 when 'hourglass' then 120 when 'candle' then 90 when 'ice' then 90 when 'potion' then 90 end;
+      goal := public.timer_goal(kind);
       if goal is null then raise exception 'unknown timer'; end if;
       if (kind = 'tree' and n < 4) or (kind = 'fireplace' and n < 3) or (kind in ('candle', 'hourglass') and n < 2) then raise exception 'not enough students'; end if;
       if s.timer_kind is distinct from kind or s.timer_done >= goal or kind not in ('tree', 'fireplace') then -- a new item; only tree and fireplace continue
@@ -303,7 +335,7 @@ $$;
 
 revoke execute on function public.room_leave(), public.room_create(text, boolean), public.room_join(integer),
   public.room_invite(uuid), public.my_room_invites(), public.room_decline(integer), public.room_heartbeat(text, text[]), public.room_theme(text),
-  public.room_timer(text, integer, integer, integer, text), public.my_room(), public.room_people(), public.my_timers() from public, anon;
+  public.room_timer(text, integer, integer, integer, text), public.my_room(), public.room_people(), public.my_timers(), public.claim_room_prizes() from public, anon;
 grant execute on function public.room_leave(), public.room_create(text, boolean), public.room_join(integer),
   public.room_invite(uuid), public.my_room_invites(), public.room_decline(integer), public.room_heartbeat(text, text[]), public.room_theme(text),
-  public.room_timer(text, integer, integer, integer, text), public.my_room(), public.room_people(), public.my_timers() to authenticated;
+  public.room_timer(text, integer, integer, integer, text), public.my_room(), public.room_people(), public.my_timers(), public.claim_room_prizes() to authenticated;

@@ -7,6 +7,8 @@ import { supabase } from "./client";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
 import { loadDesk } from "./roomArt";
+import { potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
+import { grant } from "../wallet";
 import { RequestsContext, roomStatusKey, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import "./account.css";
@@ -100,7 +102,17 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     // Keeps my study room seat while I study on other pages (seats free after 2 minutes unseen).
     const beat = () => {
       const s = localStorage.getItem(roomStatusKey);
-      if (s) supabase?.rpc("room_heartbeat", { my_status: s, my_items: loadDesk(localStorage).placed }).then(() => {});
+      if (!s || !supabase) return;
+      // Prizes of finished special timers are recorded by the server (once per student), then added to the wallet here.
+      supabase.rpc("room_heartbeat", { my_status: s, my_items: loadDesk(localStorage).placed })
+        .then(() => supabase!.rpc("claim_room_prizes")).then(({ data }) => {
+          for (const { kind } of (data ?? []) as { kind: TimerKind }[]) {
+            const z = prize(kind);
+            grant(localStorage, { xp: z.xp, coins: z.coins });
+            if (z.potion) localStorage.setItem(potionsKey, String(Number(localStorage.getItem(potionsKey) ?? 0) + 1));
+            dispatchEvent(new CustomEvent(roomPrizeEvent, { detail: `${timers[kind].name} finished! ${z.potion ? "You got a potion for a patient." : `+${z.coins} coins, +${z.xp} XP.`}` }));
+          }
+        });
     };
     beat();
     const seat = setInterval(beat, 30_000);

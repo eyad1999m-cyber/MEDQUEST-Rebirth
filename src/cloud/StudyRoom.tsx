@@ -8,8 +8,7 @@ import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
-import { fraction, prize, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
-import { grant } from "../wallet";
+import { fraction, roomPrizeEvent, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
 import { isLamp, items, loadDesk, themes, toggle, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
 
@@ -169,18 +168,12 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   const timer = (action: string, args: object = {}) => supabase?.rpc("room_timer", { action, ...args }).then(({ error }) => { if (error) setWon(`Could not start: ${error.message}`); reload(); });
   const kind = room.timer_kind, sessionDone = p.phase === "idle" ? 0 : p.phase === "done" ? room.focus_minutes * 60 : p.length - p.left,
     grown = fraction(room, sessionDone), art7 = kind ? art(`timers/${kind}-${stageOf(grown)}`) : "";
-  // Finishing pays once per timer on this device. shortcut: the prize is granted on the device (like all coins and XP today),
-  // for students still focusing in the room when it ends; move it to the server with the wallet.
+  // The server records the prize and Account.tsx credits it; this just shows the message.
   useEffect(() => {
-    if (!kind || grown < 1 || p.phase !== "done" || !room.timer_start || me?.status !== "focus") return;
-    const id = `${kind}:${room.timer_start}`, seen: string[] = JSON.parse(localStorage.getItem("medquest.room.claimed") ?? "[]");
-    if (seen.includes(id)) return;
-    localStorage.setItem("medquest.room.claimed", JSON.stringify([...seen.slice(-20), id]));
-    const z = prize(kind);
-    grant(localStorage, { xp: z.xp, coins: z.coins });
-    if (z.potion) localStorage.setItem("medquest.room.potions", String(Number(localStorage.getItem("medquest.room.potions") ?? 0) + 1));
-    setWon(`${timers[kind].name} finished! ${z.potion ? "You got a potion for a patient." : `+${z.coins} coins, +${z.xp} XP.`}`);
-  }, [kind, grown, p.phase, room.timer_start, me?.status]);
+    const on = (e: Event) => setWon(String((e as CustomEvent).detail));
+    addEventListener(roomPrizeEvent, on);
+    return () => removeEventListener(roomPrizeEvent, on);
+  }, []);
   async function setStatus(status: "focus" | "break", placed = loadDesk(localStorage).placed) {
     localStorage.setItem(roomStatusKey, status);
     await supabase?.rpc("room_heartbeat", { my_status: status, my_items: placed });

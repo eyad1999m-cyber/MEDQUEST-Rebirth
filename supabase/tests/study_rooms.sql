@@ -114,6 +114,21 @@ do $$ begin
   assert (select minutes < 61 from public.my_timers() limit 1), 'heartbeat spam earns nothing';
 end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+-- A finished fireplace pays b2 and b3 (seated from the start), once; b5 joined later and gets nothing.
+reset role;
+update public.study_rooms set timer_start = now() - interval '95 minutes', timer_done = 90, focus_minutes = 90 where timer_kind = 'fireplace';
+update public.room_members set joined_at = now() - interval '200 minutes' where user_id in ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b3');
+update public.room_members set joined_at = now() where user_id = '00000000-0000-0000-0000-0000000000b5';
+set local role authenticated;
+do $$ begin
+  perform public.room_heartbeat('focus');
+  assert (select count(*) from public.claim_room_prizes()) = 1, 'host prize claimed';
+  perform public.room_heartbeat('focus');
+  assert (select count(*) from public.claim_room_prizes()) = 0, 'prize paid once';
+end $$;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b5","role":"authenticated"}';
+do $$ begin perform public.room_heartbeat('focus'); assert (select count(*) from public.claim_room_prizes()) = 0, 'late joiner gets nothing'; end $$;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 -- Everyone leaves: the room is gone.
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 do $$ begin perform public.room_leave(); end $$;

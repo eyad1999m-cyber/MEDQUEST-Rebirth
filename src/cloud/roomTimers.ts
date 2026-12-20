@@ -15,6 +15,8 @@ export const timers: Record<TimerKind, TimerInfo> = {
 export const timerKinds = Object.keys(timers) as TimerKind[];
 export const xpPerMinute = 2; // shortcut: a guess; there is no XP-per-minute rule yet, set it when the level system is designed
 export const coinsPerMinute = 1; // same as COINS_PER_MINUTE in economy/wallet.ts
+export const potionsKey = "medquest.room.potions"; // potions won for hospital patients (hospital use comes later)
+export const roomPrizeEvent = "medquest:room-prize";
 export const stages = 7; // art cells 0-6 fill up as time passes, cell 7 is the golden finish
 
 export type TimerRoom = RoomClock & { timer_kind: TimerKind | null; timer_done: number };
