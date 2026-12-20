@@ -81,7 +81,7 @@ export function label(a: Annotation) {
     case "highlight": return a.text;
     case "note": return a.body;
     case "bookmark": return a.title;
-    case "drawing": return "Drawing";
+    case "drawing": return a.tool === "cover" ? "Cover" : "Drawing";
   }
 }
 

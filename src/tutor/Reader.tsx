@@ -28,7 +28,10 @@ const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", 
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
 const MARKER = 0.022; // bar height, as a share of the page width
-const kinds: [Kind, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"]];
+/** The list's sections: covers are drawings with their own section. */
+type Chip = Kind | "cover";
+const chipOf = (a: Annotation): Chip => (a.kind === "drawing" && a.tool === "cover" ? "cover" : a.kind);
+const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
 type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number; image?: string };
@@ -129,7 +132,7 @@ export default function Reader({
     [zoom, setZoom] = useState(1),
     [error, setError] = useState(""),
     [notes, setNotes] = useState<Annotation[]>([]),
-    [shown, setShown] = useState<Set<Kind>>(() => new Set(kinds.map(k => k[0]))),
+    [shown, setShown] = useState<Set<Chip>>(() => new Set(kinds.map(k => k[0]))),
     [panel, setPanel] = useState<"" | "files" | "search" | "list" | "topics">(""),
     [query, setQuery] = useState(""),
     [texts, setTexts] = useState<string[]>([]),
@@ -148,7 +151,7 @@ export default function Reader({
     [closedChapters, setClosedChapters] = useState<Set<string>>(new Set()), // ... and ones folded by hand even though the current page is inside
     [mark, setMark] = useState<{ id: string; n: number; x: number; y: number; text: string } | null>(null), // what a clicked marker covers
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
-    [filter, setFilter] = useState<Kind | "all">("all"),
+    [filter, setFilter] = useState<Chip | "all">("all"),
     [colors, setColors] = useState<Set<Category>>(new Set()), // empty: every highlight colour
     [menu, setMenu] = useState<"" | "tools" | "colors">(""),
     [dragging, setDragging] = useState(false),
@@ -513,8 +516,8 @@ export default function Reader({
     if (a?.kind === "bookmark") save({ ...a, title: editing.value.trim() || "Bookmark" });
     setEditing(null);
   }
-  const onSheet = (n: number) => notes.filter(a => a.page === n && shown.has(a.kind));
-  const listed = sortForList(notes.filter(a => (filter === "all" || a.kind === filter) && !(a.kind === "highlight" && colors.size && !colors.has(a.category))));
+  const onSheet = (n: number) => notes.filter(a => a.page === n && shown.has(chipOf(a)));
+  const listed = sortForList(notes.filter(a => (filter === "all" || chipOf(a) === filter) && !(a.kind === "highlight" && colors.size && !colors.has(a.category))));
   const countOf = (c: Category) => notes.filter(a => a.kind === "highlight" && a.category === c).length;
 
   // ---- drawing ----
@@ -1017,7 +1020,7 @@ export default function Reader({
               {listed.map(a => (
                 <li key={a.id} className={a.kind}>
                   <div className="row">
-                    {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : <PenLine />}
+                    {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
                     <button className="go" onClick={() => go(a.page)} title={lecture(a.page)}>p. {a.page}{lecture(a.page) && <small> · {lecture(a.page)}</small>}</button>
                     <span className="reader-spacer" />
                     {a.kind === "highlight" && (
