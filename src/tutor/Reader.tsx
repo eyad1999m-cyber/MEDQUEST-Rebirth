@@ -1432,7 +1432,7 @@ export default function Reader({
                   const here = r.items.some(t => page >= t.from && page <= t.to), isOpen = !!q || openChapters.has(r.chapter) || (here && !closedChapters.has(r.chapter));
                   const read = r.items.reduce((n, t) => n + pagesRead(t, book?.read ?? []), 0), all = r.items.reduce((n, t) => n + topicPages(t), 0);
                   return (
-                    <li key={"c-" + r.chapter} className="chapter">
+                    <li key={"c-" + r.items[0].id} className="chapter">
                       <button className="chapter-head" aria-expanded={isOpen} onClick={() => {
                         const flip = (s: Set<string>) => { const n = new Set(s); n.has(r.chapter) ? n.delete(r.chapter) : n.add(r.chapter); return n; };
                         if (isOpen) { setOpenChapters(s => { const n = new Set(s); n.delete(r.chapter); return n; }); setClosedChapters(s => new Set(s).add(r.chapter)); }
