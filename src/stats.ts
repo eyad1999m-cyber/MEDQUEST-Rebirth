@@ -23,7 +23,7 @@ export function recordAnswer(storage: Pick<Storage, "getItem" | "setItem"> | und
 // Per-day activity for Missions (src/missions): answers from every game, battle wins, bombs defused, memories restored.
 export type Day = { answers: number; correct: number; wins: number; defused: number; restored: number };
 const logKey = "medquest.activity.v1", keepDays = 21;
-const logDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const logDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const n = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 ? (x as number) : 0);
 export function readLog(storage: Pick<Storage, "getItem">): Record<string, Day> {
   let raw: unknown = null;

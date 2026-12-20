@@ -259,7 +259,8 @@ option {
 }
 .avatar,
 .patient img,
-.portrait img {
+.portrait img,
+.portrait canvas {
   border-radius: 50%;
   object-fit: cover;
 }
@@ -308,7 +309,8 @@ dialog {
 .portrait {
   position: relative;
 }
-.portrait img {
+.portrait img,
+.portrait canvas {
   display: block;
   width: 140px;
   border: 4px solid #102443;
@@ -652,7 +654,8 @@ dialog::backdrop,
     float: inline-start;
     margin-inline-end: 16px;
   }
-  .portrait img {
+  .portrait img,
+  .portrait canvas {
     width: 68px;
   }
   .portrait b {

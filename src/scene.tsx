@@ -12,13 +12,13 @@ export function bannerStyle(id: keyof typeof backgrounds): CSSProperties {
   } as CSSProperties;
 }
 
-export function DoctorFrame({ children }: { children?: ReactNode }) {
+export function DoctorFrame({ children, badge }: { children?: ReactNode; badge?: ReactNode }) {
   return (
     <div className="portrait">
       <div className="doctor-stage">
         {children ?? <img src="/doctor.webp" alt="Temporary doctor portrait" />}
       </div>
-      <b>12</b>
+      {badge !== undefined && <b>{badge}</b>}
     </div>
   );
 }
