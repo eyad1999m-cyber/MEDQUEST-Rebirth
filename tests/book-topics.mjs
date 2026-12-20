@@ -98,3 +98,8 @@ console.log("several indexes ok");
   assert.equal(indexName(["x", "Intro .... 1\nOutro .... 4\nMore .... 7"], 2, "Index 2"), "Index 2");
   assert.ok(topicsFromIndexes([2, 3], ["c", gy, gy, "x"]).every(t => t.index === 2), "topics of neighbouring pages share one index");
 }
+
+{ // scanned titles: a misread bullet or quote in front is dropped
+  const t = ["e ..... Gestational Trophoblast diseases ..... 30", "\"3. BLEEDING IN EARLY PREGNANCY ..... 19", "• Abortion ..... 19"].join("\n");
+  assert.deepEqual(indexEntries(t).map(e => e.title), ["Gestational Trophoblast diseases", "3. BLEEDING IN EARLY PREGNANCY", "Abortion"]);
+}

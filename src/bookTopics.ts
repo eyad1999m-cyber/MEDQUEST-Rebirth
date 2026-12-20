@@ -78,6 +78,8 @@ export function indexEntries(text: string) {
     if (m && /[A-Za-z\u0600-\u06FF]/.test(m[1])) out.push({ title: (/^\d+\s*[.\-)]\s*[A-Z]/.test(before) && before === before.toUpperCase() && m[1] === m[1].toUpperCase() && !/^\d+\s*[.\-)]/.test(m[1]) ? before + " " : "") + m[1].trim(), page: +m[2] });
     before = m ? "" : line.trim();
   }
+  // scanned text: strip a misread bullet or quote in front of a title ("e ..... Abortion", "\"3. BLEEDING")
+  for (const e of out) e.title = e.title.replace(/^(?:[a-z]\s*(?:\.{2,}|…)\s*|[^\p{L}\p{N}]+)/u, "").trim() || e.title;
   return out;
 }
 
