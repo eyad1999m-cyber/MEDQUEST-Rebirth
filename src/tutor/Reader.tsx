@@ -152,7 +152,7 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
   }, [near, doc, n, zoom, ocrKey]);
-  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} />{reading && <small className="ocr-badge">Reading the text…</small>}</div>;
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={e => { const l = e.currentTarget; l.classList.add("selecting"); addEventListener("pointerup", () => l.classList.remove("selecting"), { once: true }); }} />{reading && <small className="ocr-badge">Reading the text…</small>}</div>;
 }
 
 export default function Reader({
