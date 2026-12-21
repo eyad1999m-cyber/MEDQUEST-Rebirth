@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { ar1 } from "./i18n.ar1.ts";
 import { ar2 } from "./i18n.ar2.ts";
 import { ar3 } from "./i18n.ar3.ts";
+import { install } from "./i18n.dom.ts";
 
 // Tiny i18n: t("English text") returns the Arabic text when the language is Arabic, else the English text.
 export type Lang = "en" | "ar";
@@ -42,5 +43,10 @@ export function applyLang(l: Lang) {
   subs.forEach((f) => f());
 }
 applyLang(lang);
+if (typeof document !== "undefined") {
+  const rescan = install((k) => all[k], () => lang === "ar");
+  addEventListener("DOMContentLoaded", rescan);
+  subs.add(() => setTimeout(rescan, 0));
+}
 // Re-renders the calling component (use it at the app root) when the language changes.
 export const useLang = () => useSyncExternalStore((f) => { subs.add(f); return () => void subs.delete(f); }, () => lang);

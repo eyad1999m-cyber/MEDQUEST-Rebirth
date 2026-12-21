@@ -31,3 +31,7 @@ export const ar3: Record<string, string> = {
   "Undefeated monster": "وحش ماتهزمش", "Visited today": "اتزار النهارده", "Waiting for your visit today": "مستني زيارتك النهارده", "Weekly missions": "المهام الأسبوعية", "Weekly prize vault": "خزنة جوايز الأسبوع", "You are ahead": "أنت متقدم", "You are first. Hold the lead.": "أنت الأول. حافظ على الصدارة.", "You can only challenge friends.": "تقدر تتحدى الأصدقاء بس.", "You can only invite friends.": "تقدر تدعو الأصدقاء بس.",
   "You can own up to 5 teams.": "تقدر تمتلك لحد ٥ فرق.", "You fainted…": "اغمي عليك…", "You lost": "خسرت", "You reached the final gate.": "وصلت البوابة الأخيرة.", "You won! 🏆": "كسبت! 🏆", "Your doctor. Opens the doctor editor.": "دكتورك. بيفتح محرر الدكتور.",
 };
+Object.assign(ar3, {
+  Subjects: "المواد", Topics: "المواضيع", Questions: "الأسئلة", "Solve questions": "حل الأسئلة", "Solved questions": "الأسئلة المحلولة", "Add question": "أضف سؤال", "My questions": "أسئلتي", Learning: "التعلّم",
+  "Correct!": "صح!", "Healthy": "سليم", "Continue previous conversation": "كمّل المحادثة السابقة", "Upload lecture": "ارفع محاضرة", "Explain a medical topic": "اشرح موضوع طبي", "Start study session": "ابدأ جلسة مذاكرة",
+});
