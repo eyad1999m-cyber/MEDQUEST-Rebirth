@@ -7,9 +7,9 @@ export const monsters: Monster[] = [
   { id: "staph", name: "Staph Slime", rank: "Normal", upTo: 20, background: "bg-staph", art: true,
     // Bubbly, sticky cave groove in D minor: plucks that slide down like dripping slime.
     theme: { bpm: 96, root: 73.4, bass: [0, 0, -2, -4], arp: [0, _, 3, _, 7, 5, _, 3], lead: "triangle", drone: "sine", cutoff: 1400, bubble: true } },
-  { id: "phage", name: "Phage Titan", rank: "Normal", upTo: 40, background: "bg-phage", art: false,
+  { id: "phage", name: "Phage Titan", rank: "Normal", upTo: 40, background: "bg-phage", art: true,
     theme: { bpm: 112, root: 55, bass: [0, 0, 1, 0], arp: [0, 0, 12, _, 0, 7, _, 6], lead: "square", drone: "sawtooth", cutoff: 1100 } },
-  { id: "wraith", name: "Arrhythmia Wraith", rank: "Mini boss", upTo: 60, background: "bg-wraith", art: false,
+  { id: "wraith", name: "Arrhythmia Wraith", rank: "Mini boss", upTo: 60, background: "bg-wraith", art: true,
     // Skipped and doubled beats, like an arrhythmia.
     theme: { bpm: 72, root: 82.4, bass: [0, -1, 0, 3], arp: [0, _, _, 0, 0, _, 11, _], lead: "sine", drone: "sine", cutoff: 900 } },
   { id: "knight", name: "Tubercle Knight", rank: "Mini boss", upTo: 80, background: "bg-knight", art: false,
