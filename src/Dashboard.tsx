@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
+import { t } from "./i18n";
 import { useContext, useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Gift as GiftIcon } from "lucide-react";
@@ -53,12 +54,12 @@ function GiftCard({ state, coins, accept, close }: { state: "offer" | "won"; coi
       {state === "won" && <div className="gift-rain" aria-hidden="true">{rain.map((q, i) => <i key={i} className={"rain " + q.k} style={{ left: `${q.l}%`, "--c": q.c, "--r": `${q.r}deg`, animationDelay: `${q.t}ms`, animationDuration: `${q.d}ms` } as CSSProperties} />)}</div>}
       <div className="gift-card">
         <GiftIcon />
-        <h2 id="gift-title">{state === "won" ? `+${coins} coins` : "Your daily gift"}</h2>
-        <p>{state === "won" ? "Added to your coins. A new gift is waiting tomorrow." : `You studied here for 5 minutes. Take ${giftCoins} coins.`}</p>
+        <h2 id="gift-title">{state === "won" ? `+${coins} coins` : t("Your daily gift")}</h2>
+        <p>{state === "won" ? t("Added to your coins. A new gift is waiting tomorrow.") : `You studied here for 5 minutes. Take ${giftCoins} coins.`}</p>
         <div className="row gift-actions">
-          {state === "won" ? <button className="action" autoFocus onClick={close}>Continue</button> : <>
-            <button className="action" autoFocus onClick={accept}>Accept</button>
-            <button className="gift-no" onClick={close}>Not now</button>
+          {state === "won" ? <button className="action" autoFocus onClick={close}>{t("Continue")}</button> : <>
+            <button className="action" autoFocus onClick={accept}>{t("Accept")}</button>
+            <button className="gift-no" onClick={close}>{t("Not now")}</button>
           </>}
         </div>
       </div>
@@ -70,12 +71,12 @@ function GiftChip() {
   const ready = !gift.claimed && gift.secs >= giftSeconds, left = giftSeconds - gift.secs, p = Math.round((gift.secs / giftSeconds) * 100);
   const accept = () => { const c = claim(); if (c > 0) setWon(c); };
   const modal = card && createPortal(<GiftCard state={gift.claimed ? "won" : "offer"} coins={won} accept={accept} close={() => setCard(false)} />, document.body);
-  if (gift.claimed) return <>{modal}<div className="gift done" role="status"><GiftIcon /><span><b>{won ? `+${won} coins` : "Gift opened"}</b><small>A new gift is waiting tomorrow</small></span></div></>;
-  if (ready) return <>{modal}<button className="gift ready" onClick={() => setCard(true)}><GiftIcon /><span><b>Your gift is ready</b><small>Tap to open it</small></span></button></>;
+  if (gift.claimed) return <>{modal}<div className="gift done" role="status"><GiftIcon /><span><b>{won ? `+${won} coins` : t("Gift opened")}</b><small>{t("A new gift is waiting tomorrow")}</small></span></div></>;
+  if (ready) return <>{modal}<button className="gift ready" onClick={() => setCard(true)}><GiftIcon /><span><b>{t("Your gift is ready")}</b><small>{t("Tap to open it")}</small></span></button></>;
   return (
     <div className="gift" role="status" style={{ "--p": `${p}%` } as CSSProperties}>
       <i className="gift-ring"><GiftIcon /></i>
-      <span><b>{p >= 80 ? "Almost there" : p >= 50 ? "Halfway to your gift" : "A gift is waiting for you"}</b>
+      <span><b>{p >= 80 ? t("Almost there") : p >= 50 ? t("Halfway to your gift") : t("A gift is waiting for you")}</b>
         <small>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} of studying here · {giftCoins} coins</small></span>
     </div>
   );
