@@ -14,7 +14,7 @@ const cache = new Map<string, Promise<HTMLImageElement>>();
 function sheet(name: string) {
   if (!cache.has(name)) {
     const im = new Image();
-    im.src = `./avatar/${name}.png`;
+    im.src = `./avatar/${name}.webp`;
     cache.set(name, im.decode().then(() => im).catch((e) => { cache.delete(name); throw e; }));
   }
   return cache.get(name)!;
@@ -119,7 +119,7 @@ export function Profile() {
     const names = [...Object.keys(styles).filter((s) => shown === "front" || !frontOnly.includes(s as Style)).map((s) => `${s}-${shown}`),
       ...(shown === "front" ? Object.entries(facialArt).flatMap(([id, f]) => id === "none" ? [] : [`beard-${id}`, ...(f.shaved ? [`beard-${id}-shaved`] : [])]) : []),
       ...Object.entries(outfitArt).flatMap(([id, o]) => [o.ownHead && `outfit-${id}-head`, o.body && `outfit-${id}`, o.gear && `outfit-${id}-gear`]).filter((n): n is string => !!n)];
-    names.forEach((n) => fetch(`./avatar/${n}.png`).catch(() => {}));
+    names.forEach((n) => fetch(`./avatar/${n}.webp`).catch(() => {}));
   }, [shown]);
   const update = (next: Look) => { setLook(next); setSaved(saveLook(localStorage, next)); account?.saveAvatar(next); dispatchEvent(new Event(LOOK_EVENT)); };
   const pickOutfit = (id: Outfit) => {

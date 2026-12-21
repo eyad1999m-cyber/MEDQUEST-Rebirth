@@ -201,6 +201,7 @@ export default function Tutor({
                 <button role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}><MessageSquare /> Chat</button>
               </div>
               <Reader
+                active={active}
                 initialPage={startPage}
                 side={layout.side}
                 swap={() => arrange({ side: layout.side === "left" ? "right" : "left" })}
