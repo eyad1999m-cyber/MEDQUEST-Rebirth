@@ -43,14 +43,15 @@
 .ig-step textarea[readonly] { cursor: text; color: #d6e2f0; }
 .ig-pick { position: relative; display: flex !important; align-items: center; gap: 6px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; font-weight: 700; color: inherit !important; font-size: 14px !important; cursor: pointer; }
 .ig-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.ig-board { position: relative; width: 100%; max-width: 480px; aspect-ratio: 3 / 4; overflow: hidden; background: #fff; border-radius: 8px; touch-action: none; container-type: inline-size; }
+.ig-scroll { --base: min(100%, 720px); max-height: 85vh; overflow: auto; border-radius: 8px; }
+.ig-board { position: relative; width: calc(var(--base) * var(--z)); aspect-ratio: 1 / var(--r); overflow: hidden; background: #fff; border-radius: 8px; touch-action: none; container-type: inline-size; }
 .ig-board:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .ig-board > p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 30px; color: #667; text-align: center; font-size: 13px; }
 .ig-item { position: absolute; cursor: move; user-select: none; }
 .ig-item img { display: block; width: 100%; pointer-events: none; }
 .ig-item.sel { outline: 2px solid var(--cyan); }
 .ig-handle { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--cyan); border: 2px solid #fff; cursor: nwse-resize; }
-.ig-mark i { display: block; width: 100%; height: 100%; opacity: .4; }
+.ig-mark i { display: block; width: 100%; height: 100%; opacity: .85; border-radius: 4px; mix-blend-mode: multiply; }
 .ig-text { font: 700 1em/1.25 system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: break-word; }
 .ig-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ig-tools textarea { flex: 1 1 220px; resize: vertical; }
@@ -61,7 +62,7 @@
 .ig-edit { position: absolute; right: 34px; bottom: 6px; padding: 4px; border-radius: 6px; color: var(--muted); }
 .ig-edit:hover, .ig-edit:focus-visible { color: var(--cyan); }
 .ig-edit svg { width: 15px; height: 15px; }
-.ig-hl { position: absolute; opacity: .4; pointer-events: none; }
+.ig-hl { position: absolute; opacity: .85; border-radius: 3px; mix-blend-mode: multiply; pointer-events: none; }
 .ig-words { position: absolute; inset: 0; cursor: text; user-select: text; }
 .ig-words span { position: absolute; color: transparent; white-space: pre; transform-origin: 0 0; }
 .ig-words span::selection { background: #2979ff66; color: transparent; }
@@ -70,3 +71,9 @@
 .ig-tools button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
 .ig-tools button svg { width: 15px; height: 15px; }
 .ig-tools .ig-colors button { padding: 0; width: 26px; height: 26px; }
+.ig-zoom { display: flex; align-items: center; gap: 4px; }
+.ig-zoom b { min-width: 46px; text-align: center; font-size: 13px; }
+.ig-zoom button { padding: 8px; }
+.ig-zoom svg { width: 16px; height: 16px; }
+.ig-editor.full { overflow: auto; padding: 18px; background: #0a1224; }
+.ig-editor.full .ig-scroll { --base: min(100%, calc((100vh - 230px) / var(--r))); max-height: calc(100vh - 210px); }

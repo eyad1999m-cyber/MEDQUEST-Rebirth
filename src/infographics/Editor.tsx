@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Highlighter, ImagePlus, ScanText, TextCursorInput, Trash2, Type } from "lucide-react";
-import { readPicture, type OcrWord } from "../tutor/ocr";
+import { Highlighter, ImagePlus, Maximize, Minimize, ScanText, TextCursorInput, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
+import { ocrText, readPicture, type OcrWord } from "../tutor/ocr";
 import { MAX_BYTES } from "./store";
 
 /** Everything on the board. x, y, w are fractions of the board width; ratio is height / width. */
@@ -11,9 +11,10 @@ type Img = Base & { kind: "image"; url: string; ratio: number; words?: OcrWord[]
 type Mark = Base & { kind: "mark"; color: string; ratio: number };
 type Txt = Base & { kind: "text"; text: string; color: string; size: number };
 export type Item = Img | Mark | Txt;
-const W = 1200, H = 1600; // exported size, 3:4 like the prompts ask for
-const FONT = "system-ui, sans-serif", MARK_ALPHA = 0.4, LINE = 1.25;
-export const markColors = ["#ffeb3b", "#69f0ae", "#ff80ab", "#40c4ff"], textColors = ["#111111", "#d32f2f", "#1565c0", "#2e7d32"];
+const W = 1200, DEFAULT_PAGE = 4 / 3; // export width; the page is 3:4 until a picture sets its own shape
+const ZOOMS = [1, 1.5, 2, 3, 4];
+const FONT = "system-ui, sans-serif", MARK_ALPHA = 0.85, LINE = 1.25;
+export const markColors = ["#ffe566", "#8dffb8", "#ffa6d1", "#7fdcff"], textColors = ["#111111", "#d32f2f", "#1565c0", "#2e7d32"];
 
 /** The picture on a canvas big enough for reading its small print. */
 async function pictureOf(url: string) {
@@ -55,13 +56,25 @@ function Words({ words }: { words: OcrWord[] }) {
   return <div ref={box} className="ig-words">{words.flatMap((x, i) => [<span key={i} data-i={i}>{x.t}</span>, " "])}</div>;
 }
 
+/** A soft marker stroke: multiplied over the page so the text under it stays sharp and dark. */
+function marker(g: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number) {
+  g.save();
+  g.globalCompositeOperation = "multiply";
+  g.globalAlpha = MARK_ALPHA;
+  g.fillStyle = color;
+  g.beginPath();
+  g.roundRect(x, y, w, h, Math.min(h * 0.3, 10));
+  g.fill();
+  g.restore();
+}
+
 /** Draws the board as a PNG: white page with everything in place (later items on top). */
-export async function render(items: Item[]): Promise<Blob> {
+export async function render(items: Item[], page: number): Promise<Blob> {
   const c = document.createElement("canvas");
-  c.width = W; c.height = H;
+  c.width = W; c.height = Math.round(W * page);
   const g = c.getContext("2d")!;
   g.fillStyle = "#fff";
-  g.fillRect(0, 0, W, H);
+  g.fillRect(0, 0, c.width, c.height);
   for (const it of items) {
     if (it.kind === "image") {
       const img = new Image();
@@ -69,14 +82,9 @@ export async function render(items: Item[]): Promise<Blob> {
       await img.decode();
       const ih = it.w * it.ratio * W;
       g.drawImage(img, it.x * W, it.y * W, it.w * W, ih);
-      g.globalAlpha = MARK_ALPHA;
-      for (const m of it.hl ?? []) { g.fillStyle = m.color; g.fillRect(it.x * W + m.x * it.w * W, it.y * W + m.y * ih, m.w * it.w * W, m.h * ih); }
-      g.globalAlpha = 1;
+      for (const m of it.hl ?? []) marker(g, m.color, it.x * W + m.x * it.w * W, it.y * W + m.y * ih, m.w * it.w * W, m.h * ih);
     } else if (it.kind === "mark") {
-      g.globalAlpha = MARK_ALPHA;
-      g.fillStyle = it.color;
-      g.fillRect(it.x * W, it.y * W, it.w * W, it.w * it.ratio * W);
-      g.globalAlpha = 1;
+      marker(g, it.color, it.x * W, it.y * W, it.w * W, it.w * it.ratio * W);
     } else {
       const px = it.size * W;
       g.font = `700 ${px}px ${FONT}`;
@@ -104,8 +112,12 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
     [sel, setSel] = useState<number | null>(null),
     [notice, setNotice] = useState(""),
     [reading, setReading] = useState<number | null>(null), // picture being read for text
-    [picking, setPicking] = useState(false); // select words on the chosen picture instead of moving it
-  const board = useRef<HTMLDivElement>(null), serial = useRef(0), list = useRef(items), typing = useRef<HTMLTextAreaElement>(null);
+    [picking, setPicking] = useState(false), // select words on the chosen picture instead of moving it
+    [page, setPage] = useState(DEFAULT_PAGE), // page height / width: follows the first picture
+    [zoom, setZoom] = useState(0),
+    [full, setFull] = useState(false),
+    [speaking, setSpeaking] = useState(false);
+  const stage = useRef<HTMLElement>(null), board = useRef<HTMLDivElement>(null), serial = useRef(0), list = useRef(items), typing = useRef<HTMLTextAreaElement>(null);
   list.current = items;
   useEffect(() => () => list.current.forEach(i => i.kind === "image" && URL.revokeObjectURL(i.url)), []);
   const picked = items.find(i => i.id === sel);
@@ -114,12 +126,15 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
   const spot = () => 0.1 + (list.current.length % 5) * 0.04;
 
   async function add(files: File[]) {
+    let first = !list.current.some(i => i.kind === "image");
     for (const f of files) {
       if (!f.type.startsWith("image/") || f.size > MAX_BYTES) { setNotice(`Skipped ${f.name}: images up to 15 MB only.`); continue; }
       const url = URL.createObjectURL(f), img = new Image();
       img.src = url;
       try { await img.decode(); } catch { URL.revokeObjectURL(url); setNotice(`Could not open ${f.name}.`); continue; }
-      put({ kind: "image", url, x: spot(), y: spot(), w: 0.5, ratio: img.naturalHeight / img.naturalWidth });
+      const ratio = img.naturalHeight / img.naturalWidth;
+      if (first) { setPage(Math.min(5, Math.max(0.3, ratio))); put({ kind: "image", url, x: 0, y: 0, w: 1, ratio }); first = false; }
+      else put({ kind: "image", url, x: spot(), y: spot(), w: 0.5, ratio });
     }
   }
   // A saved infographic sent here from the gallery to be marked up.
@@ -135,11 +150,12 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
       patch(it.id, { words: words ?? [] });
       setNotice(words?.length ? "Done. Choose Select words, then drag over the words you want." : "No text found in this picture.");
       if (words?.length) setPicking(true);
-    } catch { setNotice("Could not read the text here."); }
-    setReading(null);
+      return words ?? [];
+    } catch { setNotice("Could not read the text here."); return []; }
+    finally { setReading(null); }
   }
-  /** Highlights the words selected on the chosen picture; selecting them again with the same colour removes it. */
-  function mark(it: Img, color: string) {
+  /** The words the student selected on the chosen picture. */
+  function selectedWords(it: Img) {
     const sel = getSelection(), r = sel?.rangeCount ? sel.getRangeAt(0) : null;
     // A word counts when the selection covers some of its letters (touching its edge does not).
     const touched = (sp: HTMLElement) => {
@@ -147,11 +163,37 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
       t.selectNodeContents(sp);
       return !!r && r.compareBoundaryPoints(Range.END_TO_START, t) < 0 && r.compareBoundaryPoints(Range.START_TO_END, t) > 0;
     };
-    const hit = [...document.querySelectorAll<HTMLElement>(`.ig-item.sel .ig-words span`)].filter(touched).map(sp => it.words![+sp.dataset.i!]);
+    return [...document.querySelectorAll<HTMLElement>(`.ig-item.sel .ig-words span`)].filter(touched).map(sp => it.words![+sp.dataset.i!]);
+  }
+  /** Reads the selected words aloud, or all of the picture's text; again to stop. */
+  async function listen(it: Img) {
+    if (speaking) { speechSynthesis.cancel(); setSpeaking(false); return; }
+    if (!("speechSynthesis" in window)) return setNotice("This browser cannot read aloud.");
+    const chosen = it.words ? selectedWords(it) : [], words = chosen.length ? chosen : it.words ?? (await readText(it));
+    if (!words.length) return;
+    const say = new SpeechSynthesisUtterance(chosen.length ? chosen.map(w => w.t).join(" ") : ocrText(words));
+    say.lang = "en-US";
+    say.rate = 0.95;
+    say.onend = say.onerror = () => setSpeaking(false);
+    speechSynthesis.cancel();
+    speechSynthesis.speak(say);
+    setSpeaking(true);
+  }
+  useEffect(() => { if (speaking) { speechSynthesis.cancel(); setSpeaking(false); } }, [sel]);
+  useEffect(() => () => { speechSynthesis?.cancel(); }, []);
+  useEffect(() => {
+    const change = () => setFull(document.fullscreenElement === stage.current);
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, []);
+  const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen());
+  /** Highlights the words selected on the chosen picture; selecting them again with the same colour removes it. */
+  function mark(it: Img, color: string) {
+    const hit = selectedWords(it);
     if (!hit.length) return setNotice("Select some words first.");
     const old = it.hl ?? [], same = old.filter(m => m.color === color && hit.some(w => inside(m, w)));
     patch(it.id, { hl: same.length ? old.filter(m => !same.includes(m)) : [...old, ...boxesOf(hit, color)] });
-    sel?.removeAllRanges();
+    getSelection()?.removeAllRanges();
   }
   function remove(id: number) {
     const it = items.find(i => i.id === id);
@@ -170,7 +212,7 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
       const dx = (m.clientX - sx) / size, dy = (m.clientY - sy) / size;
       setItems(xs => xs.map(i => {
         if (i.id !== it.id) return i;
-        if (!resize) return { ...i, x: Math.min(Math.max(-it.w / 2, it.x + dx), 1 - it.w / 2), y: Math.min(Math.max(-0.1, it.y + dy), H / W - 0.1) };
+        if (!resize) return { ...i, x: Math.min(Math.max(-it.w / 2, it.x + dx), 1 - it.w / 2), y: Math.min(Math.max(-0.1, it.y + dy), page - 0.1) };
         const w = Math.min(Math.max(0.05, it.w + dx), 1 - it.x);
         // Highlights stretch freely; pictures keep their shape; text only gets wider.
         return it.kind === "mark" ? { ...i, w, ratio: Math.max(0.02, it.w * it.ratio + dy) / w } : { ...i, w };
@@ -182,7 +224,7 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
   }
   async function use() {
     try {
-      done(new File([await render(items)], "my-infographic.png", { type: "image/png" }));
+      done(new File([await render(items, page)], "my-infographic.png", { type: "image/png" }));
       setNotice("Added to step 5: choose its topic and save.");
     } catch { setNotice("Could not make the image."); }
   }
@@ -193,7 +235,7 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
   );
 
   return (
-    <section className="ig-step ig-editor">
+    <section ref={stage} className={"ig-step ig-editor" + (full ? " full" : "")}>
       <h3><span>4</span> Or make your own: pictures, highlights and text</h3>
       <div className="ig-actions">
         <label className="ig-pick"><ImagePlus /> Add pictures
@@ -202,6 +244,12 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
         <button onClick={() => put({ kind: "mark", color: markColors[0], x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><Highlighter /> Highlight</button>
         <button onClick={() => put({ kind: "text", text: "Your text", color: textColors[0], size: 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> Text</button>
         <button disabled={sel === null} onClick={() => sel !== null && remove(sel)}><Trash2 /> Delete</button>
+        <span className="ig-zoom" role="group" aria-label="Zoom">
+          <button aria-label="Zoom out" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}><ZoomOut /></button>
+          <b>{Math.round(ZOOMS[zoom] * 100)}%</b>
+          <button aria-label="Zoom in" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}><ZoomIn /></button>
+        </span>
+        <button onClick={fullscreen}>{full ? <Minimize /> : <Maximize />} {full ? "Exit full screen" : "Full screen"}</button>
         <button className="ig-copy" disabled={!items.length} onClick={use}>Use this infographic</button>
       </div>
       {picked?.kind === "text" && (
@@ -214,15 +262,17 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
       {picked?.kind === "image" && (
         <div className="ig-tools">
           <button disabled={reading !== null} onClick={() => readText(picked)}><ScanText /> {reading === picked.id ? "Reading…" : picked.words ? "Read text again" : "Read text"}</button>
+          <button aria-pressed={speaking} onMouseDown={e => e.preventDefault()} onClick={() => listen(picked)}>{speaking ? <VolumeX /> : <Volume2 />} {speaking ? "Stop" : "Listen"}</button>
           {!!picked.words?.length && <button aria-pressed={picking} onClick={() => setPicking(!picking)}><TextCursorInput /> Select words</button>}
           {picking && swatches(markColors, "", c => mark(picked, c))}
           {!!picked.hl?.length && <button onClick={() => patch(picked.id, { hl: [] })}>Clear highlights</button>}
         </div>
       )}
       {picked?.kind === "mark" && <div className="ig-tools">{swatches(markColors, picked.color)}</div>}
+      <div className="ig-scroll" style={{ "--r": page, "--z": ZOOMS[zoom] } as React.CSSProperties}>
       <div ref={board} className="ig-board" tabIndex={0} aria-label="Infographic board"
         onPointerDown={() => setSel(null)} onKeyDown={e => { if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) remove(sel); }}>
-        {!items.length && <p>Add pictures, then drag to move them and pull the corner to resize. Use Highlight and Text to mark them up.</p>}
+        {!items.length && <p>Add a picture and the page takes its shape. Drag to move, pull the corner to resize, zoom to read small print. Use Highlight and Text to mark it up.</p>}
         {items.map(it => (
           <div key={it.id} className={"ig-item ig-" + it.kind + (it.id === sel ? " sel" : "")} onPointerDown={e => (it.kind === "image" && picking && it.id === sel ? (e.stopPropagation(), undefined) : drag(e, it, false))}
             style={{ left: it.x * 100 + "%", top: it.y * 100 + "cqw", width: it.w * 100 + "%",
@@ -236,6 +286,7 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
             {it.id === sel && !(picking && it.kind === "image") && <span className="ig-handle" aria-hidden onPointerDown={e => drag(e, it, true)} />}
           </div>
         ))}
+      </div>
       </div>
       <p role="status" className="ig-muted">{notice}</p>
     </section>
