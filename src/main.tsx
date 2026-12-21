@@ -46,6 +46,7 @@ import "./tokens.css";
 import "./style.css";
 import "./keepImages";
 import { Settings } from "./Settings";
+import { SidebarFeedback } from "./feedback";
 
 // Desk Rush and Focus Lab load as separate chunks so the dashboard paints first.
 // LazyBoundary retries failed downloads and keeps the rest of the app usable.
@@ -165,6 +166,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             </section>
           ))}
         </nav>
+        <SidebarFeedback />
       </aside>
       <div className="body" inert={drawer}>
         <header className="row">
