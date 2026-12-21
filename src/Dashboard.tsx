@@ -15,7 +15,10 @@ import {
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
-import { useContext, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import { Gift as GiftIcon } from "lucide-react";
+import { giftCoins, giftSeconds, useGift } from "./gift";
 import { backgroundArt, useCosmetics } from "./shop/cosmetics";
 import { CardContext, playerId } from "./cloud/card";
 import { Portrait } from "./avatar/Portrait";
@@ -29,6 +32,44 @@ import { useStudies } from "./studies/Studies";
 import { percent } from "./studies/progress";
 import { openBook } from "./library/shelf";
 
+// Daily gift: five minutes with MEDQUEST open. The ring fills as time passes; the message changes as the gift gets close.
+// The gift card: an app-coloured rectangle with Accept / Not now. Accepting pays the coins and lets coins, pills and confetti
+// fall from the top of the screen, onto the card and past it. Pure CSS; reduced motion keeps the card and drops the falling.
+const rain = Array.from({ length: 44 }, (_, i) => ({ l: (i * 23 + 5) % 100, k: i % 7 === 0 ? "pill" : i % 4 === 0 ? "coin" : "bit", c: ["var(--gold)", "var(--cyan)", "var(--mint)", "var(--violet)", "#ff7a8a"][i % 5], t: (i % 11) * 110, d: 1800 + (i * 97) % 1400, r: (i * 53) % 360 }));
+function GiftCard({ state, coins, accept, close }: { state: "offer" | "won"; coins: number; accept: () => void; close: () => void }) {
+  useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && close(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [close]);
+  return (
+    <div className="gift-modal" role="dialog" aria-modal="true" aria-labelledby="gift-title">
+      {state === "won" && <div className="gift-rain" aria-hidden="true">{rain.map((q, i) => <i key={i} className={"rain " + q.k} style={{ left: `${q.l}%`, "--c": q.c, "--r": `${q.r}deg`, animationDelay: `${q.t}ms`, animationDuration: `${q.d}ms` } as CSSProperties} />)}</div>}
+      <div className="gift-card">
+        <GiftIcon />
+        <h2 id="gift-title">{state === "won" ? `+${coins} coins` : "Your daily gift"}</h2>
+        <p>{state === "won" ? "Added to your coins. A new gift is waiting tomorrow." : `You studied here for 5 minutes. Take ${giftCoins} coins.`}</p>
+        <div className="row gift-actions">
+          {state === "won" ? <button className="action" autoFocus onClick={close}>Continue</button> : <>
+            <button className="action" autoFocus onClick={accept}>Accept</button>
+            <button className="gift-no" onClick={close}>Not now</button>
+          </>}
+        </div>
+      </div>
+    </div>
+  );
+}
+function GiftChip() {
+  const { gift, claim } = useGift(), [won, setWon] = useState(0), [card, setCard] = useState(false);
+  const ready = !gift.claimed && gift.secs >= giftSeconds, left = giftSeconds - gift.secs, p = Math.round((gift.secs / giftSeconds) * 100);
+  const accept = () => { const c = claim(); if (c > 0) setWon(c); };
+  const modal = card && createPortal(<GiftCard state={gift.claimed ? "won" : "offer"} coins={won} accept={accept} close={() => setCard(false)} />, document.body);
+  if (gift.claimed) return <>{modal}<div className="gift done" role="status"><GiftIcon /><span><b>{won ? `+${won} coins` : "Gift opened"}</b><small>A new gift is waiting tomorrow</small></span></div></>;
+  if (ready) return <>{modal}<button className="gift ready" onClick={() => setCard(true)}><GiftIcon /><span><b>Your gift is ready</b><small>Tap to open it</small></span></button></>;
+  return (
+    <div className="gift" role="status" style={{ "--p": `${p}%` } as CSSProperties}>
+      <i className="gift-ring"><GiftIcon /></i>
+      <span><b>{p >= 80 ? "Almost there" : p >= 50 ? "Halfway to your gift" : "A gift is waiting for you"}</b>
+        <small>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} of studying here · {giftCoins} coins</small></span>
+    </div>
+  );
+}
 function Player({ xp }: { xp: number }) {
   const account = useContext(CardContext), card = account?.card;
   const { current } = studyAnalytics(readSamples(localStorage)), worn = useCosmetics().background;
@@ -52,6 +93,7 @@ function Player({ xp }: { xp: number }) {
           {current} day streak <Coins />
         </div>
       </div>
+      <GiftChip />
       {card && <small className="temp">{playerId(card.student_no)}</small>}
     </article>
   );
