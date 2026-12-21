@@ -381,7 +381,7 @@ figure {
   aspect-ratio: 1;
   border-radius: 50%;
   border: 2px solid var(--mint);
-  background: #f4f6f9 no-repeat 86% 12% / 400%;
+  background: #f4f6f9 no-repeat 50% 6% / 125%;
 }
 .portrait-link {
   display: contents;

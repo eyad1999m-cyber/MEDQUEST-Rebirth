@@ -266,7 +266,7 @@ function Patient() {
         <small>{c.condition}</small>
       </div>
       <div className="row patient">
-        <i className="ward-face" role="img" aria-label={c.patient.name} style={{ backgroundImage: `url(/hospital/${c.patient.sex}_awake.webp)` }} />
+        <i className="ward-face" role="img" aria-label={c.patient.name} style={{ backgroundImage: `url(/hospital/${c.patient.sex}_stand.webp)` }} />
         <div>
           <h3>{c.patient.name}</h3>
           <p>{c.died ? "Lost · a new patient is waiting" : c.complete ? "Recovered · ready to go home" : c.visitedToday ? "Visited today" : "Waiting for your visit today"}</p>

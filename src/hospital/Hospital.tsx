@@ -89,24 +89,24 @@ function PatientRoom() {
           : c.done === c.length - 1
             ? [`Last care day with ${p.first}`, "Finish today's focus session to complete the care cycle and receive the next patient."]
             : ["Needs care with a focus session", "Start a focus session to log today's care."];
-  const asleep = !she && (c.died || !awake); // eyes closed until tapped; only the male art has closed eyes
+  // Male art has a face per condition; the female art has one face so far (CSS filters show her level).
+  const face = she ? "female_awake" : c.condition === "Recovered" ? "male_happy"
+    : c.condition === "Healthy" ? (awake ? "male_awake" : "male_asleep")
+    : c.died ? "male_asleep" : `male_${c.condition.toLowerCase()}`;
   const bubble = c.died ? "" : awake ? says[c.condition][0] : c.visitedToday ? "" : says[c.condition][1];
   const fill = flowing ? 100 : c.blood; // the bag shows the blood level
 
   return (
     <article className="hospital">
-      <div className={`hs-scene blood-${c.blood}` + (awake ? " awake" : "")} role="group" aria-label={`${p.name} in a hospital bed, blood level ${c.blood}%`}>
-        {["floor", "wall_left", "wall_right", "bed"].map(k => <img key={k} className={`hs-${k}`} src={art(k)} alt="" />)}
-        <img className="hs-patient" src={art(`${p.sex}_${asleep ? "asleep" : "awake"}`)} alt="" />
-        {!asleep && !she && <img className="hs-patient hs-eyes" src={art("male_asleep")} alt="" />}
-        <img className="hs-blanket" src={art("blanket")} alt="" />
-        <img className="hs-blanket hs-chest" src={art("chest")} alt="" />
-        <img className="hs-rails" src={art("rails")} alt="" />
+      <div className={`hs-scene blood-${c.blood}` + (awake ? " awake" : "") + (she ? " female" : "")} role="group" aria-label={`${p.name} in a hospital bed, blood level ${c.blood}%`}>
+        {["floor", "wall_left", "wall_right"].map(k => <img key={k} className={`hs-${k}`} src={art(k)} alt="" />)}
+        <img className="hs-patient" src={art(face)} alt="" />
+        {face === "male_awake" && <img className="hs-patient hs-eyes" src={art("male_asleep")} alt="" />}
         <svg className={"hs-line" + (flowing ? " flowing" : "")} viewBox="0 0 1803 1352" aria-hidden="true">
           <path className="hs-stand" d="M1405 300 V860 M1335 880 L1405 860 L1475 880 M1405 860 L1405 905 M1360 300 H1450" />
           <rect className="hs-bag" x="1365" y="305" width="80" height="120" rx="22" />
           <rect className="hs-blood" x="1373" y={417 - 87 * Math.max(fill, 10) / 100} width="64" height={87 * Math.max(fill, 10) / 100} rx="16" />
-          <path className="hs-tube" d="M1405 425 C1400 580 1240 560 1150 680 S1030 770 1000 760" />
+          <path className="hs-tube" d="M1405 425 C1400 560 1260 520 1180 620 S1090 680 1045 655" />
         </svg>
         {!c.died && <button type="button" className="hs-patient-button" onClick={checkIn}>Check on {p.first}</button>}
         {bubble && <p key={bubble} className={"hs-bubble " + tone[c.condition]} role="status">{bubble}</p>}

@@ -4,13 +4,7 @@
 .hs-wall_left { left: 0; top: 0; width: 50.17%; }
 .hs-wall_right { left: 50.19%; top: .7%; width: 49.81%; }
 .hs-floor { left: 2.11%; top: 47.08%; width: 95.54%; }
-.hs-bed { left: 13.42%; top: 25.7%; width: 80.42%; }
-.hs-patient { left: 40.32%; top: 43.45%; width: 28.82%; }
-.hs-blanket { left: 36.16%; top: 44.93%; width: 33.29%; }
-.hs-rails { left: 13.42%; top: 25.7%; width: 80.29%; }
-/* Breathing: the chest patch of the blanket rises and falls. */
-.hs-chest { transform-origin: 66% 24%; animation: hs-breathe 4.2s ease-in-out infinite; }
-@keyframes hs-breathe { 50% { transform: scale(1.06, 1.12); } }
+.hs-patient { left: 35.5%; top: 27.9%; width: 40%; }
 .hs-card { position: absolute; left: 24px; top: 24px; width: min(340px, calc(100% - 48px)); display: grid; gap: 8px; padding: 20px; border-radius: 14px; background: rgb(var(--s2) / .93); color: var(--text); box-shadow: 0 10px 30px #0006; }
 .hs-card h3 { color: #8fe9d1; font-size: 14px; }
 .hs-card h2 { font-size: 22px; }
@@ -38,7 +32,7 @@
   .hospital { align-items: start; }
   .hs-card { position: static; width: 100%; order: -1; }
 }
-@media (prefers-reduced-motion: reduce) { .hs-chest, .hs-patient, .hs-bubble, .hs-blood-bar.blood-25 i { animation: none !important; } .hs-shine, .hs-spark, .hs-old { display: none; } .hs-dept-art.built, .hs-dept-art.built > img:first-child { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hs-patient, .hs-bubble, .hs-blood-bar.blood-25 i { animation: none !important; } .hs-shine, .hs-spark, .hs-old { display: none; } .hs-dept-art.built, .hs-dept-art.built > img:first-child { animation: none; } }
 .hs-medicine { display: grid; gap: 4px; margin: 0; }
 .hs-medicine b { font-size: 14px; color: #ffb3b3; }
 .hs-medicine progress { width: 100%; height: 6px; accent-color: #e05656; }
@@ -72,17 +66,12 @@
 .hs-blood-bar.blood-25 i { background: #e0413c; animation: hs-pulse 1.2s ease-in-out infinite; }
 .hs-blood-bar b { position: relative; display: block; text-align: center; font-size: 11px; line-height: 18px; color: var(--text); text-shadow: 0 1px 2px #0008; }
 @keyframes hs-pulse { 50% { opacity: .6; } }
-/* The patient looks worse as the blood level falls, and breathes slower and shallower. */
-.hs-patient, .hs-blanket { transition: filter .8s ease; }
-.blood-75 .hs-patient { filter: saturate(.8); }
-.blood-50 .hs-patient { filter: saturate(.55) brightness(.97); }
-.blood-25 .hs-patient { filter: saturate(.3) sepia(.25) brightness(.95); }
-.blood-0 .hs-patient, .blood-0 .hs-blanket { filter: grayscale(1) brightness(.85); }
-.blood-75 .hs-chest { animation-duration: 5s; }
-.blood-50 .hs-chest { animation-duration: 6s; animation-name: hs-breathe-low; }
-.blood-25 .hs-chest { animation-duration: 2.6s; animation-name: hs-breathe-low; }
-.blood-0 .hs-chest { animation: none; }
-@keyframes hs-breathe-low { 50% { transform: scale(1.03, 1.05); } }
+/* The art shows how the patient is doing; without mood art the colours fade instead. */
+.hs-patient { transition: filter .8s ease; }
+.female.blood-75 .hs-patient { filter: saturate(.8); }
+.female.blood-50 .hs-patient { filter: saturate(.55) brightness(.97); }
+.female.blood-25 .hs-patient { filter: saturate(.3) sepia(.25) brightness(.95); }
+.blood-0 .hs-patient { filter: grayscale(1) brightness(.85); }
 /* Tapping the patient: a small lift as the eyes open. */
 .hs-scene.awake .hs-patient { animation: hs-wake .7s ease-out; }
 @keyframes hs-wake { 40% { transform: translateY(-1.2%) rotate(-1deg); } }
