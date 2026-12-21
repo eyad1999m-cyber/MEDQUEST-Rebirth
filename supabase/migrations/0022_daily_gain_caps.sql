@@ -6,6 +6,8 @@ create function public.cap_daily_gain() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare p public.player_daily%rowtype;
 begin
+  -- Admin accounts (test tools such as Fill test account) are not capped.
+  if exists (select 1 from public.profiles where id = new.user_id and is_admin) then return new; end if;
   select * into p from public.player_daily d where d.user_id = new.user_id and d.day < new.day order by d.day desc limit 1;
   if p.user_id is not null then
     new.xp := least(new.xp, p.xp + 5000);
