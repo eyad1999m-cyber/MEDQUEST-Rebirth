@@ -18,6 +18,7 @@ const art = {
   staph: { aspect: 400 / 360, idle: 4, attack: 4, hit: 2, defeat: 4 },
   phage: { aspect: 341 / 360, idle: 4, attack: 4, hit: 2, defeat: 4 },
   wraith: { aspect: 287 / 360, idle: 4, attack: 4, hit: 2, defeat: 4 },
+  knight: { aspect: 357 / 360, idle: 4, attack: 4, hit: 2, defeat: 4 },
 } as const;
 type Pose = { who: keyof typeof art; anim: string; loop: boolean };
 function Sprite({ who, anim, loop, ms, className }: Pose & { ms: number; className: string }) {
