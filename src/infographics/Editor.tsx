@@ -3,7 +3,7 @@ import { Highlighter, ImagePlus, Maximize, Minimize, ScanText, TextCursorInput, 
 import { ocrText, readPicture, type OcrWord } from "../tutor/ocr";
 import { MAX_BYTES } from "./store";
 
-/** Everything on the board. x, y, w are fractions of the board width; ratio is height / width. */
+/** Everything on the board (the picture is fixed, highlights and text can be moved). x, y, w are fractions of the board width; ratio is height / width. */
 type Base = { id: number; x: number; y: number; w: number };
 /** A highlight on a picture's text: a box as shares of the picture's width and height. */
 type Box = { x: number; y: number; w: number; h: number; color: string };
@@ -125,17 +125,20 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
   const patch = (id: number, p: Record<string, unknown>) => setItems(xs => xs.map(i => (i.id === id ? ({ ...i, ...p } as Item) : i)));
   const spot = () => 0.1 + (list.current.length % 5) * 0.04;
 
+  /** The infographic fills the page and stays put; a new one replaces it (highlights and text on the old one go too). */
   async function add(files: File[]) {
-    let first = !list.current.some(i => i.kind === "image");
-    for (const f of files) {
-      if (!f.type.startsWith("image/") || f.size > MAX_BYTES) { setNotice(`Skipped ${f.name}: images up to 15 MB only.`); continue; }
-      const url = URL.createObjectURL(f), img = new Image();
-      img.src = url;
-      try { await img.decode(); } catch { URL.revokeObjectURL(url); setNotice(`Could not open ${f.name}.`); continue; }
-      const ratio = img.naturalHeight / img.naturalWidth;
-      if (first) { setPage(Math.min(5, Math.max(0.3, ratio))); put({ kind: "image", url, x: 0, y: 0, w: 1, ratio }); first = false; }
-      else put({ kind: "image", url, x: spot(), y: spot(), w: 0.5, ratio });
-    }
+    const f = files[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/") || f.size > MAX_BYTES) return setNotice(`Skipped ${f.name}: images up to 15 MB only.`);
+    const url = URL.createObjectURL(f), img = new Image();
+    img.src = url;
+    try { await img.decode(); } catch { URL.revokeObjectURL(url); return setNotice(`Could not open ${f.name}.`); }
+    const ratio = img.naturalHeight / img.naturalWidth, id = ++serial.current;
+    list.current.forEach(i => i.kind === "image" && URL.revokeObjectURL(i.url));
+    setPage(Math.min(5, Math.max(0.3, ratio)));
+    setItems([{ kind: "image", url, x: 0, y: 0, w: 1, ratio, id }]);
+    setSel(id);
+    setNotice("");
   }
   // A saved infographic sent here from the gallery to be marked up.
   useEffect(() => { if (load) add([load.file]); }, [load]);
@@ -214,7 +217,7 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
         if (i.id !== it.id) return i;
         if (!resize) return { ...i, x: Math.min(Math.max(-it.w / 2, it.x + dx), 1 - it.w / 2), y: Math.min(Math.max(-0.1, it.y + dy), page - 0.1) };
         const w = Math.min(Math.max(0.05, it.w + dx), 1 - it.x);
-        // Highlights stretch freely; pictures keep their shape; text only gets wider.
+        // Highlights stretch freely; text only gets wider.
         return it.kind === "mark" ? { ...i, w, ratio: Math.max(0.02, it.w * it.ratio + dy) / w } : { ...i, w };
       }));
     };
@@ -238,8 +241,8 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
     <section ref={stage} className={"ig-step ig-editor" + (full ? " full" : "")}>
       <h3><span>4</span> Or make your own: pictures, highlights and text</h3>
       <div className="ig-actions">
-        <label className="ig-pick"><ImagePlus /> Add pictures
-          <input type="file" accept="image/*" multiple onChange={e => { add([...e.target.files ?? []]); e.target.value = ""; }} />
+        <label className="ig-pick"><ImagePlus /> {items.some(i => i.kind === "image") ? "Change picture" : "Add picture"}
+          <input type="file" accept="image/*" onChange={e => { add([...e.target.files ?? []]); e.target.value = ""; }} />
         </label>
         <button onClick={() => put({ kind: "mark", color: markColors[0], x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><Highlighter /> Highlight</button>
         <button onClick={() => put({ kind: "text", text: "Your text", color: textColors[0], size: 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> Text</button>
@@ -272,9 +275,9 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
       <div className="ig-scroll" style={{ "--r": page, "--z": ZOOMS[zoom] } as React.CSSProperties}>
       <div ref={board} className="ig-board" tabIndex={0} aria-label="Infographic board"
         onPointerDown={() => setSel(null)} onKeyDown={e => { if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) remove(sel); }}>
-        {!items.length && <p>Add a picture and the page takes its shape. Drag to move, pull the corner to resize, zoom to read small print. Use Highlight and Text to mark it up.</p>}
+        {!items.length && <p>Add your infographic: it fills the page. Zoom in to read small print, then use Highlight and Text to mark it up.</p>}
         {items.map(it => (
-          <div key={it.id} className={"ig-item ig-" + it.kind + (it.id === sel ? " sel" : "")} onPointerDown={e => (it.kind === "image" && picking && it.id === sel ? (e.stopPropagation(), undefined) : drag(e, it, false))}
+          <div key={it.id} className={"ig-item ig-" + it.kind + (it.id === sel ? " sel" : "")} onPointerDown={e => (it.kind === "image" ? (e.stopPropagation(), setSel(it.id)) : drag(e, it, false))}
             style={{ left: it.x * 100 + "%", top: it.y * 100 + "cqw", width: it.w * 100 + "%",
               ...(it.kind === "mark" && { height: it.w * it.ratio * 100 + "cqw" }),
               ...(it.kind === "text" && { fontSize: it.size * 100 + "cqw", color: it.color }) }}>
@@ -283,7 +286,7 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
             {it.kind === "image" && picking && it.id === sel && it.words && <Words words={it.words} />}
             {it.kind === "mark" && <i style={{ background: it.color }} />}
             {it.kind === "text" && it.text}
-            {it.id === sel && !(picking && it.kind === "image") && <span className="ig-handle" aria-hidden onPointerDown={e => drag(e, it, true)} />}
+            {it.id === sel && it.kind !== "image" && <span className="ig-handle" aria-hidden onPointerDown={e => drag(e, it, true)} />}
           </div>
         ))}
       </div>

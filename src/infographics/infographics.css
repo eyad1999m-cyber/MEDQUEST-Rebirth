@@ -77,3 +77,5 @@
 .ig-zoom svg { width: 16px; height: 16px; }
 .ig-editor.full { overflow: auto; padding: 18px; background: #0a1224; }
 .ig-editor.full .ig-scroll { --base: min(100%, calc((100vh - 230px) / var(--r))); max-height: calc(100vh - 210px); }
+.ig-item.ig-image { cursor: default; }
+.ig-item.ig-image.sel { outline: none; }
