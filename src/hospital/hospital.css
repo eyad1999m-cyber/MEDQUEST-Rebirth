@@ -66,11 +66,8 @@
 .hs-blood-bar.blood-25 i { background: #e0413c; animation: hs-pulse 1.2s ease-in-out infinite; }
 .hs-blood-bar b { position: relative; display: block; text-align: center; font-size: 11px; line-height: 18px; color: var(--text); text-shadow: 0 1px 2px #0008; }
 @keyframes hs-pulse { 50% { opacity: .6; } }
-/* The art shows how the patient is doing; without mood art the colours fade instead. */
+/* The art shows how the patient is doing; only death fades the colours. */
 .hs-patient { transition: filter .8s ease; }
-.female.blood-75 .hs-patient { filter: saturate(.8); }
-.female.blood-50 .hs-patient { filter: saturate(.55) brightness(.97); }
-.female.blood-25 .hs-patient { filter: saturate(.3) sepia(.25) brightness(.95); }
 .blood-0 .hs-patient { filter: grayscale(1) brightness(.85); }
 /* Tapping the patient: a small lift as the eyes open. */
 .hs-scene.awake .hs-patient { animation: hs-wake .7s ease-out; }

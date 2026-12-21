@@ -14,7 +14,7 @@ def key(name):
     return im
 
 # One shared crop per group, so every mood lands on exactly the same pixels.
-for names, height in (([f"male-{m}" for m in ("asleep", "awake", "happy", "tired", "weak", "critical")] + ["female-awake"], 1100),
+for names, height in (([f"{s}-{m}" for s in ("male", "female") for m in ("asleep", "awake", "happy", "tired", "weak", "critical")], 1100),
                       (["male-stand", "female-stand"], 600)):
     images = [key(n) for n in names]
     boxes = [i.getbbox() for i in images]
