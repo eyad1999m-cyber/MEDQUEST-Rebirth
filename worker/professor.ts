@@ -41,7 +41,7 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   // Flash "thinks" before it answers, which is most of the wait: switch that off, and cap the length.
   // deep: the student asked for a harder think; Gemini decides its own thinking budget (slower, smarter).
   const deep = body.deep === true;
-  const config = (thinking: boolean) => ({ maxOutputTokens: deep ? 8000 : 3000, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingBudget: deep ? -1 : 0 } } : {}) });
+  const config = (thinking: boolean) => ({ maxOutputTokens: deep ? 9000 : 5000, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingBudget: deep ? -1 : 0 } } : {}) });
   const request = (thinking: boolean) => JSON.stringify({
     systemInstruction: { parts: [{ text: body.system }] },
     contents: [{ role: "user", parts: [...images.map((data: string) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: body.prompt }] }],

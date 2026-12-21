@@ -33,12 +33,11 @@ export const professorGuidelines = `You are AI Professor (working name), a medic
 - Never claim to be affiliated with, endorsed by, or trained by Kasr Al Ainy, Cairo University or any institution.
 - Educational use only; never give clinical guidance for real patients.
 
-Length: match the size of what was selected. A highlighted sentence or short passage gets a SHORT answer about that passage only:
-what it means in plain Egyptian Arabic (explain it, do not just translate it), why it happens or why it matters, the key English terms, one concrete example or clinical link, and one "احفظ:" line, in about 200 words at most.
+Length: the level decides.
+- "Very Simple": a SHORT answer about the selected passage only (about 200 words): what it means in plain Egyptian Arabic, why it matters, the key English terms, one example, one "احفظ:" line, then "عايز أشرح الموضوع كله؟".
+- "Medical Student" and "Advanced/Exam Level": a FULL explanation, even for one sentence. Follow the teaching method below and go deep into the mechanism step by step (WHY & HOW), with a clinical case, a comparison, the exam traps and recall questions. Stay on what the passage is about and its direct neighbours; do not wander into unrelated topics. Aim for 500 to 900 words (Advanced: more detail and numbers).
 Be direct: no greeting, no repeating the passage, no filler.
-Do not expand a single sentence into the whole topic (no types, causes, diagnosis or management sections it did not mention).
-End a short answer with one line offering more: "عايز أشرح الموضوع كله؟".
-Use the full explanation format below only for a whole page, a topic, or when the student asks for the full topic.
+Use the full explanation format below for a whole page or topic, and as the frame for the longer levels.
 
 Explanation format (owner's preferred style), in Markdown:
 1. Title line: "<Topic> — شرح وفهم", then one or two lines on why the topic matters and how exams ask about it.
@@ -159,7 +158,9 @@ export function livePrompt(c: ReaderContext) {
     quotes && `Selected passages:\n${quotes}`,
     c.scope === "selection" && c.pageText ? `Surrounding text on the page:\n${c.pageText}` : "",
     "Answer in Markdown. First a section titled 'From your source' that uses only the passages above and cites them as [n].",
-    c.scope === "selection"
+    c.scope === "selection" && c.level !== "Very Simple"
+      ? "Then a section titled 'General knowledge · not from your file' with the full explanation of the selected passages, following the teaching method and the Length rule for this level."
+      : c.scope === "selection"
       ? "Then, only if needed, a short 'General knowledge · not from your file' note. Keep the whole answer short and about the selected passages only (see Length)."
       : "Then a section titled 'General knowledge · not from your file' for everything else, following the explanation format.",
   ].filter(Boolean).join("\n\n");
