@@ -47,27 +47,35 @@ import { cleanTitle, percent } from "./studies/progress";
 import { openBook } from "./library/shelf";
 
 // Daily gift: five minutes with MEDQUEST open. The ring fills as time passes; the message changes as the gift gets close.
-// Opening the gift: a square box in the middle of the screen pops open, coins and pills fly up and fall back down,
-// and confetti rains from the top. Pure CSS; people who ask for less motion only get the box.
-const loot = Array.from({ length: 18 }, (_, i) => ({ x: ((i * 47) % 260) - 130, h: 90 + (i * 31) % 110, k: i % 3 === 0 ? "pill" : "coin", r: (i * 71) % 360, t: (i % 6) * 40 }));
-const rain = Array.from({ length: 36 }, (_, i) => ({ l: (i * 29 + 7) % 100, c: ["var(--gold)", "var(--cyan)", "var(--mint)", "var(--violet)", "#ff7a8a"][i % 5], t: (i % 9) * 90, d: 1600 + (i * 83) % 1200, r: (i * 53) % 360 }));
-function GiftBurst() {
+// The gift card: an app-coloured rectangle with Accept / Not now. Accepting pays the coins and lets coins, pills and confetti
+// fall from the top of the screen, onto the card and past it. Pure CSS; reduced motion keeps the card and drops the falling.
+const rain = Array.from({ length: 44 }, (_, i) => ({ l: (i * 23 + 5) % 100, k: i % 7 === 0 ? "pill" : i % 4 === 0 ? "coin" : "bit", c: ["var(--gold)", "var(--cyan)", "var(--mint)", "var(--violet)", "#ff7a8a"][i % 5], t: (i % 11) * 110, d: 1800 + (i * 97) % 1400, r: (i * 53) % 360 }));
+function GiftCard({ state, coins, accept, close }: { state: "offer" | "won"; coins: number; accept: () => void; close: () => void }) {
+  useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && close(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [close]);
   return (
-    <div className="gift-burst" aria-hidden="true">
-      {rain.map((q, i) => <i key={i} className="rain" style={{ left: `${q.l}%`, "--c": q.c, "--r": `${q.r}deg`, animationDelay: `${q.t}ms`, animationDuration: `${q.d}ms` } as CSSProperties} />)}
-      <div className="gift-box">
-        {loot.map((q, i) => <i key={i} className={"loot " + q.k} style={{ "--x": `${q.x}px`, "--h": `${q.h}px`, "--r": `${q.r}deg`, animationDelay: `${300 + q.t}ms` } as CSSProperties} />)}
-        <span className="lid" /><span className="base"><GiftIcon /></span>
+    <div className="gift-modal" role="dialog" aria-modal="true" aria-labelledby="gift-title">
+      {state === "won" && <div className="gift-rain" aria-hidden="true">{rain.map((q, i) => <i key={i} className={"rain " + q.k} style={{ left: `${q.l}%`, "--c": q.c, "--r": `${q.r}deg`, animationDelay: `${q.t}ms`, animationDuration: `${q.d}ms` } as CSSProperties} />)}</div>}
+      <div className="gift-card">
+        <GiftIcon />
+        <h2 id="gift-title">{state === "won" ? `+${coins} coins` : "Your daily gift"}</h2>
+        <p>{state === "won" ? "Added to your coins. A new gift is waiting tomorrow." : `You studied here for 5 minutes. Take ${giftCoins} coins.`}</p>
+        <div className="row gift-actions">
+          {state === "won" ? <button className="action" autoFocus onClick={close}>Continue</button> : <>
+            <button className="action" autoFocus onClick={accept}>Accept</button>
+            <button className="gift-no" onClick={close}>Not now</button>
+          </>}
+        </div>
       </div>
     </div>
   );
 }
 function GiftChip() {
-  const { gift, claim } = useGift(), [won, setWon] = useState(0), [show, setShow] = useState(false);
-  useEffect(() => { if (!show) return; const t = setTimeout(() => setShow(false), 3600); return () => clearTimeout(t); }, [show]);
+  const { gift, claim } = useGift(), [won, setWon] = useState(0), [card, setCard] = useState(false);
   const ready = !gift.claimed && gift.secs >= giftSeconds, left = giftSeconds - gift.secs, p = Math.round((gift.secs / giftSeconds) * 100);
-  if (gift.claimed) return <div className="gift done" role="status">{show && createPortal(<GiftBurst />, document.body)}<GiftIcon /><span><b>{won ? `+${won} coins` : "Gift opened"}</b><small>A new gift is waiting tomorrow</small></span></div>;
-  if (ready) return <button className="gift ready" onClick={() => { const c = claim(); setWon(c); setShow(c > 0); }}><GiftIcon /><span><b>Your gift is ready</b><small>Tap to open it</small></span></button>;
+  const accept = () => { const c = claim(); if (c > 0) setWon(c); };
+  const modal = card && createPortal(<GiftCard state={gift.claimed ? "won" : "offer"} coins={won} accept={accept} close={() => setCard(false)} />, document.body);
+  if (gift.claimed) return <>{modal}<div className="gift done" role="status"><GiftIcon /><span><b>{won ? `+${won} coins` : "Gift opened"}</b><small>A new gift is waiting tomorrow</small></span></div></>;
+  if (ready) return <>{modal}<button className="gift ready" onClick={() => setCard(true)}><GiftIcon /><span><b>Your gift is ready</b><small>Tap to open it</small></span></button></>;
   return (
     <div className="gift" role="status" style={{ "--p": `${p}%` } as CSSProperties}>
       <i className="gift-ring"><GiftIcon /></i>

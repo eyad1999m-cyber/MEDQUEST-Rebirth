@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { quiet } from "../gift";
 import { CardContext } from "../cloud/card";
 import { CircleAlert, Coffee, CupSoda, Flame, Image as ImageIcon, Leaf, PawPrint, Shield, Shirt, Type, Zap, type LucideIcon } from "lucide-react";
 import { buy, drink, drinks, grant, prices, useWallet, type DrinkId } from "../wallet";
@@ -255,7 +256,7 @@ function GainBurst({ amount, label, art, kind, close }: { amount: number; label:
 function useGain(value: number, sound: () => void) {
   const last = useRef(value), [gain, setGain] = useState(0);
   useEffect(() => {
-    if (value > last.current) { setGain(value - last.current); sound(); }
+    if (value > last.current && Date.now() > quiet.until) { setGain(value - last.current); sound(); }
     last.current = value;
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return [gain, () => setGain(0)] as const;

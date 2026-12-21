@@ -900,27 +900,21 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 .feedback-inbox .fb-row p { margin: 0; }
 .feedback-inbox h3 small { margin-inline-start: auto; font-weight: 600; color: var(--text-2, #c2cee3); }
 .gift { position: relative; }
-.gift-burst { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; animation: burst-out .4s ease-in 3.2s forwards; }
-.gift-burst .rain { position: absolute; top: -20px; width: 8px; height: 12px; border-radius: 2px; background: var(--c); opacity: 0; animation: rain-fall linear forwards; }
-@keyframes rain-fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 1; transform: translateY(110vh) rotate(calc(var(--r) * 3)); } }
-.gift-box { position: absolute; left: 50%; top: 45%; width: 120px; height: 120px; margin: -60px 0 0 -60px; animation: box-pop .45s cubic-bezier(.2,1.5,.4,1) both; }
-.gift-box .base { position: absolute; inset: 34px 0 0; border-radius: 10px; background: linear-gradient(160deg, var(--gold), #d9892b); display: grid; place-items: center; box-shadow: 0 14px 40px rgb(0 0 0 / .45); }
-.gift-box .base svg { width: 44px; height: 44px; color: #fff3cf; }
-.gift-box .lid { position: absolute; inset: 14px -6px auto; height: 26px; border-radius: 8px; background: linear-gradient(160deg, #ffe08a, var(--gold)); transform-origin: 0 100%; animation: lid-open .5s ease-out .25s forwards; z-index: 2; }
-.gift-box b { position: absolute; left: 50%; top: 132px; translate: -50% 0; white-space: nowrap; font-size: 22px; color: #fff3cf; text-shadow: 0 2px 10px rgb(0 0 0 / .6); animation: text-in .4s ease-out .6s both; }
-.gift-box .loot { position: absolute; left: 50%; top: 30px; width: 22px; height: 22px; margin-left: -11px; opacity: 0; animation: loot-fly 2.1s cubic-bezier(.3,0,.5,1) forwards; z-index: 1; }
-.gift-box .coin { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3cf, var(--gold) 55%, #b9791c); box-shadow: inset 0 0 0 2px #e8a93a; }
-.gift-box .pill { width: 26px; height: 12px; margin-top: 5px; border-radius: 99px; background: linear-gradient(90deg, #fff 50%, var(--cyan) 50%); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
-@keyframes box-pop { from { scale: .2; opacity: 0; } to { scale: 1; opacity: 1; } }
-@keyframes lid-open { to { transform: translate(-14px, -34px) rotate(-28deg); } }
-@keyframes text-in { from { opacity: 0; translate: -50% 10px; } to { opacity: 1; translate: -50% 0; } }
-@keyframes loot-fly {
-  0% { opacity: 1; transform: translate(0, 0) rotate(0); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
-  38% { opacity: 1; transform: translate(calc(var(--x) * .7), calc(var(--h) * -1 - 60px)) rotate(var(--r)); animation-timing-function: cubic-bezier(.5,0,.9,.6); }
-  100% { opacity: 1; transform: translate(var(--x), 55vh) rotate(calc(var(--r) * 3)); }
-}
-@keyframes burst-out { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .gift-burst .rain, .gift-box .loot { display: none; } .gift-box, .gift-box .lid, .gift-box b { animation: none; } .gift-box .lid { transform: translate(-14px, -34px) rotate(-28deg); } }
+.gift-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / .55); animation: gift-fade .25s ease-out; }
+.gift-card { position: relative; z-index: 1; width: min(340px, 100%); padding: 26px 22px 20px; border-radius: 18px; text-align: center; background: rgb(var(--s1, 17 24 39)); border: 1px solid rgb(var(--veil, 255 255 255) / .14); box-shadow: 0 24px 60px rgb(0 0 0 / .5); animation: gift-pop .4s cubic-bezier(.2,1.4,.4,1) both; }
+.gift-card > svg { width: 38px; height: 38px; color: var(--gold); }
+.gift-card h2 { margin: 8px 0 4px; font-size: 24px; }
+.gift-card p { margin: 0 0 16px; opacity: .8; }
+.gift-actions { justify-content: center; gap: 10px; }
+.gift-no { background: none; border: 1px solid rgb(var(--veil, 255 255 255) / .2); color: inherit; border-radius: 10px; padding: 10px 16px; cursor: pointer; }
+.gift-rain { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.gift-rain .rain { position: absolute; top: -30px; width: 9px; height: 13px; border-radius: 2px; background: var(--c); opacity: 0; animation: rain-fall linear forwards; }
+.gift-rain .coin { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3cf, var(--gold) 55%, #b9791c); }
+.gift-rain .pill { width: 22px; height: 10px; border-radius: 99px; background: linear-gradient(90deg, #fff 50%, var(--cyan) 50%); }
+@keyframes gift-fade { from { opacity: 0; } }
+@keyframes gift-pop { from { transform: scale(.85) translateY(10px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gift-rain { display: none; } .gift-card, .gift-modal { animation: none; } }
 @media (max-width: 900px) { aside.opened { display: flex; } }
 .gift small { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .gift b { text-transform: none; letter-spacing: 0; }
+@keyframes rain-fall { 0% { opacity: 0; transform: translateY(0) rotate(0); } 10% { opacity: 1; } 100% { opacity: 1; transform: translateY(112vh) rotate(var(--r, 300deg)); } }
