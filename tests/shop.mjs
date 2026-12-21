@@ -53,3 +53,10 @@ assert.equal(buyCosmetic(n, "title", "owl"), true); assert.equal(buyCosmetic(n, 
 const worn = readCosmetics(n); assert.equal(worn.title, "owl");
 assert.match(nameStyle(worn).fontFamily, /Lora/); assert.deepEqual(nameStyle({ ...worn, color: null, font: null }), {});
 console.log("Shop skins and names passed");
+
+// A look from the account (not this device's storage) still sees outfits bought on this device.
+import { loadLook } from "../src/avatar/colors.ts";
+const acct = { getItem: () => JSON.stringify({ outfit: "resident" }) };
+assert.equal(loadLook(acct, o).outfit, "resident"); // o bought resident above
+assert.equal(loadLook(acct, store()).outfit, "student");
+console.log("Shop account look passed");

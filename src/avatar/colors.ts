@@ -82,7 +82,8 @@ export function gradientMap(data: Uint8ClampedArray, ramp: Ramp) {
   }
 }
 const key = "medquest.avatar.v1";
-export function loadLook(storage: Pick<Storage, "getItem">): Look {
+// owned is where Shop purchases live; it differs from storage when the look comes from the account instead of this device.
+export function loadLook(storage: Pick<Storage, "getItem">, owned: Pick<Storage, "getItem"> = storage): Look {
   try {
     const saved = JSON.parse(storage.getItem(key) ?? "{}");
     const look = { ...original };
@@ -93,7 +94,7 @@ export function loadLook(storage: Pick<Storage, "getItem">): Look {
     if (!(typeof saved.facial === "string" && saved.facial in hairRamps)) look.facial = look.hair; // saved when beards followed the hair
     if (typeof saved.mustache === "string" && saved.mustache in mustaches) look.mustache = saved.mustache;
     else if (typeof saved.beard === "string" && saved.beard in mustaches) look.mustache = saved.beard; // saved before the split
-    if (outfitUnlocked(storage, saved.outfit)) look.outfit = saved.outfit;
+    if (outfitUnlocked(owned, saved.outfit)) look.outfit = saved.outfit;
     return look;
   } catch {
     return { ...original };
@@ -106,4 +107,4 @@ export function saveLook(storage: Pick<Storage, "setItem">, look: Look) {
 export const LOOK_EVENT = "medquest:look";
 /** The player's doctor: the account's saved one wins over this browser's copy. */
 export const playerLook = (card: { avatar: Record<string, unknown> } | null | undefined): Look =>
-  card && Object.keys(card.avatar).length ? loadLook({ getItem: () => JSON.stringify(card.avatar) }) : loadLook(localStorage);
+  card && Object.keys(card.avatar).length ? loadLook({ getItem: () => JSON.stringify(card.avatar) }, localStorage) : loadLook(localStorage);
