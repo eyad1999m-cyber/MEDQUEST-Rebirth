@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readRoom, roomPrice, upgradeRoom } from "../src/hospital/room.ts";
 import { care, DEFAULT_LENGTH, nextPatient, transfusionTubes, visit } from "../src/hospital/care.ts";
 
 const start = new Date(2026, 11, 1, 9).getTime();
@@ -93,3 +94,18 @@ console.log("Hospital care rules passed");
   assert.deepEqual(hospitalStats([], care(dead, [], at(9)), at(9)), { days: 5, discharged: 0, died: 1 }, "dead patient still in the ward counts");
   mem.set("medquest.hospital.history.v1", "{bad"); assert.deepEqual(readHistory(st), []);
 }
+
+// Patient room: each part upgrades on its own, only with enough coins, up to level 3.
+{
+  const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
+  const studied = [{ minutes: 900 }]; // 900 coins
+  assert.deepEqual(readRoom(st), { left: 1, right: 1, floor: 1 });
+  assert.deepEqual(upgradeRoom(st, studied, "right"), { left: 1, right: 2, floor: 1 });
+  assert.deepEqual(upgradeRoom(st, studied, "right"), { left: 1, right: 3, floor: 1 });
+  assert.equal(upgradeRoom(st, studied, "right"), null); // top level
+  assert.equal(upgradeRoom(st, studied, "left"), null); // no coins left
+  assert.equal(roomPrice(2) + roomPrice(3), 900);
+  mem.set("medquest.hospital.room.v1", '{"left":9,"floor":"2"}');
+  assert.deepEqual(readRoom(st), { left: 1, right: 1, floor: 1 });
+}
+console.log("Patient room upgrade rules passed");
