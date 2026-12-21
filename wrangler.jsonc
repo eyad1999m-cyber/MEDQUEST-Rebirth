@@ -14,5 +14,12 @@
   "vars": {
     "SUPABASE_URL": "https://ayezrrsvtqskmgxswanh.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_WJPQeEd1Lk5ttk0uWNnEyQ_6CurUo2t"
+  },
+  // Preview builds (npx wrangler preview) require this block. Same public values as above.
+  "previews": {
+    "vars": {
+      "SUPABASE_URL": "https://ayezrrsvtqskmgxswanh.supabase.co",
+      "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_WJPQeEd1Lk5ttk0uWNnEyQ_6CurUo2t"
+    }
   }
 }

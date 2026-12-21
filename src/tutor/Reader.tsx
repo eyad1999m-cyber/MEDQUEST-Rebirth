@@ -110,8 +110,10 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
 }
 
 export default function Reader({
-  side, swap, ask, level, jump, initialFile, initialPage, remember, chat, toggleChat, children,
+  side, swap, ask, level, jump, initialFile, initialPage, remember, chat, toggleChat, active = true, children,
 }: {
+  /** False while the Professor AI page is hidden: the first book is opened (and pdf.js downloaded) only once it is shown. */
+  active?: boolean;
   side: "left" | "right";
   swap: () => void;
   ask: (c: ReaderContext) => void;
@@ -187,6 +189,7 @@ export default function Reader({
     try { setFiles(await listFiles()); } catch { setFiles([]); }
   }
   async function show(id: string, name: string, bytes: ArrayBuffer, at?: number) {
+    started.current = true;
     setError("");
     try {
       const doc = await openPdf(bytes);
@@ -261,11 +264,16 @@ export default function Reader({
       setNotice("Opened for this session only: the browser refused to save it.");
     }
   }
+  const started = useRef(false);
   useEffect(() => {
     refreshFiles();
-    if (initialFile) openStored(initialFile, initialPage); else openSample();
     return () => { current.current?.loadingTask.destroy(); };
   }, []);
+  useEffect(() => {
+    if (!active || started.current) return;
+    started.current = true;
+    if (initialFile) openStored(initialFile, initialPage); else openSample();
+  }, [active]);
   useEffect(() => {
     const open = (e: Event) => { const r = bookRequest((e as CustomEvent<OpenBook>).detail); openStored(r.id, r.page); refreshFiles(); };
     window.addEventListener(OPEN_BOOK, open);
