@@ -167,7 +167,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     window.addEventListener(PLAN_FOCUS, onPlan);
     return () => window.removeEventListener(PLAN_FOCUS, onPlan);
   }, []);
-  // Leaving the page during a focus session: alarm after 10 s, session cancelled (no sample) after 60 s. Switch it off in the header speaker panel.
+  // Leaving the page during a focus session: alarm at once, session cancelled (no sample) after 60 s. Switch it off in the header speaker panel.
   useEffect(() => {
     if (!(session && timer.running && timer.phase === 0)) return;
     let at = 0, stopAlarm: (() => void) | undefined, warn = 0, drop = 0;
@@ -182,10 +182,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       if (document.hidden) {
         if (!readSound().away) return;
         at = Date.now();
-        warn = window.setTimeout(() => {
-          stopAlarm = startAlarm();
-          if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Come back to your session", { body: "Your focus session will be cancelled in 50 seconds." });
-        }, 10000);
+        stopAlarm = startAlarm();
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Come back to your session", { body: "Your focus session will be cancelled in 60 seconds." });
         drop = window.setTimeout(cancel, 60000);
       } else if (at && Date.now() - at >= 60000) cancel();
       else clear();
