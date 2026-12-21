@@ -1,8 +1,12 @@
 .hospital { position: relative; min-height: 70vh; display: grid; align-items: center; justify-items: center; padding: 24px; border-radius: 16px; background: #5f636e; overflow: hidden; }
-.hs-scene { position: relative; width: min(100%, 980px, 96vh); aspect-ratio: 1803 / 1352; margin-left: auto; }
+.hs-scene { position: relative; width: min(100%, 980px, 96vh); aspect-ratio: 1803 / 1352; margin-left: auto; isolation: isolate; }
 .hs-scene img { position: absolute; height: auto; pointer-events: none; user-select: none; }
 .hs-room { left: 9%; top: 0; width: 82%; }
-.hs-patient { left: 31.4%; top: 30.2%; width: 40%; }
+.hs-patient { left: 31.4%; top: 30.2%; width: 40%; z-index: 72; }
+/* Devices stand on their floor point; a lower point is nearer, so it covers what is behind it. */
+.hs-scene img.hs-device { width: auto; transform: translate(-50%, -100%); }
+.hs-scene img.hs-blood-stand { left: 76%; top: 70%; height: 34%; z-index: 73; }
+.hs-scene img.hs-drained { filter: grayscale(1) brightness(1.7); }
 .hs-card { position: absolute; left: 24px; top: 24px; width: min(340px, calc(100% - 48px)); display: grid; gap: 8px; padding: 20px; border-radius: 14px; background: rgb(var(--s2) / .93); color: var(--text); box-shadow: 0 10px 30px #0006; }
 .hs-card h3 { color: #8fe9d1; font-size: 14px; }
 .hs-card h2 { font-size: 22px; }
@@ -19,6 +23,7 @@
 .hs-timer small { color: var(--text-2); text-transform: none; letter-spacing: normal; font-weight: 400; }
 .hs-settings summary { cursor: pointer; color: var(--text-2); font-size: 12px; }
 .hs-card .hs-upgrade { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; }
+.hs-upgrade small { display: block; text-transform: none; letter-spacing: normal; font-size: 11px; color: var(--text-2); }
 .hs-upgrade button { min-width: 76px; padding: 4px 10px; border: 1px solid #e9c46a88; border-radius: 8px; background: #e9c46a1f; color: #f3d98b; font: inherit; font-weight: 700; cursor: pointer; }
 .hs-upgrade button:hover:not(:disabled), .hs-upgrade button:focus-visible { background: #e9c46a33; }
 .hs-upgrade button:disabled { opacity: .55; cursor: not-allowed; }
@@ -30,7 +35,7 @@
 .hs-days li.today { background: #8fe9d166; }
 .hs-action { display: block; width: 100%; border: 0; font: inherit; cursor: pointer; margin-top: 4px; padding: 10px; border-radius: 10px; background: #a3eed9; color: #0d2a2a; font-weight: 700; text-align: center; text-decoration: none; }
 .hs-action:hover, .hs-action:focus-visible { background: #c4f7e8; }
-@media (min-width: 761px) { .hs-scene { transform: translateX(8%); } .hs-tag { right: 10%; } } /* the room sits clear of the patient card */
+@media (min-width: 761px) { .hs-scene { transform: translateX(8%); } .hs-tag { right: 10%; } .hs-card { max-height: calc(100% - 48px); overflow-y: auto; } } /* the room sits clear of the patient card */
 @media (max-width: 760px) {
   .hospital { align-items: start; }
   .hs-card { position: static; width: 100%; order: -1; }
@@ -44,16 +49,13 @@
 .hs-medicine button:disabled { opacity: .55; cursor: not-allowed; }
 .hs-medicine small { text-transform: none; letter-spacing: normal; font-size: 12px; font-weight: 400; color: var(--text-2); }
 /* Blood line: an IV stand by the bed with a blood bag; the tube runs red on the day of a transfusion. */
-.hs-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.hs-stand { fill: none; stroke: #8d969c; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
-.hs-bag { fill: #f4f1ecdd; stroke: #b9b2a8; stroke-width: 4; }
-.hs-blood { fill: #b3262f; }
+.hs-line { position: absolute; z-index: 80; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .hs-tube { fill: none; stroke: #e9e4dccc; stroke-width: 6; stroke-linecap: round; }
 .hs-line.flowing .hs-tube { stroke: #b3262fcc; stroke-dasharray: 18 10; animation: hs-drip 1.6s linear infinite; }
 @keyframes hs-drip { to { stroke-dashoffset: -56; } }
-.hs-bag-button { position: absolute; left: 71.1%; top: 23.8%; width: 5.4%; height: 10.5%; padding: 0; border: 0; border-radius: 10px; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
+.hs-bag-button { position: absolute; z-index: 90; left: 71.4%; top: 36%; width: 9.2%; height: 34%; padding: 0; border: 0; border-radius: 10px; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
 .hs-bag-button:hover, .hs-bag-button:focus-visible { outline: 2px solid #ffb3b3; outline-offset: 2px; }
-.hs-tag { position: absolute; right: 2%; top: 33%; width: min(240px, 40%); padding: 12px 14px; border-radius: 10px; background: #fffdf8; color: #2a1d1d; box-shadow: 0 8px 24px #0005; border-top: 6px solid #b3262f; font-size: 12px; }
+.hs-tag { position: absolute; z-index: 95; right: 2%; top: 33%; width: min(240px, 40%); padding: 12px 14px; border-radius: 10px; background: #fffdf8; color: #2a1d1d; box-shadow: 0 8px 24px #0005; border-top: 6px solid #b3262f; font-size: 12px; }
 .hs-tag h4 { margin: 0 0 8px; font-size: 13px; }
 .hs-tag dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin: 0; }
 .hs-tag dt { color: #7a6a6a; }
@@ -75,9 +77,9 @@
 /* Tapping the patient: a small lift as the eyes open. */
 .hs-scene.awake .hs-patient { animation: hs-wake .7s ease-out; }
 @keyframes hs-wake { 40% { transform: translateY(-1.2%) rotate(-1deg); } }
-.hs-patient-button { position: absolute; left: 46%; top: 42.3%; width: 18%; height: 16%; padding: 0; border: 0; border-radius: 40%; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
+.hs-patient-button { position: absolute; z-index: 90; left: 46%; top: 42.3%; width: 18%; height: 16%; padding: 0; border: 0; border-radius: 40%; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
 .hs-patient-button:hover, .hs-patient-button:focus-visible { outline: 2px dashed #8fe9d1aa; outline-offset: 2px; }
-.hs-bubble { position: absolute; left: 34%; top: 22%; max-width: 30%; margin: 0; padding: 10px 14px; border-radius: 14px 14px 14px 2px; background: #fffdf8; color: #1d2a2a; font-size: 13px; line-height: 1.45; box-shadow: 0 8px 20px #0004; animation: hs-pop .35s ease-out; pointer-events: none; }
+.hs-bubble { position: absolute; z-index: 90; left: 34%; top: 22%; max-width: 30%; margin: 0; padding: 10px 14px; border-radius: 14px 14px 14px 2px; background: #fffdf8; color: #1d2a2a; font-size: 13px; line-height: 1.45; box-shadow: 0 8px 20px #0004; animation: hs-pop .35s ease-out; pointer-events: none; }
 .hs-bubble.bad { border-left: 4px solid #e0413c; }
 .hs-bubble.warn { border-left: 4px solid #f29a2e; }
 @keyframes hs-pop { from { opacity: 0; transform: translateY(8px) scale(.95); } }

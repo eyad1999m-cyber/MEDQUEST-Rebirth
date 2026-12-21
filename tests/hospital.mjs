@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readRoom, roomPrice, upgradeRoom } from "../src/hospital/room.ts";
+import { buyDevice, readDevices, readRoom, roomPrice, upgradeRoom } from "../src/hospital/room.ts";
 import { care, DEFAULT_LENGTH, nextPatient, transfusionTubes, visit } from "../src/hospital/care.ts";
 
 const start = new Date(2026, 11, 1, 9).getTime();
@@ -109,3 +109,19 @@ console.log("Hospital care rules passed");
   assert.deepEqual(readRoom(st), { left: 1, right: 1, floor: 1 });
 }
 console.log("Patient room upgrade rules passed");
+
+// Devices: locked until their department is open, then bought level by level.
+{
+  const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
+  const studied = [{ minutes: 1000 }];
+  assert.equal(buyDevice(st, studied, "ventilator"), null); // ICU not open
+  assert.equal(buyDevice(st, studied, "cabinet").cabinet, 1);
+  assert.equal(buyDevice(st, studied, "cabinet").cabinet, 2);
+  assert.equal(buyDevice(st, studied, "cabinet"), null); // top level
+  assert.equal(buyDevice(st, studied, "nope"), null);
+  mem.set("medquest.hospital.departments.v1", '{"icu":1}');
+  assert.equal(buyDevice(st, [{ minutes: 100 }], "ventilator"), null); // not enough coins
+  mem.set("medquest.hospital.devices.v1", '{"cabinet":9,"lamp":1}');
+  assert.equal(readDevices(st).cabinet, 0); assert.equal(readDevices(st).lamp, 1);
+}
+console.log("Room device rules passed");

@@ -3,7 +3,8 @@ import { markUsed, readSamples, readUsed } from "../focus/samples";
 import { care, LENGTHS, logOutcome, nextPatient, readWard, TRANSFUSION_MINUTES, transfusionTubes, visit, writeWard, type Condition } from "./care";
 import { useBalance } from "../ui";
 import HospitalMap from "./HospitalMap";
-import { readRoom, ROOM_MAX, ROOM_PARTS, roomPrice, upgradeRoom, type RoomPart } from "./room";
+import { nameOf, readLevels } from "./departments";
+import { buyDevice, DEVICES, readDevices, readRoom, ROOM_MAX, ROOM_PARTS, roomPrice, upgradeRoom, type RoomPart } from "./room";
 import { AudioBus } from "../rush/audio";
 import "./hospital.css";
 
@@ -57,6 +58,11 @@ function PatientRoom() {
   };
   useEffect(() => () => clearTimeout(sleep.current), []);
   const coins = useBalance(), [room, setRoom] = useState(() => readRoom(localStorage));
+  const [devices, setDevices] = useState(() => readDevices(localStorage)), depts = readLevels(localStorage);
+  const buy = (id: string) => {
+    const next = buyDevice(localStorage, sessions(), id);
+    if (next) { setDevices(next); sound.unlock(); sound.play("coin"); }
+  };
   const upgrade = (part: RoomPart) => {
     const next = upgradeRoom(localStorage, sessions(), part);
     if (next) { setRoom(next); sound.unlock(); sound.play("coin"); }
@@ -108,13 +114,14 @@ function PatientRoom() {
         {(["floor", "left", "right"] as const).map(k => <img key={k} className="hs-room" src={art(`room/${k}_${room[k]}`)} alt="" />)}
         <img className="hs-patient" src={art(`${p.sex}_${mood}`)} alt="" />
         {mood === "awake" && <img className="hs-patient hs-eyes" src={art(`${p.sex}_asleep`)} alt="" />}
+        {DEVICES.filter(d => devices[d.id]).map(d => <img key={d.id} className="hs-device" alt="" src={art(`devices/${d.id}-${devices[d.id]}`)}
+          style={{ left: d.x + "%", top: d.y + "%", height: d.h + "%", zIndex: d.y }} />)}
+        {/* The blood stand; the empty part of its bag is greyed out to show the level. */}
+        <img className="hs-device hs-blood-stand" src={art("devices/blood")} alt="" />
+        <img className="hs-device hs-blood-stand hs-drained" src={art("devices/blood")} alt=""
+          style={{ clipPath: `inset(15.8% 59% ${84.2 - 12.5 * (1 - Math.max(fill, 10) / 100)}% 12%)` }} />
         <svg className={"hs-line" + (flowing ? " flowing" : "")} viewBox="0 0 1803 1352" aria-hidden="true">
-          <g transform="translate(-73 31)">
-          <path className="hs-stand" d="M1405 300 V860 M1335 880 L1405 860 L1475 880 M1405 860 L1405 905 M1360 300 H1450" />
-          <rect className="hs-bag" x="1365" y="305" width="80" height="120" rx="22" />
-          <rect className="hs-blood" x="1373" y={417 - 87 * Math.max(fill, 10) / 100} width="64" height={87 * Math.max(fill, 10) / 100} rx="16" />
-          <path className="hs-tube" d="M1405 425 C1400 560 1260 520 1180 620 S1090 680 1045 655" />
-          </g>
+          <path className="hs-tube" d="M1340 700 C1300 830 1140 780 1060 715 S1000 680 972 686" />
         </svg>
         {!c.died && <button type="button" className="hs-patient-button" onClick={checkIn}>Check on {p.first}</button>}
         {bubble && <p key={bubble} className={"hs-bubble " + tone[c.condition]} role="status">{bubble}</p>}
@@ -166,6 +173,17 @@ function PatientRoom() {
           </div>
         )}
         {c.transfused && !c.complete && <p className="hs-medicine"><small>Transfusion given. Studying is still what completes care days.</small></p>}
+        <details className="hs-settings">
+          <summary>Devices</summary>
+          {DEVICES.map(d => (
+            <p key={d.id} className="hs-upgrade">
+              <span>{d.name}{d.max > 1 && devices[d.id] ? ` · level ${devices[d.id]}` : ""}
+                {!depts[d.dept] && <small>Open {nameOf(d.dept)} first</small>}</span>
+              {devices[d.id] >= d.max ? <b>✓</b>
+                : <button type="button" disabled={!depts[d.dept] || coins < d.price} onClick={() => buy(d.id)} aria-label={`Buy ${d.name} for ${d.price} coins`}>✦ {d.price}</button>}
+            </p>
+          ))}
+        </details>
         <details className="hs-settings">
           <summary>Upgrade room</summary>
           {(Object.keys(ROOM_PARTS) as RoomPart[]).map(part => {
