@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Check, Copy, ExternalLink, ImagePlus, Sparkles, Trash2 } from "lucide-react";
+import { BookOpen, Check, Copy, ExternalLink, ImagePlus, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { listBooks, type Book } from "../bookTopics";
 import { OPEN_BOOK } from "../library/shelf";
 import { openIn, sites } from "../tutor/aiAccount";
@@ -106,6 +106,7 @@ export default function Infographics() {
     [style, setStyle] = useState(styles[0]),
     [notice, setNotice] = useState(""),
     [saved, setSaved] = useState<Saved[]>([]),
+    [edit, setEdit] = useState<{ file: File } | null>(null), // saved picture sent back to the editor
     [made, setMade] = useState<File | null>(null); // picture composed in the editor, waiting in the save form
   const refresh = () => listSaved().then(setSaved, () => setSaved([]));
   useEffect(() => { refresh(); }, []);
@@ -167,7 +168,7 @@ export default function Infographics() {
         <p className="ig-muted"><Sparkles /> Opens in your own account, so it is free. Then paste the text from your book or attach a screenshot of the pages, and send.</p>
       </section>
 
-      <Editor done={setMade} />
+      <Editor done={setMade} load={edit} />
       <SaveForm books={books} bookId={bookId} topicTitle={topic} saved={refresh} incoming={made} />
 
       <section className="ig-gallery" aria-label="My infographics">
@@ -186,6 +187,8 @@ export default function Infographics() {
                     <li key={x.id}>
                       <Thumb image={x.image} alt={x.title} />
                       <span>{x.title}</span>
+                      <button className="ig-edit" aria-label={`Highlight or write on ${x.title}`} title="Highlight or write on it"
+                        onClick={() => { setEdit({ file: new File([x.image], x.title, { type: x.image.type }) }); document.querySelector(".ig-editor")?.scrollIntoView({ behavior: "smooth" }); }}><Pencil /></button>
                       <button className="ig-remove" aria-label={`Delete ${x.title}`} title="Delete"
                         onClick={() => { if (confirm(`Delete "${x.title}"?`)) deleteSaved(x.id).then(refresh); }}><Trash2 /></button>
                     </li>
