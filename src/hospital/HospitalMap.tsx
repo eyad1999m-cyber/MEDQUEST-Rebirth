@@ -16,7 +16,7 @@ const SPARKS = 8;
 
 export default function HospitalMap({ door, goOutside, coins, sessions, openRoom }: { door?: DepartmentId; goOutside: () => void; coins: number; sessions: () => { minutes: number }[]; openRoom: () => void }) {
   const [levels, setLevels] = useState(() => readLevels(localStorage));
-  const [picked, setPicked] = useState<DepartmentId>(door ?? "room"), view = useZoom({ onOut: goOutside, pinchOnly: true });
+  const [picked, setPicked] = useState<DepartmentId>(door ?? "room"), view = useZoom({ onOut: goOutside });
   // The department just opened or upgraded, so its room can play the build animation once.
   const [built, setBuilt] = useState<{ id: DepartmentId; from: number; key: number } | null>(null);
   const build = (id: DepartmentId) => {

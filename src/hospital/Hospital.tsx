@@ -6,6 +6,7 @@ import HospitalMap from "./HospitalMap";
 import RoomArt from "./RoomArt";
 import { nameOf, readLevels, type DepartmentId } from "./departments";
 import { readRoom, readSpots, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoom, upgradeSpot, type RoomPart } from "./room";
+import { pickSky, readSky, SKIES, type SkyId } from "./sky";
 import { useZoom } from "./useZoom";
 import { AudioBus } from "../rush/audio";
 import "./hospital.css";
@@ -46,17 +47,33 @@ export default function Hospital() {
 
 /** The building from outside; its entrance and garage door open the rooms. */
 function Outside({ enter }: { enter: (at: DepartmentId) => void }) {
-  const view = useZoom({ onIn: () => enter("reception") });
-  return (
+  const view = useZoom({ onIn: () => enter("reception") }), coins = useBalance();
+  const [sky, setSky] = useState(() => readSky(localStorage));
+  const choose = (id: SkyId) => {
+    const next = pickSky(localStorage, sessions(), id);
+    if (!next) return;
+    if (next.owned.length > sky.owned.length) { sound.unlock(); sound.play("coin"); }
+    setSky(next);
+  };
+  return (<>
     <section className="hs-outside" aria-label="Hospital from outside" ref={view}>
-      <div className="hs-street">
-        <img src={art("outside")} alt="" />
+      <div className={`hs-street ${sky.on}`}>
+        <img src={art(sky.on === "night" ? "outside-night" : "outside")} alt="" />
+        <i className="hs-sky" />
         <button type="button" className="hs-door" aria-label="Enter the hospital" onClick={() => enter("reception")} />
         <button type="button" className="hs-garage-door" aria-label="Enter the ambulance garage" onClick={() => enter("garage")} />
         <p className="hs-plate" aria-hidden="true"><b>Enter hospital</b></p>
       </div>
     </section>
-  );
+    <div className="hs-skies" role="group" aria-label="Atmosphere">
+      {SKIES.map(({ id, name, price }) => {
+        const owned = sky.owned.includes(id);
+        return <button key={id} type="button" aria-pressed={sky.on === id} disabled={!owned && coins < price} onClick={() => choose(id)}>
+          {name}{!owned && <b> · ✦ {price}</b>}
+        </button>;
+      })}
+    </div>
+  </>);
 }
 
 function PatientRoom({ zoomOut }: { zoomOut: () => void }) {

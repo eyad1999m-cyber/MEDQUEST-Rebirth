@@ -1,10 +1,10 @@
 """Owner's hospital building (hospital-outside.png, magenta background) placed in a street scene drawn here
--> public/hospital/outside.webp. Usage: python scripts/outside-art.py <folder of PNGs>.
+-> public/hospital/outside.webp and outside-night.webp. Usage: python scripts/outside-art.py <folder of PNGs>.
 The street is drawn at half size without smoothing, then doubled, so its pixels match the owner's art."""
 import random
 import sys
 from pathlib import Path
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 src, out = Path(sys.argv[1]), Path(__file__).parent.parent / "public/hospital/outside.webp"
 random.seed(4)
@@ -111,8 +111,10 @@ def stand(s, u, v):
     x, y = P(u, v)
     scene.paste(s, (round(x * 2 - s.width / 2), round(y * 2 - s.height + 4)), s)
 
+lamps = []
 def lamp(u, v):
     x, y = (round(c * 2) for c in P(u, v))
+    lamps.append((x, y))
     q = ImageDraw.Draw(scene)
     q.ellipse([x - 8, y - 4, x + 8, y + 4], fill="#3b4a52", outline=LINE)
     q.rectangle([x - 2, y - 92, x + 2, y], fill="#3b4a52", outline=LINE)
@@ -147,5 +149,25 @@ for s, u, v in sorted(front, key=lambda f: f[1] + f[2]):
     stand(s, u, v)
 for t in (-148, -38):
     lamp(b + 6, t); lamp(t, b + 6)
-scene.convert("RGB").save(out, quality=90)
+scene = scene.convert("RGB")
+scene.save(out, quality=90)
+
+# Night: everything goes dark blue except the lit windows and lamps, which also spill light around them.
+sr, sg, sb = scene.split()
+on = lambda im, lo, hi: im.point(lambda v: 255 if lo <= v <= hi else 0)
+warm = ImageChops.multiply(on(ImageChops.subtract(sr, sb), 58, 150), ImageChops.multiply(on(sr, 205, 255), ImageChops.multiply(on(sg, 150, 255), on(sb, 95, 190))))
+warm = warm.filter(ImageFilter.MedianFilter(5))
+for x, y in (to(1145, 1168), to(1407, 1050)):  # the two lights beside the entrance
+    ImageDraw.Draw(warm).rectangle([x - 5, y - 10, x + 5, y + 10], fill=255)
+dark = ImageChops.multiply(ImageEnhance.Color(scene).enhance(.7), Image.new("RGB", scene.size, (72, 88, 148)))
+night = Image.composite(scene, dark, warm)
+pools = Image.new("L", scene.size, 0)
+for x, y in lamps:
+    p = Image.new("L", scene.size, 0)
+    ImageDraw.Draw(p).ellipse([x - 95, y - 46, x + 95, y + 50], fill=110)
+    ImageDraw.Draw(p).ellipse([x - 26, y - 124, x + 26, y - 72], fill=150)
+    pools = ImageChops.lighter(pools, p)
+glow = ImageChops.add(pools.filter(ImageFilter.GaussianBlur(20)), warm.filter(ImageFilter.GaussianBlur(16)).point(lambda v: v * .55))
+night = ImageChops.screen(night, ImageChops.multiply(Image.merge("RGB", [glow] * 3), Image.new("RGB", scene.size, (255, 190, 95))))
+night.save(out.with_name("outside-night.webp"), quality=90)
 print(scene.size, "building at", left, top, building.size)

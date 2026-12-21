@@ -1,9 +1,8 @@
 import { useEffect, useRef } from "react";
 
-type Zoom = { onOut?: () => void; onIn?: () => void; pinchOnly?: boolean };
+type Zoom = { onOut?: () => void; onIn?: () => void };
 
-/** Zooming over the element, like a game map: wheel down or fingers together is out, the reverse is in.
- *  pinchOnly leaves the plain wheel to the page, for views taller than the screen. */
+/** Zooming over the element, like a game map: wheel down or fingers together is out, the reverse is in. */
 export function useZoom(zoom: Zoom) {
   const ref = useRef<HTMLDivElement>(null), latest = useRef(zoom);
   latest.current = zoom;
@@ -12,8 +11,8 @@ export function useZoom(zoom: Zoom) {
     let scrolled = 0, start = 0;
     const gap = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     const wheel = (e: WheelEvent) => {
-      const { onOut, onIn, pinchOnly } = latest.current, go = e.deltaY > 0 ? onOut : onIn;
-      if (!go || (pinchOnly && !e.ctrlKey)) { scrolled = 0; return; }
+      const { onOut, onIn } = latest.current, go = e.deltaY > 0 ? onOut : onIn;
+      if (!go) { scrolled = 0; return; }
       e.preventDefault();
       if (Date.now() - opened < 700) return; // the rest of the gesture that opened this view
       // A pinch on a trackpad arrives as ctrl + wheel with small steps; Firefox can report lines, not pixels.

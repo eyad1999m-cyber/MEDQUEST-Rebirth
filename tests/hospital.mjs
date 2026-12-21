@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { pickSky, readSky } from "../src/hospital/sky.ts";
 import { readRoom, readSpots, roomPrice, upgradeRoom, upgradeSpot } from "../src/hospital/room.ts";
 import { care, DEFAULT_LENGTH, nextPatient, transfusionTubes, visit } from "../src/hospital/care.ts";
 
@@ -127,3 +128,17 @@ console.log("Patient room upgrade rules passed");
   assert.equal(upgradeSpot(st, studied, "care"), null); // 200 coins left, the ventilator costs 900
 }
 console.log("Room equipment rules passed");
+
+// Atmospheres are bought once, then switched for free; a damaged record is a plain day.
+{
+  const m = new Map(), st = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
+  const coins = [{ minutes: 700 }];
+  assert.deepEqual(readSky(st), { on: "day", owned: ["day"] });
+  assert.equal(pickSky(st, [], "night"), null); assert.equal(readSky(st).on, "day");
+  assert.deepEqual(pickSky(st, coins, "night"), { on: "night", owned: ["day", "night"] });
+  assert.equal(pickSky(st, coins, "rain"), null); // 100 coins left
+  assert.equal(pickSky(st, coins, "day").on, "day"); assert.equal(pickSky(st, coins, "night").on, "night");
+  m.set("medquest.hospital.sky.v1", '{"on":"rain","owned":["x"]}'); assert.deepEqual(readSky(st), { on: "day", owned: ["day"] });
+  m.set("medquest.hospital.sky.v1", "{bad"); assert.equal(readSky(st).on, "day");
+  console.log("Atmosphere rules passed");
+}
