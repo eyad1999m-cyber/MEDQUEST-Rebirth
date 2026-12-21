@@ -20,11 +20,7 @@ import {
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
 import { useContext, useEffect, useState, type CSSProperties } from "react";
-import { useContext, useEffect, useState, type CSSProperties } from "react";
-import { Gift as GiftIcon } from "lucide-react";
-import { giftCoins, giftSeconds, useGift } from "./dailyGift";
-import { countdown } from "./missions/useMissions";
-import { nextReset } from "./missions/missions";
+import { createPortal } from "react-dom";
 import { Gift as GiftIcon } from "lucide-react";
 import { giftCoins, giftSeconds, useGift } from "./dailyGift";
 import { countdown } from "./missions/useMissions";

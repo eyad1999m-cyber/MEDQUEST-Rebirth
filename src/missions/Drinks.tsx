@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { quiet } from "../gift";
+import { quiet } from "../dailyGift";
 import { CardContext } from "../cloud/card";
 import { CircleAlert, Coffee, CupSoda, Flame, Image as ImageIcon, Leaf, PawPrint, Shield, Shirt, Type, Zap, type LucideIcon } from "lucide-react";
 import { buy, drink, drinks, grant, prices, useWallet, type DrinkId } from "../wallet";
