@@ -13,8 +13,7 @@ interface Env {
 
 const json = (status: number, body: object) => Response.json(body, { status });
 
-// shortcut: counts live in one Worker instance's memory, so a busy day across instances or a restart
-// can allow more than FREE_DAILY; move to KV or a Supabase table when real traffic arrives.
+// Answers per student today, in this instance's memory; the hard limit is professor_ok() in the database (migration 0027).
 let day = "";
 const used = new Map<string, number>();
 // shortcut: per-student burst limit also lives in instance memory; add a Cloudflare rate-limit rule for a hard cap.
@@ -31,7 +30,13 @@ const burst = (id: string) => {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    if (new URL(req.url).pathname !== "/api/professor") return env.ASSETS.fetch(req);
+    const url = new URL(req.url);
+    // workers.dev also answers plain http; _headers adds HSTS, so a browser asks only once.
+    if (url.protocol === "http:" && url.hostname.endsWith(".workers.dev")) {
+      url.protocol = "https:";
+      return Response.redirect(url.href, 301);
+    }
+    if (url.pathname !== "/api/professor") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return json(405, { error: "POST only" });
     if (!env.GEMINI_API_KEY) return json(501, { error: "No GEMINI_API_KEY secret on the Worker." });
     if (Number(req.headers.get("Content-Length") ?? 0) > MAX_BODY) return json(413, { error: "Request too large." });
@@ -53,6 +58,12 @@ export default {
 
     const raw = await req.text();
     if (raw.length > MAX_BODY) return json(413, { error: "Request too large." });
+
+    // Only a clear "false" blocks: if the database is down or 0027 is missing, the memory limits above still hold.
+    const ok = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/professor_ok`, {
+      method: "POST", headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: auth, "Content-Type": "application/json" }, body: "{}",
+    }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (ok === false) return json(429, { error: "Daily limit reached." });
     const r = await professor(raw, env.GEMINI_API_KEY, env.GEMINI_MODEL || undefined);
     if (r.status === 200) used.set(user.id, n + 1);
     if (r.body instanceof ReadableStream) return new Response(r.body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
