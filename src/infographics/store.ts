@@ -4,7 +4,9 @@ import { bumpMax } from "../achievements/engine.ts";
 
 /** The book topic an infographic belongs to, copied so renaming topics later does not lose it. */
 export type Link = { fileId: string; fileName: string; topicId: string; topic: string; page: number };
-export type Saved = { id: string; title: string; image: Blob; added: number; link?: Link };
+/** A bar that hides part of the infographic until the student peeks; as shares of the picture's width and height. */
+export type Cover = { x: number; y: number; w: number; h: number };
+export type Saved = { id: string; title: string; image: Blob; added: number; link?: Link; covers?: Cover[] };
 
 export const MAX_BYTES = 15 * 1048576;
 const DB = "medquest-infographics";

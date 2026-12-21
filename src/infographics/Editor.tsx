@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Highlighter, ImagePlus, Maximize, Minimize, ScanText, TextCursorInput, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
+import { EyeOff, Highlighter, ImagePlus, Maximize, Minimize, ScanText, TextCursorInput, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
 import { ocrText, readPicture, type OcrWord } from "../tutor/ocr";
-import { MAX_BYTES } from "./store";
+import { MAX_BYTES, type Cover } from "./store";
 
 /** Everything on the board (the picture is fixed, highlights and text can be moved). x, y, w are fractions of the board width; ratio is height / width. */
 type Base = { id: number; x: number; y: number; w: number };
@@ -10,7 +10,11 @@ type Box = { x: number; y: number; w: number; h: number; color: string };
 type Img = Base & { kind: "image"; url: string; ratio: number; words?: OcrWord[]; hl?: Box[] };
 type Mark = Base & { kind: "mark"; color: string; ratio: number };
 type Txt = Base & { kind: "text"; text: string; color: string; size: number };
-export type Item = Img | Mark | Txt;
+/** A bar that hides what is under it. It is not drawn into the exported picture: it is saved beside it, so the student can peek. */
+type Cov = Base & { kind: "cover"; ratio: number };
+export type Item = Img | Mark | Txt | Cov;
+/** What the editor hands to the save form. */
+export type Made = { file: File; covers: Cover[] };
 const W = 1200, DEFAULT_PAGE = 4 / 3; // export width; the page is 3:4 until a picture sets its own shape
 const ZOOMS = [1, 1.5, 2, 3, 4];
 const FONT = "system-ui, sans-serif", MARK_ALPHA = 0.85, LINE = 1.25;
@@ -85,7 +89,7 @@ export async function render(items: Item[], page: number): Promise<Blob> {
       for (const m of it.hl ?? []) marker(g, m.color, it.x * W + m.x * it.w * W, it.y * W + m.y * ih, m.w * it.w * W, m.h * ih);
     } else if (it.kind === "mark") {
       marker(g, it.color, it.x * W, it.y * W, it.w * W, it.w * it.ratio * W);
-    } else {
+    } else if (it.kind === "text") {
       const px = it.size * W;
       g.font = `700 ${px}px ${FONT}`;
       g.fillStyle = it.color;
@@ -107,7 +111,7 @@ export async function render(items: Item[], page: number): Promise<Blob> {
 }
 
 /** Step 4: compose an infographic from the student's pictures, highlights and text, then hand it to the save form. */
-export default function Editor({ done, load }: { done: (f: File) => void; load: { file: File } | null }) {
+export default function Editor({ done, load }: { done: (m: Made) => void; load: { file: File; covers: Cover[] } | null }) {
   const [items, setItems] = useState<Item[]>([]),
     [sel, setSel] = useState<number | null>(null),
     [notice, setNotice] = useState(""),
@@ -121,12 +125,12 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
   list.current = items;
   useEffect(() => () => list.current.forEach(i => i.kind === "image" && URL.revokeObjectURL(i.url)), []);
   const picked = items.find(i => i.id === sel);
-  const put = (it: Omit<Img, "id"> | Omit<Mark, "id"> | Omit<Txt, "id">) => { const id = ++serial.current; setItems(xs => [...xs, { ...it, id } as Item]); setSel(id); };
+  const put = (it: Omit<Img, "id"> | Omit<Mark, "id"> | Omit<Txt, "id"> | Omit<Cov, "id">) => { const id = ++serial.current; setItems(xs => [...xs, { ...it, id } as Item]); setSel(id); };
   const patch = (id: number, p: Record<string, unknown>) => setItems(xs => xs.map(i => (i.id === id ? ({ ...i, ...p } as Item) : i)));
   const spot = () => 0.1 + (list.current.length % 5) * 0.04;
 
   /** The infographic fills the page and stays put; a new one replaces it (highlights and text on the old one go too). */
-  async function add(files: File[]) {
+  async function add(files: File[], bars: Cover[] = []) {
     const f = files[0];
     if (!f) return;
     if (!f.type.startsWith("image/") || f.size > MAX_BYTES) return setNotice(`Skipped ${f.name}: images up to 15 MB only.`);
@@ -135,13 +139,14 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
     try { await img.decode(); } catch { URL.revokeObjectURL(url); return setNotice(`Could not open ${f.name}.`); }
     const ratio = img.naturalHeight / img.naturalWidth, id = ++serial.current;
     list.current.forEach(i => i.kind === "image" && URL.revokeObjectURL(i.url));
-    setPage(Math.min(5, Math.max(0.3, ratio)));
-    setItems([{ kind: "image", url, x: 0, y: 0, w: 1, ratio, id }]);
+    const pg = Math.min(5, Math.max(0.3, ratio));
+    setPage(pg);
+    setItems([{ kind: "image", url, x: 0, y: 0, w: 1, ratio, id }, ...bars.map(c => ({ kind: "cover" as const, x: c.x, y: c.y * pg, w: c.w, ratio: (c.h * pg) / c.w, id: ++serial.current }))]);
     setSel(id);
     setNotice("");
   }
   // A saved infographic sent here from the gallery to be marked up.
-  useEffect(() => { if (load) add([load.file]); }, [load]);
+  useEffect(() => { if (load) add([load.file], load.covers); }, [load]);
   useEffect(() => setPicking(false), [sel]);
   useEffect(() => { if (picked?.kind === "text" && picked.text === "Your text") typing.current?.select(); }, [sel]);
 
@@ -218,7 +223,7 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
         if (!resize) return { ...i, x: Math.min(Math.max(-it.w / 2, it.x + dx), 1 - it.w / 2), y: Math.min(Math.max(-0.1, it.y + dy), page - 0.1) };
         const w = Math.min(Math.max(0.05, it.w + dx), 1 - it.x);
         // Highlights stretch freely; text only gets wider.
-        return it.kind === "mark" ? { ...i, w, ratio: Math.max(0.02, it.w * it.ratio + dy) / w } : { ...i, w };
+        return it.kind === "mark" || it.kind === "cover" ? { ...i, w, ratio: Math.max(0.02, it.w * it.ratio + dy) / w } : { ...i, w };
       }));
     };
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
@@ -227,7 +232,8 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
   }
   async function use() {
     try {
-      done(new File([await render(items, page)], "my-infographic.png", { type: "image/png" }));
+      const covers = items.flatMap(i => (i.kind === "cover" ? [{ x: i.x, y: i.y / page, w: i.w, h: (i.w * i.ratio) / page }] : []));
+      done({ file: new File([await render(items, page)], "my-infographic.png", { type: "image/png" }), covers });
       setNotice("Added to step 5: choose its topic and save.");
     } catch { setNotice("Could not make the image."); }
   }
@@ -246,6 +252,7 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
         </label>
         <button onClick={() => put({ kind: "mark", color: markColors[0], x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><Highlighter /> Highlight</button>
         <button onClick={() => put({ kind: "text", text: "Your text", color: textColors[0], size: 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> Text</button>
+        <button onClick={() => put({ kind: "cover", x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><EyeOff /> Cover</button>
         <button disabled={sel === null} onClick={() => sel !== null && remove(sel)}><Trash2 /> Delete</button>
         <span className="ig-zoom" role="group" aria-label="Zoom">
           <button aria-label="Zoom out" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}><ZoomOut /></button>
@@ -275,16 +282,17 @@ export default function Editor({ done, load }: { done: (f: File) => void; load: 
       <div className="ig-scroll" style={{ "--r": page, "--z": ZOOMS[zoom] } as React.CSSProperties}>
       <div ref={board} className="ig-board" tabIndex={0} aria-label="Infographic board"
         onPointerDown={() => setSel(null)} onKeyDown={e => { if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) remove(sel); }}>
-        {!items.length && <p>Add your infographic: it fills the page. Zoom in to read small print, then use Highlight and Text to mark it up.</p>}
+        {!items.length && <p>Add your infographic: it fills the page. Zoom in to read small print, then use Highlight, Text and Cover to mark it up.</p>}
         {items.map(it => (
           <div key={it.id} className={"ig-item ig-" + it.kind + (it.id === sel ? " sel" : "")} onPointerDown={e => (it.kind === "image" ? (e.stopPropagation(), setSel(it.id)) : drag(e, it, false))}
             style={{ left: it.x * 100 + "%", top: it.y * 100 + "cqw", width: it.w * 100 + "%",
-              ...(it.kind === "mark" && { height: it.w * it.ratio * 100 + "cqw" }),
+              ...((it.kind === "mark" || it.kind === "cover") && { height: it.w * it.ratio * 100 + "cqw" }),
               ...(it.kind === "text" && { fontSize: it.size * 100 + "cqw", color: it.color }) }}>
             {it.kind === "image" && <img src={it.url} alt="" draggable={false} />}
             {it.kind === "image" && it.hl?.map((m, i) => <i key={i} className="ig-hl" style={{ left: m.x * 100 + "%", top: m.y * 100 + "%", width: m.w * 100 + "%", height: m.h * 100 + "%", background: m.color }} />)}
             {it.kind === "image" && picking && it.id === sel && it.words && <Words words={it.words} />}
             {it.kind === "mark" && <i style={{ background: it.color }} />}
+            {it.kind === "cover" && <span className="ig-cover-label">Cover</span>}
             {it.kind === "text" && it.text}
             {it.id === sel && it.kind !== "image" && <span className="ig-handle" aria-hidden onPointerDown={e => drag(e, it, true)} />}
           </div>

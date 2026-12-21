@@ -5,8 +5,9 @@ import { OPEN_BOOK } from "../library/shelf";
 import { openIn, sites } from "../tutor/aiAccount";
 import { readState, writeState } from "../tutor/readerStore";
 import { buildPrompt, styles } from "./prompts";
-import { deleteSaved, grouped, linkTo, listSaved, MAX_BYTES, newId, putSaved, type Link, type Saved } from "./store";
-import Editor from "./Editor";
+import { deleteSaved, grouped, linkTo, listSaved, MAX_BYTES, newId, putSaved, type Cover, type Link, type Saved } from "./store";
+import Editor, { type Made } from "./Editor";
+import Viewer from "./Viewer";
 import "./infographics.css";
 
 /** Opens the book in Professor AI's reader at the topic's first page. */
@@ -16,16 +17,20 @@ function openBook(link: Link) {
   location.hash = "#professor-ai";
 }
 
-function Thumb({ image, alt }: { image: Blob; alt: string }) {
+function Thumb({ image, alt, open }: { image: Blob; alt: string; open?: () => void }) {
   const [url, setUrl] = useState("");
   useEffect(() => { const u = URL.createObjectURL(image); setUrl(u); return () => URL.revokeObjectURL(u); }, [image]);
-  return url ? <a href={url} target="_blank" rel="noopener" title="Open full size"><img src={url} alt={alt} /></a> : null;
+  if (!url) return null;
+  return open
+    ? <button type="button" className="ig-thumb" onClick={open} title="Open"><img src={url} alt={alt} /></button>
+    : <a href={url} target="_blank" rel="noopener" title="Open full size"><img src={url} alt={alt} /></a>;
 }
 
 /** Step 4: add an image made in the student's AI and link it to a book topic. */
-function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[]; bookId: string; topicTitle: string; saved: () => void; incoming: File | null }) {
+function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[]; bookId: string; topicTitle: string; saved: (x: Saved) => void; incoming: Made | null }) {
   const first = books.find(b => b.fileId === bookId);
   const [image, setImage] = useState<File | null>(null),
+    [covers, setCovers] = useState<Cover[]>([]), // bars made in the editor, kept with the picture
     [book, setBook] = useState(first?.fileId ?? ""),
     [topicId, setTopicId] = useState(first?.topics.find(t => t.title === topicTitle)?.id ?? ""),
     [title, setTitle] = useState(""),
@@ -36,14 +41,15 @@ function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[
   // Follow the topic chosen in step 1 until the student picks one here.
   useEffect(() => { if (!image) { setBook(first?.fileId ?? ""); setTopicId(first?.topics.find(t => t.title === topicTitle)?.id ?? ""); } }, [bookId, topicTitle]);
 
-  function take(f: File | undefined) {
+  function take(f: File | undefined, bars: Cover[] = []) {
     if (!f) return;
+    setCovers(bars);
     if (!f.type.startsWith("image/")) return setNotice("Choose an image (PNG, JPG, WEBP or SVG).");
     if (f.size > MAX_BYTES) return setNotice("This image is over 15 MB.");
     setImage(f);
     setNotice("");
   }
-  useEffect(() => { if (incoming) { take(incoming); form.current?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, [incoming]);
+  useEffect(() => { if (incoming) { take(incoming.file, incoming.covers); form.current?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, [incoming]);
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       const f = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith("image/"));
@@ -57,14 +63,16 @@ function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[
     e.preventDefault();
     if (!image) return;
     const name = title.trim() || topic?.title || image.name.replace(/\.[^.]+$/, "");
+    const item: Saved = { id: newId(), title: name.slice(0, 120), image, added: Date.now(), link: chosen && topic ? linkTo(chosen, topic) : undefined, ...(covers.length && { covers }) };
     try {
-      await putSaved({ id: newId(), title: name.slice(0, 120), image, added: Date.now(), link: chosen && topic ? linkTo(chosen, topic) : undefined });
+      await putSaved(item);
     } catch { return setNotice("Could not save: the browser storage may be full or blocked."); }
     setImage(null);
     setTitle("");
     if (input.current) input.current.value = "";
+    setCovers([]);
     setNotice(`Saved "${name}".`);
-    saved();
+    saved(item);
   }
 
   return (
@@ -106,9 +114,11 @@ export default function Infographics() {
     [style, setStyle] = useState(styles[0]),
     [notice, setNotice] = useState(""),
     [saved, setSaved] = useState<Saved[]>([]),
-    [edit, setEdit] = useState<{ file: File } | null>(null), // saved picture sent back to the editor
-    [made, setMade] = useState<File | null>(null); // picture composed in the editor, waiting in the save form
+    [edit, setEdit] = useState<{ file: File; covers: Cover[] } | null>(null), // saved picture sent back to the editor
+    [viewing, setViewing] = useState<Saved | null>(null), // saved picture open on its own page
+    [made, setMade] = useState<Made | null>(null); // picture composed in the editor, waiting in the save form
   const refresh = () => listSaved().then(setSaved, () => setSaved([]));
+  const editIt = (x: Saved) => { setViewing(null); setEdit({ file: new File([x.image], x.title, { type: x.image.type }), covers: x.covers ?? [] }); setTimeout(() => document.querySelector(".ig-editor")?.scrollIntoView({ behavior: "smooth" }), 50); };
   useEffect(() => { refresh(); }, []);
   const book = books.find(b => b.fileId === bookId),
     prompt = buildPrompt(topic, style);
@@ -169,7 +179,7 @@ export default function Infographics() {
       </section>
 
       <Editor done={setMade} load={edit} />
-      <SaveForm books={books} bookId={bookId} topicTitle={topic} saved={refresh} incoming={made} />
+      <SaveForm books={books} bookId={bookId} topicTitle={topic} saved={x => { refresh(); setViewing(x); }} incoming={made} />
 
       <section className="ig-gallery" aria-label="My infographics">
         <h3>My infographics</h3>
@@ -185,12 +195,12 @@ export default function Infographics() {
                 <ul>
                   {t.items.map(x => (
                     <li key={x.id}>
-                      <Thumb image={x.image} alt={x.title} />
+                      <Thumb image={x.image} alt={x.title} open={() => setViewing(x)} />
                       <span>{x.title}</span>
-                      <button className="ig-edit" aria-label={`Highlight or write on ${x.title}`} title="Highlight or write on it"
-                        onClick={() => { setEdit({ file: new File([x.image], x.title, { type: x.image.type }) }); document.querySelector(".ig-editor")?.scrollIntoView({ behavior: "smooth" }); }}><Pencil /></button>
+                      <button className="ig-edit" aria-label={`Highlight, write or cover on ${x.title}`} title="Highlight, write or cover"
+                        onClick={() => editIt(x)}><Pencil /></button>
                       <button className="ig-remove" aria-label={`Delete ${x.title}`} title="Delete"
-                        onClick={() => { if (confirm(`Delete "${x.title}"?`)) deleteSaved(x.id).then(refresh); }}><Trash2 /></button>
+                        onClick={() => { if (confirm(`Delete "${x.title}"?`)) deleteSaved(x.id).then(refresh); if (viewing?.id === x.id) setViewing(null); }}><Trash2 /></button>
                     </li>
                   ))}
                 </ul>
@@ -200,6 +210,7 @@ export default function Infographics() {
         ))}
         <small className="ig-muted">Saved in this browser only.</small>
       </section>
+      {viewing && <Viewer item={viewing} close={() => setViewing(null)} edit={() => editIt(viewing)} openBook={viewing.link ? () => openBook(viewing.link!) : undefined} />}
     </article>
   );
 }

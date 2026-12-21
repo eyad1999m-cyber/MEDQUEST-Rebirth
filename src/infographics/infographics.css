@@ -79,3 +79,22 @@
 .ig-editor.full .ig-scroll { --base: min(100%, calc((100vh - 230px) / var(--r))); max-height: calc(100vh - 210px); }
 .ig-item.ig-image { cursor: default; }
 .ig-item.ig-image.sel { outline: none; }
+.ig-cover { background: #1d2f55; border-radius: 4px; border: 2px dashed #7fdcff99; }
+.ig-cover-label { display: grid; place-items: center; height: 100%; color: #cfe4ff; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
+.ig-thumb { display: block; width: 100%; padding: 0; }
+.ig-thumb img { cursor: zoom-in; }
+.ig-viewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: #0a1224; }
+.ig-vbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.ig-vbar > b { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.ig-vbar button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-weight: 700; font-size: 13px; }
+.ig-vbar svg { width: 16px; height: 16px; }
+.ig-vbar .ig-vclose { padding: 8px; }
+.ig-vscroll { --base: min(100%, calc((100vh - 70px) / var(--r))); flex: 1; overflow: auto; display: flex; padding: 0; }
+.ig-vpage { position: relative; width: calc(var(--base) * var(--z)); flex: none; margin: 0 auto; }
+.ig-vpage img { display: block; width: 100%; user-select: none; }
+.ig-vcover { position: absolute; padding: 0; border-radius: 4px; background: #1d2f55; border: 2px solid #7fdcff66; cursor: pointer; transition: opacity .15s; }
+.ig-vcover.peek { background: transparent; border: 2px dashed #7fdcff; }
+/* The app's global button:hover paints over a class background, so repeat these on hover. */
+.ig-vcover, .ig-vcover:hover:not(:disabled) { background-color: #1d2f55; }
+.ig-vcover.peek, .ig-vcover.peek:hover:not(:disabled) { background-color: transparent; }
+.ig-actions .ig-copy:hover:not(:disabled), .ig-primary:hover:not(:disabled) { background-color: var(--cyan); filter: brightness(1.1); }
