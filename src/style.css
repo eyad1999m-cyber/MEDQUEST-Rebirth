@@ -762,7 +762,7 @@ dialog::backdrop,
 .settings-sound h3 { margin: 0; }
 .settings-sound label { display: grid; gap: 8px; }
 .settings-sound label span { gap: 8px; }
-.settings-sound label b { margin-left: auto; color: #29dfec; }
+.settings-sound label b { margin-left: auto; color: var(--cyan); }
 .settings-sound input { width: 100%; accent-color: #29dfec; }
 .settings-sound svg { width: 18px; height: 18px; }
 
@@ -860,6 +860,18 @@ dialog::backdrop,
 .theme-pick button.on { border-color: var(--cyan); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
 .settings-sound label.theme-muted { display: flex; gap: 10px; }
 .theme-muted input { width: auto; }
+/* Light theme: text that was tuned for dark panels only. */
+:root[data-theme="light"] :is(.shop-hero-bar h2, .stats-hero h2) { background: none; color: var(--text); }
+:root[data-theme="light"] .action:not(.ai .action, .care .action, .battle-card .action, .hs-card .action) { color: var(--on-accent); }
+:root[data-theme="light"] .drink-rarity { color: color-mix(in srgb, var(--c) 45%, #000); }
+:root[data-theme="light"] .shop-balances span, :root[data-theme="light"] .shop-balances span:last-child { color: var(--text); }
+:root[data-theme="light"] :is(.ap-title, .ap-titles span) { color: #7a4d00; background: #fff3d1; }
+:root[data-theme="light"] .ap-titles em { opacity: 1; }
+:root[data-theme="light"] .stats-page .stats-range { background: var(--rail); }
+:root[data-theme="light"] .stat-tile small { opacity: .85; }
+:root[data-theme="light"] .student-card:not(.plus, .premium) .card-top { background: linear-gradient(90deg, #173a63, #24557f); }
+:root[data-theme="light"] .student-card:not(.plus, .premium) .card-top small { color: #fff; }
+:root[data-theme="light"] .student-card:not(.plus, .premium) .card-actions button.on { background: linear-gradient(90deg, #173a63, #24557f); }
 :root[data-theme="light"] .art:before { mix-blend-mode: multiply; filter: invert(1) hue-rotate(180deg); }
 .pl-dash.pl-empty h2, .pill-chip, .pill-balance, .pill-balance b { color: var(--text); }
 /* Daily gift chip (Dashboard hero) */

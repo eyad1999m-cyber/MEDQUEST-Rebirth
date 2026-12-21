@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, loadEnv, preview } from "vite";
+import { build, preview } from "vite";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = mkdtempSync(join(tmpdir(), "medquest-lazy-"));
@@ -30,9 +30,7 @@ try {
   const initial = closure(entries[0].fileName);
   const lazy = chunks.filter((c) => c.isDynamicEntry && !initial.has(c.fileName));
   const lazyNames = lazy.map((c) => c.name).sort();
-  // Account only loads behind the Supabase env check, so a build without those variables leaves it out.
-  const env = loadEnv("production", root, "VITE_SUPABASE_"), accounts = env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY ? ["Account"] : [];
-  assert.deepEqual(lazyNames, [...accounts, "Battle", "Defuse", "FocusLaboratory", "Game", "Revenge", "ort.min", "pdf", "pdf.worker.min", "piper-DeOu3H9E", "src", "tesseract-core-simd-lstm.wasm", "vits-web", "worker.min"], "Account (with Supabase), Monster Battle, Bomb Defusal, Revenge Mode, Desk Rush and Focus Lab and the PDF engine stay lazy");
+  assert.deepEqual(lazyNames, ["Account", "Battle", "Defuse", "FocusLaboratory", "Game", "Revenge", "ort.min", "pdf", "pdf.worker.min", "piper-DeOu3H9E", "src", "tesseract-core-simd-lstm.wasm", "vits-web", "worker.min"], "Account, Monster Battle, Bomb Defusal, Revenge Mode, Desk Rush and Focus Lab and the PDF engine stay lazy");
   for (const chunk of lazy) {
     const late = [...closure(chunk.fileName)].filter((f) => f !== chunk.fileName && !initial.has(f));
     assert.deepEqual(late, [], `${chunk.name} must only import chunks loaded with the page`);

@@ -1,4 +1,10 @@
-:root {
+/* Scenes painted on dark art keep the dark tokens in every theme. */
+:root,
+:root .battle-card,
+:root .hs-card,
+:root .hs-dept,
+:root .benchlab,
+:root .rush-logo {
   color-scheme: dark;
   --bg: #080f20;
   --panel: #111d34;
@@ -25,6 +31,7 @@
   --radius: 15px;
   --font: "Manrope Variable", Tahoma, sans-serif;
 }
+.battle-card, .hs-card, .hs-dept, .benchlab, .rush-logo { color: var(--text); }
 /* Dark: neutral near-black, accents unchanged. */
 :root[data-theme="dark"] {
   --bg: #0a0b0f;
