@@ -94,3 +94,15 @@ const { readLinks, toggleLink, linkedTo } = await import("../src/studies/progres
   assert.equal(studyCoins(st), 0);
   console.log("rewards ok");
 }
+
+// review state from flashcards
+{
+  const { reviewOf } = await import("../src/studies/review.ts");
+  const t = { title: "■ Anemia", from: 5, to: 9 }, now = 1000;
+  const r = (cards) => reviewOf(cards, "b.pdf", t, now);
+  if (r([]).state !== "none") throw new Error("FAIL review none");
+  if (r([{ subject: "Med", lecture: "anemia", due: 0 }]).state !== "due") throw new Error("FAIL review by name");
+  if (r([{ subject: "Med", file: "b.pdf", page: 7, due: 5000, reps: 2 }]).state !== "done") throw new Error("FAIL review by page");
+  if (r([{ subject: "Med", file: "b.pdf", page: 12, due: 0 }]).state !== "none") throw new Error("FAIL review outside");
+  console.log("review ok");
+}

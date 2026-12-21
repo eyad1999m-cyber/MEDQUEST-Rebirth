@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { BookOpen, Check, Eye, Link2, Network, Star, X, ZoomOut } from "lucide-react";
+import { BookOpen, Check, Eye, Layers, Link2, Network, Star, X, ZoomOut } from "lucide-react";
 import type { Book } from "../bookTopics";
 import { openBook } from "../library/shelf";
 import { WALLET_EVENT } from "../economy/wallet";
+import { href } from "../navigation";
+import { readReviews, reviewOf, REVIEW_FOCUS } from "./review";
 import { claimStudy, rewardFor, type Reward } from "./rewards";
 import { bodySize, cleanTitle, wrapTitle, examsByTopic, galaxyLayout, linkedTo, markKey, percent, readLinks, sections, setMark, toggleLink, type Lecture } from "./progress";
 
@@ -23,6 +25,14 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
   const exams = examsByTopic(plans, book.fileId), groups = sections(book, list), layout = galaxyLayout(groups.map(g => ({ ...g, name: g.name || book.fileName.replace(/\.pdf$/i, "") }))),
     sel = list.find(l => l.id === picked), near = sel ? linkedTo(links, key(sel.id)) : [],
     mine = links.filter(([a, b]) => byKey.has(a) && byKey.has(b));
+  const cards = readReviews(localStorage), rev = (l: Lecture) => reviewOf(cards, book.fileName, l), selRev = sel ? rev(sel) : null;
+  const reviewNow = () => {
+    if (!selRev) return;
+    sessionStorage.setItem(REVIEW_FOCUS, JSON.stringify({ subject: selRev.subject, lecture: selRev.lecture }));
+    sessionStorage.setItem("medquest.practice.mode", "cards");
+    window.dispatchEvent(new Event("medquest:open-cards"));
+    location.hash = href("Practice");
+  };
   const [paid, setPaid] = useState<{ id: string; r: Reward }>();
   const mark = (kind: "studied" | "mastered", on: boolean) => {
     if (!sel) return;
@@ -73,6 +83,8 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
           <span><i className="km-key studied" /> Studied {n("studied")}</span>
           <span><i className="km-key mastered" /> Mastered {n("mastered")}</span>
           <span><i className="km-key link" /> Linked</span>
+          <span><i className="km-key due" /> Needs review {list.filter(l => rev(l).state === "due").length}</span>
+          <span><i className="km-key cards" /> Cards done {list.filter(l => rev(l).state === "done").length}</span>
         </div>
       </div>
       {linking && sel && <p className="km-hint" role="status">Pick a topic to link with <b>{cleanTitle(sel.title)}</b>, or pick a linked one to remove the link.</p>}
@@ -109,11 +121,11 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
         ))}
         {list.map((l, i) => {
           const p = layout.nodes[l.id], e = exams[l.id], k = key(l.id), dim = !!sel && sel.id !== l.id && !near.includes(k);
-          const size = bodySize(l.pages), R = size || 13, kind = l.mastered ? "mastered" : l.studied ? "studied" : l.viewed ? "viewed" : "base";
+          const rv = rev(l).state, size = bodySize(l.pages), R = size || 13, kind = l.mastered ? "mastered" : l.studied ? "studied" : l.viewed ? "viewed" : "base";
           const arc = 2 * Math.PI * (R + 5);
           return (
             <g key={l.id} transform={`translate(${p.x},${p.y})`} tabIndex={0} role="button" aria-pressed={picked === l.id}
-              className={"km-node " + kind + (size ? "" : " star") + (picked === l.id ? " picked" : "") + (dim ? " dim" : "") + (near.includes(k) ? " near" : "")}
+              className={"km-node " + kind + (rv === "none" ? "" : " rv-" + rv) + (size ? "" : " star") + (picked === l.id ? " picked" : "") + (dim ? " dim" : "") + (near.includes(k) ? " near" : "")}
               aria-label={`${l.title}: ${l.read} of ${l.pages} pages read${l.studied ? ", studied" : ""}${l.mastered ? ", mastered" : ""}${e ? ", in " + e.map(x => x.exam).join(", ") : ""}`}
               onClick={() => choose(l.id)} onKeyDown={ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choose(l.id); } }}>
               <title>{cleanTitle(l.title)}</title>
@@ -122,6 +134,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
               {l.read > 0 && size > 0 && <circle className="km-read" r={R + 4} strokeDasharray={`${(arc * l.read) / l.pages} ${arc}`} />}
               {size ? <circle className="km-body" r={R} fill={`url(#${uid}-${kind})`} />
                 : <polygon className="km-body" points={star(R)} fill={`url(#${uid}-${kind})`} />}
+              {rv !== "none" && <circle className="km-review" r={R + 7} />}
               {l.mastered && size > 0 && <ellipse className="km-saturn" rx={R + 10} ry={R * 0.32} transform="rotate(-18)" />}
               {size > 0 && <text className="km-num" y={1}>{i + 1}</text>}
               <text className="km-label" y={R + 15}>{wrapTitle(l.title).map((ln, li) => <tspan key={li} x={0} dy={li ? 12 : 0}>{ln}</tspan>)}</text>
@@ -151,6 +164,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
             </div>
           </div>
           <div className="km-actions">
+            {selRev && selRev.state !== "none" && <button className={selRev.state === "due" ? "on gold" : ""} onClick={reviewNow}><Layers /> {selRev.state === "due" ? `Review ${selRev.due} card${selRev.due > 1 ? "s" : ""}` : `All ${selRev.total} cards done`}</button>}
             <button onClick={() => openBook(book.fileId, sel.next)}><BookOpen /> Open at page {sel.next}</button>
             <button className={sel.studied ? "on" : ""} aria-pressed={sel.studied} onClick={() => mark("studied", !sel.studied)}><Check /> {sel.studied ? "Studied ✓" : "I studied it"}</button>
             <button className={sel.mastered ? "on gold" : ""} aria-pressed={sel.mastered} onClick={() => mark("mastered", !sel.mastered)}><Star /> {sel.mastered ? "Mastered ✓" : "I mastered it"}</button>
