@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
+import { MessageCircle, Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
 import { applyTheme, getMuted, getTheme, type Theme } from "./theme";
+import { FeedbackInbox, whatsapp } from "./feedback";
 import { setVolumes, volumes } from "./sound";
 import { play } from "./battle/sfx";
 
@@ -40,6 +41,12 @@ export function Settings() {
       </label>
       <p className="avatar-note">Applies to Desk Rush, Monster Battle, Bomb Defusal, Revenge Mode and My Hospital. Saved on this device.</p>
     </article>
+    <article className="settings-sound">
+      <h3 className="row"><MessageCircle /> Contact us</h3>
+      <p className="avatar-note">Questions, ideas or a problem? Message us on WhatsApp.</p>
+      <a className="action" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> WhatsApp</a>
+    </article>
+    <FeedbackInbox />
     </>
   );
 }

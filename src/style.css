@@ -862,3 +862,52 @@ dialog::backdrop,
 .theme-muted input { width: auto; }
 :root[data-theme="light"] .art:before { mix-blend-mode: multiply; filter: invert(1) hue-rotate(180deg); }
 .pl-dash.pl-empty h2, .pill-chip, .pill-balance, .pill-balance b { color: var(--text); }
+/* Daily gift chip (Dashboard hero) */
+.gift { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; align-self: flex-end; padding: 8px 14px 8px 10px; border-radius: 14px; border: 1px solid rgb(var(--veil, 255 255 255) / .16); background: rgb(var(--s0, 6 15 30) / .72); backdrop-filter: blur(6px); text-align: start; color: var(--text); }
+.gift span { display: grid; line-height: 1.25; }
+.gift b { font-size: 13px; }
+.gift small { font-size: 12px; color: var(--text-2, #c2cee3); }
+.gift svg { width: 22px; height: 22px; color: var(--gold); }
+.gift-ring { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(var(--gold) var(--p), rgb(var(--veil, 255 255 255) / .14) 0%); position: relative; flex: none; }
+.gift-ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: rgb(var(--s1, 15 27 51)); }
+.gift-ring svg { position: relative; }
+.gift.ready { border-color: var(--gold); box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 50%, transparent); animation: gift-pulse 1.8s ease-out infinite; }
+.gift.ready svg { animation: gift-wiggle 1.8s ease-in-out infinite; transform-origin: 50% 80%; }
+.gift.done svg { color: var(--mint); }
+@keyframes gift-pulse { to { box-shadow: 0 0 0 12px transparent; } }
+@keyframes gift-wiggle { 0%, 60%, 100% { rotate: 0deg; } 70% { rotate: -12deg; } 80% { rotate: 12deg; } 90% { rotate: -6deg; } }
+@media (prefers-reduced-motion: reduce) { .gift.ready, .gift.ready svg { animation: none; } }
+@media (max-width: 640px) { .gift { align-self: stretch; margin-inline-start: 0; } }
+/* Sidebar: menu scrolls, rating box stays at the bottom */
+aside { flex-direction: column; }
+@media (min-width: 901px) { aside { display: flex; } }
+aside nav { height: auto; flex: 1; min-height: 0; }
+.side-feedback { display: grid; gap: 8px; margin: 0 13px 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgb(var(--veil, 255 255 255) / .04); font-size: 12px; }
+.side-feedback b { font-size: 12px; }
+.fb-stars { display: flex; gap: 2px; }
+.fb-stars button { padding: 3px; border-radius: 6px; }
+.fb-stars svg { width: 18px; height: 18px; color: var(--text-3, #8094b4); }
+.fb-stars button.on svg { color: var(--gold); fill: var(--gold); }
+.side-feedback textarea { width: 100%; resize: none; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: rgb(var(--s0, 6 15 30) / .6); color: var(--text); font: inherit; font-size: 12px; }
+.fb-send { padding: 6px 10px; border-radius: 8px; background: var(--cyan); color: var(--on-accent, #04121f); font-weight: 800; }
+.fb-send:disabled { opacity: .6; }
+.fb-thanks { margin: 0; color: var(--mint); }
+.fb-contact { display: flex; align-items: center; gap: 6px; color: var(--text-2, #c2cee3); }
+.fb-contact svg { width: 15px; height: 15px; }
+.compact .side-feedback { display: none; }
+.feedback-inbox .fb-row { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); }
+.feedback-inbox .fb-row b { color: var(--gold); }
+.feedback-inbox .fb-row p { margin: 0; }
+.feedback-inbox h3 small { margin-inline-start: auto; font-weight: 600; color: var(--text-2, #c2cee3); }
+.gift { position: relative; }
+.confetti { position: absolute; inset: 50% auto auto 24px; width: 0; height: 0; pointer-events: none; z-index: 2; }
+.confetti i { position: absolute; width: 7px; height: 11px; border-radius: 2px; background: var(--c); opacity: 0; animation: confetti-fly 1.1s cubic-bezier(.15,.7,.3,1) forwards; }
+@keyframes confetti-fly {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) rotate(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1.8)) translateY(40px) rotate(var(--r)); }
+}
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+@media (max-width: 900px) { aside.opened { display: flex; } }
+.gift small { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.gift b { text-transform: none; letter-spacing: 0; }

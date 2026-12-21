@@ -20,6 +20,8 @@ import {
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
 import { useContext, useEffect, useState, type CSSProperties } from "react";
+import { Gift as GiftIcon } from "lucide-react";
+import { giftCoins, giftSeconds, useGift } from "./dailyGift";
 import { countdown } from "./missions/useMissions";
 import { nextReset } from "./missions/missions";
 import { backgroundArt, useCosmetics } from "./shop/cosmetics";
@@ -39,6 +41,25 @@ import { useStudies } from "./studies/Studies";
 import { cleanTitle, percent } from "./studies/progress";
 import { openBook } from "./library/shelf";
 
+// Daily gift: five minutes with MEDQUEST open. The ring fills as time passes; the message changes as the gift gets close.
+// One burst of confetti pieces flying out from the gift; pure CSS, skipped for people who ask for less motion.
+const pieces = Array.from({ length: 28 }, (_, i) => ({ a: (i / 28) * 360 + (i % 3) * 7, d: 60 + (i * 37) % 70, c: ["var(--gold)", "var(--cyan)", "var(--mint)", "var(--violet)", "#ff7a8a"][i % 5], r: (i * 53) % 360 }));
+function Confetti() {
+  return <span className="confetti" aria-hidden="true">{pieces.map((q, i) => <i key={i} style={{ "--a": `${q.a}deg`, "--d": `${q.d}px`, "--c": q.c, "--r": `${q.r}deg`, animationDelay: `${(i % 4) * 30}ms` } as CSSProperties} />)}</span>;
+}
+function GiftChip() {
+  const { gift, claim } = useGift(), [won, setWon] = useState(0);
+  const ready = !gift.claimed && gift.secs >= giftSeconds, left = giftSeconds - gift.secs, p = Math.round((gift.secs / giftSeconds) * 100);
+  if (gift.claimed) return <div className="gift done" role="status">{won > 0 && <Confetti />}<GiftIcon /><span><b>{won ? `+${won} coins` : "Gift opened"}</b><small>A new gift is waiting tomorrow</small></span></div>;
+  if (ready) return <button className="gift ready" onClick={() => setWon(claim())}><GiftIcon /><span><b>Your gift is ready</b><small>Tap to open it</small></span></button>;
+  return (
+    <div className="gift" role="status" style={{ "--p": `${p}%` } as CSSProperties}>
+      <i className="gift-ring"><GiftIcon /></i>
+      <span><b>{p >= 80 ? "Almost there" : p >= 50 ? "Halfway to your gift" : "A gift is waiting for you"}</b>
+        <small>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} of studying here · {giftCoins} coins</small></span>
+    </div>
+  );
+}
 function Player({ xp }: { xp: number }) {
   const account = useContext(CardContext), card = account?.card;
   const { current } = studyAnalytics(readSamples(localStorage)), worn = useCosmetics().background, campus = useCampusGift(), [seen, setSeen] = useState(giftSeen);
@@ -67,6 +88,7 @@ function Player({ xp }: { xp: number }) {
           {current} day streak <Coins />
         </div>
       </div>
+      <GiftChip />
       {card && <small className="temp">{playerId(card.student_no)}</small>}
       {campus && !seen && (
         <button className="gift-note" onClick={() => { markGiftSeen(); setSeen(true); }}>
