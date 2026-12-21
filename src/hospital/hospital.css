@@ -95,6 +95,20 @@
 .hs-map-intro b { color: #f3d98b; }
 /* Rooms are the same hexagon, so each row starts where the row behind it ends: 1188 of the 1760px-wide art. */
 .hs-plan { position: relative; width: min(100%, 940px); aspect-ratio: 5280 / 6396; margin: 0 auto; padding: 0; list-style: none; transform-origin: 50% 50%; animation: hs-zoom-out .6s cubic-bezier(.2, .8, .3, 1); }
+.hs-plan.entered { animation-name: hs-zoom-in; }
+@keyframes hs-zoom-in { from { transform: scale(.5); opacity: 0; } }
+.hs-go-out { margin-right: 10px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--cyan); font: inherit; font-weight: 700; cursor: pointer; }
+/* The building from outside. Door shapes are measured on the picture. */
+.hs-outside { width: min(100%, 1100px); margin: 0 auto; border-radius: 16px; overflow: hidden; animation: hs-zoom-out .6s cubic-bezier(.2, .8, .3, 1); }
+.hs-street { position: relative; }
+@media (max-width: 760px) { .hs-street { width: 160%; margin-left: -30%; } } /* keeps the building big; the street edges run off screen */
+.hs-outside img { display: block; width: 100%; height: auto; }
+.hs-outside button { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.hs-outside button:hover { background: #ffffff38; }
+.hs-outside button:focus-visible { background: #8fe9d177; outline: none; }
+.hs-door { clip-path: polygon(55.3% 47.5%, 65.0% 40.8%, 67.5% 42.8%, 65.7% 46.1%, 66.0% 55.2%, 67.6% 56.9%, 60.4% 63.1%, 55.4% 59.5%); }
+.hs-garage-door { clip-path: polygon(37.5% 45.1%, 48.1% 52.8%, 48.1% 63.1%, 39.6% 66.9%, 35.2% 64.5%, 35.3% 60.4%, 37.5% 56.9%); }
+.hs-outside .hs-plate { left: 60.5%; top: 41%; bottom: auto; pointer-events: none; }
 @keyframes hs-zoom-out { from { transform: scale(2.2); opacity: 0; } }
 .hs-tile { position: absolute; left: calc(var(--x) * 100% / 6); top: calc(var(--y) * 118800% / 6396); width: calc(100% / 3); aspect-ratio: 1760 / 1644; pointer-events: none; }
 .hs-tile-art { position: absolute; inset: 0; transition: filter .3s; }
@@ -139,4 +153,4 @@
 .hs-dept button:disabled { opacity: .5; cursor: not-allowed; }
 .hs-dept .hs-visit { border-color: #8fe9d188; background: #8fe9d11a; color: #a3eed9; }
 .hs-needs { color: #ffb3b3; font-size: 12px; text-transform: none; letter-spacing: normal; }
-@media (prefers-reduced-motion: reduce) { .hs-patient, .hs-bubble, .hs-blood-bar.blood-25 i { animation: none !important; } .hs-shine, .hs-spark, .hs-old { display: none; } .hs-plan, .hs-tile-art.built, .hs-tile-art.built > img:first-child { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hs-patient, .hs-bubble, .hs-blood-bar.blood-25 i { animation: none !important; } .hs-shine, .hs-spark, .hs-old { display: none; } .hs-plan, .hs-outside, .hs-tile-art.built, .hs-tile-art.built > img:first-child { animation: none; } }

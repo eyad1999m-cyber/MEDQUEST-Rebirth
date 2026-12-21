@@ -5,6 +5,7 @@ import { patients, readWard } from "./care";
 import { departments, MAX_LEVEL, nameOf, nextLevel, readLevels, writeLevels, type DepartmentId } from "./departments";
 import { readRoom, readSpots } from "./room";
 import RoomArt from "./RoomArt";
+import { useZoom } from "./useZoom";
 
 // The 3 × 3 building seen from its front corner, back rows first so nearer rooms cover the ones behind.
 const PLAN: DepartmentId[][] = [["icu", "ot", "lab"], ["er", "room", "ultrasound"], ["garage", "pharmacy", "reception"]];
@@ -13,9 +14,9 @@ const tileArt = (id: DepartmentId, level: number) => `/hospital/dept/${id}-${Mat
 const sound = new AudioBus();
 const SPARKS = 8;
 
-export default function HospitalMap({ coins, sessions, openRoom }: { coins: number; sessions: () => { minutes: number }[]; openRoom: () => void }) {
+export default function HospitalMap({ door, goOutside, coins, sessions, openRoom }: { door?: DepartmentId; goOutside: () => void; coins: number; sessions: () => { minutes: number }[]; openRoom: () => void }) {
   const [levels, setLevels] = useState(() => readLevels(localStorage));
-  const [picked, setPicked] = useState<DepartmentId>("room");
+  const [picked, setPicked] = useState<DepartmentId>(door ?? "room"), view = useZoom({ onOut: goOutside, pinchOnly: true });
   // The department just opened or upgraded, so its room can play the build animation once.
   const [built, setBuilt] = useState<{ id: DepartmentId; from: number; key: number } | null>(null);
   const build = (id: DepartmentId) => {
@@ -30,11 +31,12 @@ export default function HospitalMap({ coins, sessions, openRoom }: { coins: numb
   const d = departments.find(x => x.id === picked)!, level = levels[d.id];
   const next = d.id !== "room" ? nextLevel(levels, d.id) : null, blocked = !!next?.missing.length;
   return (
-    <section className="hs-map" aria-label="Hospital departments">
-      <p className="hs-map-intro">Tap a room to open or upgrade it with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.
+    <section className="hs-map" aria-label="Hospital departments" ref={view}>
+      <p className="hs-map-intro">
+        <button type="button" className="hs-go-out" onClick={goOutside}>← Outside</button>Tap a room to open or upgrade it with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.
         {import.meta.env.DEV && <button type="button" className="hs-test-coins" onClick={() => addTestCoins(localStorage, 5000)}>+5,000 test coins (dev only)</button>}
       </p>
-      <ul className="hs-plan">
+      <ul className={"hs-plan" + (door ? " entered" : "")}>
         {CELLS.map(({ id, x, y }) => {
           const locked = levels[id] === 0, fresh = built?.id === id ? built : null;
           const name = nameOf(id), state = id === "room" ? "Your patient" : locked ? "Locked" : `Level ${levels[id]}`;

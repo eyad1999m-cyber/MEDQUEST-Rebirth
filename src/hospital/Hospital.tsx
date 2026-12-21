@@ -4,8 +4,9 @@ import { care, LENGTHS, logOutcome, nextPatient, readWard, TRANSFUSION_MINUTES, 
 import { useBalance } from "../ui";
 import HospitalMap from "./HospitalMap";
 import RoomArt from "./RoomArt";
-import { nameOf, readLevels } from "./departments";
+import { nameOf, readLevels, type DepartmentId } from "./departments";
 import { readRoom, readSpots, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoom, upgradeSpot, type RoomPart } from "./room";
+import { useZoom } from "./useZoom";
 import { AudioBus } from "../rush/audio";
 import "./hospital.css";
 
@@ -28,49 +29,38 @@ const says: Record<Condition, [reply: string, call: string]> = {
 };
 
 export default function Hospital() {
-  const [tab, setTab] = useState<"room" | "map">("room"), coins = useBalance();
+  const [tab, setTab] = useState<"room" | "map" | "outside">("room"), coins = useBalance();
+  const [door, setDoor] = useState<DepartmentId>(); // the room behind the door used to come in from outside
   return (
     <div className="hs-page">
       <div className="hs-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}>Patient room</button>
-        <button role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>Hospital</button>
+        <button role="tab" aria-selected={tab !== "room"} onClick={() => setTab("outside")}>Hospital</button>
       </div>
-      {tab === "room" ? <PatientRoom zoomOut={() => setTab("map")} /> : <HospitalMap coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}
+      {tab === "room" ? <PatientRoom zoomOut={() => { setDoor(undefined); setTab("map"); }} />
+        : tab === "outside" ? <Outside enter={at => { setDoor(at); setTab("map"); }} />
+        : <HospitalMap door={door} goOutside={() => setTab("outside")} coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}
     </div>
   );
 }
 
-/** Scrolling out (wheel down) or pinching in over the element calls `out`, like zooming out of a game map. */
-function useZoomOut(out: () => void) {
-  const ref = useRef<HTMLDivElement>(null), latest = useRef(out);
-  latest.current = out;
-  useEffect(() => {
-    const el = ref.current!;
-    let scrolled = 0, start = 0;
-    const gap = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    const wheel = (e: WheelEvent) => {
-      if (e.deltaY <= 0) { scrolled = 0; return; }
-      e.preventDefault();
-      // A pinch on a trackpad arrives as ctrl + wheel with small steps; Firefox can report lines, not pixels.
-      scrolled += e.deltaY * (e.ctrlKey ? 5 : e.deltaMode ? 30 : 1);
-      if (scrolled >= 60) latest.current();
-    };
-    const down = (e: TouchEvent) => { start = e.touches.length === 2 ? gap(e) : 0; };
-    const move = (e: TouchEvent) => {
-      if (!start || e.touches.length !== 2) return;
-      e.preventDefault();
-      if (gap(e) < start * .75) { start = 0; latest.current(); }
-    };
-    el.addEventListener("wheel", wheel, { passive: false });
-    el.addEventListener("touchstart", down, { passive: true });
-    el.addEventListener("touchmove", move, { passive: false });
-    return () => { el.removeEventListener("wheel", wheel); el.removeEventListener("touchstart", down); el.removeEventListener("touchmove", move); };
-  }, []);
-  return ref;
+/** The building from outside; its entrance and garage door open the rooms. */
+function Outside({ enter }: { enter: (at: DepartmentId) => void }) {
+  const view = useZoom({ onIn: () => enter("reception") });
+  return (
+    <section className="hs-outside" aria-label="Hospital from outside" ref={view}>
+      <div className="hs-street">
+        <img src={art("outside")} alt="" />
+        <button type="button" className="hs-door" aria-label="Enter the hospital" onClick={() => enter("reception")} />
+        <button type="button" className="hs-garage-door" aria-label="Enter the ambulance garage" onClick={() => enter("garage")} />
+        <p className="hs-plate" aria-hidden="true"><b>Enter hospital</b></p>
+      </div>
+    </section>
+  );
 }
 
 function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
-  const scene = useZoomOut(zoomOut);
+  const scene = useZoom({ onOut: zoomOut });
   const [now, setNow] = useState(Date.now),
     [done, setDone] = useState(sessions),
     [ward, setWard] = useState(() => readWard(localStorage));
