@@ -15,4 +15,4 @@ export function reviewOf(cards: Stored[], fileName: string, t: { title: string; 
   return { state: !mine.length ? "none" : due ? "due" : "done", total: mine.length, due, subject: first?.subject ?? "", lecture: first?.lecture || t.title };
 }
 /** Where the Review button sends the student: Practice › Flashcards, on this lecture's deck. */
-export const REVIEW_FOCUS = "medquest.cards.focus";
+export const REVIEW_FOCUS = "medquest.flashcards.open";

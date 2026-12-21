@@ -28,7 +28,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
   const cards = readReviews(localStorage), rev = (l: Lecture) => reviewOf(cards, book.fileName, l), selRev = sel ? rev(sel) : null;
   const reviewNow = () => {
     if (!selRev) return;
-    sessionStorage.setItem(REVIEW_FOCUS, JSON.stringify({ subject: selRev.subject, lecture: selRev.lecture }));
+    sessionStorage.setItem(REVIEW_FOCUS, JSON.stringify({ subject: selRev.subject, lecture: selRev.lecture, tab: "study" }));
     sessionStorage.setItem("medquest.practice.mode", "cards");
     window.dispatchEvent(new Event("medquest:open-cards"));
     location.hash = href("Practice");
