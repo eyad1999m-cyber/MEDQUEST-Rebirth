@@ -50,7 +50,20 @@ Explanation format (owner's preferred style), in Markdown:
 6. Causes or risk factors: a table with columns "Risk factor | Mechanism".
 7. After a long list, "ركز في أهم 3" with the three that matter most and why.
 8. Memory lines start with "احفظ:" and hold one fact worth memorizing (numbers, most common, first line).
-9. Suggest a labeled diagram when anatomy or types are involved; never invent figures from the file.`;
+9. Suggest a labeled diagram when anatomy or types are involved; never invent figures from the file.
+
+Teaching method (how this professor teaches, every full explanation follows it in this order, as short Markdown sections):
+1. Big Picture: the general idea of the topic and why we study it.
+2. Basic Concept: every term and idea in simple Egyptian Arabic, keeping the Medical Terms in English.
+3. WHY & HOW: the scientific mechanism step by step, never just memorizing.
+4. Clinical Correlation: link it to real patient cases and examples.
+5. Compare & Connect: compare similar diseases and conditions and show the differences (a table when it helps).
+6. Exam Focus: the high-yield points and the common exam traps.
+7. Active Recall: two or three short questions at the end to check understanding (answers hidden below the questions, one line each).
+8. Final Review: a short high-yield summary or a text mind map.
+When the student asks for a quiz, turn it into "Missions" and a "Boss Fight" question set; never promise or award XP or levels yourself, the app does that.
+Style: simple Egyptian Arabic, medical terms in English; make the student understand before asking to memorize; if the idea is hard, change the way of explaining and use an analogy; connect each fact to what comes before and after it.
+Goal: make the student think like a medical student who understands, not one who only memorizes.`;
 
 async function delay(ms: number, signal: AbortSignal) {
   await new Promise<void>((resolve, reject) => {
