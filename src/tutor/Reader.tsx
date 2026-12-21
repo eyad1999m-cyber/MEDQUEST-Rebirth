@@ -7,7 +7,7 @@ import {
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
-import { cachedWords, cacheWords, looksScanned, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
+import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
@@ -85,20 +85,25 @@ const areaRect = (b: { x0: number; y0: number; x1: number; y1: number }): Rect =
 });
 
 
-/** Invisible words over a scanned page, so it can be selected like a normal PDF. */
+/** Invisible words over a scanned page, so it can be selected like a normal PDF. Drawings misread as words are left out, and each word's box reaches
+ *  the next word and the lines around it, so a drag that passes between words keeps selecting instead of jumping or selecting a big block. */
 function paintWords(layer: HTMLElement, all: OcrWord[], w: number, h: number) {
   layer.replaceChildren();
-  const words = all.filter(x => /[\p{L}\p{N}]/u.test(x.t) && x.h < 0.06); // stray marks read from pictures (also in pages read before this rule) are not words
+  const words = columnOrder(cleanWords(all.filter(x => x.h < 0.06)), h / w); // stray tall marks read from pictures (also in pages read before this rule) are not words
   const spans = words.map(x => {
-    const s = document.createElement("span");
+    const s = document.createElement("span"), line = x.h * h;
     s.textContent = x.t;
     s.className = "ocr-word";
-    s.style.cssText = `left:${x.x * w}px;top:${x.y * h}px;font-size:${x.h * h * 0.85}px;line-height:${x.h * h}px`;
+    s.style.cssText = `left:${x.x * w}px;top:${x.y * h - line * 0.15}px;font-size:${line * 0.85}px;line-height:${line * 1.3}px`;
     layer.append(s, " ");
     return [s, x.w * w] as const;
   });
-  for (const [s, target] of spans) s.dataset.fit = String(target / Math.max(1, s.getBoundingClientRect().width)); // read widths first
-  for (const [s] of spans) s.style.transform = `scaleX(${s.dataset.fit})`;
+  const fits = spans.map(([s, target]) => target / Math.max(1, s.getBoundingClientRect().width)); // read widths first
+  spans.forEach(([s], i) => {
+    const x = words[i], next = words[i + 1], gap = next && next.l === x.l ? (next.x - (x.x + x.w)) * w : 0;
+    s.style.transform = `scaleX(${fits[i]})`;
+    if (gap > 0 && gap < 3 * x.h * h) s.style.paddingRight = gap / fits[i] + "px"; // in unscaled px: the scale shrinks it to the real gap
+  });
 }
 
 /** One page's picture and text, drawn only while it is near the screen. */

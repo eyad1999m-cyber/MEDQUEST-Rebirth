@@ -24,7 +24,7 @@ function getWorker() {
 let chain: Promise<unknown> = Promise.resolve();
 /** The text found in a picture of an area of a page (English only). */
 export async function ocrCanvas(c: HTMLCanvasElement) { const w = await getWorker(); return (await w.recognize(c)).data.text.replace(/[ \t]+/g, " ").trim(); }
-export function readPicture(make: () => Promise<HTMLCanvasElement>, alive: () => boolean): Promise<OcrWord[] | null> {
+export function readPicture(make: () => Promise<HTMLCanvasElement>, alive: () => boolean, minConfidence = 30): Promise<OcrWord[] | null> {
   const run = async () => {
     if (!alive()) return null;
     const canvas = await make(), w = await getWorker(), { data } = await w.recognize(canvas, {}, { blocks: true });
@@ -37,7 +37,7 @@ export function readPicture(make: () => Promise<HTMLCanvasElement>, alive: () =>
         const raw = x.text.trim(), t = raw.split(/[.…·]{3,}/)[0].trim(), cut = t !== raw;
         // Pictures and decorations are read as stray "words": keep only real words (letters or digits, sure enough, and not taller than text can be).
         const tall = (x.bbox.y1 - x.bbox.y0) / canvas.height > 0.06;
-        if (t && /[\p{L}\p{N}]/u.test(t) && !tall && (cut || x.confidence >= 60 || (x.confidence > 35 && t.length >= 4))) {
+        if (t && /[\p{L}\p{N}]/u.test(t) && !tall && (cut || (x.confidence > minConfidence && (x.confidence >= 60 || (x.confidence > 35 && t.length >= 4))))) {
           const keep = cut ? t.length / raw.length : 1; // the box of a word with leaders glued on runs far past the word
           out.push({ t, x: x.bbox.x0 / canvas.width, y: x.bbox.y0 / canvas.height, w: ((x.bbox.x1 - x.bbox.x0) * keep) / canvas.width, h: (x.bbox.y1 - x.bbox.y0) / canvas.height, l: line, ...(cut ? { d: 1 as const } : {}) });
         }
@@ -124,3 +124,5 @@ export async function readAhead(doc: PDFDocumentProxy, fileId: string, texts: st
 }
 /** True when the first pages carry no text at all: a scanned book. */
 export const looksScanned = (texts: string[]) => texts.length > 0 && texts.slice(0, 8).filter(t => t.trim().length < 3).length >= Math.min(6, texts.length);
+
+export { cleanWords, columnOrder } from "./ocrWords";

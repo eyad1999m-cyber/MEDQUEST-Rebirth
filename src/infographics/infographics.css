@@ -63,10 +63,10 @@
 .ig-edit:hover, .ig-edit:focus-visible { color: var(--cyan); }
 .ig-edit svg { width: 15px; height: 15px; }
 .ig-hl { position: absolute; opacity: .85; border-radius: 3px; mix-blend-mode: multiply; pointer-events: none; }
-.ig-words { position: absolute; inset: 0; cursor: text; user-select: text; }
-.ig-words span { position: absolute; color: transparent; white-space: pre; transform-origin: 0 0; }
-.ig-words span::selection { background: #2979ff66; color: transparent; }
-.ig-item:has(.ig-words) { cursor: text; user-select: text; }
+.ig-picker { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.ig-chosen { position: absolute; background: #2979ff55; outline: 1px solid #2979ffaa; border-radius: 2px; pointer-events: none; }
+.ig-marquee { position: absolute; border: 1.5px dashed #2979ff; background: #2979ff1f; pointer-events: none; }
+.ig-item:has(.ig-picker) { cursor: crosshair; }
 .ig-tools button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-weight: 700; }
 .ig-tools button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
 .ig-tools button svg { width: 15px; height: 15px; }

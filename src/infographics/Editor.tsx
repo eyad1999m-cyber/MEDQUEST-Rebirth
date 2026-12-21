@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { EyeOff, Highlighter, ImagePlus, Maximize, Minimize, ScanText, TextCursorInput, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
-import { ocrText, readPicture, type OcrWord } from "../tutor/ocr";
+import { cleanWords, ocrText, readPicture, type OcrWord } from "../tutor/ocr";
 import { MAX_BYTES, type Cover } from "./store";
 
 /** Everything on the board (the picture is fixed, highlights and text can be moved). x, y, w are fractions of the board width; ratio is height / width. */
@@ -31,33 +31,50 @@ async function pictureOf(url: string) {
   return c;
 }
 
-/** The boxes that highlight words, one per line of text. */
-function boxesOf(words: OcrWord[], color: string): Box[] {
+/** The boxes that highlight words: one per run of neighbours on a line, so a wide gap (another column, a drawing) is never covered. aspect is the picture's height / width. */
+function boxesOf(words: OcrWord[], color: string, aspect: number): Box[] {
   const lines = new Map<number, OcrWord[]>();
   for (const w of words) lines.set(w.l ?? 0, [...(lines.get(w.l ?? 0) ?? []), w]);
-  return [...lines.values()].map(l => {
-    const x0 = Math.min(...l.map(w => w.x)), x1 = Math.max(...l.map(w => w.x + w.w)), y0 = Math.min(...l.map(w => w.y)), y1 = Math.max(...l.map(w => w.y + w.h));
-    return { x: x0 - 0.002, y: y0 - 0.001, w: x1 - x0 + 0.004, h: y1 - y0 + 0.002, color };
+  const runs: OcrWord[][] = [];
+  for (const l of lines.values()) {
+    l.sort((a, b) => a.x - b.x);
+    for (const w of l) {
+      const run = runs[runs.length - 1], last = run?.[run.length - 1];
+      if (last && l.includes(last) && w.x - (last.x + last.w) <= 1.2 * w.h * aspect) run.push(w); else runs.push([w]);
+    }
+  }
+  return runs.map(r => {
+    // One odd tall box (a bracket, a bit of drawing) must not stretch the whole stroke: use the typical height of the run.
+    const mid = (a: number[]) => [...a].sort((p, q) => p - q)[a.length >> 1];
+    const x0 = Math.min(...r.map(w => w.x)), x1 = Math.max(...r.map(w => w.x + w.w)), y = mid(r.map(w => w.y)), h = mid(r.map(w => w.h));
+    return { x: x0 - 0.002, y: y - 0.001, w: x1 - x0 + 0.004, h: h + 0.002, color };
   });
 }
 const inside = (m: Box, w: OcrWord) => w.x + w.w / 2 >= m.x && w.x + w.w / 2 <= m.x + m.w && w.y + w.h / 2 >= m.y && w.y + w.h / 2 <= m.y + m.h;
 
-/** The words read from a picture, invisible over it, so they can be selected like text. */
-function Words({ words }: { words: OcrWord[] }) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = box.current!, fit = () => {
-      const w = el.clientWidth, h = el.clientHeight, spans = [...el.children] as HTMLElement[];
-      spans.forEach((sp, i) => { const x = words[i]; sp.style.cssText = `left:${x.x * w}px;top:${x.y * h}px;font-size:${x.h * h * 0.85}px;line-height:${x.h * h}px`; });
-      const fits = spans.map((sp, i) => (words[i].w * w) / Math.max(1, sp.getBoundingClientRect().width)); // read widths first
-      spans.forEach((sp, i) => { sp.style.transform = `scaleX(${fits[i]})`; });
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [words]);
-  return <div ref={box} className="ig-words">{words.flatMap((x, i) => [<span key={i} data-i={i}>{x.t}</span>, " "])}</div>;
+/** Words as boxes on the picture: drag a rectangle (or click a word) to choose the words inside it. Dragging a box does not follow the reading order, so it works on columns and drawings too. */
+function Picker({ words, chosen, choose }: { words: OcrWord[]; chosen: number[]; choose: (i: number[]) => void }) {
+  const box = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const at = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+  const pick = (d: { x0: number; y0: number; x1: number; y1: number }) => {
+    const click = Math.abs(d.x1 - d.x0) < 0.004 && Math.abs(d.y1 - d.y0) < 0.004, pad = click ? 0.004 : 0;
+    const x0 = Math.min(d.x0, d.x1) - pad, x1 = Math.max(d.x0, d.x1) + pad, y0 = Math.min(d.y0, d.y1) - pad, y1 = Math.max(d.y0, d.y1) + pad;
+    // A word is chosen when a third of its box lies inside the rectangle.
+    return words.flatMap((w, i) => {
+      const iw = Math.max(0, Math.min(x1, w.x + w.w) - Math.max(x0, w.x)), ih = Math.max(0, Math.min(y1, w.y + w.h) - Math.max(y0, w.y));
+      return iw * ih >= (w.w * w.h) / 3 ? [i] : [];
+    });
+  };
+  return (
+    <div ref={box} className="ig-picker"
+      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); const p = at(e); setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); }}
+      onPointerMove={e => { if (drag) { const p = at(e); setDrag({ ...drag, x1: p.x, y1: p.y }); } }}
+      onPointerUp={e => { if (drag) { const p = at(e); choose(pick({ ...drag, x1: p.x, y1: p.y })); setDrag(null); } }}
+      onPointerCancel={() => setDrag(null)}>
+      {chosen.map(i => <i key={i} className="ig-chosen" style={{ left: words[i].x * 100 + "%", top: words[i].y * 100 + "%", width: words[i].w * 100 + "%", height: words[i].h * 100 + "%" }} />)}
+      {drag && <i className="ig-marquee" style={{ left: Math.min(drag.x0, drag.x1) * 100 + "%", top: Math.min(drag.y0, drag.y1) * 100 + "%", width: Math.abs(drag.x1 - drag.x0) * 100 + "%", height: Math.abs(drag.y1 - drag.y0) * 100 + "%" }} />}
+    </div>
+  );
 }
 
 /** A soft marker stroke: multiplied over the page so the text under it stays sharp and dark. */
@@ -116,7 +133,8 @@ export default function Editor({ done, load }: { done: (m: Made) => void; load: 
     [sel, setSel] = useState<number | null>(null),
     [notice, setNotice] = useState(""),
     [reading, setReading] = useState<number | null>(null), // picture being read for text
-    [picking, setPicking] = useState(false), // select words on the chosen picture instead of moving it
+    [picking, setPicking] = useState(false), // choosing words on the picture
+    [chosen, setChosen] = useState<number[]>([]), // words picked by the last rectangle
     [page, setPage] = useState(DEFAULT_PAGE), // page height / width: follows the first picture
     [zoom, setZoom] = useState(0),
     [full, setFull] = useState(false),
@@ -147,39 +165,28 @@ export default function Editor({ done, load }: { done: (m: Made) => void; load: 
   }
   // A saved infographic sent here from the gallery to be marked up.
   useEffect(() => { if (load) add([load.file], load.covers); }, [load]);
-  useEffect(() => setPicking(false), [sel]);
+  useEffect(() => { setPicking(false); setChosen([]); }, [sel]);
   useEffect(() => { if (picked?.kind === "text" && picked.text === "Your text") typing.current?.select(); }, [sel]);
 
   async function readText(it: Img) {
     setReading(it.id);
     setNotice("Reading the text… the first time can take a little while.");
     try {
-      const words = await readPicture(() => pictureOf(it.url), () => true);
-      patch(it.id, { words: words ?? [] });
-      setNotice(words?.length ? "Done. Choose Select words, then drag over the words you want." : "No text found in this picture.");
-      if (words?.length) setPicking(true);
-      return words ?? [];
+      const words = cleanWords((await readPicture(() => pictureOf(it.url), () => true, 60)) ?? []);
+      patch(it.id, { words });
+      setNotice(words.length ? "Done. Drag a rectangle over the words you want (or click one), then pick a colour." : "No text found in this picture.");
+      if (words.length) setPicking(true);
+      return words;
     } catch { setNotice("Could not read the text here."); return []; }
     finally { setReading(null); }
-  }
-  /** The words the student selected on the chosen picture. */
-  function selectedWords(it: Img) {
-    const sel = getSelection(), r = sel?.rangeCount ? sel.getRangeAt(0) : null;
-    // A word counts when the selection covers some of its letters (touching its edge does not).
-    const touched = (sp: HTMLElement) => {
-      const t = document.createRange();
-      t.selectNodeContents(sp);
-      return !!r && r.compareBoundaryPoints(Range.END_TO_START, t) < 0 && r.compareBoundaryPoints(Range.START_TO_END, t) > 0;
-    };
-    return [...document.querySelectorAll<HTMLElement>(`.ig-item.sel .ig-words span`)].filter(touched).map(sp => it.words![+sp.dataset.i!]);
   }
   /** Reads the selected words aloud, or all of the picture's text; again to stop. */
   async function listen(it: Img) {
     if (speaking) { speechSynthesis.cancel(); setSpeaking(false); return; }
     if (!("speechSynthesis" in window)) return setNotice("This browser cannot read aloud.");
-    const chosen = it.words ? selectedWords(it) : [], words = chosen.length ? chosen : it.words ?? (await readText(it));
+    const mine = it.words ? chosen.map(i => it.words![i]) : [], words = mine.length ? mine : it.words ?? (await readText(it));
     if (!words.length) return;
-    const say = new SpeechSynthesisUtterance(chosen.length ? chosen.map(w => w.t).join(" ") : ocrText(words));
+    const say = new SpeechSynthesisUtterance(mine.length ? mine.map(w => w.t).join(" ") : ocrText(words));
     say.lang = "en-US";
     say.rate = 0.95;
     say.onend = say.onerror = () => setSpeaking(false);
@@ -197,11 +204,11 @@ export default function Editor({ done, load }: { done: (m: Made) => void; load: 
   const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen());
   /** Highlights the words selected on the chosen picture; selecting them again with the same colour removes it. */
   function mark(it: Img, color: string) {
-    const hit = selectedWords(it);
-    if (!hit.length) return setNotice("Select some words first.");
+    const hit = chosen.map(i => it.words![i]);
+    if (!hit.length) return setNotice("Choose some words first: drag a rectangle over them.");
     const old = it.hl ?? [], same = old.filter(m => m.color === color && hit.some(w => inside(m, w)));
-    patch(it.id, { hl: same.length ? old.filter(m => !same.includes(m)) : [...old, ...boxesOf(hit, color)] });
-    getSelection()?.removeAllRanges();
+    patch(it.id, { hl: same.length ? old.filter(m => !same.includes(m)) : [...old, ...boxesOf(hit, color, it.ratio)] });
+    setChosen([]);
   }
   function remove(id: number) {
     const it = items.find(i => i.id === id);
@@ -273,7 +280,7 @@ export default function Editor({ done, load }: { done: (m: Made) => void; load: 
         <div className="ig-tools">
           <button disabled={reading !== null} onClick={() => readText(picked)}><ScanText /> {reading === picked.id ? "Reading…" : picked.words ? "Read text again" : "Read text"}</button>
           <button aria-pressed={speaking} onMouseDown={e => e.preventDefault()} onClick={() => listen(picked)}>{speaking ? <VolumeX /> : <Volume2 />} {speaking ? "Stop" : "Listen"}</button>
-          {!!picked.words?.length && <button aria-pressed={picking} onClick={() => setPicking(!picking)}><TextCursorInput /> Select words</button>}
+          {!!picked.words?.length && <button aria-pressed={picking} onClick={() => setPicking(!picking)}><TextCursorInput /> Choose words</button>}
           {picking && swatches(markColors, "", c => mark(picked, c))}
           {!!picked.hl?.length && <button onClick={() => patch(picked.id, { hl: [] })}>Clear highlights</button>}
         </div>
@@ -290,7 +297,7 @@ export default function Editor({ done, load }: { done: (m: Made) => void; load: 
               ...(it.kind === "text" && { fontSize: it.size * 100 + "cqw", color: it.color }) }}>
             {it.kind === "image" && <img src={it.url} alt="" draggable={false} />}
             {it.kind === "image" && it.hl?.map((m, i) => <i key={i} className="ig-hl" style={{ left: m.x * 100 + "%", top: m.y * 100 + "%", width: m.w * 100 + "%", height: m.h * 100 + "%", background: m.color }} />)}
-            {it.kind === "image" && picking && it.id === sel && it.words && <Words words={it.words} />}
+            {it.kind === "image" && picking && it.id === sel && it.words && <Picker words={it.words} chosen={chosen} choose={setChosen} />}
             {it.kind === "mark" && <i style={{ background: it.color }} />}
             {it.kind === "cover" && <span className="ig-cover-label">Cover</span>}
             {it.kind === "text" && it.text}
