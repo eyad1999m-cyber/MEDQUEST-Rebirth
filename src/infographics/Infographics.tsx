@@ -114,11 +114,11 @@ export default function Infographics() {
     [style, setStyle] = useState(styles[0]),
     [notice, setNotice] = useState(""),
     [saved, setSaved] = useState<Saved[]>([]),
-    [edit, setEdit] = useState<{ file: File; covers: Cover[] } | null>(null), // saved picture sent back to the editor
+    [editing, setEditing] = useState<Saved | null>(null), // saved picture being edited in place, on its own page
     [viewing, setViewing] = useState<Saved | null>(null), // saved picture open on its own page
     [made, setMade] = useState<Made | null>(null); // picture composed in the editor, waiting in the save form
   const refresh = () => listSaved().then(setSaved, () => setSaved([]));
-  const editIt = (x: Saved) => { setViewing(null); setEdit({ file: new File([x.image], x.title, { type: x.image.type }), covers: x.covers ?? [] }); setTimeout(() => document.querySelector(".ig-editor")?.scrollIntoView({ behavior: "smooth" }), 50); };
+  const editIt = (x: Saved) => { setViewing(null); setEditing(x); };
   useEffect(() => { refresh(); }, []);
   const book = books.find(b => b.fileId === bookId),
     prompt = buildPrompt(topic, style);
@@ -178,7 +178,7 @@ export default function Infographics() {
         <p className="ig-muted"><Sparkles /> Opens in your own account, so it is free. Then paste the text from your book or attach a screenshot of the pages, and send.</p>
       </section>
 
-      <Editor done={setMade} load={edit} />
+      <Editor done={setMade} load={null} />
       <SaveForm books={books} bookId={bookId} topicTitle={topic} saved={x => { refresh(); setViewing(x); }} incoming={made} />
 
       <section className="ig-gallery" aria-label="My infographics">
@@ -210,6 +210,20 @@ export default function Infographics() {
         ))}
         <small className="ig-muted">Saved in this browser only.</small>
       </section>
+      {editing && (
+        <div className="ig-viewer ig-editing">
+          <Editor key={editing.id} load={{ file: new File([editing.image], editing.title, { type: editing.image.type }), covers: editing.covers ?? [] }}
+            replace={{ cancel: () => { setViewing(editing); setEditing(null); } }}
+            done={async m => {
+              // The edited picture takes the place of the old one: same id, title and book topic.
+              const next: Saved = { ...editing, image: m.file, covers: m.covers.length ? m.covers : undefined };
+              await putSaved(next);
+              await refresh();
+              setEditing(null);
+              setViewing(next);
+            }} />
+        </div>
+      )}
       {viewing && <Viewer item={viewing} close={() => setViewing(null)} edit={() => editIt(viewing)} openBook={viewing.link ? () => openBook(viewing.link!) : undefined} />}
     </article>
   );

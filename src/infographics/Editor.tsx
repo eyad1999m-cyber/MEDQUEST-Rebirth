@@ -128,7 +128,8 @@ export async function render(items: Item[], page: number): Promise<Blob> {
 }
 
 /** Step 4: compose an infographic from the student's pictures, highlights and text, then hand it to the save form. */
-export default function Editor({ done, load }: { done: (m: Made) => void; load: { file: File; covers: Cover[] } | null }) {
+/** replace: editing a saved infographic in place (Save changes / Cancel) instead of making a new one. */
+export default function Editor({ done, load, replace }: { done: (m: Made) => void | Promise<void>; load: { file: File; covers: Cover[] } | null; replace?: { cancel: () => void } }) {
   const [items, setItems] = useState<Item[]>([]),
     [sel, setSel] = useState<number | null>(null),
     [notice, setNotice] = useState(""),
@@ -240,8 +241,8 @@ export default function Editor({ done, load }: { done: (m: Made) => void; load: 
   async function use() {
     try {
       const covers = items.flatMap(i => (i.kind === "cover" ? [{ x: i.x, y: i.y / page, w: i.w, h: (i.w * i.ratio) / page }] : []));
-      done({ file: new File([await render(items, page)], "my-infographic.png", { type: "image/png" }), covers });
-      setNotice("Added to step 5: choose its topic and save.");
+      await done({ file: new File([await render(items, page)], "my-infographic.png", { type: "image/png" }), covers });
+      if (!replace) setNotice("Added to step 5: choose its topic and save.");
     } catch { setNotice("Could not make the image."); }
   }
   const swatches = (colors: string[], now: string, pick = (c: string) => patch(sel!, { color: c })) => (
@@ -252,11 +253,11 @@ export default function Editor({ done, load }: { done: (m: Made) => void; load: 
 
   return (
     <section ref={stage} className={"ig-step ig-editor" + (full ? " full" : "")}>
-      <h3><span>4</span> Or make your own: pictures, highlights and text</h3>
+      <h3>{replace ? "Edit infographic" : <><span>4</span> Or make your own: pictures, highlights and text</>}</h3>
       <div className="ig-actions">
-        <label className="ig-pick"><ImagePlus /> {items.some(i => i.kind === "image") ? "Change picture" : "Add picture"}
+        {!replace && <label className="ig-pick"><ImagePlus /> {items.some(i => i.kind === "image") ? "Change picture" : "Add picture"}
           <input type="file" accept="image/*" onChange={e => { add([...e.target.files ?? []]); e.target.value = ""; }} />
-        </label>
+        </label>}
         <button onClick={() => put({ kind: "mark", color: markColors[0], x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><Highlighter /> Highlight</button>
         <button onClick={() => put({ kind: "text", text: "Your text", color: textColors[0], size: 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> Text</button>
         <button onClick={() => put({ kind: "cover", x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><EyeOff /> Cover</button>
@@ -267,7 +268,8 @@ export default function Editor({ done, load }: { done: (m: Made) => void; load: 
           <button aria-label="Zoom in" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}><ZoomIn /></button>
         </span>
         <button onClick={fullscreen}>{full ? <Minimize /> : <Maximize />} {full ? "Exit full screen" : "Full screen"}</button>
-        <button className="ig-copy" disabled={!items.length} onClick={use}>Use this infographic</button>
+        <button className="ig-copy" disabled={!items.length} onClick={use}>{replace ? "Save changes" : "Use this infographic"}</button>
+        {replace && <button onClick={replace.cancel}>Cancel</button>}
       </div>
       {picked?.kind === "text" && (
         <div className="ig-tools">

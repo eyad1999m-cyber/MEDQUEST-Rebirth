@@ -98,3 +98,5 @@
 .ig-vcover, .ig-vcover:hover:not(:disabled) { background-color: #1d2f55; }
 .ig-vcover.peek, .ig-vcover.peek:hover:not(:disabled) { background-color: transparent; }
 .ig-actions .ig-copy:hover:not(:disabled), .ig-primary:hover:not(:disabled) { background-color: var(--cyan); filter: brightness(1.1); }
+.ig-viewer.ig-editing { overflow: auto; padding: 14px; display: block; }
+.ig-viewer.ig-editing .ig-editor { max-width: 1100px; margin: 0 auto; }
