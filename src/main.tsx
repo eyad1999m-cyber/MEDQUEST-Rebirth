@@ -48,6 +48,7 @@ import "./tokens.css";
 import "./style.css";
 import "./keepImages";
 import { Settings } from "./Settings";
+import { t, useLang } from "./i18n";
 import { SidebarFeedback } from "./feedback";
 
 // Desk Rush and Focus Lab load as separate chunks so the dashboard paints first.
@@ -80,7 +81,7 @@ const focusLab = lazyFeature(
   (m) => m.FocusLaboratory,
 );
 
-function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
+function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
   const { count: friendRequests, invites, duels, rooms, decks } = useContext(RequestsContext), social = friendRequests + invites.length + duels.length, requests = social + rooms.length + decks.length;
   // Chime and ring the bell when a new request or invitation arrives (not for ones already waiting at sign-in).
@@ -161,18 +162,18 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
         <nav>
           {Object.entries(groups).map(([group, items]) => (
             <section key={group}>
-              <small>{group}</small>
+              <small>{t(group)}</small>
               {Object.entries(items).map(([name, Glyph]) => (
                 <a
                   key={name}
                   className="row"
                   href={href(name)}
-                  title={name}
+                  title={t(name)}
                   aria-current={name === page ? "page" : undefined}
                   onClick={() => open(false)}
                 >
                   <Glyph />
-                  <span>{name}</span>
+                  <span>{t(name)}</span>
                   {name === "Friends" && social > 0 && <b className="nav-badge" aria-label={`${social} friend requests, invitations and challenges`}>{social}</b>}
                   {name === "Study Room" && rooms.length > 0 && <b className="nav-badge" aria-label={`${rooms.length} study room invitations`}>{rooms.length}</b>}
                 </a>
@@ -240,7 +241,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
               {Object.entries(menu).map(([name, Item]) => (
                 <a key={name} className="row" href={href(name)} aria-current={name === page ? "page" : undefined} onClick={() => userMenu.current!.removeAttribute("open")}>
                   <Item />
-                  {name}
+                  {t(name)}
                 </a>
               ))}
               {signedIn && (
@@ -249,7 +250,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                   <small title={signedIn.email}>{signedIn.email}</small>
                   <button className="row" onClick={signedIn.signOut}>
                     <LogOut />
-                    Sign out
+                    {t("Sign out")}
                   </button>
                 </>
               )}
@@ -260,7 +261,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
         {page !== "Professor AI" && (
           <main>
             <div className="split heading">
-              <h1>{page}</h1>
+              <h1>{t(page)}</h1>
               {!signedIn && <button className="demo" onClick={() => show("About this demo")}>
                 ● &nbsp; Demo data
               </button>}
@@ -278,7 +279,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 <Icon />
                 <h2>In development</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
-                <Action to="Dashboard">Back to Dashboard</Action>
+                <Action to="Dashboard">{t("Back to Dashboard")}</Action>
               </article>
             )}
           </main>

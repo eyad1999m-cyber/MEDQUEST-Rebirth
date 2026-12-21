@@ -1,0 +1,40 @@
+import { useSyncExternalStore } from "react";
+
+// Tiny i18n: t("English text") returns the Arabic text when the language is Arabic, else the English text.
+export type Lang = "en" | "ar";
+const key = "medquest.lang";
+const subs = new Set<() => void>();
+const read = (): Lang => { try { return localStorage.getItem(key) === "ar" ? "ar" : "en"; } catch { return "en"; } };
+let lang: Lang = read();
+
+export const ar: Record<string, string> = {
+  // sidebar and header
+  Dashboard: "الرئيسية", Library: "المكتبة", "Professor AI": "الأستاذ الذكي", Practice: "التدريب", Infographics: "إنفوجرافيك",
+  Statistics: "الإحصائيات", Shop: "المتجر", Friends: "الأصدقاء", Missions: "المهام", Settings: "الإعدادات", Profile: "الملف الشخصي",
+  Achievements: "الإنجازات", "My Studies": "دراستي", "Study Plan": "خطة المذاكرة", Planner: "المخطط", Hospital: "المستشفى",
+  "My Hospital": "مستشفاي", "Sign out": "تسجيل الخروج", "Toggle navigation": "فتح/إغلاق القائمة", "Back to Dashboard": "الرجوع للرئيسية",
+  HOME: "الرئيسية", LEARNING: "التعلّم", GAMING: "الألعاب", PROGRESSION: "التقدّم", "Focus Lab": "معمل التركيز", "Game Arena": "ساحة الألعاب", "Study Room": "غرفة المذاكرة", "Demo data": "بيانات تجريبية",
+  // gift
+  "Your daily gift": "هديتك اليومية", Accept: "قبول", "Not now": "مش دلوقتي", Continue: "كمّل", "Your gift is ready": "هديتك جاهزة",
+  "Tap to open it": "اضغط لفتحها", "Almost there": "قربت", "Halfway to your gift": "نص الطريق للهدية", "A gift is waiting for you": "في هدية مستنياك",
+  "A new gift is waiting tomorrow": "هدية جديدة بكرة", "Gift opened": "الهدية اتفتحت", "Added to your coins. A new gift is waiting tomorrow.": "اتضافت لكوينزك. هدية جديدة بكرة.",
+  "You studied here for 5 minutes. Take 15 coins.": "ذاكرت هنا ٥ دقايق. خد ١٥ كوين.",
+  // settings and feedback
+  Sound: "الصوت", "Sound effects": "المؤثرات الصوتية", "Background music": "موسيقى الخلفية", "Contact us": "تواصل معنا", Language: "اللغة",
+  "Questions, ideas or a problem? Message us on WhatsApp.": "عندك سؤال أو فكرة أو مشكلة؟ ابعتلنا على واتساب.", Send: "إرسال",
+  "Saved on this device.": "محفوظ على الجهاز ده.", "Sign in to send your rating.": "سجّل دخول عشان تبعت تقييمك.",
+  "Applies to Desk Rush, Monster Battle, Bomb Defusal, Revenge Mode and My Hospital. Saved on this device.": "بتتطبق على Desk Rush وMonster Battle وBomb Defusal وRevenge Mode ومستشفاي. محفوظة على الجهاز ده.",
+};
+
+export const t = (en: string) => (lang === "ar" && ar[en]) || en;
+export const getLang = () => lang;
+export function applyLang(l: Lang) {
+  lang = l;
+  try { localStorage.setItem(key, l); } catch { /* private mode */ }
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+  subs.forEach((f) => f());
+}
+applyLang(lang);
+// Re-renders the calling component (use it at the app root) when the language changes.
+export const useLang = () => useSyncExternalStore((f) => { subs.add(f); return () => void subs.delete(f); }, () => lang);
