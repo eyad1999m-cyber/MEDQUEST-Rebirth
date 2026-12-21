@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {level} from "../src/wallet.ts"
 import {bump,bumpMax,rows,claimStar,readRec,rewards} from '../src/achievements/engine.ts'
 const mem=()=>{const m=new Map();return{get length(){return m.size},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}}
 const s=mem(),by=()=>Object.fromEntries(rows(s).map(r=>[r.id,r]))
@@ -18,4 +19,4 @@ s.setItem('medquest.ach.v1','{bad');assert.deepEqual(readRec(s),{counts:{},claim
 // derived progress
 const d=mem();d.setItem('medquest.hospital.history.v1',JSON.stringify([{patient:1,since:1,end:2,died:false},{patient:2,since:1,end:2,died:true}]))
 d.setItem('medquest.rewards.v1',JSON.stringify({xp:4000*5,coins:0,solved:[]}))
-const q=Object.fromEntries(rows(d).map(r=>[r.id,r]));assert.equal(q.patients.progress,1,'deaths do not count');assert.equal(q.level.progress,6)
+const q=Object.fromEntries(rows(d).map(r=>[r.id,r]));assert.equal(q.patients.progress,1,'deaths do not count');assert.equal(q.level.progress,level(4000*5),"level comes from the game XP curve")
