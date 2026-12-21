@@ -61,3 +61,12 @@
 .ig-edit { position: absolute; right: 34px; bottom: 6px; padding: 4px; border-radius: 6px; color: var(--muted); }
 .ig-edit:hover, .ig-edit:focus-visible { color: var(--cyan); }
 .ig-edit svg { width: 15px; height: 15px; }
+.ig-hl { position: absolute; opacity: .4; pointer-events: none; }
+.ig-words { position: absolute; inset: 0; cursor: text; user-select: text; }
+.ig-words span { position: absolute; color: transparent; white-space: pre; transform-origin: 0 0; }
+.ig-words span::selection { background: #2979ff66; color: transparent; }
+.ig-item:has(.ig-words) { cursor: text; user-select: text; }
+.ig-tools button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-weight: 700; }
+.ig-tools button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
+.ig-tools button svg { width: 15px; height: 15px; }
+.ig-tools .ig-colors button { padding: 0; width: 26px; height: 26px; }
