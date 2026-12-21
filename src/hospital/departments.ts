@@ -4,7 +4,7 @@
 export const MAX_LEVEL = 3;
 type Need = [id: DepartmentId, level: number];
 type Department = { id: DepartmentId; name: string; blurb: string; base: number; needs: Need[][] };
-export type DepartmentId = "reception" | "room" | "pharmacy" | "lab" | "ultrasound" | "er" | "ot" | "icu";
+export type DepartmentId = "reception" | "room" | "pharmacy" | "lab" | "ultrasound" | "er" | "ot" | "icu" | "garage";
 
 /** base: coins to open (level 1); level n costs base × n. needs[n - 1]: what level n requires. */
 export const departments: Department[] = [
@@ -16,8 +16,9 @@ export const departments: Department[] = [
   { id: "er", name: "Emergency Room", blurb: "Takes the urgent cases.", base: 800, needs: [[["reception", 2]], [], []] },
   { id: "ot", name: "Operating Theater", blurb: "Surgery for the hardest cases.", base: 1200, needs: [[["er", 1], ["lab", 2]], [], []] },
   { id: "icu", name: "ICU", blurb: "Intensive care for critical patients.", base: 1500, needs: [[["ot", 1]], [], []] },
+  { id: "garage", name: "Ambulance Garage", blurb: "Home of the ambulance that brings in urgent cases.", base: 1000, needs: [[["er", 1]], [], []] }, // provisional price
 ];
-export const STARTING: Record<DepartmentId, number> = { reception: 1, room: 1, pharmacy: 0, lab: 0, ultrasound: 0, er: 0, ot: 0, icu: 0 };
+export const STARTING: Record<DepartmentId, number> = { reception: 1, room: 1, pharmacy: 0, lab: 0, ultrasound: 0, er: 0, ot: 0, icu: 0, garage: 0 };
 export type Levels = Record<DepartmentId, number>;
 const KEY = "medquest.hospital.departments.v1";
 

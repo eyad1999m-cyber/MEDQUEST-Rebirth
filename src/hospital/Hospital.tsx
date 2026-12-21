@@ -3,6 +3,7 @@ import { markUsed, readSamples, readUsed } from "../focus/samples";
 import { care, LENGTHS, logOutcome, nextPatient, readWard, TRANSFUSION_MINUTES, transfusionTubes, visit, writeWard, type Condition } from "./care";
 import { useBalance } from "../ui";
 import HospitalMap from "./HospitalMap";
+import RoomArt from "./RoomArt";
 import { nameOf, readLevels } from "./departments";
 import { readRoom, readSpots, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoom, upgradeSpot, type RoomPart } from "./room";
 import { AudioBus } from "../rush/audio";
@@ -34,12 +35,42 @@ export default function Hospital() {
         <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}>Patient room</button>
         <button role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>Hospital</button>
       </div>
-      {tab === "room" ? <PatientRoom /> : <HospitalMap coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}
+      {tab === "room" ? <PatientRoom zoomOut={() => setTab("map")} /> : <HospitalMap coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}
     </div>
   );
 }
 
-function PatientRoom() {
+/** Scrolling out (wheel down) or pinching in over the element calls `out`, like zooming out of a game map. */
+function useZoomOut(out: () => void) {
+  const ref = useRef<HTMLDivElement>(null), latest = useRef(out);
+  latest.current = out;
+  useEffect(() => {
+    const el = ref.current!;
+    let scrolled = 0, start = 0;
+    const gap = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const wheel = (e: WheelEvent) => {
+      if (e.deltaY <= 0) { scrolled = 0; return; }
+      e.preventDefault();
+      // A pinch on a trackpad arrives as ctrl + wheel with small steps; Firefox can report lines, not pixels.
+      scrolled += e.deltaY * (e.ctrlKey ? 5 : e.deltaMode ? 30 : 1);
+      if (scrolled >= 60) latest.current();
+    };
+    const down = (e: TouchEvent) => { start = e.touches.length === 2 ? gap(e) : 0; };
+    const move = (e: TouchEvent) => {
+      if (!start || e.touches.length !== 2) return;
+      e.preventDefault();
+      if (gap(e) < start * .75) { start = 0; latest.current(); }
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("touchstart", down, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    return () => { el.removeEventListener("wheel", wheel); el.removeEventListener("touchstart", down); el.removeEventListener("touchmove", move); };
+  }, []);
+  return ref;
+}
+
+function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
+  const scene = useZoomOut(zoomOut);
   const [now, setNow] = useState(Date.now),
     [done, setDone] = useState(sessions),
     [ward, setWard] = useState(() => readWard(localStorage));
@@ -110,14 +141,12 @@ function PatientRoom() {
 
   return (
     <article className="hospital">
-      <div className={`hs-scene blood-${c.blood}` + (awake ? " awake" : "")} role="group" aria-label={`${p.name} in a hospital bed, blood level ${c.blood}%`}>
-        {(["floor", "left", "right"] as const).map(k => <img key={k} className="hs-room" src={art(`room/${k}_${room[k]}`)} alt="" />)}
-        <img className="hs-patient" src={art(`${p.sex}_${mood}`)} alt="" />
-        {mood === "awake" && <img className="hs-patient hs-eyes" src={art(`${p.sex}_asleep`)} alt="" />}
-        {SPOTS.filter(s => spots[s.id]).map(s => <img key={s.id} className="hs-device" alt="" src={art(`devices/${s.id}-${spots[s.id]}`)}
-          style={{ left: s.x + "%", top: s.y + "%", height: s.levels[spots[s.id] - 1].h + "%", zIndex: s.y }} />)}
-        {/* The blood stand; the empty part of its bag is greyed out to show the level. */}
-        <img className="hs-device hs-blood-stand" src={art("devices/blood")} alt="" />
+      <div ref={scene} className={`hs-scene blood-${c.blood}` + (awake ? " awake" : "")} role="group" aria-label={`${p.name} in a hospital bed, blood level ${c.blood}%`}>
+        <RoomArt room={room} spots={spots}>
+          <img className="hs-patient" src={art(`${p.sex}_${mood}`)} alt="" />
+          {mood === "awake" && <img className="hs-patient hs-eyes" src={art(`${p.sex}_asleep`)} alt="" />}
+        </RoomArt>
+        {/* The empty part of the blood bag is greyed out to show the level. */}
         <img className="hs-device hs-blood-stand hs-drained" src={art("devices/blood")} alt=""
           style={{ clipPath: `inset(15.8% 59% ${84.2 - 12.5 * (1 - Math.max(fill, 10) / 100)}% 12%)` }} />
         <svg className={"hs-line" + (flowing ? " flowing" : "")} viewBox="0 0 1803 1352" aria-hidden="true">
