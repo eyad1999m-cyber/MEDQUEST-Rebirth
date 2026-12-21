@@ -1,5 +1,5 @@
 -- MEDQUEST feedback: a student sends 1-5 stars and an optional note; only admins (profiles.is_admin) can read it.
--- NOT APPLIED until the owner says yes. Apply after 0019. Rollback: supabase/rollback/0021_feedback.sql.
+-- NOT APPLIED until the owner says yes. Apply after 0023. Rollback: supabase/rollback/0024_feedback.sql.
 create table public.feedback (
   id bigint generated always as identity primary key,
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,

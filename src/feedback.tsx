@@ -52,7 +52,7 @@ export function FeedbackInbox() {
   return (
     <article className="settings-sound feedback-inbox">
       <h3 className="row"><Star /> Feedback {rows && <small>{rows.length} latest · average {avg} / 5</small>}</h3>
-      {failed && <p className="avatar-note">Could not load feedback (is migration 0021 applied?).</p>}
+      {failed && <p className="avatar-note">Could not load feedback (is migration 0024 applied?).</p>}
       {rows?.length === 0 && <p className="avatar-note">No feedback yet.</p>}
       {rows?.map((r) => (
         <div key={r.id} className="fb-row">
