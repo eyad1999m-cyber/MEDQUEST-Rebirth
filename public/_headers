@@ -1,0 +1,10 @@
+# Vite fingerprints everything in /assets, so it never changes under the same name.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+# Art and OCR data keep their names when edited, so cache for a day and revalidate.
+/avatar/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/shop/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/ocr/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
