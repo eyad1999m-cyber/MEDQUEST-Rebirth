@@ -13,7 +13,7 @@ interface Env {
 
 const json = (status: number, body: object) => Response.json(body, { status });
 
-// Answers per student today, in this instance's memory; the hard limit is professor_ok() in the database (migration 0027).
+// Answers per student today, in this instance's memory; the hard limit is professor_ok() in the database (migration 0029).
 let day = "";
 const used = new Map<string, number>();
 // shortcut: per-student burst limit also lives in instance memory; add a Cloudflare rate-limit rule for a hard cap.
@@ -59,7 +59,7 @@ export default {
     const raw = await req.text();
     if (raw.length > MAX_BODY) return json(413, { error: "Request too large." });
 
-    // Only a clear "false" blocks: if the database is down or 0027 is missing, the memory limits above still hold.
+    // Only a clear "false" blocks: if the database is down or 0029 is missing, the memory limits above still hold.
     const ok = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/professor_ok`, {
       method: "POST", headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: auth, "Content-Type": "application/json" }, body: "{}",
     }).then((r) => (r.ok ? r.json() : null)).catch(() => null);

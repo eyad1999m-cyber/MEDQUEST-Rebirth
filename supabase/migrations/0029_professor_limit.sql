@@ -1,5 +1,5 @@
 -- MEDQUEST security: the Professor AI daily limit moves from Worker memory to the database, and unused rights go.
--- Apply after 0020. Safe before or after the Worker deploy. Rollback: supabase/rollback/0027_professor_limit.sql.
+-- Apply after 0020. Safe before or after the Worker deploy. Rollback: supabase/rollback/0029_professor_limit.sql.
 
 -- 0020's limiter, now one call at a time per student, so parallel requests cannot all pass the count.
 create or replace function public.rate_ok(act text, max_calls integer, secs integer) returns boolean
