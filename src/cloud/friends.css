@@ -1,4 +1,4 @@
-.friends { display: grid; gap: var(--gap); max-width: 980px; }
+.friends { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); max-width: 980px; }
 .friends h3 { margin: 6px 0 10px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .friends :is(button, .friends-search) > svg { width: 17px; height: 17px; }
 
@@ -26,13 +26,13 @@
 .friends-hero dd { margin: 2px 0 0; font-size: 26px; font-weight: 800; }
 
 /* Tabs */
-.friends-tabs { display: flex; gap: 6px; padding: 5px; width: fit-content; border-radius: 14px; background: var(--rail); border: 1px solid var(--line); }
-.friends-tabs button { gap: 8px; padding: 9px 18px; border-radius: 10px; color: var(--muted); font-weight: 700; }
+.friends-tabs { display: flex; gap: 6px; padding: 5px; width: fit-content; max-width: 100%; overflow-x: auto; border-radius: 14px; background: var(--rail); border: 1px solid var(--line); }
+.friends-tabs button { flex: none; gap: 8px; padding: 9px 18px; border-radius: 10px; color: var(--muted); font-weight: 700; }
 .friends-tabs button[aria-selected="true"] { color: var(--text); background: linear-gradient(135deg, color-mix(in srgb, rgb(var(--s1)) var(--mixk), #1b3a5c), rgb(var(--s2))); box-shadow: 0 4px 14px rgb(0 0 0 / .3), inset 0 0 0 1px rgb(56 223 239 / .35); }
 .friends-tabs b { padding: 1px 8px; border-radius: 99px; background: rgb(var(--veil) / .08); font-size: 12px; }
 .friends-tabs .friends-alert { background: #ff5f7a; color: #fff; }
 
-.friends-primary { gap: 8px; padding: 10px 18px; border-radius: 10px; font-weight: 700; color: #04121d; background: linear-gradient(135deg, var(--cyan), #6fb6ff); box-shadow: 0 6px 18px rgb(56 223 239 / .25); }
+.friends-primary { justify-content: center; gap: 8px; padding: 10px 18px; border-radius: 10px; font-weight: 700; color: #04121d; background: linear-gradient(135deg, var(--cyan), #6fb6ff); box-shadow: 0 6px 18px rgb(56 223 239 / .25); }
 .friends-primary:hover:not(:disabled) { filter: brightness(1.08); }
 .friends-notice { margin: 0; color: var(--mint); }
 
