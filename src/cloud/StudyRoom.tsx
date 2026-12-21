@@ -281,7 +281,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
         <section className={`room-scene theme-${room.theme}`} aria-label={`Study room desk, ${themes[room.theme]}`}>
           <img className="room-art" src={art(room.theme)} alt="" />
           <Weather theme={room.theme} />
-          {seatX.map((x, i) => <img key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art("chair")} alt="" style={{ left: `${x}%` }} />)}
+          {seatX.map((x, i) => <img key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art(room.theme === "night" ? "chair" : `chair-${room.theme}`)} alt="" style={{ left: `${x}%` }} />)}
           <div className="room-caption"><b>{room.name}</b><small>Max {seats} players · one desk</small></div>
           <div className="room-caption right"><b>Everyone focuses together</b>{room.i_am_host && <small className="room-host-chip"><Crown /> Host control</small>}</div>
           <div className={`room-timer ${p.phase}${p.paused ? " paused" : ""}${kind ? ` special ${kind}` : ""}${Date.now() - alertAt < 8000 ? " alert" : ""}`}>
