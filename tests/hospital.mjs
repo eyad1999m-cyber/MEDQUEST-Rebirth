@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { growth, hospitalStorage, mergeHospital, packHospital } from "../src/hospital/share.ts";
+import { growth, hospitalStorage, mergeHospital, packHospital, switchHospital } from "../src/hospital/share.ts";
 import { readLevels } from "../src/hospital/departments.ts";
 import { pickSky, readSky } from "../src/hospital/sky.ts";
 import { readRoom, readSpots, roomPrice, upgradeRoom, upgradeSpot } from "../src/hospital/room.ts";
@@ -160,5 +160,11 @@ console.log("Room equipment rules passed");
   const l = readLevels(b); assert.equal(l.lab, 3); assert.equal(l.pharmacy, 2); assert.equal(l.er, 1);
   assert.equal(readSky(b).on, "night"); // a device with no choice yet takes the saved one
   mergeHospital(b, {}); assert.equal(readLevels(b).lab, 3); // an empty account copy takes nothing away
+  // Another student signs in on this device: each keeps their own hospital.
+  b.removeItem = k => b.setItem(k, "{}");
+  switchHospital(b, "ali", "sara"); assert.equal(readLevels(b).lab, 0);
+  mergeHospital(b, { departments: { er: 2 } }); switchHospital(b, "sara", "ali");
+  assert.equal(readLevels(b).lab, 3); assert.equal(readLevels(b).er, 1);
+  switchHospital(b, "ali", "sara"); assert.equal(readLevels(b).er, 2);
   console.log("Shared hospital rules passed");
 }

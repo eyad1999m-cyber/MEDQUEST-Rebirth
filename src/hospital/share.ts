@@ -38,9 +38,18 @@ export function mergeHospital(storage: Storage, state: HospitalState) {
   storage.setItem(KEYS.sky, JSON.stringify({ on: storage.getItem(KEYS.sky) ? a.on : b.on, owned: [...new Set([...a.owned, ...b.owned])] }));
 }
 
+/** Another student signed in on this device: put the last one's hospital aside and bring back theirs, if it was here. */
+export function switchHospital(storage: Storage, from: string, to: string) {
+  for (const key of [KEYS.departments, KEYS.room, KEYS.devices, KEYS.sky]) {
+    const now = storage.getItem(key), back = storage.getItem(`${key}.${to}`);
+    if (now !== null) storage.setItem(`${key}.${from}`, now);
+    if (back !== null) storage.setItem(key, back); else storage.removeItem(key);
+  }
+}
+
 const shown = departments.map(d => d.id).filter((id): id is DepartmentId => id !== "room"); // the patient room is upgraded inside
 /** How far a hospital has grown: opened departments and the share of all department levels. */
-export function growth(storage: Storage) {
-  const levels = readLevels(storage), sum = shown.reduce((n, id) => n + levels[id], 0);
+export function growth(storage: Storage, levels = readLevels(storage)) {
+  const sum = shown.reduce((n, id) => n + levels[id], 0);
   return { open: shown.filter(id => levels[id]).length, of: shown.length, percent: Math.round(sum / (shown.length * 3) * 100) };
 }

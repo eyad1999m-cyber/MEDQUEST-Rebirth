@@ -153,21 +153,88 @@ scene = scene.convert("RGB")
 scene.save(out, quality=90)
 
 # Night: everything goes dark blue except the lit windows and lamps, which also spill light around them.
-sr, sg, sb = scene.split()
-on = lambda im, lo, hi: im.point(lambda v: 255 if lo <= v <= hi else 0)
-warm = ImageChops.multiply(on(ImageChops.subtract(sr, sb), 58, 150), ImageChops.multiply(on(sr, 205, 255), ImageChops.multiply(on(sg, 150, 255), on(sb, 95, 190))))
-warm = warm.filter(ImageFilter.MedianFilter(5))
-for x, y in (to(1145, 1168), to(1407, 1050)):  # the two lights beside the entrance
-    ImageDraw.Draw(warm).rectangle([x - 5, y - 10, x + 5, y + 10], fill=255)
-dark = ImageChops.multiply(ImageEnhance.Color(scene).enhance(.7), Image.new("RGB", scene.size, (72, 88, 148)))
-night = Image.composite(scene, dark, warm)
-pools = Image.new("L", scene.size, 0)
-for x, y in lamps:
-    p = Image.new("L", scene.size, 0)
-    ImageDraw.Draw(p).ellipse([x - 95, y - 46, x + 95, y + 50], fill=110)
-    ImageDraw.Draw(p).ellipse([x - 26, y - 124, x + 26, y - 72], fill=150)
-    pools = ImageChops.lighter(pools, p)
-glow = ImageChops.add(pools.filter(ImageFilter.GaussianBlur(20)), warm.filter(ImageFilter.GaussianBlur(16)).point(lambda v: v * .55))
-night = ImageChops.screen(night, ImageChops.multiply(Image.merge("RGB", [glow] * 3), Image.new("RGB", scene.size, (255, 190, 95))))
-night.save(out.with_name("outside-night.webp"), quality=90)
+def at_night(scene, lamps, lights=()):
+    sr, sg, sb = scene.split()
+    on = lambda im, lo, hi: im.point(lambda v: 255 if lo <= v <= hi else 0)
+    warm = ImageChops.multiply(on(ImageChops.subtract(sr, sb), 58, 150), ImageChops.multiply(on(sr, 205, 255), ImageChops.multiply(on(sg, 150, 255), on(sb, 95, 190))))
+    warm = warm.filter(ImageFilter.MedianFilter(5))
+    for x, y in lights:
+        ImageDraw.Draw(warm).rectangle([x - 5, y - 10, x + 5, y + 10], fill=255)
+    dark = ImageChops.multiply(ImageEnhance.Color(scene).enhance(.7), Image.new("RGB", scene.size, (72, 88, 148)))
+    night = Image.composite(scene, dark, warm)
+    pools = Image.new("L", scene.size, 0)
+    for x, y in lamps:
+        p = Image.new("L", scene.size, 0)
+        ImageDraw.Draw(p).ellipse([x - 95, y - 46, x + 95, y + 50], fill=110)
+        ImageDraw.Draw(p).ellipse([x - 26, y - 124, x + 26, y - 72], fill=150)
+        pools = ImageChops.lighter(pools, p)
+    glow = ImageChops.add(pools.filter(ImageFilter.GaussianBlur(20)), warm.filter(ImageFilter.GaussianBlur(16)).point(lambda v: v * .55))
+    return ImageChops.screen(night, ImageChops.multiply(Image.merge("RGB", [glow] * 3), Image.new("RGB", scene.size, (255, 190, 95))))
+
+at_night(scene, lamps, (to(1145, 1168), to(1407, 1050))).save(out.with_name("outside-night.webp"), quality=90)  # the two lights beside the entrance
 print(scene.size, "building at", left, top, building.size)
+
+# The garden behind the open rooms (hospital map) -> garden.webp, garden-night.webp.
+# The map covers the middle: 5280 x 6396 units drawn 960px high, 72px from the top (see .hs-garden in hospital.css).
+K, X0, Y0 = 480 / 6396, W / 2 - 480 / 6396 * 2640, 36
+rooms = [(X0 + (c - r + 3) * 880 * K, Y0 + ((c + r) * 1188 + 822) * K) for r in range(3) for c in range(3)]
+def hexagons(grow, dy=0):
+    """Outline of every room, `grow` px bigger, as one mask."""
+    m = Image.new("L", (W, H), 0)
+    for x, y in rooms:
+        w, h, e = 880 * K + grow, 822 * K + grow * .75, 382 * K + grow * .25
+        ImageDraw.Draw(m).polygon([(x, y - h + dy), (x + w, y - e + dy), (x + w, y + e + dy), (x, y + h + dy), (x - w, y + e + dy), (x - w, y - e + dy)], fill=255)
+    return m
+scene = Image.new("RGB", (W, H), "#79a34c")
+d = ImageDraw.Draw(scene)
+for _ in range(2600):
+    x, y = random.randrange(W), random.randrange(H)
+    d.line([(x, y), (x + random.randrange(3), y)], fill=random.choice(("#6b9443", "#88b257", "#6f9a46")))
+def strip(x, y, dx, half, fill, edge=None):
+    """An isometric path of the given half width from (x, y) to the picture's edge."""
+    x1, y1 = x + dx, y + abs(dx) / 2
+    d.polygon([(x, y - half), (x1, y1 - half), (x1, y1 + half), (x, y + half)], fill=fill, outline=edge)
+# Ambulance drive from the garage (left room) and a footpath from the lab (right room) and to the reception.
+gx, gy = rooms[6]
+strip(gx, gy + 34, -420, 34, "#b9b3a5", LINE); strip(gx, gy + 34, -420, 26, "#4d5157", LINE)
+for t in range(40, 420, 22):
+    d.polygon([(gx - t, gy + 33 + t / 2), (gx - t - 11, gy + 38.5 + t / 2), (gx - t - 11, gy + 40.5 + t / 2), (gx - t, gy + 35 + t / 2)], fill="#e6b94a")
+lx, ly = rooms[2]
+strip(lx, ly + 34, 420, 17, "#cbbf9f", LINE)
+for t in range(0, 420, 14):
+    d.line([(lx + t, ly + 34 + t / 2 - 16), (lx + t, ly + 34 + t / 2 + 16)], fill="#b3a684")
+# Pond, top right.
+d.ellipse([632, 60, 768, 128], fill="#b9b3a5", outline=LINE); d.ellipse([639, 64, 761, 123], fill="#4f9db0", outline=LINE); d.ellipse([650, 70, 750, 112], fill="#62b3c4")
+for x, y, w in ((668, 84, 16), (706, 98, 22), (690, 76, 10)):
+    d.line([(x, y), (x + w, y)], fill="#a8dbe2")
+# Helipad, top left.
+d.polygon([(40, 100), (120, 60), (200, 100), (120, 140)], fill="#6a6f75", outline=LINE)
+d.ellipse([72, 76, 168, 124], outline="#e9e6dc", width=3)
+d.polygon([(100, 96), (106, 93), (140, 104), (134, 107)], fill="#e9e6dc"); d.polygon([(134, 93), (140, 96), (106, 107), (100, 104)], fill="#e9e6dc")
+# Paved terrace that follows the rooms, with its stone edge.
+scene.paste("#4b5a3c", mask=hexagons(23, 9)); scene.paste(LINE, mask=hexagons(21, 5)); scene.paste("#8d8778", mask=hexagons(20, 5)); scene.paste(LINE, mask=hexagons(20))
+tiles = Image.new("RGB", (W, H), "#b9b3a5"); q = ImageDraw.Draw(tiles)
+for t in range(-W, W + H * 2, 24):
+    q.line([(0, t / 2), (W, t / 2 + W / 2)], fill="#a39d8e"); q.line([(0, t / 2), (W, t / 2 - W / 2)], fill="#a39d8e")
+scene.paste(tiles, mask=hexagons(19))
+for _ in range(90):  # flowers
+    x, y = random.randrange(W), random.randrange(H)
+    if scene.getpixel((x, y)) == (0x79, 0xa3, 0x4c):
+        c = random.choice(("#f2d25c", "#e98aa6", "#f4f1e4"))
+        d.point([(x, y), (x + 2, y + 1), (x - 1, y + 2)], fill=c)
+scene = scene.resize((W * 2, H * 2), Image.NEAREST).convert("RGBA")
+lamps, things = [], []
+for x, y in ((30, 210), (95, 235), (205, 60), (240, 25), (60, 330), (150, 545), (225, 520), (40, 520), (560, 30), (610, 170), (690, 190), (770, 215), (585, 505), (655, 545), (742, 500), (770, 330), (620, 440), (175, 215), (300, 548), (510, 546)):
+    things.append((y, tree, x))
+for x, y in ((20, 170), (150, 170), (225, 130), (120, 300), (200, 480), (250, 540), (100, 500), (560, 120), (600, 60), (780, 140), (640, 215), (735, 235), (600, 470), (700, 470), (560, 540), (780, 540), (180, 45), (30, 60), (90, 190), (660, 330), (775, 40)):
+    things.append((y, bush, x))
+for y, s, x in sorted(things, key=lambda t: t[0]):
+    scene.paste(s, (round(x * 2 - s.width / 2), round(y * 2 - s.height)), s)
+for x, y in ((172, 400), (70, 450), (640, 300), (735, 348), (245, 175), (555, 175), (250, 500), (552, 500)):
+    x, y = x * 2, y * 2
+    lamps.append((x, y)); q = ImageDraw.Draw(scene)
+    q.ellipse([x - 8, y - 4, x + 8, y + 4], fill="#3b4a52", outline=LINE); q.rectangle([x - 2, y - 92, x + 2, y], fill="#3b4a52", outline=LINE)
+    q.rectangle([x - 9, y - 106, x + 9, y - 90], fill="#ffe39a", outline=LINE, width=2); q.rectangle([x - 12, y - 111, x + 12, y - 105], fill="#2f7f86", outline=LINE, width=2)
+scene = scene.convert("RGB")
+scene.save(out.with_name("garden.webp"), quality=88)
+at_night(scene, lamps).save(out.with_name("garden-night.webp"), quality=88)

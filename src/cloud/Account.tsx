@@ -12,7 +12,10 @@ import { potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roo
 import { grant } from "../wallet";
 import { RequestsContext, roomStatusKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
-import { mergeHospital, packHospital, type HospitalState } from "../hospital/share";
+import { mergeHospital, packHospital, switchHospital, type HospitalState } from "../hospital/share";
+import { finishCoins, linkedUser, prepareCoins } from "../economy/accountCoins";
+import { WALLET_EVENT } from "../economy/wallet";
+import { readSamples } from "../focus/samples";
 import "./account.css";
 export { FriendHospitals } from "./FriendHospitals";
 export { Friends } from "./Friends";
@@ -92,23 +95,37 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     supabase?.rpc("my_deck_shares").then(({ data }) => { if (Array.isArray(data)) setDecks(data); });
   }, []);
   useEffect(() => {
-    // The hospital is saved on the account (migration 0026): first bring the saved one here, then send changes.
-    let sent: string | null = null, live = true;
-    supabase?.from("hospitals").select("state").eq("user_id", userId).maybeSingle<{ state: HospitalState }>().then(({ data, error }) => {
-      if (error || !live) return; // not loaded: do not overwrite it
-      if (data) mergeHospital(localStorage, data.state);
-      sent = "";
-      saveHospital();
-    });
-    const saveHospital = () => {
-      const state = packHospital(localStorage), text = JSON.stringify(state);
-      if (sent === null || text === sent) return;
-      supabase!.from("hospitals").upsert({ state }, { onConflict: "user_id" }).then(({ error }) => { if (!error) sent = text; });
+    // Hospital (migration 0026) and coins (0027) live on the account. Another student's things on this device are put aside first.
+    let sent: string | null = null, live = true, soon = 0;
+    const before = linkedUser(localStorage);
+    if (before && before !== userId) switchHospital(localStorage, before, userId);
+    // Always merge the saved hospital in before saving, so an upgrade made on another device is never overwritten.
+    const syncHospital = (force = false) => {
+      if (!force && JSON.stringify(packHospital(localStorage)) === sent) return;
+      supabase?.from("hospitals").select("state").eq("user_id", userId).maybeSingle<{ state: HospitalState }>().then(({ data, error }) => {
+        if (error || !live) return; // not loaded: do not overwrite it
+        const here = JSON.stringify(packHospital(localStorage));
+        if (data) mergeHospital(localStorage, data.state);
+        const state = packHospital(localStorage), text = JSON.stringify(state);
+        if (text !== here) window.dispatchEvent(new Event("storage")); // open pages read it again
+        if (text === sent) return;
+        supabase!.from("hospitals").upsert({ state }, { onConflict: "user_id" }).then(({ error }) => { if (!error) sent = text; });
+      });
     };
+    const syncCoins = () => {
+      let mine: ReturnType<typeof prepareCoins>;
+      try { mine = prepareCoins(localStorage, readSamples(localStorage), userId); } catch { return; } // storage full or blocked: try again later
+      supabase?.rpc("coins_sync", { my_device: mine.device, my_earned: mine.earned, my_spent: mine.spent }).then(({ data, error }) => {
+        if (!error && live) finishCoins(localStorage, userId, mine, Number(data));
+      });
+    };
+    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => { syncCoins(); syncHospital(); }, 1500); };
+    addEventListener(WALLET_EVENT, spentOrWon);
     const tick = () => {
       refresh();
       if (!supabase) return;
-      saveHospital();
+      syncCoins();
+      syncHospital(true);
       supabase.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => {});
       supabase.from("profiles").update({ last_active: new Date().toISOString() }).eq("id", userId).then(() => {});
     };
@@ -137,7 +154,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     beat();
     const seat = setInterval(beat, 30_000);
     addEventListener("focus", tick);
-    return () => { live = false; clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); };
+    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); };
   }, [refresh, userId]);
   return (
     <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, refresh }}>

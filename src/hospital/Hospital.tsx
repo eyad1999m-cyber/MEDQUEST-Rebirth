@@ -7,6 +7,7 @@ import RoomArt from "./RoomArt";
 import { nameOf, readLevels, type DepartmentId } from "./departments";
 import { readRoom, readSpots, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoom, upgradeSpot, type RoomPart } from "./room";
 import { pickSky, readSky, SKIES, type SkyId } from "./sky";
+import { Burst, useUpgrade } from "./Upgrade";
 import { useZoom } from "./useZoom";
 import { AudioBus } from "../rush/audio";
 import { LazyBoundary, lazyFeature } from "../LazyBoundary";
@@ -91,7 +92,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
     [done, setDone] = useState(sessions),
     [ward, setWard] = useState(() => readWard(localStorage));
   useEffect(() => {
-    const refresh = () => { setDone(sessions()); setNow(Date.now()); };
+    const refresh = () => { setDone(sessions()); setNow(Date.now()); setRoom(readRoom(localStorage)); setSpots(readSpots(localStorage)); };
     window.addEventListener("storage", refresh);
     const tick = setInterval(refresh, 60000); // keeps the Care Timer and the day current
     return () => { window.removeEventListener("storage", refresh); clearInterval(tick); };
@@ -106,13 +107,15 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
   useEffect(() => () => clearTimeout(sleep.current), []);
   const coins = useBalance(), [room, setRoom] = useState(() => readRoom(localStorage));
   const [spots, setSpots] = useState(() => readSpots(localStorage)), depts = readLevels(localStorage);
+  const { charging, built, start } = useUpgrade();
+  const show = () => scene.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   const equip = (id: string) => {
-    const next = upgradeSpot(localStorage, sessions(), id);
-    if (next) { setSpots(next); sound.unlock(); sound.play("coin"); }
+    const next = charging ? null : upgradeSpot(localStorage, sessions(), id), spot = SPOTS.find(s => s.id === id)!;
+    if (next) { show(); start(id, `${spot.levels[next[id] - 1].name} is here!`, next[id], spot.levels.length, () => setSpots(next)); }
   };
   const upgrade = (part: RoomPart) => {
-    const next = upgradeRoom(localStorage, sessions(), part);
-    if (next) { setRoom(next); sound.unlock(); sound.play("coin"); }
+    const next = charging ? null : upgradeRoom(localStorage, sessions(), part);
+    if (next) { show(); start(part, `${ROOM_PARTS[part]} upgraded!`, next[part], ROOM_MAX, () => setRoom(next)); }
   };
   const tubes = c.canTransfuse ? transfusionTubes(done, readUsed(localStorage), now) : null;
   const transfuse = () => {
@@ -157,8 +160,8 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
 
   return (
     <article className="hospital">
-      <div ref={scene} className={`hs-scene blood-${c.blood}` + (awake ? " awake" : "")} role="group" aria-label={`${p.name} in a hospital bed, blood level ${c.blood}%`}>
-        <RoomArt room={room} spots={spots}>
+      <div ref={scene} className={`hs-scene blood-${c.blood}` + (awake ? " awake" : "") + (charging ? " charging" : "")} role="group" aria-label={`${p.name} in a hospital bed, blood level ${c.blood}%`}>
+        <RoomArt room={room} spots={spots} fresh={built?.id}>
           <img className="hs-patient" src={art(`${p.sex}_${mood}`)} alt="" />
           {mood === "awake" && <img className="hs-patient hs-eyes" src={art(`${p.sex}_asleep`)} alt="" />}
         </RoomArt>
@@ -168,6 +171,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
         <svg className={"hs-line" + (flowing ? " flowing" : "")} viewBox="0 0 1803 1352" aria-hidden="true">
           <path className="hs-tube" d="M1340 700 C1300 830 1140 780 1060 715 S1000 680 972 686" />
         </svg>
+        {built && <Burst key={built.at} {...built} />}
         {!c.died && <button type="button" className="hs-patient-button" onClick={checkIn}>Check on {p.first}</button>}
         {bubble && <p key={bubble} className={"hs-bubble " + tone[c.condition]} role="status">{bubble}</p>}
         <button type="button" className="hs-bag-button" aria-expanded={tag} aria-controls="hs-tag"
@@ -226,7 +230,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
               <p key={part} className="hs-upgrade">
                 <span>{ROOM_PARTS[part]} · level {room[part]}</span>
                 {next > ROOM_MAX ? <b>Max</b>
-                  : <button type="button" disabled={coins < roomPrice(next)} onClick={() => upgrade(part)} aria-label={`Upgrade ${ROOM_PARTS[part]} for ${roomPrice(next)} coins`}>✦ {roomPrice(next)}</button>}
+                  : <button type="button" disabled={!!charging || coins < roomPrice(next)} onClick={() => upgrade(part)} aria-label={`Upgrade ${ROOM_PARTS[part]} for ${roomPrice(next)} coins`}>✦ {roomPrice(next)}</button>}
               </p>
             );
           })}
@@ -237,7 +241,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
                 <span>{s.name} · {spots[s.id] ? `level ${spots[s.id]}` : "empty"}
                   {next && <small>{locked ? `${next.name}: needs ${nameOf(next.dept)} level ${next.deptLevel}` : `Next: ${next.name}`}</small>}</span>
                 {!next ? <b>Max</b>
-                  : <button type="button" disabled={locked || coins < next.price} onClick={() => equip(s.id)} aria-label={`Get ${next.name} for ${next.price} coins`}>✦ {next.price}</button>}
+                  : <button type="button" disabled={!!charging || locked || coins < next.price} onClick={() => equip(s.id)} aria-label={`Get ${next.name} for ${next.price} coins`}>✦ {next.price}</button>}
               </p>
             );
           })}

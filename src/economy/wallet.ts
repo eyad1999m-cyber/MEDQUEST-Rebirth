@@ -18,8 +18,14 @@ export const spent = (storage: Storage) => count(record(storage).spent);
 /** Test coins added from the local dev build only (see HospitalMap); never earned in the real app. */
 export const bonus = (storage: Storage) => count(record(storage).bonus);
 
-// preview/all: game coins from src/wallet.ts (battles, missions) and coins for topics confirmed in My Studies join the same balance, so the header and Hospital show one number.
-export const balance = (storage: Storage, sessions: { minutes: number }[]) => Math.max(0, earned(sessions) + studyCoins(storage) + bonus(storage) + readWallet(storage).coins - spent(storage));
+/** Coins of the student's other devices, kept by accountCoins.ts; can be negative. */
+export const ACCOUNT_KEY = "medquest.coins.account.v1";
+const extra = (storage: Storage) => { try { const n = JSON.parse(storage.getItem(ACCOUNT_KEY) ?? "null")?.extra; return Number.isSafeInteger(n) ? (n as number) : 0; } catch { return 0; } };
+
+// Game coins from src/wallet.ts (battles, missions) and coins for topics confirmed in My Studies join the same balance, so the header and Hospital show one number.
+/** Coins ever earned and spent on this device. */
+export const totals = (storage: Storage, sessions: { minutes: number }[]) => ({ earned: earned(sessions) + studyCoins(storage) + bonus(storage) + readWallet(storage).coins, spent: spent(storage) });
+export const balance = (storage: Storage, sessions: { minutes: number }[]) => { const t = totals(storage, sessions); return Math.max(0, t.earned - t.spent + extra(storage)); };
 
 export function addTestCoins(storage: Storage, amount: number) {
   if (!Number.isSafeInteger(amount) || amount <= 0) return;
