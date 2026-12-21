@@ -98,9 +98,12 @@
 .room-weather.night i:nth-child(3) { background: rgb(220 235 255); opacity: 0; animation: room-flash 11s infinite; }
 @keyframes room-rain { to { background-position: -30px 120px; } }
 @keyframes room-flash { 0%, 91%, 93%, 95%, 100% { opacity: 0; } 92%, 94% { opacity: .35; } }
-.room-weather.cafe i:nth-child(1) { inset: 18% 20% 20% 20%; background: linear-gradient(115deg, transparent 20%, rgb(255 240 190 / .28) 30%, transparent 40%, rgb(255 240 190 / .2) 52%, transparent 62%); animation: room-beam 7s ease-in-out infinite; mix-blend-mode: screen; }
-.room-weather.cafe i:nth-child(2), .room-weather.lab i:nth-child(2) { background-image: radial-gradient(circle, rgb(255 250 220 / .8) 0 1.5px, transparent 2px), radial-gradient(circle, rgb(255 250 220 / .6) 0 1px, transparent 1.5px); background-size: 140px 110px, 90px 130px; animation: room-dust 18s linear infinite; inset: 15% 15% 35% 15%; }
-@keyframes room-beam { 50% { opacity: .45; translate: 2% 0; } }
+.room-weather.cafe i:nth-child(1) { inset: 18% 20% 20% 20%; background: linear-gradient(115deg, transparent 20%, rgb(255 240 190 / .5) 30%, transparent 40%, rgb(255 240 190 / .38) 52%, transparent 62%); animation: room-beam 5s ease-in-out infinite; mix-blend-mode: screen; }
+.room-weather.cafe i:nth-child(2), .room-weather.lab i:nth-child(2) { background-image: radial-gradient(circle, rgb(255 250 220 / 1) 0 2.5px, transparent 3px), radial-gradient(circle, rgb(255 250 220 / .85) 0 1.5px, transparent 2px); background-size: 140px 110px, 90px 130px; animation: room-dust 9s linear infinite, room-twinkle 3s ease-in-out infinite; inset: 15% 15% 35% 15%; }
+/* Café: leaf shadows swaying across the window. */
+.room-weather.cafe i:nth-child(3) { inset: 20% 22% 42% 22%; overflow: hidden; background: radial-gradient(18% 30% at 20% 30%, rgb(20 60 20 / .35), transparent), radial-gradient(14% 25% at 55% 60%, rgb(20 60 20 / .3), transparent), radial-gradient(16% 28% at 85% 25%, rgb(20 60 20 / .32), transparent); background-size: 130% 100%; animation: room-leaves 6s ease-in-out infinite alternate; }
+@keyframes room-leaves { from { background-position: -6% 0; rotate: -.6deg; } to { background-position: 6% 4%; rotate: .6deg; } }
+@keyframes room-beam { 50% { opacity: .35; translate: 4% 0; } }
 @keyframes room-dust { to { background-position: 40px -220px, -30px -260px; } }
 .room-weather.rooftop i:nth-child(1), .room-weather.lab i:nth-child(1) { background: radial-gradient(28% 9% at 20% 30%, rgb(255 210 190 / .5), transparent), radial-gradient(22% 7% at 70% 22%, rgb(255 200 180 / .45), transparent); animation: room-clouds 40s linear infinite; }
 .room-weather.rooftop i:nth-child(1) { inset: 0 0 55% 0; }
