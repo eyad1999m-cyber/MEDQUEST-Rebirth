@@ -2,6 +2,7 @@ import { useState } from "react";
 import { addTestCoins, spend } from "../economy/wallet";
 import { AudioBus } from "../rush/audio";
 import { departments, MAX_LEVEL, nameOf, nextLevel, readLevels, writeLevels, type DepartmentId } from "./departments";
+import { tr } from "../i18n";
 
 // Department art per level: the owner's level 1-3 walls, floors and beds from Figma, with each
 // department's own furniture; every upgrade adds equipment (locked departments show level 1 greyed).
@@ -24,8 +25,8 @@ export default function HospitalMap({ coins, sessions, openRoom }: { coins: numb
     sound.unlock(); sound.play("coin"); setTimeout(() => sound.play(next.level === 1 ? "correct" : "victory"), 220);
   };
   return (
-    <section className="hs-map" aria-label="Hospital departments">
-      <p className="hs-map-intro">Open departments and upgrade them with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.
+    <section className="hs-map" aria-label={tr("Hospital departments")}>
+      <p className="hs-map-intro">{tr("Open departments and upgrade them with coins from your focus sessions. You have")} <b>✦ {coins.toLocaleString("en-US")}</b>.
         {import.meta.env.DEV && <button type="button" className="hs-test-coins" onClick={() => addTestCoins(localStorage, 5000)}>+5,000 test coins (dev only)</button>}
       </p>
       <ul className="hs-depts">
@@ -36,7 +37,7 @@ export default function HospitalMap({ coins, sessions, openRoom }: { coins: numb
           return (
             <li key={d.id} className={`hs-dept lvl-${level}` + (locked ? " locked" : "")}>
               <div className={"hs-dept-art" + (fresh ? " built" : "")} key={fresh?.key}>
-                <img src={tileArt(d.id, level)} alt={`${d.name}, ${locked ? "locked" : `level ${level}`}`} />
+                <img src={tileArt(d.id, level)} alt={`${d.name}, ${locked ? tr("locked") : `level ${level}`}`} />
                 {fresh && <>
                   <img className={"hs-old" + (fresh.from === 0 ? " was-locked" : "")} src={tileArt(d.id, fresh.from)} alt="" />
                   <i className="hs-shine" />
@@ -53,12 +54,12 @@ export default function HospitalMap({ coins, sessions, openRoom }: { coins: numb
               {next ? (
                 <>
                   <button type="button" disabled={blocked || poor} onClick={() => build(d.id)}>
-                    {locked ? "Open" : `Upgrade to ${next.level}`} · ✦ {next.cost.toLocaleString("en-US")}
+                    {locked ? tr("Open") : `Upgrade to ${next.level}`} · ✦ {next.cost.toLocaleString("en-US")}
                   </button>
                   {blocked && <small className="hs-needs">Needs {next.missing.map(([id, n]) => `${nameOf(id)} level ${n}`).join(" and ")}</small>}
                 </>
-              ) : <small className="hs-needs">Top level</small>}
-              {d.id === "room" && <button type="button" className="hs-visit" onClick={openRoom}>Visit your patient</button>}
+              ) : <small className="hs-needs">{tr("Top level")}</small>}
+              {d.id === "room" && <button type="button" className="hs-visit" onClick={openRoom}>{tr("Visit your patient")}</button>}
             </li>
           );
         })}

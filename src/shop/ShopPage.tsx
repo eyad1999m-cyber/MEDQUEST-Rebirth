@@ -8,6 +8,7 @@ import { items, readItems, type Item } from "../battle/fight";
 import { balance, WALLET_EVENT } from "../economy/wallet";
 import { readSamples } from "../focus/samples";
 import { buyHelper, helperPrices } from "./helpers";
+import { tr } from "../i18n";
 
 // Owner art in public/shop, keyed with scripts/drink-art.py.
 const colors: Record<Item, string> = { hint: "#ffcf5e", fifty: "#e8dcc0", shield: "#38a8ff", heart: "#ff5a7a" };
@@ -28,7 +29,7 @@ function Helpers() {
   return (
     <div className="drinks-page">
       <div className="drink-head">
-        <p className="mp-intro">Spend coins on helpers for Monster Battle. Use them during a fight.</p>
+        <p className="mp-intro">{tr("Spend coins on helpers for Monster Battle. Use them during a fight.")}</p>
         <span className="pill-balance"><Coins />{wallet.toLocaleString("en-US")} coins</span>
       </div>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
@@ -47,7 +48,7 @@ function Helpers() {
           );
         })}
       </div>
-      <a className="avatar-note" href="#monster-battle">Use them in Monster Battle</a>
+      <a className="avatar-note" href="#monster-battle">{tr("Use them in Monster Battle")}</a>
     </div>
   );
 }
@@ -86,7 +87,7 @@ function Cosmetics({ petsOnly = false }: { petsOnly?: boolean }) {
         <img src={art} alt="" loading="lazy" />
         <b>{name}</b>
         {mine
-          ? <button className="shop-wear" aria-pressed={on} onClick={act}>{on ? <><Check /> Wearing</> : "Wear"}</button>
+          ? <button className="shop-wear" aria-pressed={on} onClick={act}>{on ? <><Check /> {tr("Wearing")}</> : "Wear"}</button>
           : <button className="mp-claim" disabled={short > 0} onClick={act}>{short > 0 ? <Lock /> : <Coins />} {price.toLocaleString("en-US")}</button>}
       </article>
     );
@@ -95,10 +96,10 @@ function Cosmetics({ petsOnly = false }: { petsOnly?: boolean }) {
     <div className="drinks-page cosmetics">
       <div className="drink-head">
         {petsOnly
-          ? <p className="mp-intro">Your pet sits next to the focus timer. It watches while you study, sleeps in your breaks and cheers when you finish a session.</p>
+          ? <p className="mp-intro">{tr("Your pet sits next to the focus timer. It watches while you study, sleeps in your breaks and cheers when you finish a session.")}</p>
           : <div className="cosmetic-preview">
               <FramedHead frame={c.frame} background={c.background} />
-              <p className="mp-intro">Frames go around your avatar at the top of every page. Backgrounds go behind your doctor on your student card.</p>
+              <p className="mp-intro">{tr("Frames go around your avatar at the top of every page. Backgrounds go behind your doctor on your student card.")}</p>
             </div>}
         <span className="pill-balance"><Coins />{wallet.toLocaleString("en-US")} coins</span>
       </div>
@@ -106,9 +107,9 @@ function Cosmetics({ petsOnly = false }: { petsOnly?: boolean }) {
       {petsOnly ? (
         <div className="cosmetic-grid">{(Object.keys(pets) as Pet[]).map((p) => card("pet", p, pets[p].name, pets[p].price, petArt(p, "idle")))}</div>
       ) : <>
-        <h3>Avatar frames</h3>
+        <h3>{tr("Avatar frames")}</h3>
         <div className="cosmetic-grid">{(Object.keys(frames) as Frame[]).map((f) => card("frame", f, frames[f].name, frames[f].price, frameArt(f)))}</div>
-        <h3>Profile backgrounds</h3>
+        <h3>{tr("Profile backgrounds")}</h3>
         <div className="cosmetic-grid wide">{(Object.keys(backgrounds) as Background[]).map((b) => card("background", b, backgrounds[b].name, backgrounds[b].price, backgroundArt(b)))}</div>
       </>}
     </div>
@@ -121,7 +122,7 @@ export default function ShopPage({ room }: { room?: ReactNode }) {
   const [tab, setTab] = useState<string>("drinks");
   return (
     <div className="shop-page">
-      <div className="hs-tabs shop-tabs" role="tablist" aria-label="Shop">
+      <div className="hs-tabs shop-tabs" role="tablist" aria-label={tr("Shop")}>
         {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
       </div>
       {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "cosmetics" ? <Cosmetics /> : tab === "pets" ? <Cosmetics key="pets" petsOnly /> : room}

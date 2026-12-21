@@ -4,6 +4,7 @@ import { care, LENGTHS, logOutcome, nextPatient, readWard, TRANSFUSION_MINUTES, 
 import { useBalance } from "../ui";
 import HospitalMap from "./HospitalMap";
 import "./hospital.css";
+import { tr } from "../i18n";
 
 const art = (name: string) => `/hospital/${name}.webp`;
 const sessions = () => { try { return readSamples(localStorage); } catch { return []; } };
@@ -27,8 +28,8 @@ export default function Hospital() {
   return (
     <div className="hs-page">
       <div className="hs-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}>Patient room</button>
-        <button role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>Hospital</button>
+        <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}>{tr("Patient room")}</button>
+        <button role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>{tr("Hospital")}</button>
       </div>
       {tab === "room" ? <PatientRoom /> : <HospitalMap coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}
     </div>
@@ -111,16 +112,16 @@ function PatientRoom() {
         {!c.died && <button type="button" className="hs-patient-button" onClick={checkIn}>Check on {p.first}</button>}
         {bubble && <p key={bubble} className={"hs-bubble " + tone[c.condition]} role="status">{bubble}</p>}
         <button type="button" className="hs-bag-button" aria-expanded={tag} aria-controls="hs-tag"
-          onClick={() => setTag(!tag)}>Blood line</button>
+          onClick={() => setTag(!tag)}>{tr("Blood line")}</button>
         {tag && (
-          <section id="hs-tag" className="hs-tag" aria-label="Blood line card">
+          <section id="hs-tag" className="hs-tag" aria-label={tr("Blood line card")}>
             <h4>Blood line · {p.first}</h4>
             <dl>
-              <dt>Condition</dt><dd><span className={"hs-condition " + tone[c.condition]}>{c.condition}</span></dd>
-              <dt>Blood</dt><dd>{c.blood}%</dd>
-              <dt>Missed days</dt><dd>{c.missed ? `${c.missed} in a row` : "None"}</dd>
-              <dt>Care</dt><dd>Day {c.done} of {c.length}</dd>
-              <dt>Transfusion</dt><dd>{transfusionText}</dd>
+              <dt>{tr("Condition")}</dt><dd><span className={"hs-condition " + tone[c.condition]}>{c.condition}</span></dd>
+              <dt>{tr("Blood")}</dt><dd>{c.blood}%</dd>
+              <dt>{tr("Missed days")}</dt><dd>{c.missed ? `${c.missed} in a row` : "None"}</dd>
+              <dt>{tr("Care")}</dt><dd>Day {c.done} of {c.length}</dd>
+              <dt>{tr("Transfusion")}</dt><dd>{transfusionText}</dd>
             </dl>
           </section>
         )}
@@ -132,23 +133,23 @@ function PatientRoom() {
           <span className={"hs-condition " + tone[c.condition]}>{c.condition}</span>
           <span>Care day {c.done} of {c.length}</span>
         </p>
-        <div className={`hs-blood-bar blood-${c.blood}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={c.blood} aria-label="Blood level">
+        <div className={`hs-blood-bar blood-${c.blood}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={c.blood} aria-label={tr("Blood level")}>
           <i style={{ width: c.blood + "%" }} /><b>{c.blood}%</b>
         </div>
         <ol className="hs-days" aria-hidden="true">
           {Array.from({ length: c.length }, (_, i) => <li key={i} className={i < c.done ? "done" : i === c.done && !c.complete ? "today" : ""} />)}
         </ol>
         {c.declineAt !== null && (
-          <p className="hs-timer">Visit timer <b>{left(c.declineAt - now)}</b> <small>{c.blood > 25 ? `until the blood drops to ${c.blood - 25}%` : `until ${p.first} dies`}</small></p>
+          <p className="hs-timer">{tr("Visit timer")} <b>{left(c.declineAt - now)}</b> <small>{c.blood > 25 ? `until the blood drops to ${c.blood - 25}%` : `until ${p.first} dies`}</small></p>
         )}
         <p>{text}</p>
         {c.died
-          ? <button type="button" className="hs-action" onClick={() => { setWard(nextPatient(c.ward, Date.now())); setNow(Date.now()); }}>Receive a new patient</button>
-          : !c.caredToday && !c.complete && <a className="hs-action" href="#focus-lab">Start the timer</a>}
+          ? <button type="button" className="hs-action" onClick={() => { setWard(nextPatient(c.ward, Date.now())); setNow(Date.now()); }}>{tr("Receive a new patient")}</button>
+          : !c.caredToday && !c.complete && <a className="hs-action" href="#focus-lab">{tr("Start the timer")}</a>}
         {tubes && (
           <div className="hs-medicine">
-            <b>Blood transfusion</b>
-            <progress value={Math.min(tubes.minutes, TRANSFUSION_MINUTES)} max={TRANSFUSION_MINUTES} aria-label="Study time for a transfusion" />
+            <b>{tr("Blood transfusion")}</b>
+            <progress value={Math.min(tubes.minutes, TRANSFUSION_MINUTES)} max={TRANSFUSION_MINUTES} aria-label={tr("Study time for a transfusion")} />
             <button type="button" onClick={transfuse} disabled={!tubes.enough}>
               {tubes.enough ? `Give transfusion · ${tubes.ids.length} tubes` : `Today's samples: ${tubes.minutes} of ${TRANSFUSION_MINUTES} min`}
             </button>
@@ -157,10 +158,10 @@ function PatientRoom() {
               : `You are back after a missed day. Sample tubes from today that add up to ${TRANSFUSION_MINUTES / 60} hours of study can be given as a transfusion.`}</small>
           </div>
         )}
-        {c.transfused && !c.complete && <p className="hs-medicine"><small>Transfusion given. Studying is still what completes care days.</small></p>}
+        {c.transfused && !c.complete && <p className="hs-medicine"><small>{tr("Transfusion given. Studying is still what completes care days.")}</small></p>}
         <details className="hs-settings">
-          <summary>Care settings</summary>
-          <label>Care days per patient
+          <summary>{tr("Care settings")}</summary>
+          <label>{tr("Care days per patient")}
             <select value={c.length} onChange={e => setWard({ ...c.ward, length: +e.target.value })}>
               {LENGTHS.map(n => <option key={n} value={n}>{n} days</option>)}
             </select>

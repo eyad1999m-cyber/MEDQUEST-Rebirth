@@ -4,6 +4,7 @@ import { readSamples } from "./focus/samples";
 import { balance, WALLET_EVENT } from "./economy/wallet";
 import { X, ArrowRight, LoaderCircle } from "lucide-react";
 import { href } from "./navigation";
+import { tr } from "./i18n";
 export function Bar({ value, label }: { value: number; label: string }) {
   return <progress value={value} max="100" aria-label={label} />;
 }
@@ -62,7 +63,7 @@ export function Modal({
     <dialog ref={ref} aria-label={title} onClose={close}>
       <div className="split">
         <h2>{title}</h2>
-        <button aria-label="Close" onClick={close}>
+        <button aria-label={tr("Close")} onClick={close}>
           <X />
         </button>
       </div>
@@ -73,7 +74,7 @@ export function Modal({
 export function Loading() {
   return (
     <span role="status">
-      <LoaderCircle /> Loading…
+      <LoaderCircle /> {tr("Loading…")}
     </span>
   );
 }

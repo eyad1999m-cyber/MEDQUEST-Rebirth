@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { Modal } from "../ui";
 import { grid, type Clip } from "../sprites/engine";
+import { tr } from "../i18n";
 export function Import({
   title,
   close,
@@ -45,7 +46,7 @@ export function Import({
     }
   }
   return (
-    <Modal title="Import sprite sheet" close={close}>
+    <Modal title={tr("Import sprite sheet")} close={close}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -69,12 +70,9 @@ export function Import({
         }}
       >
         <b>{title}</b>
-        <p>
-          Replaces this slot only. Static PNG, transparent or opaque. Equal
-          cells, left to right then top to bottom, without gutters.
-        </p>
+        <p>{tr("Replaces this slot only. Static PNG, transparent or opaque. Equal cells, left to right then top to bottom, without gutters.")}</p>
         <input
-          aria-label="PNG sheet"
+          aria-label={tr("PNG sheet")}
           type="file"
           accept="image/png"
           onChange={(e) => load(e.target.files?.[0])}
@@ -103,7 +101,7 @@ export function Import({
         )}
         {error && <p role="alert">{error}</p>}
         <button disabled={!sheet} className="action">
-          Apply sheet
+          {tr("Apply sheet")}
         </button>
       </form>
     </Modal>

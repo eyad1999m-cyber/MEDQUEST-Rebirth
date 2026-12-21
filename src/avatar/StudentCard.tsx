@@ -6,6 +6,7 @@ import { playerId, type Card, type CardDetails as Details } from "../cloud/card"
 import { level, readWallet } from "../wallet";
 import { backgroundArt, useCosmetics } from "../shop/cosmetics";
 import "./card.css";
+import { tr } from "../i18n";
 
 // Card looks from the owner's three designs; the better ones unlock with level.
 const tiers = { standard: { label: "Standard", level: 1 }, plus: { label: "Plus", level: 25 }, premium: { label: "Premium", level: 75 } } as const;
@@ -69,33 +70,33 @@ export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier:
     </div>
   );
   return (
-    <section className={`student-card ${preview ?? tier}`} aria-label="Student ID card">
+    <section className={`student-card ${preview ?? tier}`} aria-label={tr("Student ID card")}>
       <div className="card-top">
         <div>
           <strong>MEDQUEST</strong>
-          <small>Medical student identity card</small>
+          <small>{tr("Medical student identity card")}</small>
         </div>
         <div className="card-kind">
-          <strong>Student ID / Access card</strong>
+          <strong>{tr("Student ID / Access card")}</strong>
           <small>Official member card{(preview ?? tier) !== "standard" && ` // ${tiers[preview ?? tier].label} access`}</small>
         </div>
       </div>
       <div className="card-body">
         <figure>
-          <figcaption>Student ID portrait</figcaption>
+          <figcaption>{tr("Student ID portrait")}</figcaption>
           <button className="card-portrait" onClick={onEdit} disabled={!own} title={own ? "Customize your doctor" : undefined} style={own && worn ? { background: `url(${backgroundArt(worn)}) center / cover` } : undefined}>
-            <canvas ref={portrait} role="img" aria-label={own ? "Your doctor. Opens the doctor editor." : "Student portrait"} />
+            <canvas ref={portrait} role="img" aria-label={own ? tr("Your doctor. Opens the doctor editor.") : tr("Student portrait")} />
           </button>
           <p>
-            Member since <b>{card ? new Date(card.created_at).getFullYear() : "—"}</b>
+            {tr("Member since")} <b>{card ? new Date(card.created_at).getFullYear() : "—"}</b>
             <br />
-            Knowledge is your power
+            {tr("Knowledge is your power")}
           </p>
         </figure>
         <div className="card-fields">
-          {field("Full name", card?.full_name ?? "Not signed in", true)}
+          {field("Full name", card?.full_name ?? tr("Not signed in"), true)}
           <div className="card-field wide">
-            <span>Player ID</span>
+            <span>{tr("Player ID")}</span>
             <b className="card-id">{id ?? "Sign in to get yours"}</b>
           </div>
           {field("Academic year", card ? `Year ${card.academic_year}` : "—")}
@@ -104,19 +105,19 @@ export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier:
           {editing && card ? (
             <>
               <label className="card-field wide">
-                <span>Specialization</span>
-                <input form="card-edit" name="specialization" list="specializations" maxLength={80} defaultValue={card.specialization ?? ""} placeholder="Pick or type your own" autoFocus />
+                <span>{tr("Specialization")}</span>
+                <input form="card-edit" name="specialization" list="specializations" maxLength={80} defaultValue={card.specialization ?? ""} placeholder={tr("Pick or type your own")} autoFocus />
                 <datalist id="specializations">{specializations.map((o) => <option key={o} value={o} />)}</datalist>
               </label>
               <label className="card-field wide">
-                <span>University</span>
-                <input form="card-edit" name="university" maxLength={120} defaultValue={card.university ?? ""} placeholder="Type your university" />
+                <span>{tr("University")}</span>
+                <input form="card-edit" name="university" maxLength={120} defaultValue={card.university ?? ""} placeholder={tr("Type your university")} />
               </label>
             </>
           ) : (
             <>
-              {field("Specialization", card?.specialization ?? "Not selected", true)}
-              {field("University", card?.university ?? "Not specified", true)}
+              {field("Specialization", card?.specialization ?? tr("Not selected"), true)}
+              {field("University", card?.university ?? tr("Not specified"), true)}
             </>
           )}
           {bars && (
@@ -146,14 +147,14 @@ export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier:
         })}
         {card && save && (editing ? (
           <>
-            <button type="button" onClick={() => { setEditing(false); setNote(""); }}>Cancel</button>
+            <button type="button" onClick={() => { setEditing(false); setNote(""); }}>{tr("Cancel")}</button>
             <button className="on" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
           </>
         ) : (
-          <button type="button" onClick={() => { setEditing(true); setPreview(null); setNote(""); }}>Edit</button>
+          <button type="button" onClick={() => { setEditing(true); setPreview(null); setNote(""); }}>{tr("Edit")}</button>
         ))}
       </form>}
-      <div className="card-foot">MEDQUEST medical RPG · Official student identity card</div>
+      <div className="card-foot">{tr("MEDQUEST medical RPG · Official student identity card")}</div>
     </section>
   );
 }

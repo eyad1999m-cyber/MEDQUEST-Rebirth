@@ -3,7 +3,7 @@ import { MessageCircle, Music, Volume2 } from "lucide-react";
 import { FeedbackInbox, whatsapp } from "./feedback";
 import { setVolumes, volumes } from "./sound";
 import { play } from "./battle/sfx";
-import { applyLang, t, useLang } from "./i18n";
+import { applyLang, t, tr, useLang } from "./i18n";
 
 // Settings: game volume. Effects and background music apply to every game.
 export function Settings() {
@@ -34,7 +34,7 @@ export function Settings() {
     <article className="settings-sound">
       <h3 className="row"><MessageCircle /> {t("Contact us")}</h3>
       <p className="avatar-note">{t("Questions, ideas or a problem? Message us on WhatsApp.")}</p>
-      <a className="action" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> WhatsApp</a>
+      <a className="action" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {tr("WhatsApp")}</a>
     </article>
     <FeedbackInbox />
     </>

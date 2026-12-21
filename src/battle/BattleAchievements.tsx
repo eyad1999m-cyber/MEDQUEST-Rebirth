@@ -4,6 +4,7 @@ import { useWallet, grant } from "../wallet";
 import { monsters } from "./fight";
 import { achievements, claim, minQuestions, readRecord, rewards } from "./achievements";
 import "./achievements.css";
+import { tr } from "../i18n";
 
 // Monster Battle achievements with three claimable stars each (shown on the Achievements page).
 export function BattleAchievements() {
@@ -18,7 +19,7 @@ export function BattleAchievements() {
   }
   return (
     <article className="battle-achievements">
-      <h3 className="row"><Swords /> Game achievements</h3>
+      <h3 className="row"><Swords /> {tr("Game achievements")}</h3>
       {boostLeft > 0 && <p className="boost-on">Double XP active · {boostLeft} min left</p>}
       {note && <p className="claim-note" role="status">{note}</p>}
       <div className="ach-grid">
@@ -36,7 +37,7 @@ export function BattleAchievements() {
                   <span className="beast-next"><i style={{ width: `${(100 * a.progress) / next}%` }} /></span>
                   <small>{a.progress} / {next}</small>
                 </>
-              ) : <small>All stars earned</small>}
+              ) : <small>{tr("All stars earned")}</small>}
               {waiting
                 ? <button className="action" onClick={() => take(a.id)}>Claim ★{a.claimed + 1} · {rewards[a.claimed].xp} XP</button>
                 : <small className="ach-reward">{a.claimed < 3 ? `Next star: ${rewards[a.claimed].xp} XP · ${rewards[a.claimed].coins} coins · ${rewards[a.claimed].pills} pills${a.claimed === 2 ? " · Double XP" : ""}` : "Claimed"}</small>}

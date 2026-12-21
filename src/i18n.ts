@@ -1,4 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { ar1 } from "./i18n.ar1.ts";
+import { ar2 } from "./i18n.ar2.ts";
+import { ar3 } from "./i18n.ar3.ts";
 
 // Tiny i18n: t("English text") returns the Arabic text when the language is Arabic, else the English text.
 export type Lang = "en" | "ar";
@@ -26,7 +29,10 @@ export const ar: Record<string, string> = {
   "Applies to Desk Rush, Monster Battle, Bomb Defusal, Revenge Mode and My Hospital. Saved on this device.": "بتتطبق على Desk Rush وMonster Battle وBomb Defusal وRevenge Mode ومستشفاي. محفوظة على الجهاز ده.",
 };
 
-export const t = (en: string) => (lang === "ar" && ar[en]) || en;
+const all = { ...ar1, ...ar2, ...ar3, ...ar };
+export const t = (en: string) => (lang === "ar" && all[en]) || en;
+// Same as t; used by generated code because many components have a local variable called t.
+export const tr = t;
 export const getLang = () => lang;
 export function applyLang(l: Lang) {
   lang = l;

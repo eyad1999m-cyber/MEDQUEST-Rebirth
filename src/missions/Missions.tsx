@@ -5,12 +5,13 @@ import { DrinkReveal } from "./Drinks";
 import { bonus, bonusId, claim, rewards, sizes, type Mission, type Period } from "./missions";
 import { countdown, useMissions } from "./useMissions";
 import "./missions.css";
+import { tr } from "../i18n";
 
 const icons: Record<string, typeof Sun> = { focus: FlaskConical, sessions: Timer, days: CalendarDays, correct: CheckCircle2, answers: MessageCircleQuestion, win: Skull, defuse: Bomb, restore: Gem };
 export const MissionIcon = ({ m }: { m: Mission }) => { const Icon = icons[m.key.split("-")[0]] ?? Target; return <Icon />; };
 const fmt = (m: Mission, n: number) => (m.unit === "min" && m.goal >= 60 ? `${Math.floor(n / 60)}h ${n % 60 ? `${n % 60}m` : ""}`.trim() : String(n));
 export const amount = (m: Mission) => `${fmt(m, m.progress)} / ${fmt(m, m.goal)}`;
-const title: Record<Period, string> = { daily: "Daily missions", weekly: "Weekly missions" };
+const title: Record<Period, string> = { daily: tr("Daily missions"), weekly: tr("Weekly missions") };
 
 // Missions page: 3 daily and 5 weekly missions picked at random for the period, each claimed once.
 export default function MissionsPage() {
@@ -26,7 +27,7 @@ export default function MissionsPage() {
   }
   return (
     <div className="missions-page">
-      <p className="mp-intro">New missions every day at midnight and every Saturday. Finish them for XP and coins.</p>
+      <p className="mp-intro">{tr("New missions every day at midnight and every Saturday. Finish them for XP and coins.")}</p>
       {(["daily", "weekly"] as const).map((p) => {
         const list = all[p], allClaimed = list.every((m) => m.claimed), b = bonusId(p), bonusTaken = all.claimed.includes(b);
         return (
@@ -43,8 +44,8 @@ export default function MissionsPage() {
                   <div className="mp-bar" role="progressbar" aria-label={m.title} aria-valuemin={0} aria-valuemax={m.goal} aria-valuenow={m.progress}><i style={{ width: `${(100 * m.progress) / m.goal}%` }} /></div>
                   <div className="mp-foot">
                     <small>{amount(m)}</small>
-                    {m.claimed ? <span className="mp-stamp">Claimed</span>
-                      : m.done ? <button className="mp-claim" onClick={() => take(list, m.id)}><Gift />Claim</button>
+                    {m.claimed ? <span className="mp-stamp">{tr("Claimed")}</span>
+                      : m.done ? <button className="mp-claim" onClick={() => take(list, m.id)}><Gift />{tr("Claim")}</button>
                       : <small className="mp-reward">{rewards[p].xp} XP · {rewards[p].coins} coins</small>}
                   </div>
                   {burst?.id === m.id && <Burst text={burst.text} />}
@@ -54,7 +55,7 @@ export default function MissionsPage() {
             <div className={`mp-bonus${allClaimed && !bonusTaken ? " ready" : ""}${bonusTaken ? " claimed" : ""}`}>
               <Gift />
               <span>Finish all {sizes[p]}: {[bonus[p].xp && `${bonus[p].xp} XP`, `${bonus[p].coins} coins`].filter(Boolean).join(" · ")} + a surprise drink</span>
-              {bonusTaken ? <span className="mp-stamp">Claimed</span> : allClaimed ? <button className="mp-claim" onClick={() => take(list, b)}><Gift />Claim bonus</button> : null}
+              {bonusTaken ? <span className="mp-stamp">{tr("Claimed")}</span> : allClaimed ? <button className="mp-claim" onClick={() => take(list, b)}><Gift />{tr("Claim bonus")}</button> : null}
               {burst?.id === b && <Burst text={burst.text} />}
             </div>
           </section>

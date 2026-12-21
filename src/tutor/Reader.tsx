@@ -22,6 +22,7 @@ import {
   findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
   writeBook, type Book, type BookIndex, type BookTopic,
 } from "../bookTopics";
+import { tr } from "../i18n";
 
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
 const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
@@ -106,7 +107,7 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
   }, [near, doc, n, zoom, ocrKey]);
-  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} />{reading && <small className="ocr-badge">Reading the text…</small>}</div>;
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} />{reading && <small className="ocr-badge">{tr("Reading the text…")}</small>}</div>;
 }
 
 export default function Reader({
@@ -393,7 +394,7 @@ export default function Reader({
   const topics = book?.topics ?? [];
   const lecture = (n: number) => topicAt(topics, n)?.title;
   /** Where in the book a page is, from the contents: "Chapter › Topic", or "Front pages" before the first topic. */
-  const whereIs = (n: number) => { const t = topicAt(topics, n); return t ? (t.chapter ? `${t.chapter} › ${t.title}` : t.title) : topics.length && n < Math.min(...topics.map(x => x.from)) ? "Front pages" : ""; };
+  const whereIs = (n: number) => { const t = topicAt(topics, n); return t ? (t.chapter ? `${t.chapter} › ${t.title}` : t.title) : topics.length && n < Math.min(...topics.map(x => x.from)) ? tr("Front pages") : ""; };
   const pageIndex = indexEntries(texts[page - 1] ?? "");
   const indexes = book?.indexes ?? [];
   /** Saves the book's indexes and rebuilds their topics; topics added by hand stay. */
@@ -506,7 +507,7 @@ export default function Reader({
   }
   function addBookmark() {
     if (!file) return;
-    const a = { ...base(), kind: "bookmark" as const, title: "Start studying from here" };
+    const a = { ...base(), kind: "bookmark" as const, title: tr("Start studying from here") };
     save(a);
     setEditing({ id: a.id, value: a.title });
     setPanel("list");
@@ -672,7 +673,7 @@ export default function Reader({
     const subject = cardMeta.subject.trim() || "Unsorted";
     const ok = putCard(localStorage, { id: newCardId(), subject, lecture: cardMeta.lecture, front: front.text, back: back.text, file: file.name, page: front.page });
     if (ok) localStorage.setItem("medquest.flashcards.lastdeck", subject); // the next card starts in the same deck
-    setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${cardMeta.lecture ? " · " + cardMeta.lecture : ""}).` : "Could not save the card in this browser.");
+    setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${cardMeta.lecture ? " · " + cardMeta.lecture : ""}).` : tr("Could not save the card in this browser."));
     setPending(null);
     clearSelection();
   }
@@ -697,27 +698,27 @@ export default function Reader({
             <span className="reader-spacer" />
             {a.kind === "highlight" && (
               <>
-                <select aria-label="Category" value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
+                <select aria-label={tr("Category")} value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
                   {Object.keys(categories).map(c => <option key={c}>{c}</option>)}
                 </select>
                 <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
-                <button title="Explain this highlight" onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
+                <button title={tr("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
               </>
             )}
-            <button title="Delete" onClick={() => remove(a.id)}><Trash2 /></button>
+            <button title={tr("Delete")} onClick={() => remove(a.id)}><Trash2 /></button>
           </div>
           {whereIs(a.page) && <small className="ann-where" dir="auto"><ListTree /> {whereIs(a.page)}</small>}
           {a.kind === "note" && a.quote && <blockquote>{a.quote}</blockquote>}
           {editing?.id === a.id ? (
             <form onSubmit={e => { e.preventDefault(); commitEdit(); }}>
               {a.kind === "note"
-                ? <textarea autoFocus rows={3} aria-label="Note" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />
-                : <input autoFocus aria-label="Bookmark title" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />}
-              <div className="row"><button className="primary">Save</button><button type="button" onClick={() => setEditing(null)}>Cancel</button></div>
+                ? <textarea autoFocus rows={3} aria-label={tr("Note")} value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />
+                : <input autoFocus aria-label={tr("Bookmark title")} value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />}
+              <div className="row"><button className="primary">{tr("Save")}</button><button type="button" onClick={() => setEditing(null)}>{tr("Cancel")}</button></div>
             </form>
           ) : (
             <p dir="auto" onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
-              {label(a) || <em>Empty note. Click to write.</em>}
+              {label(a) || <em>{tr("Empty note. Click to write.")}</em>}
             </p>
           )}
         </li>
@@ -726,7 +727,7 @@ export default function Reader({
   function coverGroups() {
     const groups = new Map<string, { name: string; range: string; pages: Map<number, Annotation[]>; n: number }>();
     for (const a of listed) {
-      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? "Front pages" : "Other pages"), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), n: 0 };
+      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? tr("Front pages") : tr("Other pages")), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), n: 0 };
       g.pages.set(a.page, [...(g.pages.get(a.page) ?? []), a]); g.n++; groups.set(key, g);
     }
     const flip = (k: string) => setOpenGroups(o => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; });
@@ -753,95 +754,95 @@ export default function Reader({
   }
 
   return (
-    <section ref={section} className={"reader " + side + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label="Book reader">
-      {full && barOff && <button className="bar-peek" title="Show the top bar" onClick={() => setBarOff(false)}><ChevronDown /></button>}
+    <section ref={section} className={"reader " + side + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={tr("Book reader")}>
+      {full && barOff && <button className="bar-peek" title={tr("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
       <div className="reader-bar">
-        <button title="Files" aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
+        <button title={tr("Files")} aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
         <b className="reader-name" title={file?.name}>{file?.name ?? "No file"}</b>
         <span className="reader-spacer" />
         <div className="bar-group">
-          <button title="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
+          <button title={tr("Previous page")} disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
           <label className="page-box">
-            <input aria-label="Page" inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
+            <input aria-label={tr("Page")} inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
             <span>/ {pages || "–"}</span>
           </label>
-          <button title="Next page" disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
+          <button title={tr("Next page")} disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
         </div>
         <div className="bar-group">
-          <button title="Zoom out" onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
-          <button className="zoom-label" title="Fit width" onClick={fit}>{Math.round(zoom * 100)}%</button>
-          <button title="Zoom in" onClick={() => zoomBy(1.2)}><ZoomIn /></button>
+          <button title={tr("Zoom out")} onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
+          <button className="zoom-label" title={tr("Fit width")} onClick={fit}>{Math.round(zoom * 100)}%</button>
+          <button title={tr("Zoom in")} onClick={() => zoomBy(1.2)}><ZoomIn /></button>
         </div>
         <div className="bar-group">
-          <button title="Search in file" aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
+          <button title={tr("Search in file")} aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
           <span className="bar-menu">
-            <button title="Page tools" aria-haspopup="menu" aria-expanded={menu === "tools"} aria-pressed={draw} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><PencilRuler /><ChevronDown className="caret" /></button>
+            <button title={tr("Page tools")} aria-haspopup="menu" aria-expanded={menu === "tools"} aria-pressed={draw} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><PencilRuler /><ChevronDown className="caret" /></button>
             {menu === "tools" && (
               <div className="menu-pop" role="menu">
-                <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> Bookmark this page</button>
-                <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> Add a page note</button>
-                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? "Stop drawing" : "Draw on the page"}</button>
-                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? "Stop selecting areas" : "Select an area (scanned books)"}</button>
+                <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> {tr("Bookmark this page")}</button>
+                <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> {tr("Add a page note")}</button>
+                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? tr("Stop drawing") : tr("Draw on the page")}</button>
+                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? tr("Stop selecting areas") : tr("Select an area (scanned books)")}</button>
               </div>
             )}
           </span>
-          <button title="Book topics" aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
-          <button title="Annotations" aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
+          <button title={tr("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
+          <button title={tr("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
         </div>
         <div className="bar-group">
-          <button className="ai-btn" title="Ask Professor AI about this page" onClick={() => send("Explain", "page", [])}><Sparkles /></button>
+          <button className="ai-btn" title={tr("Ask Professor AI about this page")} onClick={() => send("Explain", "page", [])}><Sparkles /></button>
           {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
-          <button title={chat ? "Hide chat" : "Show chat beside the book"} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
-          <button title={full ? "Exit full screen (Esc)" : "Full screen"} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
-          {full && <button title="Hide this bar" onClick={() => setBarOff(true)}><ChevronUp /></button>}
+          <button title={chat ? tr("Hide chat") : tr("Show chat beside the book")} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
+          <button title={full ? tr("Exit full screen (Esc)") : tr("Full screen")} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
+          {full && <button title={tr("Hide this bar")} onClick={() => setBarOff(true)}><ChevronUp /></button>}
         </div>
       </div>
 
       {draw && (
         <div className="reader-strip">
-          <button aria-pressed={tool === "pen"} onClick={() => setTool("pen")}><PenLine /> Pen</button>
-          <button aria-pressed={tool === "cover"} title="A solid bar that hides text; click it later to peek" onClick={() => { setTool("cover"); setInk(COVER_INK); }}><EyeOff /> Cover</button>
+          <button aria-pressed={tool === "pen"} onClick={() => setTool("pen")}><PenLine /> {tr("Pen")}</button>
+          <button aria-pressed={tool === "cover"} title={tr("A solid bar that hides text; click it later to peek")} onClick={() => { setTool("cover"); setInk(COVER_INK); }}><EyeOff /> {tr("Cover")}</button>
           {tool === "pen" && widths.map(([l, w]) => <button key={l} aria-pressed={penW === w} onClick={() => setPenW(w)}>{l}</button>)}
           {inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
-          <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />
-          <button onClick={undoStroke}><Undo2 /> Undo</button>
-          <button onClick={() => setDraw(false)}><X /> Done</button>
+          <input type="color" className="ink-custom" aria-label={tr("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />
+          <button onClick={undoStroke}><Undo2 /> {tr("Undo")}</button>
+          <button onClick={() => setDraw(false)}><X /> {tr("Done")}</button>
         </div>
       )}
       {area && (
         <div className="reader-strip">
-          <span><Scan /> Drag a box around the part you want</span>
-          <button onClick={() => { setArea(false); setSelection(null); }}><X /> Done</button>
+          <span><Scan /> {tr("Drag a box around the part you want")}</span>
+          <button onClick={() => { setArea(false); setSelection(null); }}><X /> {tr("Done")}</button>
         </div>
       )}
       {pending && (
         <div className="reader-strip">
           <span><SquareStack /> Card {pending.side}: “{pending.text.length > 40 ? pending.text.slice(0, 37) + "…" : pending.text}”. Now select the {pending.side === "front" ? "back" : "front"}.</span>
           {newDeck ? (
-            <input aria-label="New deck name" autoFocus className="card-meta" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder="Name the new deck" />
+            <input aria-label={tr("New deck name")} autoFocus className="card-meta" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder={tr("Name the new deck")} />
           ) : (
-            <select aria-label="Card deck" className="card-meta" value={cardMeta.subject}
+            <select aria-label={tr("Card deck")} className="card-meta" value={cardMeta.subject}
               onChange={e => { if (e.target.value === "\u0000new") { setNewDeck(true); setCardMeta({ ...cardMeta, subject: "" }); } else setCardMeta({ ...cardMeta, subject: e.target.value }); }}>
               {[...new Set([cardMeta.subject, ...cardDecks(readCards(localStorage), Date.now(), readDeckNames(localStorage)).map(d => d.subject)].filter(Boolean))].map(d => <option key={d}>{d}</option>)}
-              <option value={"\u0000new"}>+ New deck…</option>
+              <option value={"\u0000new"}>{tr("+ New deck…")}</option>
             </select>
           )}
-          <select aria-label="Card lecture" className="card-meta" value={cardMeta.lecture} onChange={e => setCardMeta({ ...cardMeta, lecture: e.target.value })}>
-            <option value="">No lecture</option>
+          <select aria-label={tr("Card lecture")} className="card-meta" value={cardMeta.lecture} onChange={e => setCardMeta({ ...cardMeta, lecture: e.target.value })}>
+            <option value="">{tr("No lecture")}</option>
             {[...new Set([...(cardMeta.lecture ? [cardMeta.lecture] : []), ...topics.map(t => t.title)])].map(t => <option key={t}>{t}</option>)}
           </select>
-          <button onClick={() => setPending(null)}><X /> Cancel</button>
+          <button onClick={() => setPending(null)}><X /> {tr("Cancel")}</button>
         </div>
       )}
       {queue.length > 0 && (
         <div className="reader-strip queue">
           <span>{queue.length} selected</span>
-          <button className="primary" onClick={() => { send("Explain", "selection", queue); setQueue([]); }}><Sparkles /> Explain together</button>
-          <select aria-label="Tool for selected passages" value="" onChange={e => { send(e.target.value as Tool, "selection", queue); setQueue([]); }}>
-            <option value="" disabled>Other tool…</option>
+          <button className="primary" onClick={() => { send("Explain", "selection", queue); setQueue([]); }}><Sparkles /> {tr("Explain together")}</button>
+          <select aria-label={tr("Tool for selected passages")} value="" onChange={e => { send(e.target.value as Tool, "selection", queue); setQueue([]); }}>
+            <option value="" disabled>{tr("Other tool…")}</option>
             {tools.slice(1).map(t => <option key={t}>{t}</option>)}
           </select>
-          <button onClick={() => setQueue([])}><X /> Clear</button>
+          <button onClick={() => setQueue([])}><X /> {tr("Clear")}</button>
         </div>
       )}
 
@@ -886,22 +887,22 @@ export default function Reader({
                   </button>
                 ) : null)}
             {mark?.n === n && (
-              <div className="sel-pop mark-pop" style={{ left: mark.x, top: mark.y }} role="dialog" aria-label="Marked text">
-                <small className="sel-lecture">Marked text</small>
+              <div className="sel-pop mark-pop" style={{ left: mark.x, top: mark.y }} role="dialog" aria-label={tr("Marked text")}>
+                <small className="sel-lecture">{tr("Marked text")}</small>
                 <p dir="auto">{mark.text || "No text under this marker (a scanned page?)."}</p>
                 <div className="row">
-                  <button className="primary" onClick={() => { remove(mark.id); setMark(null); }}><Trash2 /> Delete marker</button>
-                  <button onClick={() => setMark(null)}><X /> Close</button>
+                  <button className="primary" onClick={() => { remove(mark.id); setMark(null); }}><Trash2 /> {tr("Delete marker")}</button>
+                  <button onClick={() => setMark(null)}><X /> {tr("Close")}</button>
                 </div>
               </div>
             )}
             {selection?.page === n && (
-              <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label="Selected text">
+              <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label={tr("Selected text")}>
                 {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
                 <div className="row">
-                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> Explain</button>
-                  <select aria-label="Other AI tool" value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
-                    <option value="" disabled>Tools…</option>
+                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {tr("Explain")}</button>
+                  <select aria-label={tr("Other AI tool")} value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
+                    <option value="" disabled>{tr("Tools…")}</option>
                     {tools.slice(1).map(t => <option key={t}>{t}</option>)}
                   </select>
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
@@ -910,18 +911,18 @@ export default function Reader({
                   {(Object.keys(categories) as Category[]).map(c => (
                     <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{c}</button>
                   ))}
-                  <button className="cat" onClick={() => addNote(selection)}><StickyNote /> Note</button>
+                  <button className="cat" onClick={() => addNote(selection)}><StickyNote /> {tr("Note")}</button>
                   {!selection.image && (pending ? (
                     <button className="cat card-go" onClick={() => cardSide(pending.side === "front" ? "back" : "front")}><SquareStack /> Save as card {pending.side === "front" ? "back" : "front"}</button>
                   ) : cardPick ? (
                     <>
-                      <button className="cat card-go" onClick={() => cardSide("front")}><SquareStack /> Front</button>
-                      <button className="cat card-go" onClick={() => cardSide("back")}><SquareStack /> Back</button>
+                      <button className="cat card-go" onClick={() => cardSide("front")}><SquareStack /> {tr("Front")}</button>
+                      <button className="cat card-go" onClick={() => cardSide("back")}><SquareStack /> {tr("Back")}</button>
                     </>
                   ) : (
-                    <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> Flashcard</button>
+                    <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> {tr("Flashcard")}</button>
                   ))}
-                  <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> Topic</button>
+                  <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> {tr("Topic")}</button>
                 </div>
               </div>
             )}
@@ -932,17 +933,17 @@ export default function Reader({
 
         {panel === "files" && (
           <aside className="reader-panel files-panel">
-            <div className="split"><h3>Library files</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <div className="split"><h3>{tr("Library files")}</h3><button title={tr("Close")} onClick={() => setPanel("")}><X /></button></div>
             <label className={"drop-zone" + (dragging ? " over" : "")}
               onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
               onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) upload(f); }}>
               <span className="drop-icon"><Upload /></span>
-              <b>Open a PDF</b>
-              <small>Click or drop a file here</small>
+              <b>{tr("Open a PDF")}</b>
+              <small>{tr("Click or drop a file here")}</small>
               <input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
             </label>
-            <small className="private-note">Files stay in this browser. Nothing is uploaded.</small>
-            {files.length > 0 && <h4>Your books</h4>}
+            <small className="private-note">{tr("Files stay in this browser. Nothing is uploaded.")}</small>
+            {files.length > 0 && <h4>{tr("Your books")}</h4>}
             {files.map(f => {
               const read = readBook(f.id)?.read.length ?? 0;
               return (
@@ -958,25 +959,25 @@ export default function Reader({
                 </div>
               );
             })}
-            <h4>Sample</h4>
+            <h4>{tr("Sample")}</h4>
             <div className={"file-card sample" + (file?.id === SAMPLE.id ? " chosen" : "")}>
               <button className="file-open" onClick={openSample}>
                 <span className="file-icon"><FileText /></span>
-                <span className="file-info"><b>{SAMPLE.name.replace(/\.pdf$/i, "")}</b><small>Try the reader</small></span>
+                <span className="file-info"><b>{SAMPLE.name.replace(/\.pdf$/i, "")}</b><small>{tr("Try the reader")}</small></span>
               </button>
             </div>
           </aside>
         )}
         {panel === "search" && (
           <aside className="reader-panel">
-            <div className="split"><h3>Search</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
-            <input type="search" autoFocus placeholder="Search this file" aria-label="Search this file" value={query}
+            <div className="split"><h3>{tr("Search")}</h3><button title={tr("Close")} onClick={() => setPanel("")}><X /></button></div>
+            <input type="search" autoFocus placeholder={tr("Search this file")} aria-label={tr("Search this file")} value={query}
               onChange={e => { setQuery(e.target.value); setHit(0); }} onKeyDown={e => e.key === "Enter" && step(e.shiftKey ? -1 : 1)} />
             <div className="row">
               <small>{query.trim().length < 2 ? "Type 2+ letters" : `${matches.length} result${matches.length === 1 ? "" : "s"}`}</small>
               <span className="reader-spacer" />
-              <button title="Previous result" disabled={!matches.length} onClick={() => step(-1)}><ChevronLeft /></button>
-              <button title="Next result" disabled={!matches.length} onClick={() => step(1)}><ChevronRight /></button>
+              <button title={tr("Previous result")} disabled={!matches.length} onClick={() => step(-1)}><ChevronLeft /></button>
+              <button title={tr("Next result")} disabled={!matches.length} onClick={() => step(1)}><ChevronRight /></button>
             </div>
             <ol className="results">
               {matches.map((m, i) => (
@@ -987,20 +988,20 @@ export default function Reader({
         )}
         {panel === "topics" && (
           <aside className="reader-panel">
-            <div className="split"><h3>Book topics</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <div className="split"><h3>{tr("Book topics")}</h3><button title={tr("Close")} onClick={() => setPanel("")}><X /></button></div>
             {pageIndex.length >= 2 && !indexes.some(i => i.page === page) && (
               <button className="primary" onClick={readIndexPage}>Add this index page ({pageIndex.length} topics)</button>
             )}
             {indexes.length > 0 && (
               <div className="row index-pick">
-                <select aria-label="Index" value={shownIndex} onChange={e => setShownIndex(+e.target.value)}>
+                <select aria-label={tr("Index")} value={shownIndex} onChange={e => setShownIndex(+e.target.value)}>
                   <option value={0}>All indexes ({topics.length})</option>
                   {indexes.map(i => <option key={i.page} value={i.page}>{i.name} ({topics.filter(t => t.index === i.page).length})</option>)}
                 </select>
                 {chosenIndex && <>
-                  <input aria-label="Index name" maxLength={40} value={chosenIndex.name}
+                  <input aria-label={tr("Index name")} maxLength={40} value={chosenIndex.name}
                     onChange={e => book && saveBook({ ...book, indexes: indexes.map(i => i.page === chosenIndex.page ? { ...i, name: e.target.value } : i) })} />
-                  <button title="Go to this index page" onClick={() => go(chosenIndex.page)}><ListTree /></button>
+                  <button title={tr("Go to this index page")} onClick={() => go(chosenIndex.page)}><ListTree /></button>
                   <button title={"Remove " + chosenIndex.name} onClick={() => { saveIndexes(indexes.filter(i => i.page !== chosenIndex.page)); setShownIndex(0); }}><Trash2 /></button>
                 </>}
               </div>
@@ -1011,12 +1012,12 @@ export default function Reader({
               </button>
             )}
             <form className="topic-form" onSubmit={addTopic}>
-              <input aria-label="Topic name" placeholder="Topic name (or select it on the page)" maxLength={120} value={topicDraft.title}
+              <input aria-label={tr("Topic name")} placeholder={tr("Topic name (or select it on the page)")} maxLength={120} value={topicDraft.title}
                 onChange={e => setTopicDraft({ ...topicDraft, title: e.target.value })} />
               <div className="row">
-                <label>From p.<input inputMode="numeric" required value={topicDraft.from} placeholder={String(page)} onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, from: e.target.value })} /></label>
-                <label>To p.<input inputMode="numeric" value={topicDraft.to} placeholder="auto" onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, to: e.target.value })} /></label>
-                <button className="primary" disabled={!topicDraft.title.trim() || !topicDraft.from}>Add</button>
+                <label>{tr("From p.")}<input inputMode="numeric" required value={topicDraft.from} placeholder={String(page)} onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, from: e.target.value })} /></label>
+                <label>{tr("To p.")}<input inputMode="numeric" value={topicDraft.to} placeholder={tr("auto")} onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, to: e.target.value })} /></label>
+                <button className="primary" disabled={!topicDraft.title.trim() || !topicDraft.from}>{tr("Add")}</button>
               </div>
             </form>
             <small>{topics.length ? `Pages count as read after ${READ_AFTER_MS / 1000} seconds open.` : "No topics yet. On the contents page, select a topic name and press Topic, then type its first page."}</small>
@@ -1068,9 +1069,9 @@ export default function Reader({
         )}
         {panel === "list" && (
           <aside className="reader-panel">
-            <div className="split"><h3>Annotations</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <div className="split"><h3>{tr("Annotations")}</h3><button title={tr("Close")} onClick={() => setPanel("")}><X /></button></div>
             <div className="chips">
-              <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
+              <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>{tr("All")}</button>
               {kinds.map(([k, name]) => (
                 <span key={k} className="kind-chip bar-menu">
                   <button aria-pressed={filter === k} onClick={() => setFilter(k)}>
@@ -1078,7 +1079,7 @@ export default function Reader({
                     {k === "highlight" && [...colors].map(c => <i key={c} className="dot" style={{ background: categories[c] }} />)}
                   </button>
                   {k === "highlight" && (
-                    <button title="Filter by colour" aria-haspopup="menu" aria-expanded={menu === "colors"} onClick={() => setMenu(menu === "colors" ? "" : "colors")}><ChevronDown /></button>
+                    <button title={tr("Filter by colour")} aria-haspopup="menu" aria-expanded={menu === "colors"} onClick={() => setMenu(menu === "colors" ? "" : "colors")}><ChevronDown /></button>
                   )}
                   {k === "highlight" && menu === "colors" && (
                     <div className="menu-pop" role="menu">
@@ -1088,7 +1089,7 @@ export default function Reader({
                           <i className="dot" style={{ background: categories[c] }} /> {c}<span className="reader-spacer" /><small>{countOf(c)}</small>
                         </button>
                       ))}
-                      {colors.size > 0 && <button className="menu-clear" onClick={() => { setColors(new Set()); setMenu(""); }}>Show every colour</button>}
+                      {colors.size > 0 && <button className="menu-clear" onClick={() => { setColors(new Set()); setMenu(""); }}>{tr("Show every colour")}</button>}
                     </div>
                   )}
                   <button title={(shown.has(k) ? "Hide " : "Show ") + name.toLowerCase()} aria-pressed={!shown.has(k)}
@@ -1098,7 +1099,7 @@ export default function Reader({
                 </span>
               ))}
             </div>
-            {!listed.length && <small>Nothing yet. Select text on the page to highlight it or add a note.</small>}
+            {!listed.length && <small>{tr("Nothing yet. Select text on the page to highlight it or add a note.")}</small>}
             <ul className="notes">
               {filter === "cover" ? coverGroups() : listed.map(annItem)}
             </ul>

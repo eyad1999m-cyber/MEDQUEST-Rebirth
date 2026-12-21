@@ -5,6 +5,7 @@ import { scanBook } from "../tutor/pdf";
 import { dropQuestions, readBank, scanQuestions, QBANK_EVENT, toRow } from "../qbook/bank";
 import { bySubject, OPEN_BOOK, readShelf, shelve, unshelve, type Shelf } from "./shelf";
 import "./library.css";
+import { tr } from "../i18n";
 
 const shelves: [Shelf, string, typeof BookOpen][] = [["study", "Study books", BookOpen], ["questions", "Question books", FileQuestion]];
 const size = (n: number) => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB";
@@ -70,15 +71,15 @@ export default function Library() {
       </div>
       <form className="lib-add" onSubmit={add}>
         <h3><Plus /> Add {shelf === "study" ? "study" : "question"} books</h3>
-        <label>Subject
+        <label>{tr("Subject")}
           <input list="lib-subjects" required maxLength={60} value={subject} placeholder="e.g. Obstetrics" onChange={e => setSubject(e.target.value)} />
         </label>
         <datalist id="lib-subjects">{subjects.map(s => <option key={s}>{s}</option>)}</datalist>
-        <label>PDF files
+        <label>{tr("PDF files")}
           <input ref={input} type="file" accept="application/pdf" multiple onChange={e => setPicked([...e.target.files ?? []])} />
         </label>
         {!!loose.length && <fieldset>
-          <legend>Or books already opened in Professor AI</legend>
+          <legend>{tr("Or books already opened in Professor AI")}</legend>
           {loose.map(f => (
             <label key={f.id} className="lib-pick">
               <input type="checkbox" checked={chosen.includes(f.id)}
@@ -91,7 +92,7 @@ export default function Library() {
           {adding ? "Adding…" : `Add ${count || ""} ${count === 1 ? "book" : "books"}`.replace("  ", " ")}
         </button>
         <p role="status">{notice}</p>
-        <small>Books are saved in this browser only.</small>
+        <small>{tr("Books are saved in this browser only.")}</small>
       </form>
       <section className="lib-shelf" aria-label={shelf === "study" ? "Study books" : "Question books"}>
         {!groups.length && <p className="lib-empty">No {shelf === "study" ? "study" : "question"} books yet. Add PDFs under a subject name to start this shelf.</p>}
@@ -101,11 +102,11 @@ export default function Library() {
             <ul>
               {g.files.map(f => (
                 <li key={f.id}>
-                  <button className="lib-open" onClick={() => open(f.id)} title="Open in Professor AI">
+                  <button className="lib-open" onClick={() => open(f.id)} title={tr("Open in Professor AI")}>
                     <BookOpen /> <span>{f.name.replace(/\.pdf$/i, "")}</span>
                   </button>
                   <small>{size(f.size)}</small>
-                  <button className="lib-remove" aria-label={`Remove ${f.name} from the library`} title="Remove from the library (the file stays in Professor AI)"
+                  <button className="lib-remove" aria-label={`Remove ${f.name} from the library`} title={tr("Remove from the library (the file stays in Professor AI)")}
                     onClick={() => { unshelve(localStorage, f.id); dropQuestions(f.id); refresh(); }}><Trash2 /></button>
                   {shelf === "questions" && <Chapters list={bank[f.id]?.chapters} />}
                 </li>
@@ -123,16 +124,16 @@ const titled = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/
 
 /** Questions found in each chapter of a question book; "playable" ones have a known answer and 4+ choices. */
 function Chapters({ list }: { list?: { title: string; questions: Parameters<typeof toRow>[0][] }[] }) {
-  if (!list) return <p className="lib-chapters lib-note">Reading questions…</p>;
+  if (!list) return <p className="lib-chapters lib-note">{tr("Reading questions…")}</p>;
   const total = list.reduce((n, c) => n + c.questions.length, 0);
-  if (!total) return <p className="lib-chapters lib-note">No numbered questions found in this book. Is it a study book?</p>;
+  if (!total) return <p className="lib-chapters lib-note">{tr("No numbered questions found in this book. Is it a study book?")}</p>;
   const playable = list.reduce((n, c) => n + c.questions.filter(q => toRow(q)).length, 0);
   return (
     <details className="lib-chapters">
       <summary>
-        <span className="qb-stat"><b>{total}</b> questions</span>
+        <span className="qb-stat"><b>{total}</b> {tr("questions")}</span>
         <span className="qb-stat"><b>{list.length}</b> {list.length === 1 ? "chapter" : "chapters"}</span>
-        <span className="qb-stat"><b>{playable}</b> ready to play</span>
+        <span className="qb-stat"><b>{playable}</b> {tr("ready to play")}</span>
       </summary>
       <ol className="qb-grid">
         {list.map((c, i) => {

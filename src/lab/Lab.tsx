@@ -27,6 +27,7 @@ import { rearStates } from "../sprites/deskRush";
 import { useRegistry } from "./useRegistry";
 import { Import } from "./Import";
 import "./lab.css";
+import { tr } from "../i18n";
 
 function Coordinates({
   title,
@@ -135,10 +136,10 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
           </span>
         </div>
         <div className="transport row">
-          <button title="Restart" onClick={() => seek(0, true)}>
+          <button title={tr("Restart")} onClick={() => seek(0, true)}>
             <RotateCcw />
           </button>
-          <button title="Previous frame" onClick={() => seek(i - 1)}>
+          <button title={tr("Previous frame")} onClick={() => seek(i - 1)}>
             <StepBack />
           </button>
           <button
@@ -152,7 +153,7 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
           >
             {playing ? <Pause /> : <Play />}
           </button>
-          <button title="Next frame" onClick={() => seek(i + 1)}>
+          <button title={tr("Next frame")} onClick={() => seek(i + 1)}>
             <StepForward />
           </button>
           <b>
@@ -161,7 +162,7 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
         </div>
         <input
           type="range"
-          aria-label="Frame"
+          aria-label={tr("Frame")}
           min="0"
           max={n - 1}
           value={i}
@@ -184,10 +185,10 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
       <section className="inspector">
         <h2>
           <SlidersHorizontal />
-          Playback
+          {tr("Playback")}
         </h2>
         <label>
-          Speed <b>{c.fps} FPS</b>
+          {tr("Speed")} <b>{c.fps} FPS</b>
           <input
             type="range"
             min="1"
@@ -197,7 +198,7 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
           />
         </label>
         <label>
-          Scale <b>{scale}×</b>
+          {tr("Scale")} <b>{scale}×</b>
           <input
             type="range"
             min="1"
@@ -207,7 +208,7 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
           />
         </label>
         <label>
-          Loop
+          {tr("Loop")}
           <input
             type="checkbox"
             checked={c.loop}
@@ -216,7 +217,7 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
         </label>
         <h2>
           <Crosshair />
-          Alignment
+          {tr("Alignment")}
         </h2>
         <label>
           Frame & anchor guides
@@ -227,7 +228,7 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
           />
         </label>
         <label>
-          Transparency grid
+          {tr("Transparency grid")}
           <input
             type="checkbox"
             checked={checker}
@@ -235,12 +236,12 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
           />
         </label>
         <Coordinates
-          title="Clip anchor"
+          title={tr("Clip anchor")}
           value={c.anchor}
           change={(anchor) => save({ ...c, anchor })}
         />
         <Coordinates
-          title="Frame offset"
+          title={tr("Frame offset")}
           value={c.frames[i].offset}
           change={(offset) => {
             seek(i);
@@ -250,10 +251,7 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
             });
           }}
         />
-        <p>
-          Drag to pan. Double-click to center. Source pixels from top left.
-          Positive offsets move right and down.
-        </p>
+        <p>{tr("Drag to pan. Double-click to center. Source pixels from top left. Positive offsets move right and down.")}</p>
       </section>
     </>
   );
@@ -275,17 +273,17 @@ export default function Lab() {
       <div className="split">
         <strong className="row">
           <ShieldPlus />
-          MEDQUEST <span className="badge">DEV ONLY</span>
+          MEDQUEST <span className="badge">{tr("DEV ONLY")}</span>
         </strong>
         <a href="/#dashboard" target="_blank" rel="noreferrer">
-          Dashboard ↗
+          {tr("Dashboard ↗")}
         </a>
       </div>
       <div className="split labtitle">
-        <h1>Character Lab</h1>
+        <h1>{tr("Character Lab")}</h1>
         <button className="action" disabled={!ready} onClick={() => show(true)}>
           <Upload />
-          Import sheet
+          {tr("Import sheet")}
         </button>
       </div>
       <div className="collections row">
@@ -307,7 +305,7 @@ export default function Lab() {
         <section className="library">
           <h2>
             <Layers />
-            Character
+            {tr("Character")}
           </h2>
           <div className="row">
             {(["Male", "Female"] as const).map((x) => (
@@ -322,7 +320,7 @@ export default function Lab() {
           </div>
           <h2>
             <Clapperboard />
-            Animations
+            {tr("Animations")}
           </h2>
           <div className="states">
             {options.map((x) => {
@@ -340,7 +338,7 @@ export default function Lab() {
             })}
           </div>
           <select
-            aria-label="Animation"
+            aria-label={tr("Animation")}
             value={state}
             onChange={(e) => select(e.target.value as Animation)}
           >
@@ -351,21 +349,21 @@ export default function Lab() {
         </section>
         <div className="clip-title split">
           <h2>{title}</h2>
-          <span>{clips[id]?.name ?? "No sheet"}</span>
+          <span>{clips[id]?.name ?? tr("No sheet")}</span>
         </div>
         {c ? (
           <Preview key={id + asset!.version} clip={c} save={save} />
         ) : (
           <div className="missing">
             <ImagePlus />
-            <h2>{clips[id] ? "Preparing preview" : "Awaiting sprite sheet"}</h2>
+            <h2>{clips[id] ? tr("Preparing preview") : tr("Awaiting sprite sheet")}</h2>
             <p>Individual PNG · 256 × 256 px default · Adjustable cells</p>
             <button
               className="action"
               disabled={!ready}
               onClick={() => show(true)}
             >
-              Choose sheet
+              {tr("Choose sheet")}
             </button>
           </div>
         )}

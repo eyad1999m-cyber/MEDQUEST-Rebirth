@@ -21,6 +21,7 @@ import { rearStates, type RearState } from "../sprites/deskRush";
 import type { Character } from "../sprites/engine";
 import "./rush.css";
 import { Portrait } from "../avatar/Portrait";
+import { tr } from "../i18n";
 const developer =
   import.meta.env.DEV && new URLSearchParams(location.search).has("rushDev");
 function Game({ exit }: { exit: () => void }) {
@@ -173,12 +174,12 @@ function Game({ exit }: { exit: () => void }) {
   );
   const doctor = (
     <select
-      aria-label="Doctor"
+      aria-label={tr("Doctor")}
       value={gender}
       onChange={(e) => choose(e.target.value as Character)}
     >
-      <option>Male</option>
-      <option>Female</option>
+      <option value="Male">{tr("Male")}</option>
+      <option value="Female">{tr("Female")}</option>
     </select>
   );
   const source = (i: number) => {
@@ -202,8 +203,8 @@ function Game({ exit }: { exit: () => void }) {
         <article>
           {error
             ? "Could not preload artwork. Reopen to retry."
-            : "Preparing Desk Rush…"}
-          <button onClick={exit}>Close</button>
+            : tr("Preparing Desk Rush…")}
+          <button onClick={exit}>{tr("Close")}</button>
         </article>
       ) : (
         <>
@@ -242,7 +243,7 @@ function Game({ exit }: { exit: () => void }) {
               <div className="rush-logo">
                 <small>MEDQUEST ARCADE</small>
                 <h1>
-                  DESK <em>RUSH</em>
+                  DESK <em>{tr("RUSH")}</em>
                 </h1>
               </div>
             ) : (
@@ -280,7 +281,7 @@ function Game({ exit }: { exit: () => void }) {
                         {icon("xp")}
                         {g.xp}
                       </b>
-                      <button title="Pause game" onClick={() => pause(true)}>
+                      <button title={tr("Pause game")} onClick={() => pause(true)}>
                         <Pause />
                       </button>
                     </div>
@@ -297,15 +298,15 @@ function Game({ exit }: { exit: () => void }) {
                 {p === "running" && (
                   <div className="steer split">
                     <button
-                      title="Move left"
+                      title={tr("Move left")}
                       disabled={!g.changeLane || g.lane === -1}
                       onClick={() => g.move(-1)}
                     >
                       <ArrowLeft />
                     </button>
-                    {g.z >= 0.79 && <b>{g.laneMode ? "Run into your answer" : "Question ahead"}</b>}
+                    {g.z >= 0.79 && <b>{g.laneMode ? tr("Run into your answer") : tr("Question ahead")}</b>}
                     <button
-                      title="Move right"
+                      title={tr("Move right")}
                       disabled={!g.changeLane || g.lane === 1}
                       onClick={() => g.move(1)}
                     >
@@ -319,15 +320,15 @@ function Game({ exit }: { exit: () => void }) {
           {setup ? (
             <section className="setup">
               <div className="split">
-                <small className="cyan">Session setup</small>
-                <button title="Close" onClick={exit}>
+                <small className="cyan">{tr("Session setup")}</small>
+                <button title={tr("Close")} onClick={exit}>
                   <X />
                 </button>
               </div>
-              <h2>Choose your lectures</h2>
-              <p>Demo medical questions · No time limit</p>
+              <h2>{tr("Choose your lectures")}</h2>
+              <p>{tr("Demo medical questions · No time limit")}</p>
               <label>
-                Subject
+                {tr("Subject")}
                 <select
                   value={subject}
                   onChange={(e) => {
@@ -362,7 +363,7 @@ function Game({ exit }: { exit: () => void }) {
               </div>
               <div className="row">
                 <label>
-                  Questions
+                  {tr("Questions")}
                   <select
                     value={count}
                     onChange={(e) => amount(+e.target.value)}
@@ -373,13 +374,13 @@ function Game({ exit }: { exit: () => void }) {
                   </select>
                 </label>
                 <label>
-                  Difficulty
+                  {tr("Difficulty")}
                   <select
                     value={+hard}
                     onChange={(e) => difficulty(!!+e.target.value)}
                   >
-                    <option value="0">Recall first</option>
-                    <option value="1">Applied first</option>
+                    <option value="0">{tr("Recall first")}</option>
+                    <option value="1">{tr("Applied first")}</option>
                   </select>
                 </label>
               </div>
@@ -390,7 +391,7 @@ function Game({ exit }: { exit: () => void }) {
                 session-only.
               </p>
               <button className="action" disabled={!ids.length} onClick={again}>
-                Prepare run <ArrowRight />
+                {tr("Prepare run")} <ArrowRight />
               </button>
             </section>
           ) : (
@@ -409,7 +410,7 @@ function Game({ exit }: { exit: () => void }) {
                       : 3 - Math.floor(g.age)
                     : g.won
                       ? "Victory"
-                      : "Game Over"}
+                      : tr("Game Over")}
                 </div>
               )}
               {(g.paused ||
@@ -418,10 +419,10 @@ function Game({ exit }: { exit: () => void }) {
                   <article key={g.paused ? "paused" : p}>
                     {g.paused ? (
                       <>
-                        <h2>Paused</h2>
+                        <h2>{tr("Paused")}</h2>
                         {settings}
                         <button className="action" onClick={() => pause(false)}>
-                          Resume
+                          {tr("Resume")}
                         </button>
                         <button onClick={exit}>
                           End run & return to Game Arena
@@ -430,7 +431,7 @@ function Game({ exit }: { exit: () => void }) {
                     ) : p === "ready" ? (
                       <>
                         <small>Desk Rush · {count} gates</small>
-                        <h2>Ready to run?</h2>
+                        <h2>{tr("Ready to run?")}</h2>
                         <p>
                           Use A / D, arrow keys or swipe to collect items. Dodge
                           desk obstacles and follow the coin trails. Gates
@@ -450,10 +451,10 @@ function Game({ exit }: { exit: () => void }) {
                           }}
                         >
                           <Play />
-                          Start run
+                          {tr("Start run")}
                         </button>
                         <button onClick={() => configure(true)}>
-                          Edit setup
+                          {tr("Edit setup")}
                         </button>
                       </>
                     ) : p === "question" ? (
@@ -463,7 +464,7 @@ function Game({ exit }: { exit: () => void }) {
                             Question gate {g.index + 1} / {count}
                           </small>
                           <button
-                            title="Pause question"
+                            title={tr("Pause question")}
                             onClick={() => pause(true)}
                           >
                             <Pause />
@@ -486,30 +487,30 @@ function Game({ exit }: { exit: () => void }) {
                           {g.ok
                             ? "Correct · " + g.combo + "× combo"
                             : g.protectedHit
-                              ? "Shield absorbed the hit"
-                              : "One heart lost"}
+                              ? tr("Shield absorbed the hit")
+                              : tr("One heart lost")}
                         </small>
                         <h2>{q.choices[q.correct]}</h2>
                         <p>{q.explanation}</p>
                         <p>{source(g.index - 1)}</p>
                         <button className="action" onClick={() => g.next()}>
                           {!g.lives || g.index === count
-                            ? "Finish run"
-                            : "Continue"}
+                            ? tr("Finish run")
+                            : tr("Continue")}
                           <ArrowRight />
                         </button>
                       </>
                     ) : (
                       <>
                         <Portrait />
-                        <small>Session results · Demo rewards</small>
+                        <small>{tr("Session results · Demo rewards")}</small>
                         <h2>
                           <Flag />
-                          {g.won ? "Desk cleared!" : "Game Over"}
+                          {g.won ? tr("Desk cleared!") : tr("Game Over")}
                         </h2>
                         <p>
                           {g.won
-                            ? "You reached the final gate."
+                            ? tr("You reached the final gate.")
                             : "Review the explanations and try another run."}
                         </p>
                         <div className="results">
@@ -535,7 +536,7 @@ function Game({ exit }: { exit: () => void }) {
                           ))}
                         </div>
                         <button onClick={() => mistakes(!review)}>
-                          {review ? "Hide" : "Review"} mistakes (
+                          {review ? "Hide" : tr("Review")} mistakes (
                           {g.index - g.correct})
                         </button>
                         {review &&
@@ -553,9 +554,9 @@ function Game({ exit }: { exit: () => void }) {
                             );
                           })}
                         <button className="action" onClick={again}>
-                          Play Again
+                          {tr("Play Again")}
                         </button>
-                        <button onClick={exit}>Return to Game Arena</button>
+                        <button onClick={exit}>{tr("Return to Game Arena")}</button>
                       </>
                     )}
                   </article>
@@ -566,7 +567,7 @@ function Game({ exit }: { exit: () => void }) {
                   <summary>Developer · {Math.round(fps.current)} FPS</summary>
                   {doctor}
                   <select
-                    aria-label="Test animation"
+                    aria-label={tr("Test animation")}
                     defaultValue=""
                     onChange={(e) => {
                       const pose = e.target.value as RearState;
@@ -580,14 +581,14 @@ function Game({ exit }: { exit: () => void }) {
                     }}
                   >
                     <option disabled value="">
-                      Test transition
+                      {tr("Test transition")}
                     </option>
                     {rearStates.map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </select>
                   <select
-                    aria-label="Spawn obstacle"
+                    aria-label={tr("Spawn obstacle")}
                     onChange={(e) => {
                       g.spawn();
                       const kind = e.target.value;
@@ -627,7 +628,7 @@ function Game({ exit }: { exit: () => void }) {
                     </button>
                   ))}
                   <label>
-                    Speed
+                    {tr("Speed")}
                     <input
                       type="range"
                       min=".5"
@@ -673,17 +674,14 @@ export default function Arena() {
   return (
     <>
       <article className="arena">
-        <small className="cyan">Medical arcade · Playable demo</small>
+        <small className="cyan">{tr("Medical arcade · Playable demo")}</small>
         <h2>
-          DESK <em>RUSH</em>
+          DESK <em>{tr("RUSH")}</em>
         </h2>
-        <p>
-          Run across the study desk. Clear each obstacle with a medical
-          question.
-        </p>
+        <p>{tr("Run across the study desk. Clear each obstacle with a medical question.")}</p>
         <button className="action" onClick={() => show(true)}>
           <Gamepad2 />
-          Play Desk Rush
+          {tr("Play Desk Rush")}
         </button>
       </article>
       {open && <Game exit={() => show(false)} />}

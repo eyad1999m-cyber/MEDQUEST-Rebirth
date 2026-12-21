@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Trophy } from "lucide-react";
 import { milestones, readSamples } from "./focus/samples";
+import { tr } from "./i18n";
 
 const stored = () => {
   try { return readSamples(localStorage).length; } catch { return 0; }
@@ -15,7 +16,7 @@ export default function Achievements() {
   }, []);
   return (
     <article className="achievements">
-      <h3 className="row"><Trophy /> Laboratory achievements</h3>
+      <h3 className="row"><Trophy /> {tr("Laboratory achievements")}</h3>
       <section>
         <ul>
           {milestones.map(n => (

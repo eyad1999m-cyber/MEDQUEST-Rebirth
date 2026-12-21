@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, type ComponentType, type ReactNode } from "react";
 import { importWithRetry, retryable } from "./lazyRetry";
 import { Empty } from "./ui";
+import { tr } from "./i18n";
 
 /**
  * A lazily loaded feature whose download can be retried after a failure.
@@ -22,16 +23,13 @@ export function LoadFailure({ label, retry }: { label: string; retry: () => void
   return (
     <article className="placeholder" role="alert">
       <h2>{label} could not load</h2>
-      <Empty>
-        Check your connection and try again. If MEDQUEST was just updated,
-        reload the page.
-      </Empty>
+      <Empty>{tr("Check your connection and try again. If MEDQUEST was just updated, reload the page.")}</Empty>
       <div className="row lazy-actions">
         <button className="action" onClick={retry}>
-          Retry
+          {tr("Retry")}
         </button>
         <button className="lazy-reload" onClick={() => location.reload()}>
-          Reload page
+          {tr("Reload page")}
         </button>
       </div>
     </article>

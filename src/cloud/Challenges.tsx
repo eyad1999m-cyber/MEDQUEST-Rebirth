@@ -5,6 +5,7 @@ import { supabase } from "./client";
 import { RequestsContext } from "./requests";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
+import { tr } from "../i18n";
 
 // Study challenges with a friend (migration 0015): more XP or study time over 1, 3 or 7 days.
 type Challenge = { id: string; metric: "xp" | "study"; days: number; state: "incoming" | "outgoing" | "active" | "finished";
@@ -34,7 +35,7 @@ export function Challenges() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const { data } = (await supabase?.rpc("challenge_send", { friend: f.get("friend"), metric: f.get("metric"), days: Number(f.get("days")) })) ?? {};
-    setNotice({ sent: "Challenge sent. It starts when they accept.", not_friend: "You can only challenge friends.", too_many: "You have 10 open challenges. Finish some first." }[data as string] ?? "Could not send. Try again.");
+    setNotice({ sent: tr("Challenge sent. It starts when they accept."), not_friend: tr("You can only challenge friends."), too_many: "You have 10 open challenges. Finish some first." }[data as string] ?? tr("Could not send. Try again."));
     if (data === "sent") { setMaking(false); load(); }
   }
   const act = async (fn: string, args: Record<string, unknown>) => { await supabase?.rpc(fn, args); load(); badges.refresh(); };
@@ -43,20 +44,20 @@ export function Challenges() {
     <div className="challenges" role="tabpanel">
       <div className="challenge-hero">
         <span className="challenge-hero-icon"><Swords /></span>
-        <span><b>Study duels</b><small>Challenge a friend: who earns more XP or studies longer before the time runs out.</small></span>
-        <button className="friends-primary" aria-expanded={making} onClick={() => setMaking(!making)} disabled={!friends.length}>New challenge</button>
+        <span><b>{tr("Study duels")}</b><small>{tr("Challenge a friend: who earns more XP or studies longer before the time runs out.")}</small></span>
+        <button className="friends-primary" aria-expanded={making} onClick={() => setMaking(!making)} disabled={!friends.length}>{tr("New challenge")}</button>
       </div>
       {making && (
         <form className="challenge-form" onSubmit={send}>
-          <label>Friend<select name="friend" required>{friends.map((f) => <option key={f.id} value={f.id}>{f.full_name}</option>)}</select></label>
-          <label>Race for<select name="metric"><option value="xp">Most XP</option><option value="study">Most study time</option></select></label>
-          <label>Length<select name="days" defaultValue="3"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option></select></label>
-          <button className="friends-primary">Send challenge</button>
+          <label>{tr("Friend")}<select name="friend" required>{friends.map((f) => <option key={f.id} value={f.id}>{f.full_name}</option>)}</select></label>
+          <label>{tr("Race for")}<select name="metric"><option value="xp">{tr("Most XP")}</option><option value="study">{tr("Most study time")}</option></select></label>
+          <label>{tr("Length")}<select name="days" defaultValue="3"><option value="1">{tr("1 day")}</option><option value="3">{tr("3 days")}</option><option value="7">{tr("7 days")}</option></select></label>
+          <button className="friends-primary">{tr("Send challenge")}</button>
         </form>
       )}
       {notice && <p className="team-notice" role="status">{notice}</p>}
-      {!list ? <Empty>Loading challenges…</Empty> : !list.length ? (
-        <Empty>{friends.length ? "No challenges yet. Start one and race a friend." : "Add friends first, then challenge them here."}</Empty>
+      {!list ? <Empty>{tr("Loading challenges…")}</Empty> : !list.length ? (
+        <Empty>{friends.length ? tr("No challenges yet. Start one and race a friend.") : tr("Add friends first, then challenge them here.")}</Empty>
       ) : (
         <ul className="duel-list">
           {list.map((c) => <Duel key={c.id} c={c} act={act} />)}
@@ -81,8 +82,8 @@ function Duel({ c, act }: { c: Challenge; act: (fn: string, args: Record<string,
         <small>{c.state === "active" && c.ends_on ? left(c.ends_on) : c.state === "finished" ? "Finished" : "Starts when accepted"}</small>
       </div>
       <div className="duel-vs">
-        <span className="duel-side"><canvas className="friend-portrait" ref={useBust(mineLook)} role="img" aria-label="" /><b>You</b><small>{score(c.metric, c.mine)}</small></span>
-        <span className="duel-mark">VS</span>
+        <span className="duel-side"><canvas className="friend-portrait" ref={useBust(mineLook)} role="img" aria-label="" /><b>{tr("You")}</b><small>{score(c.metric, c.mine)}</small></span>
+        <span className="duel-mark">{tr("VS")}</span>
         <span className="duel-side"><canvas className="friend-portrait" ref={useBust(look)} role="img" aria-label="" /><b>{c.other_name}</b><small>{score(c.metric, c.theirs)}</small></span>
       </div>
       {(c.state === "active" || c.state === "finished") && (
@@ -90,11 +91,11 @@ function Duel({ c, act }: { c: Challenge; act: (fn: string, args: Record<string,
       )}
       <div className="duel-actions">
         {c.state === "incoming" && <>
-          <button className="friends-primary" onClick={() => act("challenge_respond", { challenge: c.id, accept: true })}>Accept</button>
-          <button className="account-secondary" onClick={() => act("challenge_respond", { challenge: c.id, accept: false })}>Decline</button>
+          <button className="friends-primary" onClick={() => act("challenge_respond", { challenge: c.id, accept: true })}>{tr("Accept")}</button>
+          <button className="account-secondary" onClick={() => act("challenge_respond", { challenge: c.id, accept: false })}>{tr("Decline")}</button>
         </>}
-        {c.state === "outgoing" && <button className="account-secondary" onClick={() => act("challenge_remove", { challenge: c.id })}>Withdraw</button>}
-        {c.state === "finished" && <button className="account-secondary" onClick={() => act("challenge_remove", { challenge: c.id })}>Clear</button>}
+        {c.state === "outgoing" && <button className="account-secondary" onClick={() => act("challenge_remove", { challenge: c.id })}>{tr("Withdraw")}</button>}
+        {c.state === "finished" && <button className="account-secondary" onClick={() => act("challenge_remove", { challenge: c.id })}>{tr("Clear")}</button>}
       </div>
     </li>
   );

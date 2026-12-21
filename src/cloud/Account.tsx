@@ -9,6 +9,7 @@ import { Brand, GoogleLogo } from "./Brand";
 import { RequestsContext, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import "./account.css";
+import { tr } from "../i18n";
 export { Friends } from "./Friends";
 export { GlobalLeaderboard } from "./GlobalLeaderboard";
 
@@ -44,7 +45,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{ session, mode, setMode }}>
       {!ready ? (
         <main className="auth-gate">
-          <Empty>Loading MEDQUEST…</Empty>
+          <Empty>{tr("Loading MEDQUEST…")}</Empty>
         </main>
       ) : session && mode !== "new-password" ? (
         <Requests key={session.user.id} userId={session.user.id}>
@@ -100,7 +101,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     <RequestsContext.Provider value={{ count, invites, duels, refresh }}>
       {children}
       {won.length > 0 && (
-        <div className="award-pop" role="dialog" aria-label="Leaderboard prize">
+        <div className="award-pop" role="dialog" aria-label={tr("Leaderboard prize")}>
           <div className="award-card">
             <span className="award-trophy">🏆</span>
             {won.map((a) => (
@@ -111,7 +112,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
                 {a.title && <span className="award-title">New title: {titleText(a.title, a.period_start)}</span>}
               </p>
             ))}
-            <button className="account-primary" onClick={() => setWon([])}>Collect</button>
+            <button className="account-primary" onClick={() => setWon([])}>{tr("Collect")}</button>
           </div>
         </div>
       )}
@@ -128,7 +129,7 @@ export function Account() {
   if (!supabase || !auth0)
     return (
       <article className="account">
-        <Empty>Student accounts are not configured in this build. Your progress is saved on this device.</Empty>
+        <Empty>{tr("Student accounts are not configured in this build. Your progress is saved on this device.")}</Empty>
       </article>
     );
   const auth = supabase.auth,
@@ -167,7 +168,7 @@ export function Account() {
         setNotice("Password updated.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setError(err instanceof Error ? err.message : tr("Something went wrong. Try again."));
     } finally {
       setBusy(false);
     }
@@ -178,7 +179,7 @@ export function Account() {
       <article className="account">
         <h2>
           <UserRound />
-          Signed in
+          {tr("Signed in")}
         </h2>
         <p>{session.user.email}</p>
         {notice && <p role="status">{notice}</p>}
@@ -187,22 +188,22 @@ export function Account() {
             auth.signOut().then(({ error }) => error && auth.signOut({ scope: "local" }))
           }>
           <LogOut />
-          Sign out
+          {tr("Sign out")}
         </button>
       </article>
     );
 
   const titles: Record<Mode, string> = {
-    "sign-in": "Sign in",
-    "sign-up": "Create your student account",
-    reset: "Reset password",
-    "new-password": "Choose a new password",
+    "sign-in": tr("Sign in"),
+    "sign-up": tr("Create your student account"),
+    reset: tr("Reset password"),
+    "new-password": tr("Choose a new password"),
   };
   const actions: Record<Mode, string> = {
-    "sign-in": "Sign in",
-    "sign-up": "Create account",
-    reset: "Send reset link",
-    "new-password": "Save password",
+    "sign-in": tr("Sign in"),
+    "sign-up": tr("Create account"),
+    reset: tr("Send reset link"),
+    "new-password": tr("Save password"),
   };
   const needsEmail = mode !== "new-password",
     needsPassword = mode !== "reset",
@@ -216,13 +217,13 @@ export function Account() {
       <form onSubmit={submit} key={mode}>
         {needsEmail && (
           <label>
-            Email
+            {tr("Email")}
             <input name="email" type="email" autoComplete="email" required />
           </label>
         )}
         {needsPassword && (
           <label>
-            Password
+            {tr("Password")}
             <input
               name="password"
               type="password"
@@ -234,17 +235,17 @@ export function Account() {
         )}
         {newPassword && (
           <label>
-            Confirm password
+            {tr("Confirm password")}
             <input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
           </label>
         )}
         {error && <p role="alert" className="account-error">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         <button className="account-primary" disabled={busy}>
-          {busy ? "Please wait…" : actions[mode]}
+          {busy ? tr("Please wait…") : actions[mode]}
         </button>
       </form>
-      {(mode === "sign-in" || mode === "sign-up") && <p className="account-or">or</p>}
+      {(mode === "sign-in" || mode === "sign-up") && <p className="account-or">{tr("or")}</p>}
       {(mode === "sign-in" || mode === "sign-up") && (
         <button
           className="account-google"
@@ -256,13 +257,13 @@ export function Account() {
           }}
         >
           <GoogleLogo />
-          Continue with Google
+          {tr("Continue with Google")}
         </button>
       )}
-      <nav className="account-links" aria-label="Account options">
-        {mode !== "sign-in" && <button onClick={() => (setMode("sign-in"), setError(""))}>Have an account? Sign in</button>}
-        {mode !== "sign-up" && <button onClick={() => (setMode("sign-up"), setError(""))}>New student? Create an account</button>}
-        {mode === "sign-in" && <button onClick={() => (setMode("reset"), setError(""))}>Forgot password?</button>}
+      <nav className="account-links" aria-label={tr("Account options")}>
+        {mode !== "sign-in" && <button onClick={() => (setMode("sign-in"), setError(""))}>{tr("Have an account? Sign in")}</button>}
+        {mode !== "sign-up" && <button onClick={() => (setMode("sign-up"), setError(""))}>{tr("New student? Create an account")}</button>}
+        {mode === "sign-in" && <button onClick={() => (setMode("reset"), setError(""))}>{tr("Forgot password?")}</button>}
       </nav>
     </article>
   );

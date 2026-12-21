@@ -11,6 +11,7 @@ import { loadLook } from "../avatar/colors";
 import { recolored } from "../avatar/recolor";
 import { Portrait } from "../avatar/Portrait";
 import "./battle.css";
+import { tr } from "../i18n";
 
 // Sprite strips from scripts/battle-art.py: frames side by side, aspect = one frame's width / height.
 const art = {
@@ -66,11 +67,11 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
   const monster = monsterFor(questions), ok = monster.art && picked.length > 0;
   return (
     <section className="battle battle-setup" aria-labelledby="setup-title">
-      <h2 id="setup-title">Choose your battle</h2>
+      <h2 id="setup-title">{tr("Choose your battle")}</h2>
       <label className="setup-count">
-        <span>Questions <b>{questions}</b></span>
+        <span>{tr("Questions")} <b>{questions}</b></span>
         <input type="range" min={1} max={maxQuestions} value={questions} onChange={(e) => setQuestions(+e.target.value)} />
-        <input type="number" min={1} max={maxQuestions} value={questions} aria-label="Number of questions" onChange={(e) => setQuestions(Math.min(maxQuestions, Math.max(1, Math.round(+e.target.value) || 1)))} />
+        <input type="number" min={1} max={maxQuestions} value={questions} aria-label={tr("Number of questions")} onChange={(e) => setQuestions(Math.min(maxQuestions, Math.max(1, Math.round(+e.target.value) || 1)))} />
       </label>
       <div className="setup-monsters" role="list">
         {monsters.map((m, i) => (
@@ -155,10 +156,10 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
         <div className="battle-sparks" aria-hidden="true">
           {sparks.map((p, i) => <i key={i} style={{ left: `${p.left}%`, width: p.size, height: p.size, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s` }} />)}
         </div>
-        {!ready && <div className="battle-result" role="status"><p>Loading the battle…</p></div>}
+        {!ready && <div className="battle-result" role="status"><p>{tr("Loading the battle…")}</p></div>}
         <div className="battle-bar foe-bar">
           <b>{monster.name}</b> <small>{monster.rank}</small>
-          <span className="hp" role="meter" aria-label="Monster health" aria-valuemin={0} aria-valuemax={fight.hp} aria-valuenow={fight.monsterHp}>
+          <span className="hp" role="meter" aria-label={tr("Monster health")} aria-valuemin={0} aria-valuemax={fight.hp} aria-valuenow={fight.monsterHp}>
             <i style={{ width: `${(100 * Math.max(0, fight.monsterHp)) / fight.hp}%` }} />
           </span>
         </div>
@@ -183,14 +184,14 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
               {won && <div className="confetti" aria-hidden="true">{sparks.map((p, i) => <i key={i} style={{ left: `${p.left}%`, animationDelay: `${(i % 8) * 0.08}s` }} />)}</div>}
               <Portrait />
               <small className="result-kicker">{won ? "Victory" : "Defeat"}</small>
-              <h2>{won ? `${monster.name} defeated!` : "You fainted…"}</h2>
+              <h2>{won ? `${monster.name} defeated!` : tr("You fainted…")}</h2>
               <div className="stars" aria-label={`${sc.stars} of 3 stars`}>
                 {[1, 2, 3].map((n) => <span key={n} className={n <= sc.stars ? "on" : ""} style={{ animationDelay: `${0.25 + n * 0.18}s` }}>★</span>)}
               </div>
               <dl className="result-stats">
-                <div><dt>Correct</dt><dd>{sc.correct}/{sc.answered}</dd></div>
-                <div><dt>Accuracy</dt><dd>{Math.round(sc.accuracy * 100)}%</dd></div>
-                <div><dt>Hearts left</dt><dd>{Math.max(0, fight.hearts)}/{fight.maxHearts}</dd></div>
+                <div><dt>{tr("Correct")}</dt><dd>{sc.correct}/{sc.answered}</dd></div>
+                <div><dt>{tr("Accuracy")}</dt><dd>{Math.round(sc.accuracy * 100)}%</dd></div>
+                <div><dt>{tr("Hearts left")}</dt><dd>{Math.max(0, fight.hearts)}/{fight.maxHearts}</dd></div>
               </dl>
               <p className="result-reward">
                 {fresh ? <>+{fresh * xpPerQuestion} XP{won && <> · <span className="gold">+{fresh * coinsPerFreshWin} coins</span></>}</> : "No XP: you solved all these questions before"}
@@ -199,13 +200,13 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
                 <div className="result-medal">
                   <span><b className={got?.toLowerCase()}>{got ? `${got} medal` : "No medal yet"}</b> · {wins} {wins === 1 ? "win" : "wins"}</span>
                   {next && <span className="beast-next"><i style={{ width: `${(100 * wins) / next[1]}%` }} /></span>}
-                  <small>{next ? `${next[1] - wins} more for ${next[0]}` : "All medals earned"}</small>
+                  <small>{next ? `${next[1] - wins} more for ${next[0]}` : tr("All medals earned")}</small>
                 </div>
               )}
               <div className="result-actions">
                 <button className="action" onClick={again}>{won ? "Fight again" : "Try again"}</button>
-                <button className="result-back" onClick={change}>Change battle</button>
-                <a className="result-back" href="#game-arena">Back to Game Arena</a>
+                <button className="result-back" onClick={change}>{tr("Change battle")}</button>
+                <a className="result-back" href="#game-arena">{tr("Back to Game Arena")}</a>
               </div>
             </div>
           );
@@ -215,14 +216,14 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
         <div className="battle-question">
           <p>{q.stem}</p>
           <div className="battle-choices">
-            {q.choices.map((c, i) => hidden.includes(i) ? <button key={i} className="gone" disabled aria-label="Removed answer" /> : (
+            {q.choices.map((c, i) => hidden.includes(i) ? <button key={i} className="gone" disabled aria-label={tr("Removed answer")} /> : (
               <button key={i} disabled={busy || !ready} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>
                 {c}
               </button>
             ))}
           </div>
           {source && <p className="battle-hint">Hint: see {cite.lectureId}, page {cite.page}.</p>}
-          <div className="battle-items" aria-label="Helpers">
+          <div className="battle-items" aria-label={tr("Helpers")}>
             {items.map((it) => {
               const Icon = itemIcons[it.id], n = owned[it.id];
               return (

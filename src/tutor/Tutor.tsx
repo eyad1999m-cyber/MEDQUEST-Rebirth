@@ -39,7 +39,7 @@ import { sitePrompt } from "./service";
 function SiteButtons({ ctx }: { ctx: ReaderContext }) {
   return (
     <div className="row site-buttons">
-      <small>Ask in your account:</small>
+      <small>{tr("Ask in your account:")}</small>
       {sites.map((s) => (
         <button key={s} onClick={() => openIn(s, sitePrompt(ctx))}><ExternalLink /> {s}</button>
       ))}
@@ -47,6 +47,7 @@ function SiteButtons({ ctx }: { ctx: ReaderContext }) {
   );
 }
 import "./tutor.css";
+import { tr } from "../i18n";
 
 export default function Tutor({
   active,
@@ -167,9 +168,9 @@ export default function Tutor({
         <div className="split tutor-title">
           <h1 className="row">
             <TutorAvatar />
-            Professor AI
+            {tr("Professor AI")}
           </h1>
-          <span className="sample">Local demo</span>
+          <span className="sample">{tr("Local demo")}</span>
         </div>
         <div className="workspace">
           {panel === "history" && (
@@ -193,8 +194,8 @@ export default function Tutor({
           {layout.open && (
             <>
               <div className="study-tabs" role="tablist">
-                <button role="tab" aria-selected={tab === "book"} onClick={() => setTab("book")}><BookOpen /> Book</button>
-                <button role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}><MessageSquare /> Chat</button>
+                <button role="tab" aria-selected={tab === "book"} onClick={() => setTab("book")}><BookOpen /> {tr("Book")}</button>
+                <button role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}><MessageSquare /> {tr("Chat")}</button>
               </div>
               <Reader
                 initialPage={startPage}
@@ -209,21 +210,21 @@ export default function Tutor({
                 toggleChat={() => { arrange({ chat: !layout.chat }); setCard(false); setTab(layout.chat ? "book" : "chat"); }}
               >
                 {focusBook && card && last?.context && (
-                  <section className="ai-card" aria-label="Professor AI explanation">
+                  <section className="ai-card" aria-label={tr("Professor AI explanation")}>
                     <div className="row ai-card-bar">
                       <TutorAvatar />
-                      <b>Professor AI</b>
+                      <b>{tr("Professor AI")}</b>
                       <span className="reader-spacer" />
-                      <button onClick={() => { arrange({ chat: true }); setCard(false); setTab("chat"); }}><MessageSquare /> Open in chat</button>
-                      <button title="Close" onClick={() => setCard(false)}><X /></button>
+                      <button onClick={() => { arrange({ chat: true }); setCard(false); setTab("chat"); }}><MessageSquare /> {tr("Open in chat")}</button>
+                      <button title={tr("Close")} onClick={() => setCard(false)}><X /></button>
                     </div>
                     <div className="ai-card-body">
                       {pending?.turn === last.id ? (
-                        <p role="status">Professor AI is thinking…</p>
+                        <p role="status">{tr("Professor AI is thinking…")}</p>
                       ) : last.status ? (
                         <div role="alert">
                           {last.status}
-                          {last.status !== LIMIT_MESSAGE && <button disabled={busy} onClick={() => send(last.prompt, last)}>Retry</button>}
+                          {last.status !== LIMIT_MESSAGE && <button disabled={busy} onClick={() => send(last.prompt, last)}>{tr("Retry")}</button>}
                         </div>
                       ) : last.reply && (
                         <Response
@@ -244,7 +245,7 @@ export default function Tutor({
                 className="study-divider"
                 role="separator"
                 aria-orientation="vertical"
-                aria-label="Resize book and chat"
+                aria-label={tr("Resize book and chat")}
                 aria-valuemin={25}
                 aria-valuemax={75}
                 aria-valuenow={layout.width}
@@ -261,13 +262,13 @@ export default function Tutor({
           <section className={"conversation " + (panel ? "panel-open" : "")}>
             <div className="row toolbar">
               <button
-                title="Conversation history"
+                title={tr("Conversation history")}
                 aria-expanded={panel === "history"}
                 onClick={() => toggle("history")}
               >
                 <PanelLeft />
               </button>
-              <button title="New conversation" onClick={() => start()}>
+              <button title={tr("New conversation")} onClick={() => start()}>
                 <Plus />
               </button>
               <b dir="auto">
@@ -282,17 +283,17 @@ export default function Tutor({
                 Sources ({c.selected.length})
               </button>
               <button
-                title={layout.open ? "Hide book" : "Show book"}
+                title={layout.open ? tr("Hide book") : tr("Show book")}
                 aria-pressed={layout.open}
                 onClick={() => arrange({ open: !layout.open })}
               >
                 <BookOpen />
               </button>
-              <select className="level" aria-label="Explanation level" value={level} onChange={(e) => setLevel(e.target.value as Level)}>
+              <select className="level" aria-label={tr("Explanation level")} value={level} onChange={(e) => setLevel(e.target.value as Level)}>
                 {levels.map((l) => <option key={l}>{l}</option>)}
               </select>
               <button
-                title="Learning preferences"
+                title={tr("Learning preferences")}
                 onClick={() => show("Preferences")}
               >
                 <SlidersHorizontal />
@@ -303,13 +304,10 @@ export default function Tutor({
                 {!c.turns.length && (
                   <div className="intro">
                     <TutorAvatar />
-                    <h2>What would you like to study?</h2>
-                    <p>
-                      Explore a scripted lecture or try the composer. No live AI
-                      is connected.
-                    </p>
+                    <h2>{tr("What would you like to study?")}</h2>
+                    <p>{tr("Explore a scripted lecture or try the composer. No live AI is connected.")}</p>
                     <button className="primary" onClick={() => send(question)}>
-                      Try Cardiac Cycle
+                      {tr("Try Cardiac Cycle")}
                     </button>
                   </div>
                 )}
@@ -319,7 +317,7 @@ export default function Tutor({
                       {t.prompt}
                     </div>
                     {pending?.turn === t.id ? (
-                      <p role="status">Professor AI is thinking…</p>
+                      <p role="status">{tr("Professor AI is thinking…")}</p>
                     ) : (
                       <>
                         {t.status && (
@@ -332,7 +330,7 @@ export default function Tutor({
                                 disabled={busy}
                                 onClick={() => send(t.prompt, t)}
                               >
-                                Retry
+                                {tr("Retry")}
                               </button>
                             )}
                           </div>
@@ -365,10 +363,10 @@ export default function Tutor({
               <div className="composer">
                 <textarea
                   ref={input}
-                  aria-label="Message"
+                  aria-label={tr("Message")}
                   dir="auto"
                   rows={big ? 7 : 1}
-                  placeholder="Write a demo message…"
+                  placeholder={tr("Write a demo message…")}
                   value={c.draft}
                   onChange={(e) => patch({ draft: e.target.value })}
                   onKeyDown={(e) => {
@@ -383,7 +381,7 @@ export default function Tutor({
                   }}
                 />
                 <div className="row">
-                  <button title="Attach files" onClick={() => pane("sources")}>
+                  <button title={tr("Attach files")} onClick={() => pane("sources")}>
                     <Paperclip />
                   </button>
                   <button
@@ -396,8 +394,8 @@ export default function Tutor({
                   </button>
                   <select
                     className="tool-pick"
-                    aria-label="AI tool for the topic in the message box"
-                    title="Type a topic, then pick a tool"
+                    aria-label={tr("AI tool for the topic in the message box")}
+                    title={tr("Type a topic, then pick a tool")}
                     value=""
                     disabled={busy || !c.draft.trim()}
                     onChange={(e) => {
@@ -405,11 +403,11 @@ export default function Tutor({
                       patch({ draft: "" });
                     }}
                   >
-                    <option value="" disabled>Tools</option>
+                    <option value="" disabled>{tr("Tools")}</option>
                     {tools.map((t) => <option key={t}>{t}</option>)}
                   </select>
                   <button
-                    title="Resize composer"
+                    title={tr("Resize composer")}
                     aria-expanded={big}
                     onClick={() => expand(!big)}
                   >
@@ -418,7 +416,7 @@ export default function Tutor({
                   {busy ? (
                     <button
                       className="primary"
-                      title="Stop generation"
+                      title={tr("Stop generation")}
                       onClick={stop}
                     >
                       <Square />
@@ -426,7 +424,7 @@ export default function Tutor({
                   ) : (
                     <button
                       className="primary"
-                      title="Send"
+                      title={tr("Send")}
                       disabled={!c.draft.trim()}
                       onClick={() => send()}
                     >
@@ -435,7 +433,7 @@ export default function Tutor({
                   )}
                 </div>
               </div>
-              <p>Scripted simulation · For study only · No clinical guidance</p>
+              <p>{tr("Scripted simulation · For study only · No clinical guidance")}</p>
             </div>
           </section>
           </div>
@@ -466,7 +464,7 @@ export default function Tutor({
             <Modal title={modal} close={close}>
               {modal === "Tutor mode" ? (
                 <>
-                  <p>Modes preview future tutoring. Demo text stays fixed.</p>
+                  <p>{tr("Modes preview future tutoring. Demo text stays fixed.")}</p>
                   {Object.entries(modes).map(([name, description]) => (
                     <button
                       key={name}
@@ -503,14 +501,14 @@ export default function Tutor({
                   }}
                 >
                   <input
-                    aria-label="Conversation name"
+                    aria-label={tr("Conversation name")}
                     required
                     pattern=".*\S.*"
                     name="name"
                     defaultValue={target.title}
                   />
                   <div className="chips">
-                    <button>Rename</button>
+                    <button>{tr("Rename")}</button>
                     <button
                       type="button"
                       onClick={() => {
@@ -524,7 +522,7 @@ export default function Tutor({
                       type="button"
                       onClick={() => show("Delete conversation?")}
                     >
-                      Delete
+                      {tr("Delete")}
                     </button>
                   </div>
                 </form>
@@ -538,7 +536,7 @@ export default function Tutor({
                       close();
                     }}
                   >
-                    Confirm delete
+                    {tr("Confirm delete")}
                   </button>
                 </>
               ) : (

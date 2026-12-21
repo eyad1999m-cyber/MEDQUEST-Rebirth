@@ -7,6 +7,7 @@ import { readState, writeState } from "../tutor/readerStore";
 import { buildPrompt, styles } from "./prompts";
 import { deleteSaved, grouped, linkTo, listSaved, MAX_BYTES, newId, putSaved, type Link, type Saved } from "./store";
 import "./infographics.css";
+import { tr } from "../i18n";
 
 /** Opens the book in Professor AI's reader at the topic's first page. */
 function openBook(link: Link) {
@@ -18,7 +19,7 @@ function openBook(link: Link) {
 function Thumb({ image, alt }: { image: Blob; alt: string }) {
   const [url, setUrl] = useState("");
   useEffect(() => { const u = URL.createObjectURL(image); setUrl(u); return () => URL.revokeObjectURL(u); }, [image]);
-  return url ? <a href={url} target="_blank" rel="noopener" title="Open full size"><img src={url} alt={alt} /></a> : null;
+  return url ? <a href={url} target="_blank" rel="noopener" title={tr("Open full size")}><img src={url} alt={alt} /></a> : null;
 }
 
 /** Step 4: add an image made in the student's AI and link it to a book topic. */
@@ -67,23 +68,23 @@ function SaveForm({ books, bookId, topicTitle, saved }: { books: Book[]; bookId:
 
   return (
     <form className="ig-step ig-save" onSubmit={save}>
-      <h3><span>4</span> Save your infographic here</h3>
+      <h3><span>4</span> {tr("Save your infographic here")}</h3>
       <label className={"ig-drop" + (image ? " has" : "")} onDragOver={e => e.preventDefault()}
         onDrop={e => { e.preventDefault(); take([...e.dataTransfer.files][0]); }}>
-        {image ? <Thumb image={image} alt="New infographic" /> : <ImagePlus />}
+        {image ? <Thumb image={image} alt={tr("New infographic")} /> : <ImagePlus />}
         <span>{image ? image.name : "Drop the image here, paste it (Ctrl+V) or click to choose a file"}</span>
         <input ref={input} type="file" accept="image/*" onChange={e => take(e.target.files?.[0])} />
       </label>
       <div className="ig-row">
-        <label>Book
+        <label>{tr("Book")}
           <select value={book} onChange={e => { setBook(e.target.value); setTopicId(""); }}>
-            <option value="">No book</option>
+            <option value="">{tr("No book")}</option>
             {books.map(b => <option key={b.fileId} value={b.fileId}>{b.fileName.replace(/\.pdf$/i, "")}</option>)}
           </select>
         </label>
-        <label>Topic from its index
+        <label>{tr("Topic from its index")}
           <select value={topicId} disabled={!chosen} onChange={e => setTopicId(e.target.value)}>
-            <option value="">Choose a topic…</option>
+            <option value="">{tr("Choose a topic…")}</option>
             {chosen?.topics.map(t => <option key={t.id} value={t.id}>{t.title} (p. {t.from}–{t.to})</option>)}
           </select>
         </label>
@@ -91,7 +92,7 @@ function SaveForm({ books, bookId, topicTitle, saved }: { books: Book[]; bookId:
       <label>Title (optional)
         <input value={title} maxLength={120} placeholder={topic?.title ?? "e.g. Ectopic pregnancy flowchart"} onChange={e => setTitle(e.target.value)} />
       </label>
-      <button type="submit" className="ig-primary" disabled={!image || (!!chosen && !topic)}>Save infographic</button>
+      <button type="submit" className="ig-primary" disabled={!image || (!!chosen && !topic)}>{tr("Save infographic")}</button>
       <p role="status" className="ig-muted">{notice}</p>
     </form>
   );
@@ -121,30 +122,30 @@ export default function Infographics() {
   return (
     <article className="infographics">
       <section className="ig-step">
-        <h3><span>1</span> Choose a topic <small>(optional)</small></h3>
+        <h3><span>1</span> {tr("Choose a topic")} <small>(optional)</small></h3>
         {books.length ? <div className="ig-row">
-          <label>Book
+          <label>{tr("Book")}
             <select value={bookId} onChange={e => reset(() => { setBookId(e.target.value); setTopic(""); })}>
-              <option value="">Choose a book…</option>
+              <option value="">{tr("Choose a book…")}</option>
               {books.map(b => <option key={b.fileId} value={b.fileId}>{b.fileName.replace(/\.pdf$/i, "")}</option>)}
             </select>
           </label>
-          <label>Topic from its index
+          <label>{tr("Topic from its index")}
             <select value={book?.topics.find(t => t.title === topic)?.id ?? ""} disabled={!book}
               onChange={e => reset(() => setTopic(book?.topics.find(t => t.id === e.target.value)?.title ?? ""))}>
-              <option value="">Choose a topic…</option>
+              <option value="">{tr("Choose a topic…")}</option>
               {book?.topics.map(t => <option key={t.id} value={t.id}>{t.title} (p. {t.from}–{t.to})</option>)}
             </select>
           </label>
-        </div> : <p className="ig-muted">Books with topics from Professor AI show up here. You can also type any topic.</p>}
-        <label>{books.length ? "Or type a topic" : "Topic"}
+        </div> : <p className="ig-muted">{tr("Books with topics from Professor AI show up here. You can also type any topic.")}</p>}
+        <label>{books.length ? tr("Or type a topic") : tr("Topic")}
           <input value={topic} maxLength={120} placeholder="e.g. Ectopic pregnancy" onChange={e => reset(() => setTopic(e.target.value))} />
         </label>
       </section>
 
       <section className="ig-step">
-        <h3><span>2</span> Choose a style</h3>
-        <div className="ig-styles" role="radiogroup" aria-label="Infographic style">
+        <h3><span>2</span> {tr("Choose a style")}</h3>
+        <div className="ig-styles" role="radiogroup" aria-label={tr("Infographic style")}>
           {styles.map(s => (
             <button key={s.id} role="radio" aria-checked={s === style} onClick={() => reset(() => setStyle(s))}>
               <b>{s.name}</b><small>{s.hint}</small>
@@ -154,35 +155,35 @@ export default function Infographics() {
       </section>
 
       <section className="ig-step">
-        <h3><span>3</span> Copy the prompt and make it in your AI</h3>
-        <textarea aria-label="Prompt" value={prompt} rows={9} readOnly />
+        <h3><span>3</span> {tr("Copy the prompt and make it in your AI")}</h3>
+        <textarea aria-label={tr("Prompt")} value={prompt} rows={9} readOnly />
         <div className="ig-actions">
           <button className="ig-copy" onClick={copy}>{notice.startsWith("Prompt copied") ? <Check /> : <Copy />} Copy prompt</button>
           {sites.map(s => <button key={s} onClick={() => open(s)}><ExternalLink /> {s}</button>)}
         </div>
         <p role="status" className="ig-muted">{notice}</p>
-        <p className="ig-muted"><Sparkles /> Opens in your own account, so it is free. Then paste the text from your book or attach a screenshot of the pages, and send.</p>
+        <p className="ig-muted"><Sparkles /> {tr("Opens in your own account, so it is free. Then paste the text from your book or attach a screenshot of the pages, and send.")}</p>
       </section>
 
       <SaveForm books={books} bookId={bookId} topicTitle={topic} saved={refresh} />
 
-      <section className="ig-gallery" aria-label="My infographics">
-        <h3>My infographics</h3>
-        {!saved.length && <p className="ig-empty">No infographics yet. Make one in your AI and save it above.</p>}
+      <section className="ig-gallery" aria-label={tr("My infographics")}>
+        <h3>{tr("My infographics")}</h3>
+        {!saved.length && <p className="ig-empty">{tr("No infographics yet. Make one in your AI and save it above.")}</p>}
         {grouped(saved).map(b => (
           <details key={b.name} open>
             <summary><b>{b.name}</b></summary>
             {b.topics.map(t => (
               <div key={t.link?.topicId ?? "none"} className="ig-topic">
-                <h4>{t.link ? t.link.topic : "Not linked to a topic"}
-                  {t.link && <button onClick={() => openBook(t.link!)} title="Open the book at this topic"><BookOpen /> Open book p. {t.link.page}</button>}
+                <h4>{t.link ? t.link.topic : tr("Not linked to a topic")}
+                  {t.link && <button onClick={() => openBook(t.link!)} title={tr("Open the book at this topic")}><BookOpen /> Open book p. {t.link.page}</button>}
                 </h4>
                 <ul>
                   {t.items.map(x => (
                     <li key={x.id}>
                       <Thumb image={x.image} alt={x.title} />
                       <span>{x.title}</span>
-                      <button className="ig-remove" aria-label={`Delete ${x.title}`} title="Delete"
+                      <button className="ig-remove" aria-label={`Delete ${x.title}`} title={tr("Delete")}
                         onClick={() => { if (confirm(`Delete "${x.title}"?`)) deleteSaved(x.id).then(refresh); }}><Trash2 /></button>
                     </li>
                   ))}
@@ -191,7 +192,7 @@ export default function Infographics() {
             ))}
           </details>
         ))}
-        <small className="ig-muted">Saved in this browser only.</small>
+        <small className="ig-muted">{tr("Saved in this browser only.")}</small>
       </section>
     </article>
   );

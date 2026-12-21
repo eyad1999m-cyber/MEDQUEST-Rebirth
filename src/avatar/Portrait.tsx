@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { drawDoctor } from "./Profile";
 import { loadLook, playerLook, LOOK_EVENT, type Look } from "./colors";
 import { CardContext } from "../cloud/card";
+import { tr } from "../i18n";
 
 // Crops of the 1024px front art: the body for result screens, the head for the header.
 const crops = { body: [300, 64, 424, 912], head: [342, 96, 340, 340] } as const;
@@ -21,7 +22,7 @@ export function Portrait({ className = "player-portrait", crop = "body", look }:
     }, () => {});
     return () => { live = false; };
   }, [look, crop]);
-  return <canvas ref={ref} className={className} role="img" aria-label="Your doctor" />;
+  return <canvas ref={ref} className={className} role="img" aria-label={tr("Your doctor")} />;
 }
 
 /** Header avatar: the player's doctor's head, redrawn when the Profile editor changes it. */

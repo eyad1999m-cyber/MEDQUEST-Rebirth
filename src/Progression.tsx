@@ -18,6 +18,7 @@ import { nextLevelXP } from "./demo";
 import { level } from "./wallet";
 import { readSamples } from "./focus/samples";
 import { logDay, readLog, studyAnalytics, weekdays } from "./stats";
+import { tr } from "./i18n";
 
 // Dashboard card: the first open daily and weekly mission; anywhere on it opens the Missions page.
 export function Missions() {
@@ -29,7 +30,7 @@ export function Missions() {
         <small className="row">
           {period === "daily" ? <Sun /> : <CalendarDays />}
           {period === "daily" ? "Daily" : "Weekly"}
-          {list.some((x) => x.done && !x.claimed) && <span className="ready-tag">Claim</span>}
+          {list.some((x) => x.done && !x.claimed) && <span className="ready-tag">{tr("Claim")}</span>}
           <span className="mission-when">{countdown(all.left(period))}</span>
         </small>
         <div className="split">
@@ -41,23 +42,23 @@ export function Missions() {
     );
   };
   return (
-    <a className="missions" href={href("Missions")} aria-label="Open Missions">
+    <a className="missions" href={href("Missions")} aria-label={tr("Open Missions")}>
       <article>
         <h2>
           <Target />
-          Missions
+          {tr("Missions")}
         </h2>
         {show("daily")}
         {show("weekly")}
-        <span className="see-more">See more <ArrowRight /></span>
+        <span className="see-more">{tr("See more")} <ArrowRight /></span>
       </article>
     </a>
   );
 }
 const unlocks = [
-  { type: "Arcade mode", name: "Pulse Rush", icon: Gamepad2 },
-  { type: "Hospital dept.", name: "Cardiology", icon: Hospital },
-  { type: "Shop cosmetic", name: "Midnight Scrubs", icon: Shirt },
+  { type: tr("Arcade mode"), name: "Pulse Rush", icon: Gamepad2 },
+  { type: tr("Hospital dept."), name: "Cardiology", icon: Hospital },
+  { type: tr("Shop cosmetic"), name: "Midnight Scrubs", icon: Shirt },
 ];
 export function Unlocks({ xp }: { xp: number }) {
   const progress = ((xp % nextLevelXP) / nextLevelXP) * 100, next = level(xp) + 1;
@@ -66,9 +67,9 @@ export function Unlocks({ xp }: { xp: number }) {
       <div className="split">
         <h2>
           <Lock />
-          Next Level Unlock
+          {tr("Next Level Unlock")}
         </h2>
-        <small>Preview</small>
+        <small>{tr("Preview")}</small>
       </div>
       <p>
         Reach Level {next} · {(nextLevelXP - (xp % nextLevelXP)).toLocaleString("en-US")} XP to go
@@ -103,9 +104,9 @@ export function StudyActivity() {
       <div className="split">
         <h2>
           <Activity />
-          Study Activity
+          {tr("Study Activity")}
         </h2>
-        <p>Last 7 days</p>
+        <p>{tr("Last 7 days")}</p>
       </div>
       <div className="stats">
         {[
@@ -121,7 +122,7 @@ export function StudyActivity() {
         ))}
       </div>
       <figure>
-        <figcaption>Focused hours</figcaption>
+        <figcaption>{tr("Focused hours")}</figcaption>
         <div className="week">
           {week.map((d) => (
             <div key={d.date.getTime()}>
