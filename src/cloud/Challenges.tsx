@@ -5,6 +5,7 @@ import { supabase } from "./client";
 import { RequestsContext } from "./requests";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
+import { bumpMax } from "../achievements/engine.ts";
 
 // Study challenges with a friend (migration 0015): more XP or study time over 1, 3 or 7 days.
 type Challenge = { id: string; metric: "xp" | "study"; days: number; state: "incoming" | "outgoing" | "active" | "finished";
@@ -25,6 +26,11 @@ export function Challenges() {
   const load = useCallback(() => {
     supabase?.rpc("my_challenges").then(({ data }) => setList((data ?? []) as Challenge[]));
   }, []);
+  useEffect(() => {
+    if (!list) return;
+    bumpMax(localStorage, "challenges", list.filter((c) => c.state === "active" || c.state === "finished").length);
+    bumpMax(localStorage, "challenge.wins", list.filter((c) => c.state === "finished" && c.mine > c.theirs).length);
+  }, [list]);
   useEffect(() => {
     load();
     supabase?.rpc("friends").then(({ data }) => setFriends(((data ?? []) as Friend[]).filter((f) => f.state === "friend")));

@@ -3,6 +3,7 @@ import { RequestsContext } from "./requests";
 import { Check, LogOut, Plus, Trash2, UserPlus, UserRound, Users } from "lucide-react";
 import { supabase } from "./client";
 import { Leaderboard } from "./Leaderboard";
+import { bumpMax } from "../achievements/engine.ts";
 
 // Teams (migration 0012): private leaderboards a student makes and invites friends into.
 type Team = { id: string; name: string; mine: boolean; joined: boolean; members: number; invited_by: string | null };
@@ -21,6 +22,7 @@ export function Teams() {
     supabase?.rpc("my_teams").then(({ data }) => setTeams((data ?? []) as Team[]));
   }, []);
   useEffect(load, [load]);
+  useEffect(() => { bumpMax(localStorage, "teams", teams.filter((t) => t.joined).length); }, [teams]);
   const joined = teams.filter((t) => t.joined), invites = teams.filter((t) => !t.joined),
     team = joined.find((t) => t.id === current);
 

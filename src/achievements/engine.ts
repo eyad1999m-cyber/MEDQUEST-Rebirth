@@ -5,7 +5,8 @@ import { readAnswers } from "../stats.ts";
 import { readCards, readDeckNames } from "../practice/cards.ts";
 import { readSamples } from "../focus/samples.ts";
 import { readPlans } from "../planner/plan.ts";
-import { readHistory } from "../hospital/care.ts";
+import { readHistory, hospitalStats } from "../hospital/care.ts";
+import { readShelf } from "../library/shelf.ts";
 import { readWallet, level } from "../wallet.ts";
 
 const key = "medquest.ach.v1";
@@ -27,7 +28,7 @@ export function bumpMax(s: Store | undefined, id: string, v: number) { if (!s) r
 
 export const sections = ["Game Arena", "Practice", "Flashcards", "Study Plan", "Library", "Professor AI", "Focus Lab", "Hospital", "Social", "Progress"] as const;
 export type Section = (typeof sections)[number];
-type Ctx = { count: (id: string) => number; answers: { total: number; correct: number }; cards: number; decks: number; samples: { minutes: number }[]; plans: number; tasks: number; saved: number; discharged: number; level: number };
+type Ctx = { count: (id: string) => number; answers: { total: number; correct: number }; cards: number; decks: number; samples: { minutes: number }[]; plans: number; tasks: number; saved: number; discharged: number; level: number; taskMinutes: number; shelved: number; cases: number; wardDays: number };
 export type Def = { id: string; section: Section; name: string; about: string; tiers: readonly [number, number, number]; title?: string; progress: (c: Ctx) => number };
 export const catalog: Def[] = [
   { id: "rush-right", section: "Game Arena", name: "Desk Rush scholar", about: "Answer right in Desk Rush", tiers: [50, 300, 1500], progress: (c) => c.count("rush.right") },
@@ -42,12 +43,22 @@ export const catalog: Def[] = [
   { id: "daily-right", section: "Practice", name: "Daily ace", about: "Answer the daily question right", tiers: [1, 7, 30], progress: (c) => c.count("daily.right") },
   { id: "plans", section: "Study Plan", name: "Planner", about: "Create study plans", tiers: [1, 3, 10], progress: (c) => c.plans },
   { id: "tasks", section: "Study Plan", name: "On track", about: "Finish plan tasks", tiers: [5, 30, 100], title: "Master Planner", progress: (c) => c.tasks },
+  { id: "plan-hours", section: "Study Plan", name: "Planned hours", about: "Hours of finished plan tasks", tiers: [1, 20, 100], progress: (c) => Math.floor(c.taskMinutes / 60) },
+  { id: "plan-days", section: "Study Plan", name: "Exam ready", about: "Create plans with an exam date and topics", tiers: [1, 3, 10], progress: (c) => c.plans },
+  { id: "shelved", section: "Library", name: "Organizer", about: "Put books on a shelf", tiers: [1, 10, 30], progress: (c) => c.shelved },
   { id: "books", section: "Library", name: "Bookworm", about: "Add books to the Library", tiers: [1, 10, 30], title: "Bookworm", progress: (c) => c.count("lib.files") },
   { id: "infographics", section: "Library", name: "Designer", about: "Save infographics", tiers: [1, 10, 40], progress: (c) => c.saved },
   { id: "ai-asked", section: "Professor AI", name: "Curious mind", about: "Ask Professor AI", tiers: [1, 50, 300], title: "Professor's Pet", progress: (c) => c.count("ai.asked") },
+  { id: "ai-chats", section: "Professor AI", name: "Conversations", about: "Start new chats", tiers: [1, 10, 40], progress: (c) => c.count("ai.chats") },
+  { id: "ai-deep", section: "Professor AI", name: "Deep dive", about: "Longest chat (questions)", tiers: [5, 20, 50], progress: (c) => c.count("ai.deep") },
   { id: "samples", section: "Focus Lab", name: "Sample collector", about: "Store study samples", tiers: [1, 100, 500], progress: (c) => c.samples.length },
   { id: "hours", section: "Focus Lab", name: "Focus hours", about: "Hours studied in the laboratory", tiers: [1, 25, 100], progress: (c) => Math.floor(c.samples.reduce((m, s) => m + s.minutes, 0) / 60) },
   { id: "patients", section: "Hospital", name: "Doctor on duty", about: "Discharge patients healthy", tiers: [1, 25, 150], title: "Chief Doctor", progress: (c) => c.discharged },
+  { id: "cases", section: "Hospital", name: "Full ward", about: "Patients who left your ward", tiers: [1, 25, 150], progress: (c) => c.cases },
+  { id: "ward-days", section: "Hospital", name: "Night shift", about: "Patient-days cared for", tiers: [3, 30, 200], progress: (c) => c.wardDays },
+  { id: "teams", section: "Social", name: "Team player", about: "Join teams", tiers: [1, 2, 5], progress: (c) => c.count("teams") },
+  { id: "challenges", section: "Social", name: "Challenger", about: "Take part in challenges", tiers: [1, 5, 20], progress: (c) => c.count("challenges") },
+  { id: "challenge-wins", section: "Social", name: "Winner", about: "Win challenges against friends", tiers: [1, 5, 20], title: "Champion", progress: (c) => c.count("challenge.wins") },
   { id: "friends", section: "Social", name: "Friendly", about: "Have friends", tiers: [1, 5, 20], title: "Friend of All", progress: (c) => c.count("friends") },
   { id: "level", section: "Progress", name: "Climber", about: "Reach a level", tiers: [5, 25, 50], title: "Veteran", progress: (c) => c.level },
   { id: "missions", section: "Progress", name: "Mission runner", about: "Claim missions", tiers: [5, 50, 200], progress: (c) => c.count("missions.claimed") },
@@ -63,9 +74,10 @@ export function rows(s: Storage, r = readRec(s)): Row[] {
   let samples: { minutes: number }[] = [];
   try { samples = readSamples(s); } catch { /* no samples */ }
   const cards = readCards(s), plans = readPlans(s), w = readWallet(s);
-  const c: Ctx = { count: (id) => r.counts[id] ?? 0, answers: readAnswers(s), cards: cards.length, decks: new Set([...cards.map((x) => x.subject), ...readDeckNames(s)]).size, samples, plans: plans.length, tasks: plans.reduce((n, p) => n + p.tasks.filter((t) => t.done).length, 0), saved: r.counts["info.saved"] ?? 0, discharged: readHistory(s).filter((o) => !o.died).length, level: level(w.xp) };
+  const c: Ctx = { count: (id) => r.counts[id] ?? 0, answers: readAnswers(s), cards: cards.length, decks: new Set([...cards.map((x) => x.subject), ...readDeckNames(s)]).size, samples, plans: plans.length, tasks: plans.reduce((n, p) => n + p.tasks.filter((t) => t.done).length, 0), saved: r.counts["info.saved"] ?? 0, discharged: readHistory(s).filter((o) => !o.died).length, level: level(w.xp), taskMinutes: plans.reduce((n, p) => n + p.tasks.filter((t) => t.done).reduce((m, t) => m + t.minutes, 0), 0), shelved: Object.keys(readShelf(s)).length, cases: readHistory(s).length, wardDays: hospitalStats(readHistory(s), null, Date.now()).days };
   return catalog.map((d) => { const p = d.progress(c); return { ...d, progress: p, stars: d.tiers.filter((t) => p >= t).length, claimed: r.claimed[d.id] ?? 0 }; });
 }
+export function addTitle(s: Storage, title: string) { const r = readRec(s); if (!r.titles.includes(title)) { r.titles.push(title); save(s, r); } }
 // Claims the next waiting star: returns its reward (and the title when it is the third star), or null.
 export function claimStar(s: Storage, id: string) {
   const r = readRec(s), a = rows(s, r).find((x) => x.id === id);

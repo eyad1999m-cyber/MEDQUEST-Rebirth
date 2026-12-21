@@ -1,15 +1,16 @@
 import { sessionId } from "./model";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { seed, fresh, defaults, type Chat, type Turn } from "./model";
 import { demoService } from "./service";
 import type { ReaderContext } from "./annotations";
-import { bump } from "../achievements/engine.ts";
+import { bump, bumpMax } from "../achievements/engine.ts";
 export function useChats() {
   const [list, set] = useState(() => [seed()]),
     [id, select] = useState(list[0].id),
     [prefs, save] = useState(defaults),
     [pending, wait] = useState<{ turn: string; controller: AbortController }>();
   const c = list.find((x) => x.id === id)!;
+  useEffect(() => { bumpMax(localStorage, "ai.chats", list.length - 1); }, [list.length]);
   function patch(data: Partial<Chat>, key = id) {
     set((all) => all.map((x) => (x.id === key ? { ...x, ...data } : x)));
   }
@@ -52,7 +53,7 @@ export function useChats() {
     context = turn.context;
     const controller = new AbortController();
     wait({ turn: turn.id, controller });
-    if (!previous) bump(localStorage, "ai.asked");
+    if (!previous) { bump(localStorage, "ai.asked"); bumpMax(localStorage, "ai.deep", c.turns.length + 1); }
     if (!previous)
       patch({
         turns: [...c.turns, turn],
