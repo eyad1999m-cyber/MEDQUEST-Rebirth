@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Coins, Lock, Store } from "lucide-react";
-import { buy, coins, items, loadDesk, price, themes, themePrices, type Item, type Product, type Theme } from "../cloud/roomArt";
+import { buy, chairArt, chairs, coins, items, loadDesk, price, themes, themePrices, type Chair, type Item, type Product, type Theme } from "../cloud/roomArt";
 import "./shop.css";
 
 // Shop section for study room designs and desk items, paid from the shared coin balance.
@@ -51,6 +51,20 @@ export function RoomShop() {
             <article key={it} className={`shop-card${it.endsWith("premium") ? " premium" : ""}`}>
               <img src={art(it)} alt="" />
               <div><b>{items[it].name}</b>{tag(it, items[it].name)}</div>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section>
+        <h3>Chairs</h3>
+        <p className="shop-hint">Every room has its own chair. A chair you buy can be worn in any room, from My desk.</p>
+        <div className="shop-items">
+          {(Object.keys(chairs) as Chair[]).map((c) => (
+            <article key={c} className="shop-card">
+              <img src={art(chairArt(c))} alt="" />
+              <div><b>{chairs[c].name}</b>{desk.chairs.includes(c)
+                ? <span className="shop-owned"><Check /> Owned</span>
+                : <button className="shop-buy" disabled={wallet < chairs[c].price} onClick={() => get(`chair-${c}`, chairs[c].name)}>{wallet < chairs[c].price && <Lock />}<Coins /> {chairs[c].price.toLocaleString()}</button>}</div>
             </article>
           ))}
         </div>

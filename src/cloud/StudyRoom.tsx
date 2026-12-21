@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Clock, Dices, Flame, Info, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
+import { Armchair, Check, ChevronDown, ChevronRight, Clock, Dices, Flame, Info, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
@@ -17,7 +17,7 @@ import { labStart, labSync } from "../focus/labRun";
 import { fraction, roomPrizeEvent, stageOf, timerKinds, timers, type TimerKind } from "./roomTimers";
 import { PetBuddy } from "../shop/Pet";
 import type { Pet } from "../shop/cosmetics";
-import { isLamp, items, loadDesk, roomItems, themes, toggle, type Item, type Theme } from "./roomArt";
+import { chairArt, chairs, isChair, isLamp, items, loadDesk, roomItems, themes, toggle, wearChair, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
@@ -38,6 +38,11 @@ const seats = 4;
 // Pants and shoes from the same 1024px front art, shown under the desk.
 const seatX = [19, 39.7, 60.3, 81];
 // Each pet stands on the floor in front of the desk, right under its student, below the feet (never over the desk wood or the legs).
+// A student's worn chair (chair-<id> in their items) wins over the room's own chair.
+const seatChair = (p: Person | undefined, theme: Theme) => {
+  const c = ((p?.items ?? []) as string[]).find((it) => it.startsWith("chair-"))?.slice(6);
+  return chairArt(isChair(c) ? c : theme);
+};
 const art = (name: string) => `./study-room/${name}.webp`;
 // The study item (laptop, iPad or books) stands in front of the student, the lamp beside them.
 function deskSpots(placed: Item[]): [Item, number][] {
@@ -281,7 +286,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
         <section className={`room-scene theme-${room.theme}`} aria-label={`Study room desk, ${themes[room.theme]}`}>
           <img className="room-art" src={art(room.theme)} alt="" />
           <Weather theme={room.theme} />
-          {seatX.map((x, i) => <img key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art(room.theme === "night" ? "chair" : `chair-${room.theme}`)} alt="" style={{ left: `${x}%` }} />)}
+          {seatX.map((x, i) => <img key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art(seatChair(people[i], room.theme))} alt="" style={{ left: `${x}%` }} />)}
           <div className="room-caption"><b>{room.name}</b><small>Max {seats} players · one desk</small></div>
           <div className="room-caption right"><b>Everyone focuses together</b>{room.i_am_host && <small className="room-host-chip"><Crown /> Host control</small>}</div>
           <div className={`room-timer ${p.phase}${p.paused ? " paused" : ""}${kind ? ` special ${kind}` : ""}${Date.now() - alertAt < 8000 ? " alert" : ""}`}>
@@ -583,7 +588,18 @@ function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
           })}
         </div>
       ) : <p className="room-goal-text">Your desk is empty. Get a laptop, iPad, books or a lamp in the Shop.</p>}
-      <a className="room-shop-link" href="#shop"><Store /> Shop desk items</a>
+      {desk.chairs.length > 0 && (
+        <div className="room-shop">
+          {(["", ...desk.chairs] as const).map((c) => (
+            <button key={c || "room"} aria-pressed={desk.chair === c} className="owned" onClick={() => { wearChair(localStorage, c); setDesk(loadDesk(localStorage)); onChange(desk.placed); }}>
+              {c ? <img src={art(chairArt(c))} alt="" /> : <Armchair />}
+              <span>{c ? chairs[c].name : "Room's own chair"}</span>
+              <small>{desk.chair === c ? "Seated" : "Sit here"}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      <a className="room-shop-link" href="#shop"><Store /> Shop desk items and chairs</a>
     </Fold>
   );
 }

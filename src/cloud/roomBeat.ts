@@ -20,8 +20,15 @@ export function activity(storage: Storage = localStorage): string {
   return labels[page] ?? "Using MEDQUEST";
 }
 let noActivity = false; // the server has no 0017 yet
+let noChairs = false; // the server has no 0019 yet: its items check rejects chair-<id>
 /** The room heartbeat with the activity label; falls back to the old call when the server has no 0017. */
-export async function roomBeat(client: NonNullable<typeof supabase>, status: string, items: string[]) {
+export async function roomBeat(client: NonNullable<typeof supabase>, status: string, items: string[]): ReturnType<typeof beat> {
+  const r = await beat(client, status, noChairs ? items.filter((i) => !i.startsWith("chair-")) : items);
+  if (!r.error || noChairs || !/items_check/.test(r.error.message)) return r;
+  noChairs = true;
+  return beat(client, status, items.filter((i) => !i.startsWith("chair-")));
+}
+async function beat(client: NonNullable<typeof supabase>, status: string, items: string[]) {
   if (!noActivity) {
     const r = await client.rpc("room_heartbeat", { my_status: status, my_items: items, my_activity: activity() });
     if (!r.error || !/room_heartbeat/.test(r.error.message)) return r;
