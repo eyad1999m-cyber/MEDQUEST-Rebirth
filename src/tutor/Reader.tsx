@@ -120,18 +120,37 @@ function textPointAt(layer: HTMLElement, x: number, y: number): { node: Node; of
   return best;
 }
 
-/** Starting a drag on empty page space anchors the selection at the nearest word, not at the top of the page. */
+/** The word on the same line as the pointer (it may be past the end of the line), or null between lines or outside the text. */
+function textOnLine(layer: HTMLElement, x: number, y: number): { node: Node; offset: number } | null {
+  let best: { node: Node; offset: number } | null = null, near = Infinity;
+  for (const sp of layer.querySelectorAll<HTMLElement>("span")) {
+    const t = sp.firstChild, r = sp.getBoundingClientRect();
+    if (t?.nodeType !== Node.TEXT_NODE || y < r.top || y > r.bottom) continue;
+    const dx = Math.max(r.left - x, 0, x - r.right);
+    if (dx < near) { near = dx; best = { node: t, offset: x < r.left + r.width / 2 ? 0 : (t.textContent ?? "").length }; }
+  }
+  return best;
+}
+
+/** A mouse or pen drag selects text up to the last word it reached: over white space the selection stays where it was until the button is released.
+ *  Starting on white space anchors at the nearest word, not at the top of the page. Touch and double or triple clicks keep the system behaviour. */
 function startSelect(e: React.PointerEvent<HTMLDivElement>) {
   const layer = e.currentTarget;
   layer.classList.add("selecting");
-  const done = () => layer.classList.remove("selecting");
-  addEventListener("pointerup", done, { once: true });
-  if (e.pointerType === "touch" || e.target instanceof HTMLSpanElement) return; // a touch uses the system handles; a word is selected the normal way
+  addEventListener("pointerup", () => layer.classList.remove("selecting"), { once: true });
+  if (e.pointerType === "touch" || e.detail > 1) return;
   const from = textPointAt(layer, e.clientX, e.clientY);
   if (!from) return;
   e.preventDefault();
+  layer.addEventListener("mousedown", m => m.preventDefault(), { once: true }); // the browser's own drag-selection would fight ours
   getSelection()?.setBaseAndExtent(from.node, from.offset, from.node, from.offset);
-  const move = (m: PointerEvent) => { const to = textPointAt(layer, m.clientX, m.clientY); if (to) getSelection()?.setBaseAndExtent(from.node, from.offset, to.node, to.offset); };
+  let focus: HTMLElement | null = from.node.parentElement;
+  const move = (m: PointerEvent) => {
+    const over = document.elementFromPoint(m.clientX, m.clientY), hit = over instanceof HTMLSpanElement && layer.contains(over) ? document.caretRangeFromPoint?.(m.clientX, m.clientY) : null; // the browser also reports the nearest text over white space
+    const to = hit && layer.contains(hit.startContainer) && hit.startContainer.nodeType === Node.TEXT_NODE ? { node: hit.startContainer, offset: hit.startOffset } : (() => { const r = focus?.getBoundingClientRect(); return r && m.clientY >= r.top && m.clientY <= r.bottom ? textOnLine(layer, m.clientX, m.clientY) : null; })(); // past the end of the line being selected still counts
+    if (to) focus = to.node.parentElement;
+    if (to) getSelection()?.setBaseAndExtent(from.node, from.offset, to.node, to.offset); // no word under the pointer: keep the last selection
+  };
   addEventListener("pointermove", move);
   addEventListener("pointerup", () => removeEventListener("pointermove", move), { once: true });
 }
