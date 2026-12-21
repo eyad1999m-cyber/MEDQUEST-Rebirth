@@ -7,7 +7,7 @@
 .lib-add h3 { display: flex; align-items: center; gap: 6px; font-size: 15px; }
 .lib-add h3 svg { width: 16px; height: 16px; }
 .lib-add label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-.lib-add input { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: #060f1e99; color: white; font: inherit; }
+.lib-add input { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: rgb(var(--s1) / .60); color: var(--text); font: inherit; }
 .lib-add button { padding: 9px; border-radius: 8px; background: var(--cyan); color: #04121f; font-weight: 700; }
 .lib-add button:disabled { opacity: .5; }
 .lib-add small, .lib-add [role="status"] { font-size: 12px; color: var(--muted); }
@@ -43,13 +43,13 @@ details.lib-chapters > summary { display: flex; flex-wrap: wrap; gap: 8px; paddi
 details.lib-chapters > summary::-webkit-details-marker { display: none; }
 details.lib-chapters > summary::after { content: "▾"; margin-left: auto; color: #f5c76a; transition: transform .2s; }
 details.lib-chapters[open] > summary::after { transform: rotate(180deg); }
-.qb-stat { padding: 3px 10px; border-radius: 999px; background: #060f1e99; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.qb-stat { padding: 3px 10px; border-radius: 999px; background: rgb(var(--s1) / .60); border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .qb-stat b { color: #f5c76a; font-weight: 800; }
 .lib-shelf .qb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 0; padding: 0 12px 12px; }
-.lib-shelf .qb-card { position: relative; display: grid; gap: 4px; align-items: start; padding: 12px 12px 10px; border: 1px solid var(--line); border-radius: 10px; background: #060f1ecc; transition: border-color .15s, transform .15s; }
+.lib-shelf .qb-card { position: relative; display: grid; gap: 4px; align-items: start; padding: 12px 12px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgb(var(--s1) / .80); transition: border-color .15s, transform .15s; }
 .lib-shelf .qb-card:hover { border-color: #f5c76a66; transform: translateY(-1px); }
 .qb-card b { padding-right: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .qb-no { position: absolute; top: 10px; right: 10px; font: 800 11px/1 monospace; color: #f5c76a; opacity: .8; }
 .qb-count { color: var(--cyan); font-size: 12px; font-weight: 700; }
-.qb-bar { height: 4px; border-radius: 4px; background: #ffffff14; overflow: hidden; }
+.qb-bar { height: 4px; border-radius: 4px; background: rgb(var(--veil) / .08); overflow: hidden; }
 .qb-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f5c76a, #00d9ff); }

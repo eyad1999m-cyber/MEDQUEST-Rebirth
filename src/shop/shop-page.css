@@ -9,7 +9,7 @@
 .shop-page h3 { margin: 8px 0 0; }
 .cosmetic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .cosmetic-grid.wide { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-.cosmetic-card { display: grid; gap: 8px; justify-items: center; padding: 14px; border-radius: 16px; background: #0e1930; border: 1px solid var(--line); text-align: center; }
+.cosmetic-card { display: grid; gap: 8px; justify-items: center; padding: 14px; border-radius: 16px; background: rgb(var(--s2)); border: 1px solid var(--line); text-align: center; }
 .cosmetic-card.on { border-color: var(--cyan); box-shadow: 0 0 16px #00d9ff33; }
 .cosmetic-card.frame img { width: 110px; height: 110px; image-rendering: pixelated; }
 .cosmetic-card.background img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }

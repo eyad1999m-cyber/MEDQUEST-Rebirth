@@ -38,7 +38,7 @@ button {
 }
 button:hover:not(:disabled),
 nav a:hover {
-  background-color: #ffffff12;
+  background-color: rgb(var(--veil) / .07);
 }
 button:disabled {
   cursor: default;
@@ -136,22 +136,22 @@ nav {
 nav small {
   display: block;
   margin: 14px 14px 4px;
-  color: #8094b4;
+  color: var(--text-3);
   font-size: 10px;
 }
 nav a.row {
   padding: 7px 14px;
   gap: 14px;
-  color: #c2cee3;
+  color: var(--text);
   border-radius: 7px;
   font-size: 13px;
 }
 nav a svg {
-  color: #93a9ca;
+  color: var(--text-2);
 }
 nav a[aria-current] {
   color: var(--cyan);
-  background: linear-gradient(100deg, #11465e, #122b47);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--cyan) 24%, rgb(var(--s1))), rgb(var(--s2)));
   box-shadow: inset 3px 0 var(--cyan);
 }
 nav a[aria-current] svg {
@@ -173,7 +173,7 @@ header.row,
 .badge,
 .boost {
   color: #86bcff;
-  background: #172f52;
+  background: rgb(var(--s2));
   border: 1px solid #2b5182;
   border-radius: 6px;
   font-size: 12px;
@@ -182,7 +182,7 @@ header.row,
 }
 .boost {
   color: var(--violet);
-  background: #292047;
+  background: rgb(var(--s2));
   border-color: #493873;
   gap: 4px;
 }
@@ -208,10 +208,10 @@ progress {
   border-radius: 8px;
   overflow: hidden;
   margin-block-start: 6px;
-  background: #30405c;
+  background: color-mix(in srgb, rgb(var(--s1)) var(--mixk), color-mix(in srgb, rgb(var(--s1)) var(--mixk), #30405c));
 }
 progress::-webkit-progress-bar {
-  background: #30405c;
+  background: color-mix(in srgb, rgb(var(--s1)) var(--mixk), color-mix(in srgb, rgb(var(--s1)) var(--mixk), #30405c));
 }
 progress::-webkit-progress-value {
   border-radius: 8px;
@@ -251,11 +251,11 @@ option {
 }
 .clock b {
   font-size: 16px;
-  color: white;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 .play {
-  background: #154357;
+  background: color-mix(in srgb, rgb(var(--s1)) var(--mixk), color-mix(in srgb, rgb(var(--s1)) var(--mixk), #154357));
 }
 .avatar,
 .patient img,
@@ -300,7 +300,7 @@ dialog {
 .hero {
   position: relative;
   background:
-    linear-gradient(90deg, #0b1936ed 12%, #0e2046bd 37%, transparent 68%),
+    linear-gradient(90deg, rgb(var(--s2) / .93) 12%, rgb(var(--s2) / .74) 37%, transparent 68%),
     var(--scene) var(--scene-position) / cover;
   gap: 32px;
   padding: 27px 36px;
@@ -322,7 +322,7 @@ dialog {
   bottom: -14px;
   left: 50%;
   transform: translateX(-50%);
-  background: linear-gradient(#338efa, #174197);
+  background: linear-gradient(#338efa, color-mix(in srgb, rgb(var(--s1)) var(--mixk), color-mix(in srgb, rgb(var(--s1)) var(--mixk), #174197)));
   padding: 6px 12px;
   clip-path: polygon(50% 0, 100% 20%, 100% 78%, 50% 100%, 0 78%, 0 20%);
 }
@@ -344,7 +344,7 @@ dialog {
   left: 0;
 }
 .loot strong {
-  border-inline-start: 1px solid #ffffff42;
+  border-inline-start: 1px solid rgb(var(--veil) / .26);
   padding-inline-start: 18px;
   margin-inline-start: 8px;
 }
@@ -352,7 +352,7 @@ dialog {
   position: absolute;
   bottom: 8px;
   right: 10px;
-  background: #071429bd;
+  background: rgb(var(--s2) / .74);
   padding: 2px 6px;
   font-size: 9px;
   letter-spacing: 0.6px;
@@ -364,12 +364,12 @@ dialog {
 }
 .study {
   --accent: var(--cyan);
-  background: #0a2632;
+  background: rgb(var(--s2));
   border-color: #175264;
 }
 .ai {
   --accent: var(--violet);
-  background: #1b193b;
+  background: rgb(var(--s2));
   border-color: #483c77;
 }
 .art:before {
@@ -420,7 +420,7 @@ dialog {
 .prompt {
   font-size: 13px;
   padding: 5px 0;
-  text-shadow: 0 1px 5px #141231;
+  text-shadow: 0 1px 5px rgb(var(--s0));
 }
 .prompt svg {
   color: var(--violet);
@@ -441,7 +441,7 @@ h4 {
   text-align: start;
 }
 .answers b {
-  background: #243451;
+  background: rgb(var(--s2));
   padding: 3px 8px;
   border-radius: 5px;
 }
@@ -476,7 +476,7 @@ h4 {
   color: var(--mint);
 }
 .care .action {
-  background: #14383f;
+  background: rgb(var(--s2));
   margin-top: 14px;
   padding: 8px 14px;
 }
@@ -521,7 +521,7 @@ dialog {
 }
 dialog::backdrop,
 .shade {
-  background: #030816bb;
+  background: rgb(var(--s0) / .73);
 }
 .shade {
   position: fixed;
@@ -566,7 +566,7 @@ dialog::backdrop,
   }
   .hero {
     background-image:
-      linear-gradient(90deg, #0b1936ee, #0b1936bc 56%, transparent),
+      linear-gradient(90deg, rgb(var(--s2) / .93), rgb(var(--s2) / .74) 56%, transparent),
       var(--scene);
   }
   .ai:before {
@@ -646,7 +646,7 @@ dialog::backdrop,
     display: block;
     padding: 78px 18px 25px;
     background:
-      linear-gradient(0deg, #0b1936 16%, #0b1936bb 58%, transparent 86%),
+      linear-gradient(0deg, rgb(var(--s2)) 16%, rgb(var(--s2) / .73) 58%, transparent 86%),
       var(--scene) var(--scene-mobile) / cover;
   }
   .portrait {
@@ -758,7 +758,7 @@ dialog::backdrop,
 .battle-card .action { text-decoration: none; }
 .battle-card h2 em.red { color: #ff4b3e; }
 .battle-card h2 em.glass { color: #8fe6ff; text-shadow: 0 0 18px rgba(143, 230, 255, .6); }
-.settings-sound { display: grid; gap: 18px; max-width: 560px; padding: 20px; border-radius: 18px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); }
+.settings-sound { display: grid; gap: 18px; max-width: 560px; padding: 20px; border-radius: 18px; background: rgb(var(--veil) / .04); border: 1px solid rgb(var(--veil) / .08); }
 .settings-sound h3 { margin: 0; }
 .settings-sound label { display: grid; gap: 8px; }
 .settings-sound label span { gap: 8px; }
@@ -780,7 +780,7 @@ dialog::backdrop,
 }
 .user-menu canvas.avatar {
   height: 36px;
-  background: #1c2c45;
+  background: rgb(var(--s2));
 }
 .user-menu nav {
   position: absolute;
@@ -793,7 +793,7 @@ dialog::backdrop,
   padding: 6px;
   display: grid;
   gap: 2px;
-  background: #0e1828;
+  background: rgb(var(--s2));
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 12px 30px #0008;
@@ -817,7 +817,7 @@ dialog::backdrop,
   width: 100%;
   padding: 7px 14px;
   gap: 14px;
-  color: #c2cee3;
+  color: var(--text);
   font-size: 13px;
   border-radius: 7px;
   background: none;
@@ -825,10 +825,10 @@ dialog::backdrop,
   cursor: pointer;
 }
 .user-menu nav button.row:hover {
-  background-color: #ffffff12;
+  background-color: rgb(var(--veil) / .07);
 }
 .user-menu nav button svg {
-  color: #93a9ca;
+  color: var(--text-2);
 }
 /* Friend request badges (sidebar + bell) */
 .nav-badge { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #ff5f7a; color: #fff; font-size: 11px; text-align: center; }
@@ -838,12 +838,12 @@ dialog::backdrop,
 .bell-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #ff5f7a; box-shadow: 0 0 0 2px var(--rail); }
 
 /* Bell notifications */
-.bell-dot { display: grid; place-items: center; width: auto; min-width: 16px; height: 16px; padding: 0 4px; top: 2px; right: 2px; font: 800 10px/1 inherit; font-style: normal; color: #fff; }
+.bell-dot { display: grid; place-items: center; width: auto; min-width: 16px; height: 16px; padding: 0 4px; top: 2px; right: 2px; font: 800 10px/1 inherit; font-style: normal; color: var(--text); }
 .bell.ring svg { animation: bell-ring .9s ease-in-out; transform-origin: 50% 4px; }
 @keyframes bell-ring { 15% { rotate: 16deg; } 30% { rotate: -14deg; } 45% { rotate: 10deg; } 60% { rotate: -6deg; } 75% { rotate: 3deg; } }
 .notice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; min-width: min(380px, 80vw); }
 .notice { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--n) 16%, #14244a), #0f1b33 70%); animation: notice-in .35s ease-out both; }
+  background: linear-gradient(160deg, color-mix(in srgb, var(--n) 16%, rgb(var(--s2))), rgb(var(--s1)) 70%); animation: notice-in .35s ease-out both; }
 .notice:nth-child(2) { animation-delay: .06s; } .notice:nth-child(3) { animation-delay: .12s; }
 @keyframes notice-in { from { opacity: 0; transform: translateY(8px); } }
 .notice.friend { --n: #38dfef; } .notice.team { --n: #bb9aff; }
@@ -855,3 +855,11 @@ dialog::backdrop,
 .notice-go { padding: 7px 14px; border-radius: 10px; font-weight: 800; color: #06121f; background: var(--n); text-decoration: none; }
 .notice-empty { margin: 0; color: var(--muted); text-align: center; padding: 18px; }
 .notice.duel { --n: #ff9f43; } .notice.cards { --n: #4be3ae; }
+.theme-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-pick button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.theme-pick button.on { border-color: var(--cyan); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
+.settings-sound label.theme-muted { display: flex; }
+.settings-sound label.theme-muted { gap: 10px; }
+.theme-muted input { width: auto; }
+:root[data-theme="light"] .art:before { mix-blend-mode: multiply; filter: invert(1) hue-rotate(180deg); }
+.pl-dash.pl-empty h2, .pill-chip, .pill-balance, .pill-balance b { color: var(--text); }
