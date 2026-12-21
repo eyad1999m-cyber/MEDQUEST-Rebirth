@@ -16,7 +16,7 @@ export type TutorRequest = Pick<Chat, "mode" | "selected" | "turns"> & {
   context?: ReaderContext;
 };
 export interface TutorService {
-  respond(request: TutorRequest, signal: AbortSignal): Promise<Reply>;
+  respond(request: TutorRequest, signal: AbortSignal, onText?: (partial: string) => void): Promise<Reply>;
 }
 
 /**
@@ -157,9 +157,9 @@ export function sitePrompt(c: ReaderContext) {
   return `${c.tool === "Translate" ? translateGuidelines : professorGuidelines}\n\n---\n\n${livePrompt(c)}`;
 }
 
-async function liveReply(c: ReaderContext, signal: AbortSignal): Promise<Reply | null> {
+async function liveReply(c: ReaderContext, signal: AbortSignal, onText?: (partial: string) => void): Promise<Reply | null> {
   const images = c.quotes.flatMap(q => q.image ? [q.image] : []);
-  const text = await askAI(c.tool === "Translate" ? translateGuidelines : professorGuidelines, livePrompt(c), signal, images);
+  const text = await askAI(c.tool === "Translate" ? translateGuidelines : professorGuidelines, livePrompt(c), signal, images, onText && (t => onText(`### ${c.tool}\n\n${t}`)));
   return text ? { text: `### ${c.tool}\n\n${text}`, refs: readerRefs(c), live: true } : null;
 }
 
@@ -180,9 +180,9 @@ export function readerReply(c: ReaderContext): Reply {
 }
 
 export const demoService: TutorService = {
-  async respond({ selected, prompt, context }, signal) {
+  async respond({ selected, prompt, context }, signal, onText) {
     if (context) {
-      const live = await liveReply(context, signal);
+      const live = await liveReply(context, signal, onText);
       if (live) return live;
     }
     await delay(context ? 900 : 1600, signal);

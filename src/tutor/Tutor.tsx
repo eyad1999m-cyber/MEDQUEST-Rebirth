@@ -14,8 +14,11 @@ import {
   MessageSquare,
   X,
   ExternalLink,
+  Brain,
 } from "lucide-react";
+import Markdown from "react-markdown";
 import { Modal } from "../ui";
+import { deepOn, setDeep } from "./aiAccount";
 import { HistoryPanel, PreferencePanel, Sources } from "./Panels";
 import { Response, TutorAvatar } from "./Response";
 import { useChats } from "./useChats";
@@ -67,6 +70,7 @@ export default function Tutor({
     send,
     update,
     pending,
+    partial,
     stop,
   } = useChats();
   const [layout, setLayout] = useState<Layout>(readLayout),
@@ -214,12 +218,13 @@ export default function Tutor({
                       <TutorAvatar />
                       <b>Professor AI</b>
                       <span className="reader-spacer" />
+                      <DeepToggle />
                       <button onClick={() => { arrange({ chat: true }); setCard(false); setTab("chat"); }}><MessageSquare /> Open in chat</button>
                       <button title="Close" onClick={() => setCard(false)}><X /></button>
                     </div>
                     <div className="ai-card-body">
                       {pending?.turn === last.id ? (
-                        <p role="status">Professor AI is thinking…</p>
+                        <Thinking partial={partial} />
                       ) : last.status ? (
                         <div role="alert">
                           {last.status}
@@ -319,7 +324,7 @@ export default function Tutor({
                       {t.prompt}
                     </div>
                     {pending?.turn === t.id ? (
-                      <p role="status">Professor AI is thinking…</p>
+                      <Thinking partial={partial} />
                     ) : (
                       <>
                         {t.status && (
@@ -386,6 +391,7 @@ export default function Tutor({
                   <button title="Attach files" onClick={() => pane("sources")}>
                     <Paperclip />
                   </button>
+                  <DeepToggle />
                   <button
                     className="mode"
                     title={modes[c.mode]}
@@ -552,5 +558,21 @@ export default function Tutor({
         )}
       </div>
     </div>
+  );
+}
+
+/** The answer while it is being written, or the waiting line before the first words arrive. */
+function Thinking({ partial }: { partial: string }) {
+  return partial ? <div className="partial" role="status" dir="auto"><Markdown>{partial}</Markdown></div> : <p role="status">Professor AI is thinking…</p>;
+}
+
+/** "Think deeper": harder questions get a slower, smarter answer from the same free AI. */
+function DeepToggle() {
+  const [on, set] = useState(deepOn);
+  return (
+    <button className={"deep" + (on ? " on" : "")} aria-pressed={on} title={on ? "Think deeper is on: slower, smarter answers" : "Think deeper: slower, smarter answers for hard questions"}
+      onClick={() => { setDeep(!on); set(!on); }}>
+      <Brain /> {on ? "Deep" : "Fast"}
+    </button>
   );
 }

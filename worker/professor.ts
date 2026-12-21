@@ -4,11 +4,34 @@
 const endpoint = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
+const streamEndpoint = (model: string) =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+
 const FALLBACK = "gemini-flash-lite-latest";
 
-export async function professor(raw: string, key: string, model = "gemini-flash-latest"): Promise<{ status: number; body: object }> {
+/** Gemini's server-sent events -> a plain text stream of the answer's words. */
+function textStream(src: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+  const dec = new TextDecoder(), enc = new TextEncoder();
+  let buf = "";
+  return src.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, out) {
+      buf += dec.decode(chunk, { stream: true });
+      const lines = buf.split("\n"); buf = lines.pop() ?? "";
+      for (const l of lines) {
+        if (!l.startsWith("data:")) continue;
+        try {
+          const t = (JSON.parse(l.slice(5)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] }).candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
+          if (t) out.enqueue(enc.encode(t));
+        } catch { /* a partial line */ }
+      }
+    },
+  }));
+}
+
+/** The reply is a JSON body, or (when the student asked for streaming and Gemini answered) a stream of text. */
+export async function professor(raw: string, key: string, model = "gemini-flash-latest"): Promise<{ status: number; body: object | ReadableStream<Uint8Array> }> {
   const reply = (status: number, body: object) => ({ status, body });
-  let body: { system?: unknown; prompt?: unknown; images?: unknown };
+  let body: { system?: unknown; prompt?: unknown; images?: unknown; deep?: unknown };
   try { body = JSON.parse(raw); } catch { return reply(400, { error: "Invalid JSON" }); }
   if (typeof body.system !== "string" || typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 60_000)
     return reply(400, { error: "system and prompt must be strings (prompt up to 60k characters)" });
@@ -16,15 +39,26 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   if (!Array.isArray(images) || images.length > 4 || images.some((i) => typeof i !== "string" || !/^[A-Za-z0-9+/=]{1,2000000}$/.test(i)))
     return reply(400, { error: "images must be up to 4 base64 JPEGs (about 1.5 MB each)" });
   // Flash "thinks" before it answers, which is most of the wait: switch that off, and cap the length.
+  // deep: the student asked for a harder think; Gemini decides its own thinking budget (slower, smarter).
+  const deep = body.deep === true;
+  const config = (thinking: boolean) => ({ maxOutputTokens: deep ? 8000 : 3000, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingBudget: deep ? -1 : 0 } } : {}) });
+  const request = (thinking: boolean) => JSON.stringify({
+    systemInstruction: { parts: [{ text: body.system }] },
+    contents: [{ role: "user", parts: [...images.map((data: string) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: body.prompt }] }],
+    generationConfig: config(thinking),
+  });
+  if ((body as { stream?: unknown }).stream === true) {
+    // Streaming: send the answer as it is written. Anything that goes wrong (busy, quota) falls through to the normal path below, which retries.
+    try {
+      const up = await fetch(streamEndpoint(model), { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: request(true), signal: AbortSignal.timeout(90_000) });
+      if (up.ok && up.body) return { status: 200, body: textStream(up.body) };
+    } catch { /* use the normal path */ }
+  }
   const call = (m: string, thinking = true) =>
     fetch(endpoint(m), {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: body.system }] },
-        contents: [{ role: "user", parts: [...images.map((data: string) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: body.prompt }] }],
-        generationConfig: { maxOutputTokens: 3000, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
-      }),
+      body: request(thinking),
       signal: AbortSignal.timeout(45_000), // never leave the student waiting forever
     });
   try {

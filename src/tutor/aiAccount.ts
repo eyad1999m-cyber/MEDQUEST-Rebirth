@@ -35,7 +35,12 @@ export function accessToken(store: Pick<Storage, "length" | "key" | "getItem"> =
 }
 
 /** Asks the free AI; returns the answer, or null when no live AI is available here (use the demo). */
-export async function askAI(system: string, prompt: string, signal: AbortSignal, images: string[] = []): Promise<string | null> {
+const DEEP_KEY = "medquest.professor.deep";
+/** The student's "Think deeper" choice: slower, smarter answers from the same free AI. */
+export const deepOn = () => { try { return localStorage.getItem(DEEP_KEY) === "1"; } catch { return false; } };
+export function setDeep(on: boolean) { try { localStorage.setItem(DEEP_KEY, on ? "1" : "0"); } catch { /* storage blocked */ } }
+
+export async function askAI(system: string, prompt: string, signal: AbortSignal, images: string[] = [], onText?: (text: string) => void): Promise<string | null> {
   // shortcut: counted per browser, easy to reset; the hosted function (plan G2) must enforce it server-side.
   if (freeUsed() >= FREE_DAILY) throw new LimitError();
   const token = accessToken();
@@ -44,12 +49,22 @@ export async function askAI(system: string, prompt: string, signal: AbortSignal,
     // The hosted Worker only answers signed-in students; the dev route ignores the header.
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
-    res = await fetch("/api/professor", { method: "POST", headers, body: JSON.stringify(images.length ? { system, prompt, images } : { system, prompt }), signal });
+    res = await fetch("/api/professor", { method: "POST", headers, body: JSON.stringify({ system, prompt, ...(images.length ? { images } : {}), ...(onText ? { stream: true } : {}), ...(deepOn() ? { deep: true } : {}) }), signal });
   } catch {
     if (signal.aborted) throw new Error("Stopped");
     return null;
   }
   // No live route here (production build, static host, or no GEMINI_API_KEY): use the demo.
+  // A streamed answer: the words arrive as they are written.
+  if (res.ok && onText && res.body && res.headers.get("Content-Type")?.includes("text/plain")) {
+    const rd = res.body.getReader(), dec = new TextDecoder();
+    let text = "";
+    try { for (let c = await rd.read(); !c.done; c = await rd.read()) { text += dec.decode(c.value, { stream: true }); onText(text); } }
+    catch { if (signal.aborted) throw new Error("Stopped"); }
+    if (!text.trim()) throw new Error("Professor AI returned no answer.");
+    countFree();
+    return text;
+  }
   if (res.status === 404 || res.status === 501 || !res.headers.get("Content-Type")?.includes("json")) return null;
   const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
   if (res.status === 429) throw new LimitError();

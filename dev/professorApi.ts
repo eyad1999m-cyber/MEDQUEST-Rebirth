@@ -28,6 +28,13 @@ export function professorApi(): Plugin {
         let raw = "";
         for await (const chunk of req) raw += chunk;
         const r = await professor(raw, key, model);
+        if (r.body instanceof ReadableStream) {
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          const rd = r.body.getReader();
+          for (let c = await rd.read(); !c.done; c = await rd.read()) res.write(c.value);
+          return void res.end();
+        }
         reply(r.status, r.body);
       });
     },

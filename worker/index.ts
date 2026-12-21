@@ -39,6 +39,7 @@ export default {
 
     const r = await professor(await req.text(), env.GEMINI_API_KEY, env.GEMINI_MODEL || undefined);
     if (r.status === 200) used.set(user.id, n + 1);
+    if (r.body instanceof ReadableStream) return new Response(r.body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     return json(r.status, r.body);
   },
 };

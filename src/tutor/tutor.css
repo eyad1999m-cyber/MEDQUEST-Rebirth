@@ -452,3 +452,6 @@
     padding-inline: 8px;
   }
 }
+.deep { display: inline-flex; align-items: center; gap: 4px; }
+.deep.on { color: #fff; background: linear-gradient(135deg, #5b8cff, #7a5bff); border-radius: 10px; }
+.partial { overflow-wrap: anywhere; }

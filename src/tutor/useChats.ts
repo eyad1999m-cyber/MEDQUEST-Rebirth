@@ -8,7 +8,8 @@ export function useChats() {
   const [list, set] = useState(() => [seed()]),
     [id, select] = useState(list[0].id),
     [prefs, save] = useState(defaults),
-    [pending, wait] = useState<{ turn: string; controller: AbortController }>();
+    [pending, wait] = useState<{ turn: string; controller: AbortController }>(),
+    [partial, setPartial] = useState(""); // the answer so far, while it is still being written
   const c = list.find((x) => x.id === id)!;
   useEffect(() => { bumpMax(localStorage, "ai.chats", list.length - 1); }, [list.length]);
   function patch(data: Partial<Chat>, key = id) {
@@ -79,6 +80,7 @@ export function useChats() {
             : c.turns,
         },
         controller.signal,
+        setPartial,
       );
       update(turn.id, { reply: { ...reply, answer: previous?.reply?.answer } });
     } catch (e) {
@@ -86,6 +88,7 @@ export function useChats() {
         status: e instanceof Error ? e.message : "Demo unavailable",
       });
     } finally {
+      setPartial("");
       wait(undefined);
     }
   }
@@ -101,6 +104,7 @@ export function useChats() {
     send,
     update,
     pending,
+    partial,
     stop,
   };
 }
