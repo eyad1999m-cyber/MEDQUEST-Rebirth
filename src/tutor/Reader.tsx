@@ -106,6 +106,36 @@ function paintWords(layer: HTMLElement, all: OcrWord[], w: number, h: number) {
   });
 }
 
+/** The text position nearest to a point of the page: the spot under the pointer, or the closest word when the pointer is on white space. */
+function textPointAt(layer: HTMLElement, x: number, y: number): { node: Node; offset: number } | null {
+  const hit = document.caretRangeFromPoint?.(x, y);
+  if (hit && layer.contains(hit.startContainer) && hit.startContainer.nodeType === Node.TEXT_NODE) return { node: hit.startContainer, offset: hit.startOffset };
+  let best: { node: Node; offset: number } | null = null, near = Infinity;
+  for (const sp of layer.querySelectorAll<HTMLElement>("span")) {
+    const t = sp.firstChild;
+    if (t?.nodeType !== Node.TEXT_NODE) continue;
+    const r = sp.getBoundingClientRect(), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = dx * dx + 4 * dy * dy; // lines matter more than columns
+    if (d < near) { near = d; best = { node: t, offset: x < r.left + r.width / 2 ? 0 : (t.textContent ?? "").length }; }
+  }
+  return best;
+}
+
+/** Starting a drag on empty page space anchors the selection at the nearest word, not at the top of the page. */
+function startSelect(e: React.PointerEvent<HTMLDivElement>) {
+  const layer = e.currentTarget;
+  layer.classList.add("selecting");
+  const done = () => layer.classList.remove("selecting");
+  addEventListener("pointerup", done, { once: true });
+  if (e.pointerType === "touch" || e.target instanceof HTMLSpanElement) return; // a touch uses the system handles; a word is selected the normal way
+  const from = textPointAt(layer, e.clientX, e.clientY);
+  if (!from) return;
+  e.preventDefault();
+  getSelection()?.setBaseAndExtent(from.node, from.offset, from.node, from.offset);
+  const move = (m: PointerEvent) => { const to = textPointAt(layer, m.clientX, m.clientY); if (to) getSelection()?.setBaseAndExtent(from.node, from.offset, to.node, to.offset); };
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", () => removeEventListener("pointermove", move), { once: true });
+}
+
 /** One page's picture and text, drawn only while it is near the screen. */
 function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), text = useRef<HTMLDivElement>(null);
@@ -152,7 +182,7 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
   }, [near, doc, n, zoom, ocrKey]);
-  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={e => { const l = e.currentTarget; l.classList.add("selecting"); addEventListener("pointerup", () => l.classList.remove("selecting"), { once: true }); }} />{reading && <small className="ocr-badge">Reading the text…</small>}</div>;
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={startSelect} />{reading && <small className="ocr-badge">Reading the text…</small>}</div>;
 }
 
 export default function Reader({
