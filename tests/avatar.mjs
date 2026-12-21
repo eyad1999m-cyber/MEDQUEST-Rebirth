@@ -21,9 +21,9 @@ mem.set('medquest.avatar.v1','{bad');assert.deepEqual(loadLook(st),original)
 console.log('avatar ok')
 import {existsSync} from 'node:fs'
 import {styles,views,frontOnly,beards,mustaches,facialArt,outfitArt} from '../src/avatar/colors.ts'
-const art=n=>assert.ok(existsSync(new URL(`../public/avatar/${n}.png`,import.meta.url)),n)
+const art=n=>assert.ok(existsSync(new URL(`../public/avatar/${n}.webp`,import.meta.url)),n)
 art('body-mask');for(const [id,o] of Object.entries(outfitArt)){if(o.ownHead)art(`outfit-${id}-head`);if(o.body)art(`outfit-${id}`);if(o.gear)art(`outfit-${id}-gear`)}
 for(const [b,f] of Object.entries(facialArt))if(f.shaved)art(`beard-${b}-shaved`)
-for(const b in {...beards,...mustaches})if(b!=='none')assert.ok(existsSync(new URL(`../public/avatar/beard-${b}.png`,import.meta.url)),`${b} art`)
-for(const s in styles)for(const v in views)if(v==='front'||!frontOnly.includes(s))assert.ok(existsSync(new URL(`../public/avatar/${s}-${v}.png`,import.meta.url)),`${s}-${v} art`)
+for(const b in {...beards,...mustaches})if(b!=='none')assert.ok(existsSync(new URL(`../public/avatar/beard-${b}.webp`,import.meta.url)),`${b} art`)
+for(const s in styles)for(const v in views)if(v==='front'||!frontOnly.includes(s))assert.ok(existsSync(new URL(`../public/avatar/${s}-${v}.webp`,import.meta.url)),`${s}-${v} art`)
 console.log('avatar art ok')
