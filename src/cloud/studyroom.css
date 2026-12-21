@@ -229,6 +229,10 @@
 .room-pet-spot { position: absolute; z-index: 5; top: 80.5%; translate: -50% 0; }
 .room-pet { position: relative; display: block; width: 14cqw; height: 14cqw; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 .6cqw .5cqw rgb(0 0 0 / .45)); }
 .room-pet:hover, .room-pet:focus-visible { background: none; border: 0; }
+.room-pet img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.room-pet.hop img { animation: room-pet-hop .25s ease-in-out infinite alternate; }
+@keyframes room-pet-hop { to { translate: 0 -.8cqw; } }
+.room-pet .pet-heart { position: absolute; left: 50%; top: -6px; color: #ff5a7a; font-style: normal; font-size: 16px; pointer-events: none; }
 
 /* Samples studied with friends, waiting to be stored by hand (same hue as the cabinet's friends samples). */
 .room-held { display: grid; gap: 6px; margin: 8px 0; }
