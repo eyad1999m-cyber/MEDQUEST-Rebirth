@@ -20,6 +20,11 @@ import {
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
 import { useContext, useEffect, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useState, type CSSProperties } from "react";
+import { Gift as GiftIcon } from "lucide-react";
+import { giftCoins, giftSeconds, useGift } from "./dailyGift";
+import { countdown } from "./missions/useMissions";
+import { nextReset } from "./missions/missions";
 import { Gift as GiftIcon } from "lucide-react";
 import { giftCoins, giftSeconds, useGift } from "./dailyGift";
 import { countdown } from "./missions/useMissions";
@@ -42,16 +47,27 @@ import { cleanTitle, percent } from "./studies/progress";
 import { openBook } from "./library/shelf";
 
 // Daily gift: five minutes with MEDQUEST open. The ring fills as time passes; the message changes as the gift gets close.
-// One burst of confetti pieces flying out from the gift; pure CSS, skipped for people who ask for less motion.
-const pieces = Array.from({ length: 28 }, (_, i) => ({ a: (i / 28) * 360 + (i % 3) * 7, d: 60 + (i * 37) % 70, c: ["var(--gold)", "var(--cyan)", "var(--mint)", "var(--violet)", "#ff7a8a"][i % 5], r: (i * 53) % 360 }));
-function Confetti() {
-  return <span className="confetti" aria-hidden="true">{pieces.map((q, i) => <i key={i} style={{ "--a": `${q.a}deg`, "--d": `${q.d}px`, "--c": q.c, "--r": `${q.r}deg`, animationDelay: `${(i % 4) * 30}ms` } as CSSProperties} />)}</span>;
+// Opening the gift: a square box in the middle of the screen pops open, coins and pills fly up and fall back down,
+// and confetti rains from the top. Pure CSS; people who ask for less motion only get the box.
+const loot = Array.from({ length: 18 }, (_, i) => ({ x: ((i * 47) % 260) - 130, h: 90 + (i * 31) % 110, k: i % 3 === 0 ? "pill" : "coin", r: (i * 71) % 360, t: (i % 6) * 40 }));
+const rain = Array.from({ length: 36 }, (_, i) => ({ l: (i * 29 + 7) % 100, c: ["var(--gold)", "var(--cyan)", "var(--mint)", "var(--violet)", "#ff7a8a"][i % 5], t: (i % 9) * 90, d: 1600 + (i * 83) % 1200, r: (i * 53) % 360 }));
+function GiftBurst() {
+  return (
+    <div className="gift-burst" aria-hidden="true">
+      {rain.map((q, i) => <i key={i} className="rain" style={{ left: `${q.l}%`, "--c": q.c, "--r": `${q.r}deg`, animationDelay: `${q.t}ms`, animationDuration: `${q.d}ms` } as CSSProperties} />)}
+      <div className="gift-box">
+        {loot.map((q, i) => <i key={i} className={"loot " + q.k} style={{ "--x": `${q.x}px`, "--h": `${q.h}px`, "--r": `${q.r}deg`, animationDelay: `${300 + q.t}ms` } as CSSProperties} />)}
+        <span className="lid" /><span className="base"><GiftIcon /></span>
+      </div>
+    </div>
+  );
 }
 function GiftChip() {
-  const { gift, claim } = useGift(), [won, setWon] = useState(0);
+  const { gift, claim } = useGift(), [won, setWon] = useState(0), [show, setShow] = useState(false);
+  useEffect(() => { if (!show) return; const t = setTimeout(() => setShow(false), 3600); return () => clearTimeout(t); }, [show]);
   const ready = !gift.claimed && gift.secs >= giftSeconds, left = giftSeconds - gift.secs, p = Math.round((gift.secs / giftSeconds) * 100);
-  if (gift.claimed) return <div className="gift done" role="status">{won > 0 && <Confetti />}<GiftIcon /><span><b>{won ? `+${won} coins` : "Gift opened"}</b><small>A new gift is waiting tomorrow</small></span></div>;
-  if (ready) return <button className="gift ready" onClick={() => setWon(claim())}><GiftIcon /><span><b>Your gift is ready</b><small>Tap to open it</small></span></button>;
+  if (gift.claimed) return <div className="gift done" role="status">{show && createPortal(<GiftBurst />, document.body)}<GiftIcon /><span><b>{won ? `+${won} coins` : "Gift opened"}</b><small>A new gift is waiting tomorrow</small></span></div>;
+  if (ready) return <button className="gift ready" onClick={() => { const c = claim(); setWon(c); setShow(c > 0); }}><GiftIcon /><span><b>Your gift is ready</b><small>Tap to open it</small></span></button>;
   return (
     <div className="gift" role="status" style={{ "--p": `${p}%` } as CSSProperties}>
       <i className="gift-ring"><GiftIcon /></i>
