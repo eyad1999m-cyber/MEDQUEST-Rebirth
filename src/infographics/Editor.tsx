@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { EyeOff, Highlighter, ImagePlus, Maximize, Minimize, ScanText, TextCursorInput, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
+import { EyeOff, Hand, Highlighter, ImagePlus, Maximize, Minimize, ScanText, TextCursorInput, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
 import { cleanWords, ocrText, readPicture, type OcrWord } from "../tutor/ocr";
+import { pan } from "./pan";
 import { MAX_BYTES, type Cover } from "./store";
 
 /** Everything on the board (the picture is fixed, highlights and text can be moved). x, y, w are fractions of the board width; ratio is height / width. */
@@ -139,8 +140,9 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
     [page, setPage] = useState(DEFAULT_PAGE), // page height / width: follows the first picture
     [zoom, setZoom] = useState(0),
     [full, setFull] = useState(false),
+    [hand, setHand] = useState(false), // drag the page around instead of editing it
     [speaking, setSpeaking] = useState(false);
-  const stage = useRef<HTMLElement>(null), board = useRef<HTMLDivElement>(null), serial = useRef(0), list = useRef(items), typing = useRef<HTMLTextAreaElement>(null);
+  const scroller = useRef<HTMLDivElement>(null), stage = useRef<HTMLElement>(null), board = useRef<HTMLDivElement>(null), serial = useRef(0), list = useRef(items), typing = useRef<HTMLTextAreaElement>(null);
   list.current = items;
   useEffect(() => () => list.current.forEach(i => i.kind === "image" && URL.revokeObjectURL(i.url)), []);
   const picked = items.find(i => i.id === sel);
@@ -202,6 +204,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
     document.addEventListener("fullscreenchange", change);
     return () => document.removeEventListener("fullscreenchange", change);
   }, []);
+  useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; }, [zoom, full]); // zoom around the middle
   const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen());
   /** Highlights the words selected on the chosen picture; selecting them again with the same colour removes it. */
   function mark(it: Img, color: string) {
@@ -267,6 +270,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
           <b>{Math.round(ZOOMS[zoom] * 100)}%</b>
           <button aria-label="Zoom in" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}><ZoomIn /></button>
         </span>
+        <button aria-pressed={hand} onClick={() => setHand(!hand)}><Hand /> Move</button>
         <button onClick={fullscreen}>{full ? <Minimize /> : <Maximize />} {full ? "Exit full screen" : "Full screen"}</button>
         <button className="ig-copy" disabled={!items.length} onClick={use}>{replace ? "Save changes" : "Use this infographic"}</button>
         {replace && <button onClick={replace.cancel}>Cancel</button>}
@@ -288,10 +292,11 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
         </div>
       )}
       {picked?.kind === "mark" && <div className="ig-tools">{swatches(markColors, picked.color)}</div>}
-      <div className="ig-scroll" style={{ "--r": page, "--z": ZOOMS[zoom] } as React.CSSProperties}>
+      <div ref={scroller} className="ig-scroll" style={{ "--r": page, "--z": ZOOMS[zoom] } as React.CSSProperties}>
       <div ref={board} className="ig-board" tabIndex={0} aria-label="Infographic board"
         onPointerDown={() => setSel(null)} onKeyDown={e => { if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) remove(sel); }}>
         {!items.length && <p>Add your infographic: it fills the page. Zoom in to read small print, then use Highlight, Text and Cover to mark it up.</p>}
+        {hand && <div className="ig-hand" onPointerDown={pan(scroller.current)} />}
         {items.map(it => (
           <div key={it.id} className={"ig-item ig-" + it.kind + (it.id === sel ? " sel" : "")} onPointerDown={e => (it.kind === "image" ? (e.stopPropagation(), setSel(it.id)) : drag(e, it, false))}
             style={{ left: it.x * 100 + "%", top: it.y * 100 + "cqw", width: it.w * 100 + "%",

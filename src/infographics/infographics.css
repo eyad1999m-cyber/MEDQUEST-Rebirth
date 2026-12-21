@@ -100,3 +100,8 @@
 .ig-actions .ig-copy:hover:not(:disabled), .ig-primary:hover:not(:disabled) { background-color: var(--cyan); filter: brightness(1.1); }
 .ig-viewer.ig-editing { overflow: auto; padding: 14px; display: block; }
 .ig-viewer.ig-editing .ig-editor { max-width: 1100px; margin: 0 auto; }
+.ig-scroll { display: flex; }
+.ig-scroll .ig-board { flex: none; margin: 0 auto; }
+.ig-hand { position: absolute; inset: 0; z-index: 20; cursor: grab; touch-action: none; }
+.ig-hand:active { cursor: grabbing; }
+.ig-actions button[aria-pressed="true"], .ig-vbar button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
