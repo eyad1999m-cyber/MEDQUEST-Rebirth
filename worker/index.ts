@@ -17,16 +17,16 @@ const json = (status: number, body: object) => Response.json(body, { status });
 // can allow more than FREE_DAILY; move to KV or a Supabase table when real traffic arrives.
 let day = "";
 const used = new Map<string, number>();
-// shortcut: per-IP burst limit also lives in instance memory; add a Cloudflare rate-limit rule for a hard cap.
+// shortcut: per-student burst limit also lives in instance memory; add a Cloudflare rate-limit rule for a hard cap.
 const hits = new Map<string, number[]>();
 const MAX_BODY = 4_000_000; // 4 images of ~1 MB each + text
-const burst = (ip: string) => {
+const burst = (id: string) => {
   const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
+  const recent = (hits.get(id) ?? []).filter((t) => now - t < 60_000);
   recent.push(now);
-  hits.set(ip, recent);
+  hits.set(id, recent);
   if (hits.size > 5000) hits.clear();
-  return recent.length > 10; // more than 10 requests a minute from one address
+  return recent.length > 30; // more than 30 requests a minute from one student (a question can cost 2)
 };
 
 export default {
@@ -35,7 +35,6 @@ export default {
     if (req.method !== "POST") return json(405, { error: "POST only" });
     if (!env.GEMINI_API_KEY) return json(501, { error: "No GEMINI_API_KEY secret on the Worker." });
     if (Number(req.headers.get("Content-Length") ?? 0) > MAX_BODY) return json(413, { error: "Request too large." });
-    if (burst(req.headers.get("CF-Connecting-IP") ?? "unknown")) return json(429, { error: "Too many requests. Wait a minute." });
 
     // Only signed-in students may spend the shared Gemini key.
     const auth = req.headers.get("Authorization") ?? "";
@@ -44,6 +43,8 @@ export default {
       : null;
     const user = who?.ok ? ((await who.json()) as { id?: string }) : null;
     if (!user?.id) return json(401, { error: "سجّل دخول الأول عشان تستخدم البروفيسور." });
+
+    if (burst(user.id)) return json(429, { error: "Too many requests. Wait a minute." }); // per student, so a shared campus IP is fine
 
     const today = new Date().toISOString().slice(0, 10);
     if (today !== day) { day = today; used.clear(); }
