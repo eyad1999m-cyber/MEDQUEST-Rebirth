@@ -14,37 +14,42 @@ const tileArt = (id: DepartmentId, level: number) => `/hospital/dept/${id}-${Mat
 const sound = new AudioBus();
 const SPARKS = 8;
 
-export default function HospitalMap({ door, goOutside, coins, sessions, openRoom }: { door?: DepartmentId; goOutside: () => void; coins: number; sessions: () => { minutes: number }[]; openRoom: () => void }) {
-  const [levels, setLevels] = useState(() => readLevels(localStorage));
+export default function HospitalMap({ visiting, door, goOutside, coins = 0, sessions, openRoom }: {
+  /** A friend's saved hospital to look at; without it this is the student's own. */
+  visiting?: Storage;
+  door?: DepartmentId; goOutside: () => void; coins?: number; sessions?: () => { minutes: number }[]; openRoom?: () => void;
+}) {
+  const storage = visiting ?? localStorage;
+  const [levels, setLevels] = useState(() => readLevels(storage));
   const [picked, setPicked] = useState<DepartmentId>(door ?? "room"), view = useZoom({ onOut: goOutside });
   // The department just opened or upgraded, so its room can play the build animation once.
   const [built, setBuilt] = useState<{ id: DepartmentId; from: number; key: number } | null>(null);
   const build = (id: DepartmentId) => {
     const next = nextLevel(levels, id);
-    if (!next || next.missing.length || !spend(localStorage, sessions(), next.cost)) return;
+    if (visiting || !sessions || !next || next.missing.length || !spend(localStorage, sessions(), next.cost)) return;
     const updated = { ...levels, [id]: next.level };
     writeLevels(localStorage, updated); setLevels(updated);
     setBuilt({ id, from: levels[id], key: Date.now() });
     sound.unlock(); sound.play("coin"); setTimeout(() => sound.play(next.level === 1 ? "correct" : "victory"), 220);
   };
-  const { sex } = patients[(readWard(localStorage)?.patient ?? 0) % patients.length];
+  const { sex } = patients[(readWard(storage)?.patient ?? 0) % patients.length];
   const d = departments.find(x => x.id === picked)!, level = levels[d.id];
-  const next = d.id !== "room" ? nextLevel(levels, d.id) : null, blocked = !!next?.missing.length;
+  const next = d.id !== "room" && !visiting ? nextLevel(levels, d.id) : null, blocked = !!next?.missing.length;
   return (
     <section className="hs-map" aria-label="Hospital departments" ref={view}>
       <p className="hs-map-intro">
-        <button type="button" className="hs-go-out" onClick={goOutside}>← Outside</button>Tap a room to open or upgrade it with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.
-        {import.meta.env.DEV && <button type="button" className="hs-test-coins" onClick={() => addTestCoins(localStorage, 5000)}>+5,000 test coins (dev only)</button>}
+        <button type="button" className="hs-go-out" onClick={goOutside}>← Outside</button>{visiting ? "Tap a room to see how far it is upgraded." : <>Tap a room to open or upgrade it with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.</>}
+        {import.meta.env.DEV && !visiting && <button type="button" className="hs-test-coins" onClick={() => addTestCoins(localStorage, 5000)}>+5,000 test coins (dev only)</button>}
       </p>
       <ul className={"hs-plan" + (door ? " entered" : "")}>
         {CELLS.map(({ id, x, y }) => {
           const locked = levels[id] === 0, fresh = built?.id === id ? built : null;
-          const name = nameOf(id), state = id === "room" ? "Your patient" : locked ? "Locked" : `Level ${levels[id]}`;
+          const name = nameOf(id), state = id === "room" ? (visiting ? "Patient" : "Your patient") : locked ? "Locked" : `Level ${levels[id]}`;
           return (
             <li key={id} className={"hs-tile" + (locked ? " locked" : "") + (picked === id ? " picked" : "")} style={{ "--x": x, "--y": y } as CSSProperties}>
               <div className={"hs-tile-art" + (fresh ? " built" : "")} key={fresh?.key}>
                 {id === "room"
-                  ? <div className="hs-scene"><RoomArt room={readRoom(localStorage)} spots={readSpots(localStorage)}><img className="hs-patient" src={`/hospital/${sex}_asleep.webp`} alt="" /></RoomArt></div>
+                  ? <div className="hs-scene"><RoomArt room={readRoom(storage)} spots={readSpots(storage)}><img className="hs-patient" src={`/hospital/${sex}_asleep.webp`} alt="" /></RoomArt></div>
                   : <img src={tileArt(id, levels[id])} alt="" />}
                 {fresh && <>
                   <img className={"hs-old" + (fresh.from === 0 ? " was-locked" : "")} src={tileArt(id, fresh.from)} alt="" />
@@ -65,8 +70,8 @@ export default function HospitalMap({ door, goOutside, coins, sessions, openRoom
             {Array.from({ length: MAX_LEVEL }, (_, i) => <i key={i} className={i < level ? "on" : ""} />)}
             <small>{level ? `Level ${level}` : "Locked"}</small>
           </p>}
-          <p>{d.blurb}{d.id === "room" && " Its walls, floor and equipment are upgraded inside the room."}</p>
-          {d.id === "room" ? <button type="button" className="hs-visit" onClick={openRoom}>Visit your patient</button>
+          <p>{d.blurb}{d.id === "room" && !visiting && " Its walls, floor and equipment are upgraded inside the room."}</p>
+          {visiting ? null : d.id === "room" ? <button type="button" className="hs-visit" onClick={openRoom}>Visit your patient</button>
             : next ? <>
               <button type="button" disabled={blocked || coins < next.cost} onClick={() => build(d.id)}>
                 {level ? `Upgrade to ${next.level}` : "Open"} · ✦ {next.cost.toLocaleString("en-US")}

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { growth, hospitalStorage, mergeHospital, packHospital } from "../src/hospital/share.ts";
+import { readLevels } from "../src/hospital/departments.ts";
 import { pickSky, readSky } from "../src/hospital/sky.ts";
 import { readRoom, readSpots, roomPrice, upgradeRoom, upgradeSpot } from "../src/hospital/room.ts";
 import { care, DEFAULT_LENGTH, nextPatient, transfusionTubes, visit } from "../src/hospital/care.ts";
@@ -141,4 +143,22 @@ console.log("Room equipment rules passed");
   m.set("medquest.hospital.sky.v1", '{"on":"rain","owned":["x"]}'); assert.deepEqual(readSky(st), { on: "day", owned: ["day"] });
   m.set("medquest.hospital.sky.v1", "{bad"); assert.equal(readSky(st).on, "day");
   console.log("Atmosphere rules passed");
+}
+
+// The account copy: packs, shows to friends with bad values ignored, and merges by the higher level.
+{
+  const store = o => { const m = new Map(Object.entries(o)); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+  const D = "medquest.hospital.departments.v1", S = "medquest.hospital.sky.v1", W = "medquest.hospital.v1";
+  const a = store({ [D]: '{"lab":3,"er":1}', [S]: '{"on":"night","owned":["night"]}', [W]: '{"patient":1,"since":5,"visits":["2026-1-1"]}' });
+  const packed = JSON.parse(JSON.stringify(packHospital(a)));
+  assert.deepEqual(packed.ward, { patient: 1, since: 5 });
+  assert.deepEqual(readLevels(hospitalStorage(packed)), readLevels(a)); assert.equal(readSky(hospitalStorage(packed)).on, "night");
+  assert.deepEqual(readLevels(hospitalStorage({ departments: { lab: 99 }, room: "x" })), readLevels(store({}))); assert.equal(growth(hospitalStorage(null)).open, 1);
+  assert.deepEqual(growth(a), { open: 3, of: 8, percent: 21 });
+  const b = store({ [D]: '{"lab":1,"pharmacy":2}' });
+  mergeHospital(b, packed);
+  const l = readLevels(b); assert.equal(l.lab, 3); assert.equal(l.pharmacy, 2); assert.equal(l.er, 1);
+  assert.equal(readSky(b).on, "night"); // a device with no choice yet takes the saved one
+  mergeHospital(b, {}); assert.equal(readLevels(b).lab, 3); // an empty account copy takes nothing away
+  console.log("Shared hospital rules passed");
 }

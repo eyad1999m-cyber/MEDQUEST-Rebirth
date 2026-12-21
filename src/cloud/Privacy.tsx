@@ -7,7 +7,7 @@ import { playerId } from "./card";
 // Privacy choices on the student's own profile row (migration 0006). The database enforces them;
 // this only edits them.
 type Choice = "me" | "friends" | "everyone";
-type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; allow_requests: boolean; show_ranking: boolean; show_friend_board: boolean };
+type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; show_hospital: Choice; allow_requests: boolean; show_ranking: boolean; show_friend_board: boolean };
 type Blocked = { id: string; student_no: number; full_name: string | null };
 const labels: Record<Choice, string> = { me: "Only me", friends: "Friends", everyone: "Everyone" };
 const sections: [keyof Settings, string, string, Choice[]][] = [
@@ -15,6 +15,7 @@ const sections: [keyof Settings, string, string, Choice[]][] = [
   ["show_battles", "Battle record", "Monsters defeated and battle results", ["me", "friends", "everyone"]],
   ["show_activity", "Activity", "Your milestones in your friends' feed", ["me", "friends"]],
   ["show_online", "Online status", "Online now and last active", ["me", "friends"]],
+  ["show_hospital", "Hospital", "Visits to your hospital and its upgrades", ["me", "friends"]],
 ];
 
 export function Privacy({ changed }: { changed: () => void }) {
@@ -31,7 +32,7 @@ export function Privacy({ changed }: { changed: () => void }) {
       if (!id) return;
       setUserId(id);
       const [own, list] = await Promise.all([
-        db.from("profiles").select("show_stats, show_battles, show_activity, show_online, allow_requests, show_ranking, show_friend_board").eq("id", id).single<Settings>(),
+        db.from("profiles").select("show_stats, show_battles, show_activity, show_online, show_hospital, allow_requests, show_ranking, show_friend_board").eq("id", id).single<Settings>(),
         db.rpc("blocked_students"),
       ]);
       if (own.error) setNote("Could not load your privacy settings. Try again.");

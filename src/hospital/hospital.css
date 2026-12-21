@@ -99,6 +99,15 @@
 .hs-plan.entered { animation-name: hs-zoom-in; }
 @keyframes hs-zoom-in { from { transform: scale(.5); opacity: 0; } }
 .hs-go-out { margin-right: 10px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--cyan); font: inherit; font-weight: 700; cursor: pointer; }
+.hs-visit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+.hs-visit-bar .hs-go-out { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.hs-friends { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.hs-friends button { display: grid; gap: 6px; width: 100%; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: rgb(var(--s2)); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.hs-friends button:hover, .hs-friends button:focus-visible { border-color: var(--cyan); }
+.hs-friends button > span:last-child { color: var(--cyan); font-weight: 700; }
+.hs-growth { display: grid; gap: 4px; min-width: 180px; }
+.hs-growth progress { width: 100%; height: 8px; accent-color: #8fe9d1; }
+.hs-growth small, .hs-friends small { color: var(--muted); text-transform: none; letter-spacing: normal; }
 /* The building from outside. Door shapes are measured on the picture. */
 .hs-outside { width: min(100%, 1100px); margin: 0 auto; border-radius: 16px; overflow: hidden; animation: hs-zoom-out .6s cubic-bezier(.2, .8, .3, 1); }
 .hs-street { position: relative; }
@@ -139,6 +148,7 @@
   .hs-map { grid-template: auto 1fr / minmax(0, 1fr) 280px; align-items: start; }
   .hs-map-intro { grid-column: 2; }
   .hs-plan { grid-area: 1 / 1 / 3 / 2; width: min(100%, max(320px, (100vh - 215px) * .8255)); }
+  .hs-map-visit .hs-plan { width: min(100%, max(320px, (100vh - 265px) * .8255)); }
   .hs-dept { top: 90px; bottom: auto; }
 }
 .hs-dept h4 { margin: 0; font-size: 16px; }

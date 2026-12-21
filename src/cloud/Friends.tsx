@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Activity as Pulse, Swords, Ban, Check, Copy, Search, Shield, Trophy, UserPlus, Users, X } from "lucide-react";
+import { Activity as Pulse, Swords, Ban, Check, Copy, Hospital, Search, Shield, Trophy, UserPlus, Users, X } from "lucide-react";
 import { Activity } from "./Activity";
 import { Challenges } from "./Challenges";
 import { useTitles } from "./awards";
@@ -13,6 +13,7 @@ import { RequestsContext } from "./requests";
 import { snapshot } from "./statsSync";
 import { StudentCard, useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
+import { VISIT_KEY } from "../hospital/Hospital";
 import "./friends.css";
 import { bumpMax } from "../achievements/engine.ts";
 
@@ -262,6 +263,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
             <div className="split friends-card-foot">
               <small>Friends since {new Date(open.since).toLocaleDateString()}</small>
               <span className="friend-actions">
+                <button onClick={() => { sessionStorage.setItem(VISIT_KEY, open.id); location.hash = "my-hospital"; }}><Hospital /> Visit hospital</button>
                 <button disabled={busy} onClick={() => block(open).then(() => setOpen(null))} title="Block: they can no longer find or request you"><Ban /> Block</button>
                 <button disabled={busy} onClick={() => remove(open).then(() => setOpen(null))}><X /> Remove friend</button>
               </span>

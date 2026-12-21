@@ -12,7 +12,9 @@ import { potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roo
 import { grant } from "../wallet";
 import { RequestsContext, roomStatusKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
+import { mergeHospital, packHospital, type HospitalState } from "../hospital/share";
 import "./account.css";
+export { FriendHospitals } from "./FriendHospitals";
 export { Friends } from "./Friends";
 export { SendDeck, IncomingDecks } from "./DeckShare";
 export { GlobalLeaderboard } from "./GlobalLeaderboard";
@@ -90,9 +92,23 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     supabase?.rpc("my_deck_shares").then(({ data }) => { if (Array.isArray(data)) setDecks(data); });
   }, []);
   useEffect(() => {
+    // The hospital is saved on the account (migration 0026): first bring the saved one here, then send changes.
+    let sent: string | null = null, live = true;
+    supabase?.from("hospitals").select("state").eq("user_id", userId).maybeSingle<{ state: HospitalState }>().then(({ data, error }) => {
+      if (error || !live) return; // not loaded: do not overwrite it
+      if (data) mergeHospital(localStorage, data.state);
+      sent = "";
+      saveHospital();
+    });
+    const saveHospital = () => {
+      const state = packHospital(localStorage), text = JSON.stringify(state);
+      if (sent === null || text === sent) return;
+      supabase!.from("hospitals").upsert({ state }, { onConflict: "user_id" }).then(({ error }) => { if (!error) sent = text; });
+    };
     const tick = () => {
       refresh();
       if (!supabase) return;
+      saveHospital();
       supabase.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => {});
       supabase.from("profiles").update({ last_active: new Date().toISOString() }).eq("id", userId).then(() => {});
     };
@@ -121,7 +137,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     beat();
     const seat = setInterval(beat, 30_000);
     addEventListener("focus", tick);
-    return () => { clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); };
+    return () => { live = false; clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); };
   }, [refresh, userId]);
   return (
     <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, refresh }}>

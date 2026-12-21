@@ -9,6 +9,7 @@ import { readRoom, readSpots, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoo
 import { pickSky, readSky, SKIES, type SkyId } from "./sky";
 import { useZoom } from "./useZoom";
 import { AudioBus } from "../rush/audio";
+import { LazyBoundary, lazyFeature } from "../LazyBoundary";
 import "./hospital.css";
 
 const art = (name: string) => `/hospital/${name}.webp`;
@@ -29,16 +30,24 @@ const says: Record<Condition, [reply: string, call: string]> = {
   Died: ["", ""],
 };
 
+// Friends' hospitals need the account (Supabase) chunk, which loads only when cloud accounts are on.
+const cloudOn = !!import.meta.env.VITE_SUPABASE_URL;
+const friendHospitals = lazyFeature(() => import("../cloud/Account"), m => m.FriendHospitals);
+/** sessionStorage: the friend whose hospital opens next (set by the Friends page). */
+export const VISIT_KEY = "medquest.hospital.visit";
+
 export default function Hospital() {
-  const [tab, setTab] = useState<"room" | "map" | "outside">("room"), coins = useBalance();
+  const [tab, setTab] = useState<"room" | "map" | "outside" | "friends">(() => cloudOn && sessionStorage.getItem(VISIT_KEY) ? "friends" : "room"), coins = useBalance();
   const [door, setDoor] = useState<DepartmentId>(); // the room behind the door used to come in from outside
   return (
     <div className="hs-page">
       <div className="hs-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}>Patient room</button>
-        <button role="tab" aria-selected={tab !== "room"} onClick={() => setTab("outside")}>Hospital</button>
+        <button role="tab" aria-selected={tab === "map" || tab === "outside"} onClick={() => setTab("outside")}>Hospital</button>
+        {cloudOn && <button role="tab" aria-selected={tab === "friends"} onClick={() => setTab("friends")}>Friends' hospitals</button>}
       </div>
       {tab === "room" ? <PatientRoom zoomOut={() => { setDoor(undefined); setTab("map"); }} />
+        : tab === "friends" ? <LazyBoundary label="Friends' hospitals" feature={friendHospitals} render={() => <friendHospitals.current />} />
         : tab === "outside" ? <Outside enter={at => { setDoor(at); setTab("map"); }} />
         : <HospitalMap door={door} goOutside={() => setTab("outside")} coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}
     </div>
@@ -46,9 +55,9 @@ export default function Hospital() {
 }
 
 /** The building from outside; its entrance and garage door open the rooms. */
-function Outside({ enter }: { enter: (at: DepartmentId) => void }) {
+export function Outside({ enter, visiting }: { enter: (at: DepartmentId) => void; visiting?: Storage }) {
   const view = useZoom({ onIn: () => enter("reception") }), coins = useBalance();
-  const [sky, setSky] = useState(() => readSky(localStorage));
+  const [sky, setSky] = useState(() => readSky(visiting ?? localStorage));
   const choose = (id: SkyId) => {
     const next = pickSky(localStorage, sessions(), id);
     if (!next) return;
@@ -65,14 +74,14 @@ function Outside({ enter }: { enter: (at: DepartmentId) => void }) {
         <p className="hs-plate" aria-hidden="true"><b>Enter hospital</b></p>
       </div>
     </section>
-    <div className="hs-skies" role="group" aria-label="Atmosphere">
+    {!visiting && <div className="hs-skies" role="group" aria-label="Atmosphere">
       {SKIES.map(({ id, name, price }) => {
         const owned = sky.owned.includes(id);
         return <button key={id} type="button" aria-pressed={sky.on === id} disabled={!owned && coins < price} onClick={() => choose(id)}>
           {name}{!owned && <b> · ✦ {price}</b>}
         </button>;
       })}
-    </div>
+    </div>}
   </>);
 }
 
