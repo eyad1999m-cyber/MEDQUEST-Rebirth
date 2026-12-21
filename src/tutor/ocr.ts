@@ -35,7 +35,9 @@ export function readPicture(make: () => Promise<HTMLCanvasElement>, alive: () =>
       for (const x of l.words) {
         // Dot leaders are read as noise glued to the word before them ("pregnancy....ccc"): keep the word, drop the noise.
         const raw = x.text.trim(), t = raw.split(/[.…·]{3,}/)[0].trim(), cut = t !== raw;
-        if (t && (x.confidence > 30 || cut)) {
+        // Pictures and decorations are read as stray "words": keep only real words (letters or digits, sure enough, and not taller than text can be).
+        const tall = (x.bbox.y1 - x.bbox.y0) / canvas.height > 0.06;
+        if (t && /[\p{L}\p{N}]/u.test(t) && !tall && (cut || x.confidence >= 60 || (x.confidence > 35 && t.length >= 4))) {
           const keep = cut ? t.length / raw.length : 1; // the box of a word with leaders glued on runs far past the word
           out.push({ t, x: x.bbox.x0 / canvas.width, y: x.bbox.y0 / canvas.height, w: ((x.bbox.x1 - x.bbox.x0) * keep) / canvas.width, h: (x.bbox.y1 - x.bbox.y0) / canvas.height, l: line, ...(cut ? { d: 1 as const } : {}) });
         }

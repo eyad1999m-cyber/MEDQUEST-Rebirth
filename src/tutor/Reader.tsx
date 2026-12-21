@@ -86,8 +86,9 @@ const areaRect = (b: { x0: number; y0: number; x1: number; y1: number }): Rect =
 
 
 /** Invisible words over a scanned page, so it can be selected like a normal PDF. */
-function paintWords(layer: HTMLElement, words: OcrWord[], w: number, h: number) {
+function paintWords(layer: HTMLElement, all: OcrWord[], w: number, h: number) {
   layer.replaceChildren();
+  const words = all.filter(x => /[\p{L}\p{N}]/u.test(x.t) && x.h < 0.06); // stray marks read from pictures (also in pages read before this rule) are not words
   const spans = words.map(x => {
     const s = document.createElement("span");
     s.textContent = x.t;
