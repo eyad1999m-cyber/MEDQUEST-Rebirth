@@ -110,6 +110,14 @@
 .room-weather.lab i:nth-child(1) { inset: 28% 32.5% 50% 32.5%; overflow: hidden; background: radial-gradient(30% 25% at 20% 40%, rgb(255 255 255 / .7), transparent), radial-gradient(25% 20% at 75% 30%, rgb(255 255 255 / .6), transparent); background-size: 200% 100%; }
 .room-weather.rooftop i:nth-child(2) { inset: 0 0 50% 0; background: radial-gradient(60% 40% at 50% 0%, rgb(255 214 140 / .25), transparent 70%); animation: room-twinkle 3s ease-in-out infinite; }
 .room-weather.lab i:nth-child(3) { background: rgb(230 255 255 / .06); animation: room-twinkle 5s steps(2) infinite; }
+/* Rooftop: sunset glow pulses and birds fly across. Lab: equipment lights blink. */
+.room-weather.rooftop i:nth-child(3) { inset: 0 0 50% 0; overflow: hidden; background: radial-gradient(30% 22% at 50% 92%, rgb(255 190 90 / .45), transparent 70%); animation: room-twinkle 4s ease-in-out infinite; }
+.room-weather.rooftop i:nth-child(3)::before, .room-weather.rooftop i:nth-child(3)::after { content: ""; position: absolute; left: -6%; top: 22%; width: 3.2%; aspect-ratio: 3; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 8'%3E%3Cpath d='M1 6Q6 0 12 5Q18 0 23 6Q18 3 12 7Q6 3 1 6' fill='%23301528'/%3E%3C/svg%3E") center / contain no-repeat; animation: room-bird 16s linear infinite; }
+.room-weather.rooftop i:nth-child(3)::after { top: 30%; width: 2.4%; animation-duration: 21s; animation-delay: -9s; }
+@keyframes room-bird { 50% { translate: 8cqw -2cqw; } to { left: 106%; translate: 0 1cqw; } }
+.room-weather.lab i:nth-child(3)::before, .room-weather.lab i:nth-child(3)::after { content: ""; position: absolute; width: .9%; aspect-ratio: 1; border-radius: 50%; left: 81.5%; top: 52%; background: #5dff8a; box-shadow: 0 0 .8cqw .3cqw rgb(93 255 138 / .7); animation: room-led 1.6s steps(2) infinite; }
+.room-weather.lab i:nth-child(3)::after { left: 66.5%; top: 49.5%; background: #ff5a5a; box-shadow: 0 0 .8cqw .3cqw rgb(255 90 90 / .7); animation-duration: 2.3s; }
+@keyframes room-led { 50% { opacity: .15; } }
 @keyframes room-clouds { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 @keyframes room-twinkle { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .room-weather i, .room-empty-invite { animation: none !important; } }
