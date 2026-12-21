@@ -35,7 +35,7 @@ import { Notices } from "./cloud/Notices";
 import { useCardReminder } from "./practice/useCardReminder";
 import { Profile } from "./avatar/Profile";
 import { RoomShop } from "./shop/Shop";
-import Achievements from "./Achievements";
+import Achievements from "./achievements/Page";
 import Library from "./library/Library";
 import Infographics from "./infographics/Infographics";
 import Practice from "./practice/Practice";

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { recordAnswer } from "../stats";
+import { bump } from "../achievements/engine";
 import { setVolumes, volumes } from "../sound";
 import {
   Pause,
@@ -43,6 +44,7 @@ function Game({ exit }: { exit: () => void }) {
       if (s === "correct" || s === "wrong") {
         const c = session.deck[session.answers.length - 1]?.citations[0];
         recordAnswer(localStorage, s === "correct", c && `${c.lectureId}:${c.passageId}`);
+        if (s === "correct") bump(localStorage, "rush.right");
       }
       audio.play(s, b);
     });

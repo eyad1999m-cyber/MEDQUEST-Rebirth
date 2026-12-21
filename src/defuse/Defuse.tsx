@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Bomb as BombIcon, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { logActivity, recordAnswer } from "../stats";
+import { bump } from "../achievements/engine";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { isMuted, play, setMuted, startTension } from "../battle/sfx";
 import { answer, arm, clock, goalFor, modes, penaltySeconds, questionSeconds, tick, type Bomb } from "./bomb";
@@ -67,7 +68,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
     }, 200);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => { if (bomb.result === "defused") { addCoins(localStorage, fresh * coinsPerFreshWin); logActivity(localStorage, ["defused"]); } }, [bomb.result]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (bomb.result === "defused") { addCoins(localStorage, fresh * coinsPerFreshWin); logActivity(localStorage, ["defused"]); bump(localStorage, "bomb.defused"); if (bomb.wrong === 0) bump(localStorage, "bomb.clean"); } }, [bomb.result]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = bomb.stoppedAt ?? now, q = deck[index % deck.length], fuseLeft = Math.max(0, bomb.fuseAt - at), bombLeft = bomb.endsAt - at;
 
   function choose(i: number) {

@@ -5,6 +5,7 @@ import { addDeck, CARDS_EVENT, counts, deckTree, deleteDeck, grades, intervalLab
 import { shrinkImage } from "./cardImage";
 import { COLORS, paint, paintWith, removes, type Color } from "./cardHl";
 import { OPEN_DECK_KEY } from "./reminders";
+import { bump } from "../achievements/engine";
 import { LazyBoundary, lazyFeature } from "../LazyBoundary";
 
 // Sending decks needs the account (Supabase) chunk, which loads only when cloud accounts are on.
@@ -226,6 +227,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
   if (!total) return <p className="pr-empty">No cards yet. Select text in a book and press Flashcard › Front / Back, or add one by hand.</p>;
   if (!card) return <p className="pr-empty">{done ? `Done: ${done} answer${done > 1 ? "s" : ""}.` : "Nothing is due right now."} Come back when more cards are due.</p>;
   function answer(g: Grade) {
+    bump(localStorage, "flash.reviews");
     const next = rate(card, g);
     putCard(localStorage, next);
     setDone(n => n + 1);
