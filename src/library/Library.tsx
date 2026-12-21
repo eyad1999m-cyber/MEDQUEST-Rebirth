@@ -5,6 +5,7 @@ import { scanBook } from "../tutor/pdf";
 import { dropQuestions, readBank, scanQuestions, QBANK_EVENT, toRow } from "../qbook/bank";
 import { bySubject, OPEN_BOOK, readShelf, shelve, unshelve, type Shelf } from "./shelf";
 import "./library.css";
+import { bump } from "../achievements/engine.ts";
 
 const shelves: [Shelf, string, typeof BookOpen][] = [["study", "Study books", BookOpen], ["questions", "Question books", FileQuestion]];
 const size = (n: number) => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB";
@@ -44,7 +45,7 @@ export default function Library() {
     let failed = 0;
     for (const f of picked) {
       if (f.type && f.type !== "application/pdf") { failed++; continue; }
-      try { ids.push((await saveFile(f)).id); } catch { failed++; }
+      try { ids.push((await saveFile(f)).id); bump(localStorage, "lib.files"); } catch { failed++; }
     }
     shelve(localStorage, ids, { subject, shelf });
     // Read each book's topics now, so Study Plan and Focus Lab can use it before it is opened in Professor AI.

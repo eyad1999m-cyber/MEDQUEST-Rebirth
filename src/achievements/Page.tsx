@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Trophy } from "lucide-react";
 import { grant } from "../wallet";
-import { claimStar, readRec, rows, sections } from "./engine";
+import { claimStar, readRec, rows, sections, type Section } from "./engine";
 import "../battle/achievements.css";
 
 // All achievements by section, three claimable stars each; the hardest of a section also pays a title.
 export default function AchievementsPage() {
-  const [, tick] = useState(0), [note, setNote] = useState(""), [tab, setTab] = useState(sections[0]);
+  const [, tick] = useState(0), [note, setNote] = useState(""), [tab, setTab] = useState<Section>(sections[0]);
   useEffect(() => {
     const f = () => tick((n) => n + 1);
     for (const e of ["medquest:ach", "medquest:cards", "storage"]) window.addEventListener(e, f);

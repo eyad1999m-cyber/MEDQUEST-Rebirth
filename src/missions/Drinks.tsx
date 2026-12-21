@@ -10,6 +10,7 @@ import { departments, MAX_LEVEL, writeLevels } from "../hospital/departments";
 import { gateLevel, level } from "../levels";
 import MyStuff from "../shop/MyStuff";
 import "../levels.css";
+import { bump } from "../achievements/engine.ts";
 
 // Boost drinks. Icons stand in if a drink picture fails to load.
 const looks: Record<DrinkId, { icon: LucideIcon; rarity: string }> = {
@@ -63,7 +64,7 @@ export function DrinkUse({ id, done }: { id: DrinkId; done: () => void }) {
 // Drinks one and plays the animation; the boost starts at once.
 export function useDrinking(after?: () => void) {
   const [using, setUsing] = useState<DrinkId | null>(null);
-  const start = (id: DrinkId) => { if (drink(localStorage, id)) setUsing(id); };
+  const start = (id: DrinkId) => { if (drink(localStorage, id)) { bump(localStorage, "drinks.used"); setUsing(id); } };
   return { start, overlay: using && <DrinkUse id={using} done={() => { setUsing(null); after?.(); }} /> };
 }
 

@@ -1,3 +1,4 @@
+import { bump } from "../achievements/engine.ts";
 import { spend } from "../economy/wallet.ts";
 import { readSamples } from "../focus/samples.ts";
 import { readItems, type Item } from "../battle/fight.ts";
@@ -12,5 +13,6 @@ export function buyHelper(s: Storage, id: Item) {
   if (!Object.hasOwn(helperPrices, id) || !unlocked(s, "helper", id) || !spend(s, readSamples(s), helperPrices[id])) return false;
   const bag = readItems(s);
   s.setItem("medquest.items.v1", JSON.stringify({ ...bag, [id]: bag[id] + 1 }));
+  bump(s, "shop.bought");
   return true;
 }

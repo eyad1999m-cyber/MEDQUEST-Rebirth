@@ -1,5 +1,6 @@
 // Saved infographics: images in this browser's IndexedDB, each linked to a book topic.
 import type { Book, BookTopic } from "../bookTopics";
+import { bumpMax } from "../achievements/engine.ts";
 
 /** The book topic an infographic belongs to, copied so renaming topics later does not lose it. */
 export type Link = { fileId: string; fileName: string; topicId: string; topic: string; page: number };
@@ -25,7 +26,7 @@ function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBReques
   }));
 }
 export const listSaved = () => run<Saved[]>("readonly", s => s.getAll()).then(all => all.sort((a, b) => b.added - a.added));
-export const putSaved = (x: Saved) => run("readwrite", s => s.put(x));
+export const putSaved = (x: Saved) => run("readwrite", s => s.put(x)).then(async r => { bumpMax(localStorage, "info.saved", (await listSaved()).length); return r; });
 export const deleteSaved = (id: string) => run("readwrite", s => s.delete(id));
 
 export const linkTo = (book: Book, t: BookTopic): Link => ({ fileId: book.fileId, fileName: book.fileName, topicId: t.id, topic: t.title, page: t.from });

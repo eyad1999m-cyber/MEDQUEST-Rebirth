@@ -2,6 +2,7 @@
 // Days are local calendar days; weeks start on Saturday (the Egyptian week).
 // Each mission is claimed once for its reward, so repeating play cannot farm them.
 import type { Day } from "../stats";
+import { bump } from "../achievements/engine.ts";
 import type { DrinkId } from "../wallet";
 // Same day key and change event as the activity log in src/stats.ts (not imported, so node tests load this file alone).
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -123,5 +124,7 @@ export function claim(storage: Store, list: Mission[], id: string, now = new Dat
   const keepFrom = dayKey(addDays(now, -keepDays));
   try { storage.setItem(claimKey, JSON.stringify([...claimed.filter((c) => c.split(":")[1] >= keepFrom), id])); } catch { return null; }
   notify();
+  bump(storage, "missions.claimed");
+  if (!m) bump(storage, "missions.sets");
   return reward;
 }

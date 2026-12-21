@@ -3,6 +3,7 @@ import { useState } from "react";
 import { seed, fresh, defaults, type Chat, type Turn } from "./model";
 import { demoService } from "./service";
 import type { ReaderContext } from "./annotations";
+import { bump } from "../achievements/engine.ts";
 export function useChats() {
   const [list, set] = useState(() => [seed()]),
     [id, select] = useState(list[0].id),
@@ -51,6 +52,7 @@ export function useChats() {
     context = turn.context;
     const controller = new AbortController();
     wait({ turn: turn.id, controller });
+    if (!previous) bump(localStorage, "ai.asked");
     if (!previous)
       patch({
         turns: [...c.turns, turn],

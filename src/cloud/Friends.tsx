@@ -14,6 +14,7 @@ import { snapshot } from "./statsSync";
 import { StudentCard, useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import "./friends.css";
+import { bumpMax } from "../achievements/engine.ts";
 
 // A student card as public.friends() / friend_lookup() return it (migrations 0004-0005).
 type Student = {
@@ -128,6 +129,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
 
   const group = (state: Friend["state"]) => list?.filter((f) => f.state === state) ?? [];
   const friends = group("friend"), incoming = group("incoming"), outgoing = group("outgoing");
+  useEffect(() => { bumpMax(localStorage, "friends", friends.length); }, [friends.length]);
 
   return (
     <div className="friends">

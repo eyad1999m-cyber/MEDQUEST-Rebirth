@@ -1,5 +1,6 @@
 // Dashboard Daily Question: one question a day, picked from the student's own Practice bank and Library question books.
 import { readBank as readPractice } from "./practice/bank.ts";
+import { bump } from "./achievements/engine.ts";
 import { readBank as readBooks } from "./qbook/bank.ts";
 import { rollDrink } from "./missions/missions.ts";
 import type { DrinkId } from "./wallet.ts";
@@ -54,5 +55,7 @@ export function today(storage: Store, now = new Date()): { q: Daily; choice?: nu
   return { q };
 }
 export function answer(storage: Store, q: Daily, choice: number, now = new Date()) {
-  try { storage.setItem(KEY, JSON.stringify({ day: dayKey(now), id: q.id, choice })); } catch { /* storage blocked */ }
+  try { storage.setItem(KEY, JSON.stringify({ day: dayKey(now), id: q.id, choice })); } catch { return; }
+  bump(storage, "daily.answered");
+  if (choice === q.correct) bump(storage, "daily.right");
 }

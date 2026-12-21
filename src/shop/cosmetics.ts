@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { bump } from "../achievements/engine.ts";
 import { spend, WALLET_EVENT } from "../economy/wallet.ts";
 import { readSamples } from "../focus/samples.ts";
 import { level, readWallet, unlocked } from "../wallet.ts";
@@ -94,6 +95,7 @@ function pay(s: Storage, kind: Kind, id: string) {
   const c = readCosmetics(s), item = Object.hasOwn(catalog(kind), id) ? catalog(kind)[id] : null;
   if (!item || owns(c, kind, id) || !unlocked(s, kind, id) || !spend(s, readSamples(s), item.price)) return false;
   save(s, { ...readCosmetics(s), owned: [...c.owned, tag(kind, id)], ...(kind === "outfit" ? {} : { [kind]: id }) });
+  bump(s, "shop.bought");
   return true;
 }
 export const buyCosmetic = (s: Storage, kind: Worn, id: string) => pay(s, kind, id);
