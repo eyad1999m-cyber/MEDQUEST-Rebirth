@@ -20,3 +20,11 @@ test("without deep the thinking stays off", async () => {
   assert.deepEqual(r.body, { text: "ok" });
   assert.equal(calls[0].generationConfig.thinkingConfig.thinkingBudget, 0);
 });
+
+test("a stream that says nothing is dropped after a few seconds and the normal request answers", async () => {
+  globalThis.fetch = async (url) => String(url).includes("streamGenerateContent")
+    ? new Response(new ReadableStream({ start() { /* never sends a byte */ } }))
+    : Response.json({ candidates: [{ content: { parts: [{ text: "plain" }] } }] });
+  const r = await professor(JSON.stringify({ system: "s", prompt: "p", stream: true }), "key");
+  assert.deepEqual(r.body, { text: "plain" });
+});

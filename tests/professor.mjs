@@ -13,15 +13,15 @@ const run = async (statuses) => {
   return { r: await professor(body, "k", "main"), models };
 };
 
-// Busy, then fine: one retry of the same model.
+// Busy: straight to the lighter model (no waiting on the busy one).
 let { r, models } = await run([503, 200]);
 assert.equal(r.status, 200);
-assert.deepEqual(models, ["main", "main"]);
+assert.deepEqual(models, ["main", "gemini-flash-lite-latest"]);
 
-// Busy every time: two retries, then the lighter model, then a friendly 503.
-({ r, models } = await run([503, 503, 503, 503]));
+// Busy every time: the lighter model once more after a second, then a friendly 503.
+({ r, models } = await run([503, 503, 503]));
 assert.equal(r.status, 503);
-assert.deepEqual(models, ["main", "main", "main", "gemini-flash-lite-latest"]);
+assert.deepEqual(models, ["main", "gemini-flash-lite-latest", "gemini-flash-lite-latest"]);
 assert.match(r.body.error, /Gemini/);
 
 // Quota spent: straight to the lighter model.

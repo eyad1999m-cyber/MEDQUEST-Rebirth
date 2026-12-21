@@ -49,9 +49,22 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   });
   if ((body as { stream?: unknown }).stream === true) {
     // Streaming: send the answer as it is written. Anything that goes wrong (busy, quota) falls through to the normal path below, which retries.
+    // A busy Gemini can accept the stream and then say nothing: wait only a few seconds for the first piece, then use the normal path (which has the lighter model).
     try {
       const up = await fetch(streamEndpoint(model), { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: request(true), signal: AbortSignal.timeout(90_000) });
-      if (up.ok && up.body) return { status: 200, body: textStream(up.body) };
+      if (up.ok && up.body) {
+        const rd = up.body.getReader();
+        const first = await Promise.race([rd.read(), new Promise<null>((ok) => setTimeout(() => ok(null), deep ? 40_000 : 7_000))]);
+        if (first && !first.done) {
+          let sent = false;
+          const whole = new ReadableStream<Uint8Array>({
+            async pull(c) { if (!sent) { sent = true; c.enqueue(first.value); return; } const n = await rd.read(); if (n.done) c.close(); else c.enqueue(n.value); },
+            cancel() { rd.cancel(); },
+          });
+          return { status: 200, body: textStream(whole) };
+        }
+        rd.cancel().catch(() => undefined);
+      }
     } catch { /* use the normal path */ }
   }
   const call = (m: string, thinking = true) =>
@@ -66,12 +79,11 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
     // then try the lighter Flash model, which has its own quota.
     let r = await call(model);
     if (r.status === 400) r = await call(model, false); // a model that cannot switch thinking off
-    for (const [wait, m] of [[1000, model], [3000, model], [0, FALLBACK]] as const) {
-      if (r.status !== 503 && r.status !== 429) break;
-      if (r.status === 429 && m === model) continue; // retrying the same model's spent quota is pointless
-      await new Promise((ok) => setTimeout(ok, wait));
-      r = await call(m);
-      if (r.status === 400) r = await call(m, false);
+    // Busy (503) or out of quota (429): go straight to the lighter model, which answers in about a second when the main one is overloaded.
+    if (r.status === 503 || r.status === 429) {
+      r = await call(FALLBACK);
+      if (r.status === 400) r = await call(FALLBACK, false);
+      if (r.status === 503) { await new Promise((ok) => setTimeout(ok, 1000)); r = await call(FALLBACK); }
     }
     const data = (await r.json().catch(() => ({}))) as {
       error?: { message?: string };

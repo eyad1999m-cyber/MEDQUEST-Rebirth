@@ -46,7 +46,7 @@ export async function askAI(system: string, prompt: string, signal: AbortSignal,
   const own = new AbortController(), stop = () => own.abort();
   signal.addEventListener("abort", stop, { once: true });
   let words = false;
-  const timer = setTimeout(() => { if (!words) own.abort(); }, deepOn() ? 60_000 : 12_000); // thinking deeper takes longer before the first word
+  const timer = setTimeout(() => { if (!words) own.abort(); }, deepOn() ? 60_000 : 15_000); // thinking deeper takes longer before the first word
   try {
     return await askOnce(system, prompt, own.signal, images, t => { words = true; clearTimeout(timer); onText(t); });
   } catch (e) {
