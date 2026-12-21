@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buyDevice, readDevices, readRoom, roomPrice, upgradeRoom } from "../src/hospital/room.ts";
+import { readRoom, readSpots, roomPrice, upgradeRoom, upgradeSpot } from "../src/hospital/room.ts";
 import { care, DEFAULT_LENGTH, nextPatient, transfusionTubes, visit } from "../src/hospital/care.ts";
 
 const start = new Date(2026, 11, 1, 9).getTime();
@@ -110,18 +110,20 @@ console.log("Hospital care rules passed");
 }
 console.log("Patient room upgrade rules passed");
 
-// Devices: locked until their department is open, then bought level by level.
+// Equipment spots: each level replaces the last one and waits for its department.
 {
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
   const studied = [{ minutes: 1000 }];
-  assert.equal(buyDevice(st, studied, "ventilator"), null); // ICU not open
-  assert.equal(buyDevice(st, studied, "cabinet").cabinet, 1);
-  assert.equal(buyDevice(st, studied, "cabinet").cabinet, 2);
-  assert.equal(buyDevice(st, studied, "cabinet"), null); // top level
-  assert.equal(buyDevice(st, studied, "nope"), null);
-  mem.set("medquest.hospital.departments.v1", '{"icu":1}');
-  assert.equal(buyDevice(st, [{ minutes: 100 }], "ventilator"), null); // not enough coins
-  mem.set("medquest.hospital.devices.v1", '{"cabinet":9,"lamp":1}');
-  assert.equal(readDevices(st).cabinet, 0); assert.equal(readDevices(st).lamp, 1);
+  assert.equal(upgradeSpot(st, studied, "care"), null); // Pharmacy not open
+  assert.equal(upgradeSpot(st, studied, "table").table, 1);
+  assert.equal(upgradeSpot(st, studied, "table"), null); // level 2 needs Reception level 2
+  mem.set("medquest.hospital.departments.v1", '{"reception":3,"icu":1}');
+  assert.equal(upgradeSpot(st, studied, "table").table, 2);
+  assert.equal(upgradeSpot(st, studied, "table").table, 3);
+  assert.equal(upgradeSpot(st, [{ minutes: 9000 }], "table"), null); // top level
+  assert.equal(upgradeSpot(st, studied, "nope"), null);
+  mem.set("medquest.hospital.devices.v1", '{"table":9,"care":2}');
+  assert.deepEqual(readSpots(st), { table: 0, care: 2, machine: 0 });
+  assert.equal(upgradeSpot(st, studied, "care"), null); // 200 coins left, the ventilator costs 900
 }
-console.log("Room device rules passed");
+console.log("Room equipment rules passed");

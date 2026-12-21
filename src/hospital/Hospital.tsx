@@ -4,7 +4,7 @@ import { care, LENGTHS, logOutcome, nextPatient, readWard, TRANSFUSION_MINUTES, 
 import { useBalance } from "../ui";
 import HospitalMap from "./HospitalMap";
 import { nameOf, readLevels } from "./departments";
-import { buyDevice, DEVICES, readDevices, readRoom, ROOM_MAX, ROOM_PARTS, roomPrice, upgradeRoom, type RoomPart } from "./room";
+import { readRoom, readSpots, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoom, upgradeSpot, type RoomPart } from "./room";
 import { AudioBus } from "../rush/audio";
 import "./hospital.css";
 
@@ -58,10 +58,10 @@ function PatientRoom() {
   };
   useEffect(() => () => clearTimeout(sleep.current), []);
   const coins = useBalance(), [room, setRoom] = useState(() => readRoom(localStorage));
-  const [devices, setDevices] = useState(() => readDevices(localStorage)), depts = readLevels(localStorage);
-  const buy = (id: string) => {
-    const next = buyDevice(localStorage, sessions(), id);
-    if (next) { setDevices(next); sound.unlock(); sound.play("coin"); }
+  const [spots, setSpots] = useState(() => readSpots(localStorage)), depts = readLevels(localStorage);
+  const equip = (id: string) => {
+    const next = upgradeSpot(localStorage, sessions(), id);
+    if (next) { setSpots(next); sound.unlock(); sound.play("coin"); }
   };
   const upgrade = (part: RoomPart) => {
     const next = upgradeRoom(localStorage, sessions(), part);
@@ -114,8 +114,8 @@ function PatientRoom() {
         {(["floor", "left", "right"] as const).map(k => <img key={k} className="hs-room" src={art(`room/${k}_${room[k]}`)} alt="" />)}
         <img className="hs-patient" src={art(`${p.sex}_${mood}`)} alt="" />
         {mood === "awake" && <img className="hs-patient hs-eyes" src={art(`${p.sex}_asleep`)} alt="" />}
-        {DEVICES.filter(d => devices[d.id]).map(d => <img key={d.id} className="hs-device" alt="" src={art(`devices/${d.id}-${devices[d.id]}`)}
-          style={{ left: d.x + "%", top: d.y + "%", height: d.h + "%", zIndex: d.y }} />)}
+        {SPOTS.filter(s => spots[s.id]).map(s => <img key={s.id} className="hs-device" alt="" src={art(`devices/${s.id}-${spots[s.id]}`)}
+          style={{ left: s.x + "%", top: s.y + "%", height: s.levels[spots[s.id] - 1].h + "%", zIndex: s.y }} />)}
         {/* The blood stand; the empty part of its bag is greyed out to show the level. */}
         <img className="hs-device hs-blood-stand" src={art("devices/blood")} alt="" />
         <img className="hs-device hs-blood-stand hs-drained" src={art("devices/blood")} alt=""
@@ -174,17 +174,6 @@ function PatientRoom() {
         )}
         {c.transfused && !c.complete && <p className="hs-medicine"><small>Transfusion given. Studying is still what completes care days.</small></p>}
         <details className="hs-settings">
-          <summary>Devices</summary>
-          {DEVICES.map(d => (
-            <p key={d.id} className="hs-upgrade">
-              <span>{d.name}{d.max > 1 && devices[d.id] ? ` · level ${devices[d.id]}` : ""}
-                {!depts[d.dept] && <small>Open {nameOf(d.dept)} first</small>}</span>
-              {devices[d.id] >= d.max ? <b>✓</b>
-                : <button type="button" disabled={!depts[d.dept] || coins < d.price} onClick={() => buy(d.id)} aria-label={`Buy ${d.name} for ${d.price} coins`}>✦ {d.price}</button>}
-            </p>
-          ))}
-        </details>
-        <details className="hs-settings">
           <summary>Upgrade room</summary>
           {(Object.keys(ROOM_PARTS) as RoomPart[]).map(part => {
             const next = room[part] + 1;
@@ -193,6 +182,17 @@ function PatientRoom() {
                 <span>{ROOM_PARTS[part]} · level {room[part]}</span>
                 {next > ROOM_MAX ? <b>Max</b>
                   : <button type="button" disabled={coins < roomPrice(next)} onClick={() => upgrade(part)} aria-label={`Upgrade ${ROOM_PARTS[part]} for ${roomPrice(next)} coins`}>✦ {roomPrice(next)}</button>}
+              </p>
+            );
+          })}
+          {SPOTS.map(s => {
+            const next = s.levels[spots[s.id]], locked = next && depts[next.dept] < next.deptLevel;
+            return (
+              <p key={s.id} className="hs-upgrade">
+                <span>{s.name} · {spots[s.id] ? `level ${spots[s.id]}` : "empty"}
+                  {next && <small>{locked ? `${next.name}: needs ${nameOf(next.dept)} level ${next.deptLevel}` : `Next: ${next.name}`}</small>}</span>
+                {!next ? <b>Max</b>
+                  : <button type="button" disabled={locked || coins < next.price} onClick={() => equip(s.id)} aria-label={`Get ${next.name} for ${next.price} coins`}>✦ {next.price}</button>}
               </p>
             );
           })}

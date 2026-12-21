@@ -26,37 +26,43 @@ export function upgradeRoom(storage: Storage, sessions: { minutes: number }[], p
   return upgraded;
 }
 
-// Devices in the room. Each one can be bought once its department is open; some have better levels.
+// Equipment spots. A spot holds one thing at a time: each level replaces the one before it.
 // x / y: where it stands on the floor, h: its height, all in % of the scene. Prices are provisional.
-type Device = { id: string; name: string; dept: DepartmentId; price: number; max: number; x: number; y: number; h: number };
-export const DEVICES: Device[] = [
-  { id: "cabinet", name: "Bedside cabinet", dept: "reception", price: 150, max: 2, x: 66, y: 87, h: 17 },
-  { id: "flowers", name: "Flowers", dept: "reception", price: 100, max: 1, x: 66, y: 75, h: 9 },
-  { id: "drip", name: "IV drip", dept: "pharmacy", price: 200, max: 3, x: 65, y: 55, h: 33 },
-  { id: "monitor", name: "Patient monitor", dept: "lab", price: 300, max: 1, x: 47, y: 55, h: 26 },
-  { id: "ultrasound", name: "Ultrasound", dept: "ultrasound", price: 600, max: 1, x: 39, y: 89, h: 24 },
-  { id: "oxygen", name: "Oxygen cylinder", dept: "er", price: 300, max: 1, x: 84, y: 73, h: 21 },
-  { id: "cart", name: "Crash cart", dept: "er", price: 500, max: 1, x: 24, y: 77, h: 24 },
-  { id: "lamp", name: "Surgical lamp", dept: "ot", price: 700, max: 1, x: 30, y: 67, h: 34 },
-  { id: "ventilator", name: "Ventilator", dept: "icu", price: 900, max: 1, x: 39, y: 61, h: 27 },
+type SpotLevel = { name: string; price: number; dept: DepartmentId; deptLevel: number; h: number };
+type Spot = { id: string; name: string; x: number; y: number; levels: SpotLevel[] };
+export const SPOTS: Spot[] = [
+  { id: "table", name: "Bedside table", x: 46, y: 56, levels: [
+    { name: "Cabinet", price: 150, dept: "reception", deptLevel: 1, h: 18 },
+    { name: "Cabinet with water", price: 250, dept: "reception", deptLevel: 2, h: 18 },
+    { name: "Cabinet with flowers", price: 400, dept: "reception", deptLevel: 3, h: 22.5 },
+  ] },
+  { id: "care", name: "Patient support", x: 35, y: 63, levels: [
+    { name: "Oxygen cylinder", price: 300, dept: "pharmacy", deptLevel: 1, h: 23 },
+    { name: "Patient monitor", price: 450, dept: "lab", deptLevel: 1, h: 27 },
+    { name: "Ventilator", price: 900, dept: "icu", deptLevel: 1, h: 29 },
+  ] },
+  { id: "machine", name: "Equipment", x: 83.5, y: 73.5, levels: [
+    { name: "Ultrasound", price: 500, dept: "ultrasound", deptLevel: 1, h: 24 },
+    { name: "Crash cart", price: 800, dept: "er", deptLevel: 1, h: 24 },
+  ] },
 ];
-const DEVICE_KEY = "medquest.hospital.devices.v1";
+const SPOT_KEY = "medquest.hospital.devices.v1";
 
-/** Owned level of every device, 0 when not bought yet. */
-export function readDevices(storage: Storage): Record<string, number> {
+/** Level of every spot, 0 while it is empty. */
+export function readSpots(storage: Storage): Record<string, number> {
   let saved: Record<string, unknown> = {};
-  try { saved = JSON.parse(storage.getItem(DEVICE_KEY) ?? "{}") ?? {}; } catch { /* unreadable: empty room */ }
-  return Object.fromEntries(DEVICES.map(d => {
-    const n = saved[d.id];
-    return [d.id, Number.isInteger(n) && (n as number) > 0 && (n as number) <= d.max ? (n as number) : 0];
+  try { saved = JSON.parse(storage.getItem(SPOT_KEY) ?? "{}") ?? {}; } catch { /* unreadable: empty room */ }
+  return Object.fromEntries(SPOTS.map(({ id, levels }) => {
+    const n = saved[id];
+    return [id, Number.isInteger(n) && (n as number) > 0 && (n as number) <= levels.length ? (n as number) : 0];
   }));
 }
 
-/** Buys a device or its next level; null (nothing changes) if locked, at the top, or short of coins. */
-export function buyDevice(storage: Storage, sessions: { minutes: number }[], id: string): Record<string, number> | null {
-  const d = DEVICES.find(x => x.id === id), owned = readDevices(storage);
-  if (!d || owned[id] >= d.max || !readLevels(storage)[d.dept] || !spend(storage, sessions, d.price)) return null;
-  const next = { ...owned, [id]: owned[id] + 1 };
-  storage.setItem(DEVICE_KEY, JSON.stringify(next));
-  return next;
+/** Buys the next level of a spot; null (nothing changes) if locked, at the top, or short of coins. */
+export function upgradeSpot(storage: Storage, sessions: { minutes: number }[], id: string): Record<string, number> | null {
+  const owned = readSpots(storage), next = SPOTS.find(s => s.id === id)?.levels[owned[id]];
+  if (!next || readLevels(storage)[next.dept] < next.deptLevel || !spend(storage, sessions, next.price)) return null;
+  const spots = { ...owned, [id]: owned[id] + 1 };
+  storage.setItem(SPOT_KEY, JSON.stringify(spots));
+  return spots;
 }
