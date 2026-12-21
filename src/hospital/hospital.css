@@ -11,25 +11,25 @@
 /* Breathing: the chest patch of the blanket rises and falls. */
 .hs-chest { transform-origin: 66% 24%; animation: hs-breathe 4.2s ease-in-out infinite; }
 @keyframes hs-breathe { 50% { transform: scale(1.06, 1.12); } }
-.hs-card { position: absolute; left: 24px; top: 24px; width: min(340px, calc(100% - 48px)); display: grid; gap: 8px; padding: 20px; border-radius: 14px; background: #10272fee; color: white; box-shadow: 0 10px 30px #0006; }
+.hs-card { position: absolute; left: 24px; top: 24px; width: min(340px, calc(100% - 48px)); display: grid; gap: 8px; padding: 20px; border-radius: 14px; background: rgb(var(--s2) / .93); color: var(--text); box-shadow: 0 10px 30px #0006; }
 .hs-card h3 { color: #8fe9d1; font-size: 14px; }
 .hs-card h2 { font-size: 22px; }
-.hs-card p { color: #cfe3e6; font-size: 14px; line-height: 1.6; }
+.hs-card p { color: var(--text); font-size: 14px; line-height: 1.6; }
 .hs-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
 .hs-status > span:last-child { color: #8fe9d1; }
 .hs-condition { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .hs-condition.bad { background: #ff6b6b33; color: #ffb3b3; }
 .hs-condition.warn { background: #ffcf5e33; color: #ffe39e; }
-.hs-condition.ok { background: #8fe9d122; color: #cfe3e6; }
+.hs-condition.ok { background: #8fe9d122; color: var(--text); }
 .hs-condition.good { background: #8fe9d144; color: #a3eed9; }
 .hs-card .hs-timer { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 13px; }
-.hs-timer b { color: white; font-variant-numeric: tabular-nums; }
-.hs-timer small { color: #9fb8bd; text-transform: none; letter-spacing: normal; font-weight: 400; }
-.hs-settings summary { cursor: pointer; color: #9fb8bd; font-size: 12px; }
-.hs-settings label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; color: #cfe3e6; }
-.hs-settings select { padding: 4px 8px; border-radius: 6px; border: 1px solid #ffffff33; background: #0b1d24; color: white; font: inherit; }
+.hs-timer b { color: var(--text); font-variant-numeric: tabular-nums; }
+.hs-timer small { color: var(--text-2); text-transform: none; letter-spacing: normal; font-weight: 400; }
+.hs-settings summary { cursor: pointer; color: var(--text-2); font-size: 12px; }
+.hs-settings label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--text); }
+.hs-settings select { padding: 4px 8px; border-radius: 6px; border: 1px solid rgb(var(--veil) / .20); background: rgb(var(--s1)); color: var(--text); font: inherit; }
 .hs-days { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.hs-days li { flex: 1; height: 6px; border-radius: 3px; background: #ffffff22; }
+.hs-days li { flex: 1; height: 6px; border-radius: 3px; background: rgb(var(--veil) / .13); }
 .hs-days li.done { background: #8fe9d1; }
 .hs-days li.today { background: #8fe9d166; }
 .hs-action { display: block; width: 100%; border: 0; font: inherit; cursor: pointer; margin-top: 4px; padding: 10px; border-radius: 10px; background: #a3eed9; color: #0d2a2a; font-weight: 700; text-align: center; text-decoration: none; }
@@ -45,7 +45,7 @@
 .hs-medicine button { padding: 8px 10px; border: 1px solid #e9c46a88; border-radius: 10px; background: #e9c46a1f; color: #f3d98b; font: inherit; font-weight: 700; cursor: pointer; }
 .hs-medicine button:hover:not(:disabled), .hs-medicine button:focus-visible { background: #e9c46a33; }
 .hs-medicine button:disabled { opacity: .55; cursor: not-allowed; }
-.hs-medicine small { text-transform: none; letter-spacing: normal; font-size: 12px; font-weight: 400; color: #b9c7c4; }
+.hs-medicine small { text-transform: none; letter-spacing: normal; font-size: 12px; font-weight: 400; color: var(--text-2); }
 /* Blood line: an IV stand by the bed with a blood bag; the tube runs red on the day of a transfusion. */
 .hs-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .hs-stand { fill: none; stroke: #8d969c; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
@@ -65,12 +65,12 @@
 .hs-tag .hs-condition.warn { background: #fff0c7; color: #7a5600; }
 .hs-tag .hs-condition.ok, .hs-tag .hs-condition.good { background: #d9f5ec; color: #135c49; }
 /* Blood bar: green at 100%, then yellow, orange and red as missed days add up. */
-.hs-blood-bar { position: relative; height: 18px; border-radius: 9px; background: #ffffff1a; overflow: hidden; }
+.hs-blood-bar { position: relative; height: 18px; border-radius: 9px; background: rgb(var(--veil) / .10); overflow: hidden; }
 .hs-blood-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: #3ccf7a; transition: width .6s ease, background .6s ease; }
 .hs-blood-bar.blood-75 i { background: #c9d43b; }
 .hs-blood-bar.blood-50 i { background: #f29a2e; }
 .hs-blood-bar.blood-25 i { background: #e0413c; animation: hs-pulse 1.2s ease-in-out infinite; }
-.hs-blood-bar b { position: relative; display: block; text-align: center; font-size: 11px; line-height: 18px; color: white; text-shadow: 0 1px 2px #0008; }
+.hs-blood-bar b { position: relative; display: block; text-align: center; font-size: 11px; line-height: 18px; color: var(--text); text-shadow: 0 1px 2px #0008; }
 @keyframes hs-pulse { 50% { opacity: .6; } }
 /* The patient looks worse as the blood level falls, and breathes slower and shallower. */
 .hs-patient, .hs-blanket { transition: filter .8s ease; }
@@ -104,12 +104,12 @@
 .hs-map-intro { color: var(--muted); }
 .hs-map-intro b { color: #f3d98b; }
 .hs-depts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
-.hs-dept { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #0b1d2a; }
+.hs-dept { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: rgb(var(--s2)); }
 .hs-dept h4 { margin: 0; font-size: 16px; }
 .hs-dept p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .hs-dept-art { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #5f636e; }
 .hs-dept-art img { width: 100%; height: 100%; object-fit: cover; transition: filter .4s; }
-.hs-dept-art span { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: #10272fcc; color: white; font-size: 12px; font-weight: 700; }
+.hs-dept-art span { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: rgb(var(--s2) / .80); color: var(--text); font-size: 12px; font-weight: 700; }
 .hs-dept.locked .hs-dept-art img { filter: grayscale(1) brightness(.5); }
 .hs-dept-art .hs-old { position: absolute; inset: 0; }
 .hs-dept-art .hs-old.was-locked { filter: grayscale(1) brightness(.5); }
@@ -129,7 +129,7 @@
 .hs-dept.lvl-2 .hs-dept-art { box-shadow: inset 0 0 0 2px #8fe9d188; }
 .hs-dept.lvl-3 .hs-dept-art { box-shadow: inset 0 0 0 3px #f3d98b; }
 .hs-pips { display: flex; align-items: center; gap: 4px; }
-.hs-pips i { width: 18px; height: 6px; border-radius: 3px; background: #ffffff22; }
+.hs-pips i { width: 18px; height: 6px; border-radius: 3px; background: rgb(var(--veil) / .13); }
 .hs-pips i.on { background: #8fe9d1; }
 .hs-pips small { margin-left: 6px; color: var(--muted); text-transform: none; letter-spacing: normal; }
 .hs-dept button { padding: 8px 10px; border-radius: 10px; border: 1px solid #e9c46a88; background: #e9c46a1f; color: #f3d98b; font: inherit; font-weight: 700; cursor: pointer; }

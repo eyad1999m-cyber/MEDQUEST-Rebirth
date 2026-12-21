@@ -106,10 +106,10 @@ main:has(.grid) {
   font-weight: 700;
 }
 .prompts .prompt {
-  background: #201c46ee;
+  background: rgb(var(--s2) / .93);
 }
 .prompts .prompt:hover {
-  background: #342b62;
+  background: color-mix(in srgb, rgb(var(--s1)) var(--mixk), #342b62);
 }
 .prompts svg {
   width: 20px;
@@ -256,7 +256,7 @@ figure {
     padding: 18px 24px;
     gap: 22px;
     background-image:
-      linear-gradient(90deg, #0b1936ed, #0e2046b8 48%, transparent 84%),
+      linear-gradient(90deg, rgb(var(--s2) / .93), rgb(var(--s2) / .72) 48%, transparent 84%),
       var(--scene);
   }
   .portrait,
@@ -357,7 +357,7 @@ figure {
   }
   .hero {
     background-image:
-      linear-gradient(90deg, #0b1936ed, #0e2046cd 52%, transparent 85%),
+      linear-gradient(90deg, rgb(var(--s2) / .93), rgb(var(--s2) / .80) 52%, transparent 85%),
       var(--scene);
   }
 }
@@ -407,7 +407,7 @@ figure {
   padding: 6px 14px;
   border-radius: 14px;
   border: 1px solid var(--gold);
-  background: #1c1404d9;
+  background: color-mix(in srgb, color-mix(in srgb, rgb(var(--s1)) var(--mixk), #1c1404) 85%, transparent);
   color: var(--gold);
   font: inherit;
   font-size: 13px;

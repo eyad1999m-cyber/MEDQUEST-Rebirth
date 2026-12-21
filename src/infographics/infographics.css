@@ -3,7 +3,7 @@
 .ig-step h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .ig-step h3 span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--cyan); color: #04121f; font-size: 12px; }
 .ig-step label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-.ig-step input, .ig-step select, .ig-step textarea { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: #060f1e99; color: white; font: inherit; font-size: 14px; }
+.ig-step input, .ig-step select, .ig-step textarea { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: rgb(var(--s1) / .60); color: var(--text); font: inherit; font-size: 14px; }
 .ig-step textarea { resize: vertical; line-height: 1.5; }
 .ig-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ig-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
@@ -34,19 +34,19 @@
 .ig-topic h4 svg, .ig-remove svg { width: 15px; height: 15px; }
 .ig-topic ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .ig-topic li { position: relative; display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
-.ig-topic li img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; background: #ffffff10; }
+.ig-topic li img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; background: rgb(var(--veil) / .06); }
 .ig-topic li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 26px; }
 .ig-remove { position: absolute; right: 6px; bottom: 6px; padding: 4px; border-radius: 6px; color: var(--muted); }
 .ig-remove:hover, .ig-remove:focus-visible { color: #ff6b6b; }
 .ig-empty { color: var(--muted); padding: 24px; border: 1px dashed var(--line); border-radius: 12px; }
 .infographics small { text-transform: none; letter-spacing: normal; font-weight: 400; }
-.ig-step textarea[readonly] { cursor: text; color: #d6e2f0; }
+.ig-step textarea[readonly] { cursor: text; color: var(--text); }
 .ig-pick { position: relative; display: flex !important; align-items: center; gap: 6px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; font-weight: 700; color: inherit !important; font-size: 14px !important; cursor: pointer; }
 .ig-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .ig-scroll { --base: min(100%, 720px); max-height: 85vh; overflow: auto; border-radius: 8px; }
 .ig-board { position: relative; width: calc(var(--base) * var(--z)); aspect-ratio: 1 / var(--r); overflow: hidden; background: #fff; border-radius: 8px; touch-action: none; container-type: inline-size; }
 .ig-board:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
-.ig-board > p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 30px; color: #667; text-align: center; font-size: 13px; }
+.ig-board > p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 30px; color: var(--text-3); text-align: center; font-size: 13px; }
 .ig-item { position: absolute; cursor: move; user-select: none; }
 .ig-item img { display: block; width: 100%; pointer-events: none; }
 .ig-item.sel { outline: 2px solid var(--cyan); }
@@ -75,15 +75,15 @@
 .ig-zoom b { min-width: 46px; text-align: center; font-size: 13px; }
 .ig-zoom button { padding: 8px; }
 .ig-zoom svg { width: 16px; height: 16px; }
-.ig-editor.full { overflow: auto; padding: 18px; background: #0a1224; }
+.ig-editor.full { overflow: auto; padding: 18px; background: rgb(var(--s1)); }
 .ig-editor.full .ig-scroll { --base: min(100%, calc((100vh - 230px) / var(--r))); max-height: calc(100vh - 210px); }
 .ig-item.ig-image { cursor: default; }
 .ig-item.ig-image.sel { outline: none; }
-.ig-cover { background: #1d2f55; border-radius: 4px; border: 2px dashed #7fdcff99; }
-.ig-cover-label { display: grid; place-items: center; height: 100%; color: #cfe4ff; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
+.ig-cover { background: rgb(var(--s2)); border-radius: 4px; border: 2px dashed #7fdcff99; }
+.ig-cover-label { display: grid; place-items: center; height: 100%; color: var(--text); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
 .ig-thumb { display: block; width: 100%; padding: 0; }
 .ig-thumb img { cursor: zoom-in; }
-.ig-viewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: #0a1224; }
+.ig-viewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: rgb(var(--s1)); }
 .ig-vbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .ig-vbar > b { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .ig-vbar button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-weight: 700; font-size: 13px; }
@@ -92,10 +92,10 @@
 .ig-vscroll { --base: min(100%, calc((100vh - 70px) / var(--r))); flex: 1; overflow: auto; display: flex; padding: 0; }
 .ig-vpage { position: relative; width: calc(var(--base) * var(--z)); flex: none; margin: 0 auto; }
 .ig-vpage img { display: block; width: 100%; user-select: none; }
-.ig-vcover { position: absolute; padding: 0; border-radius: 4px; background: #1d2f55; border: 2px solid #7fdcff66; cursor: pointer; transition: opacity .15s; }
+.ig-vcover { position: absolute; padding: 0; border-radius: 4px; background: rgb(var(--s2)); border: 2px solid #7fdcff66; cursor: pointer; transition: opacity .15s; }
 .ig-vcover.peek { background: transparent; border: 2px dashed #7fdcff; }
 /* The app's global button:hover paints over a class background, so repeat these on hover. */
-.ig-vcover, .ig-vcover:hover:not(:disabled) { background-color: #1d2f55; }
+.ig-vcover, .ig-vcover:hover:not(:disabled) { background-color: rgb(var(--s2)); }
 .ig-vcover.peek, .ig-vcover.peek:hover:not(:disabled) { background-color: transparent; }
 .ig-actions .ig-copy:hover:not(:disabled), .ig-primary:hover:not(:disabled) { background-color: var(--cyan); filter: brightness(1.1); }
 .ig-viewer.ig-editing { overflow: auto; padding: 14px; display: block; }

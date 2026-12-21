@@ -1,14 +1,14 @@
 .bestiary{max-width:860px;margin-top:20px}
 .bestiary h2{margin:0 0 12px}
 .bestiary-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
-.beast{display:grid;gap:4px;justify-items:center;text-align:center;padding:14px;border-radius:14px;background:rgba(255,255,255,.04);border:2px solid rgba(255,255,255,.08)}
+.beast{display:grid;gap:4px;justify-items:center;text-align:center;padding:14px;border-radius:14px;background:rgb(var(--veil) / .04);border:2px solid rgb(var(--veil) / .08)}
 .beast small{text-transform:none;opacity:.7}
 .beast-art{width:120px;aspect-ratio:400/360;background-size:400% 100%;background-position:0 0;background-repeat:no-repeat}
-.beast-art:not([style]){display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.08),transparent 70%)}
+.beast-art:not([style]){display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,rgb(var(--veil) / .08),transparent 70%)}
 .beast.unmet .beast-art{filter:brightness(0) opacity(.5)}
 .beast.bronze{border-color:#c07a3c}.beast.silver{border-color:#c9d1db}.beast.gold{border-color:#f2c14e;box-shadow:0 0 18px rgba(242,193,78,.25)}
 .beast-medal{font-weight:700;font-size:13px}
-.beast.bronze .beast-medal{color:#e09a5a}.beast.silver .beast-medal{color:#dfe6ee}.beast.gold .beast-medal{color:#f2c14e}
-.beast-next{width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+.beast.bronze .beast-medal{color:#e09a5a}.beast.silver .beast-medal{color:var(--text)}.beast.gold .beast-medal{color:#f2c14e}
+.beast-next{width:100%;height:6px;border-radius:3px;background:rgb(var(--veil) / .1);overflow:hidden}
 .beast-next i{display:block;height:100%;background:#2fd3e6}
 .beast-art svg{width:28px;height:28px;opacity:.5}

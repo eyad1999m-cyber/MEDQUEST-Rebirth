@@ -11,8 +11,70 @@
   --mint: #4be3ae;
   --violet: #bb9aff;
   --gold: #ffcf5e;
+  --mixk: 62%;
+  --text-2: #c2cee3;
+  --text-3: #8094b4;
+  --on-accent: #04121f;
+  /* Surfaces (rgb triplets so alpha works) and the tint used for hover/border veils. */
+  --s0: 6 15 30;
+  --s1: 15 27 51;
+  --s2: 20 36 74;
+  --veil: 255 255 255;
   --gap: 18px;
   --pad: 24px;
   --radius: 15px;
   --font: "Manrope Variable", Tahoma, sans-serif;
+}
+/* Dark: neutral near-black, accents unchanged. */
+:root[data-theme="dark"] {
+  --bg: #0a0b0f;
+  --panel: #14161c;
+  --rail: #0f1116;
+  --line: #2a2e38;
+  --text: #eceef3;
+  --muted: #a0a7b5;
+  --text-2: #bcc2cf;
+  --text-3: #7f8796;
+  --s0: 10 11 15;
+  --s1: 20 22 28;
+  --s2: 30 33 42;
+}
+/* Light. Accents are darkened so they stay readable on white. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f5fa;
+  --panel: #ffffff;
+  --rail: #e8edf5;
+  --line: #d3dae7;
+  --text: #14203a;
+  --muted: #55627d;
+  --mixk: 90%;
+  --text-2: #34425f;
+  --text-3: #66728c;
+  --cyan: #0a8aa0;
+  --blue: #2563eb;
+  --mint: #0b8a5f;
+  --violet: #6d46d9;
+  --gold: #a96d0a;
+  --on-accent: #ffffff;
+  --s0: 236 241 248;
+  --s1: 255 255 255;
+  --s2: 226 233 244;
+  --veil: 20 32 58;
+}
+/* Muted colors: calmer accents, for dark and default. */
+:root[data-muted="on"]:not([data-theme="light"]) {
+  --cyan: #77b9c2;
+  --blue: #7b9bd0;
+  --mint: #77bfa3;
+  --violet: #a89ccf;
+  --gold: #cdb274;
+  --muted: #a2adbf;
+}
+:root[data-muted="on"][data-theme="light"] {
+  --cyan: #3c7f8c;
+  --blue: #4a6aa8;
+  --mint: #3f826a;
+  --violet: #6f5fa8;
+  --gold: #8a6a2c;
 }

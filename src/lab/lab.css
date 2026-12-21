@@ -71,7 +71,7 @@
   display: none;
 }
 .lab button[aria-pressed="true"] {
-  background: #123d54;
+  background: rgb(var(--s2));
   color: var(--cyan);
   box-shadow: inset 0 0 0 1px #25718a;
 }
@@ -91,13 +91,13 @@
   position: relative;
   flex: 1;
   min-height: clamp(360px, 46vh, 610px);
-  background: #090e1e;
+  background: rgb(var(--s1));
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
 }
 .checker {
-  background: repeating-conic-gradient(#152038 0 25%, #101a30 0 50%) 0 0/24px
+  background: repeating-conic-gradient(rgb(var(--s2)) 0 25%, rgb(var(--s2)) 0 50%) 0 0/24px
     24px;
 }
 .lab canvas {
