@@ -33,7 +33,7 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   const reply = (status: number, body: object) => ({ status, body });
   let body: { system?: unknown; prompt?: unknown; images?: unknown; deep?: unknown };
   try { body = JSON.parse(raw); } catch { return reply(400, { error: "Invalid JSON" }); }
-  if (typeof body.system !== "string" || typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 60_000)
+  if (typeof body.system !== "string" || body.system.length > 20_000 || typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 60_000)
     return reply(400, { error: "system and prompt must be strings (prompt up to 60k characters)" });
   const images = body.images ?? [];
   if (!Array.isArray(images) || images.length > 4 || images.some((i) => typeof i !== "string" || !/^[A-Za-z0-9+/=]{1,2000000}$/.test(i)))
