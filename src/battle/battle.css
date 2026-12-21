@@ -76,7 +76,7 @@
 @media (max-width:640px){.battle-stage:has(.battle-result){aspect-ratio:auto;min-height:480px}.result-stats div{min-width:0}.result-stats dd{font-size:16px}.stars{font-size:28px}}
 @media (prefers-reduced-motion:reduce){.battle-result>*,.stars .on,.confetti i{animation:none}}
 /* Setup screen */
-.battle-setup{display:grid;gap:16px;padding:20px;border-radius:18px;background:rgb(var(--veil) / .04);border:1px solid rgb(var(--veil) / .08)}
+.battle-setup{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:20px;border-radius:18px;background:rgb(var(--veil) / .04);border:1px solid rgb(var(--veil) / .08)}
 .battle-setup h2{margin:0}
 .setup-count{display:grid;grid-template-columns:auto 1fr 80px;gap:14px;align-items:center}
 .setup-count input[type=range]{accent-color:#2fd3e6;width:100%}
@@ -108,6 +108,6 @@
 .battle-items svg{width:16px;height:16px}
 .battle-items b{min-width:18px;padding:0 5px;border-radius:9px;background:rgb(var(--veil) / .12);font-size:12px}
 .result-actions button.result-back{background:none;border:0;font:inherit;cursor:pointer}
-@media (max-width:640px){.setup-monsters{grid-template-columns:repeat(3,1fr)}.setup-count{grid-template-columns:1fr 70px}.setup-count span{grid-column:1/-1}.progress-bar{display:none}}
+@media (max-width:640px){.setup-monsters{grid-template-columns:repeat(3,minmax(0,1fr))}.setup-count{grid-template-columns:1fr 70px}.setup-count span{grid-column:1/-1}.progress-bar{display:none}}
 .result-reward{font-weight:800;color:#8ff0a4}
 .result-reward .gold{color:#ffd36b}

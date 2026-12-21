@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { CardContext } from "../cloud/card";
 import {
   PanelLeft,
   Files,
@@ -58,6 +59,7 @@ export default function Tutor({
   active: boolean;
   entry: string;
 }) {
+  const signedIn = useContext(CardContext);
   const {
     list,
     c,
@@ -173,7 +175,7 @@ export default function Tutor({
             <TutorAvatar />
             Professor AI
           </h1>
-          <span className="sample">Local demo</span>
+          {!signedIn && <span className="sample">Local demo</span>}
         </div>
         <div className="workspace">
           {panel === "history" && (

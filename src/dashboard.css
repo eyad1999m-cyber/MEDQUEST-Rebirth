@@ -64,6 +64,10 @@ main:has(.grid) {
 .lecture {
   margin: 8px 0;
 }
+.study.art > p {
+  display: block;
+  max-width: 58%; /* clear of the heart art */
+}
 .study .action {
   padding: 8px 15px;
 }

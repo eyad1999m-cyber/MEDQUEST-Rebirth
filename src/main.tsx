@@ -261,9 +261,9 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
           <main>
             <div className="split heading">
               <h1>{page}</h1>
-              <button className="demo" onClick={() => show("About this demo")}>
+              {!signedIn && <button className="demo" onClick={() => show("About this demo")}>
                 ● &nbsp; Demo data
-              </button>
+              </button>}
             </div>
             {page === "Dashboard" ? (
               <Dashboard
