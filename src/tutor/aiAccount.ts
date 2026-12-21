@@ -40,7 +40,25 @@ const DEEP_KEY = "medquest.professor.deep";
 export const deepOn = () => { try { return localStorage.getItem(DEEP_KEY) === "1"; } catch { return false; } };
 export function setDeep(on: boolean) { try { localStorage.setItem(DEEP_KEY, on ? "1" : "0"); } catch { /* storage blocked */ } }
 
+/** Asks the free AI; with `onText` the answer streams in. A stream that sends no word in time is dropped and the normal request is made instead. */
 export async function askAI(system: string, prompt: string, signal: AbortSignal, images: string[] = [], onText?: (text: string) => void): Promise<string | null> {
+  if (!onText) return askOnce(system, prompt, signal, images);
+  const own = new AbortController(), stop = () => own.abort();
+  signal.addEventListener("abort", stop, { once: true });
+  let words = false;
+  const timer = setTimeout(() => { if (!words) own.abort(); }, deepOn() ? 60_000 : 12_000); // thinking deeper takes longer before the first word
+  try {
+    return await askOnce(system, prompt, own.signal, images, t => { words = true; clearTimeout(timer); onText(t); });
+  } catch (e) {
+    if (signal.aborted || words) throw e;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", stop);
+  }
+  return askOnce(system, prompt, signal, images);
+}
+
+async function askOnce(system: string, prompt: string, signal: AbortSignal, images: string[] = [], onText?: (text: string) => void): Promise<string | null> {
   // shortcut: counted per browser, easy to reset; the hosted function (plan G2) must enforce it server-side.
   if (freeUsed() >= FREE_DAILY) throw new LimitError();
   const token = accessToken();
