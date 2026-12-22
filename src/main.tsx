@@ -47,6 +47,7 @@ import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
 import "./tokens.css";
 import "./style.css";
+import "./premium.css";
 import "./keepImages";
 import { Settings } from "./Settings";
 import Guide, { guideUnseen } from "./guide/Guide";

@@ -1,0 +1,43 @@
+/* Premium defaults for every plain form control. :where() keeps specificity at zero, so any page's own rule still wins. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), select, textarea) {
+  min-height: 38px;
+  padding: 8px 12px;
+  color: var(--text);
+  font: inherit;
+  border: 1px solid rgb(var(--veil) / .16);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgb(var(--veil) / .05), rgb(var(--veil) / .02)), rgb(var(--s1) / .7);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / .18);
+  transition: border-color .18s, box-shadow .18s, background .18s;
+}
+:where(textarea) { min-height: 76px; line-height: 1.5; resize: vertical; }
+:where(input, select, textarea)::placeholder { color: var(--text-3); opacity: .8; }
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):hover:not(:disabled) { border-color: rgb(var(--veil) / .3); }
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 28%, transparent), inset 0 1px 2px rgb(0 0 0 / .12);
+}
+:where(input, select, textarea):disabled { opacity: .55; cursor: not-allowed; }
+:where(select) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2338dfef' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E"), linear-gradient(180deg, rgb(var(--veil) / .05), rgb(var(--veil) / .02));
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 11px center, 0 0;
+  background-size: 16px, auto;
+  background-color: rgb(var(--s1) / .7);
+}
+:root[dir="rtl"] :where(select) { background-position: left 11px center, 0 0; padding-inline-end: 12px; padding-inline-start: 34px; }
+:where(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--cyan); }
+:where(input[type="number"]) { font-variant-numeric: tabular-nums; }
+:where(input[type="date"], input[type="time"]) { color-scheme: inherit; }
+/* Dialogs and cards get a soft entrance and lift on hover where they are interactive. */
+dialog { backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgb(var(--veil) / .08), 0 30px 70px -10px #000a; }
+dialog::backdrop { background: rgb(0 0 0 / .55); backdrop-filter: blur(4px); }
+a[href]:not(.action):hover > article, article:is(a, button):hover { border-color: rgb(var(--veil) / .28); }
+@media (prefers-reduced-motion: reduce) { :where(input, select, textarea) { transition: none; } }
+.settings-sound ~ article { margin-top: 14px; }
+:where(input[type="file"]) { max-width: 100%; padding: 6px; color: var(--text-2); border: 1px dashed rgb(var(--veil) / .25); border-radius: 10px; background: rgb(var(--s1) / .5); }
+:where(input[type="file"])::file-selector-button { margin-inline-end: 10px; padding: 6px 12px; font: inherit; font-weight: 700; color: var(--on-accent); border: 0; border-radius: 8px; background: linear-gradient(135deg, #38dfef, #418fff); cursor: pointer; }
