@@ -110,7 +110,6 @@ export function Profile() {
     // The account's saved doctor wins over this browser's copy.
     [look, setLook] = useState<Look>(() => playerLook(account?.card)),
     [editing, setEditing] = useState(false),
-    [view, setView] = useState<View>("front"),
     [saved, setSaved] = useState(true),
     [failed, setFailed] = useState(false),
     [trying, setTrying] = useState<Partial<Look> | null>(null), // a locked outfit or face style, shown but not saved
@@ -118,8 +117,7 @@ export function Profile() {
 
     canvas = useRef<HTMLCanvasElement>(null);
   const outfit = trying?.outfit ?? look.outfit, art = outfitArt[outfit], female = look.gender === "female";
-  // Only the resident's white coat has side and back art; other outfits and front-only hairstyles show the front.
-  const shown: View = female || outfit !== "resident" || frontOnly.includes(look.style) ? "front" : view;
+  const shown: View = "front"; // the editor shows the front only; the side and back art is not offered
   useEffect(() => {
     let live = true;
     const c = canvas.current;
@@ -177,7 +175,6 @@ export function Profile() {
           {outfit === "legendary" && shown === "front" && <Sparkles gender={look.gender} />}
           {failed && <p className="avatar-note" style={{ position: "absolute", bottom: 8, left: 12 }}>{tr("Could not load this view. Check your connection and pick it again.")}</p>}
         </div>
-        <div className="avatar-views">{row("View", Object.entries(views), shown, (v) => setView(v as View), female ? "Only the front view is drawn for the female doctor so far." : outfit !== "resident" ? "Only the front view is drawn for this outfit so far." : frontOnly.includes(look.style) ? "Only the front view is drawn for this hairstyle so far." : (look.beard !== "none" || look.mustache !== "none") && shown !== "front" ? "Facial hair shows in the front view for now." : undefined)}</div>
       </div>
       <div className="avatar-options">
         <button className="swatch" onClick={() => { setTrying(null); setEditing(false); }}>{tr("← Back to student card")}</button>
