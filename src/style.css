@@ -89,7 +89,7 @@ small,
   font-weight: 500;
 }
 small {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 1.5px;
   text-transform: uppercase;
   font-weight: 800;
@@ -137,7 +137,7 @@ nav small {
   display: block;
   margin: 14px 14px 4px;
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 12px;
 }
 nav a.row {
   padding: 7px 14px;
@@ -354,7 +354,7 @@ dialog {
   right: 10px;
   background: rgb(var(--s2) / .74);
   padding: 2px 6px;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.6px;
 }
 .art {
@@ -503,7 +503,7 @@ article section {
 }
 .chart {
   align-items: end;
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 .chart i {
@@ -627,7 +627,7 @@ dialog::backdrop,
   .badge,
   .boost {
     padding: 3px 5px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .grid {
     grid-template-columns: 1fr;
@@ -659,7 +659,7 @@ dialog::backdrop,
     width: 68px;
   }
   .portrait b {
-    font-size: 11px;
+    font-size: 12px;
     padding: 4px 8px;
     bottom: -7px;
   }
@@ -831,7 +831,7 @@ dialog::backdrop,
   color: var(--text-2);
 }
 /* Friend request badges (sidebar + bell) */
-.nav-badge { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #ff5f7a; color: #fff; font-size: 11px; text-align: center; }
+.nav-badge { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #ff5f7a; color: #fff; font-size: 12px; text-align: center; }
 .compact nav a.row { position: relative; }
 .compact .nav-badge { position: absolute; top: 2px; right: 2px; margin: 0; }
 .bell { position: relative; }
@@ -933,3 +933,5 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 /* Arabic / RTL: mirror the sidebar and keep numbers readable */
 :root[dir="rtl"] body { font-family: "Segoe UI", Tahoma, system-ui, sans-serif; }
 :root[dir="rtl"] .gift-rain { direction: ltr; }
+/* Phones: keep the heart and brain art faint so the small grey lines on top stay readable. */
+@media (max-width: 740px) { .art:before { opacity: .4; } }

@@ -11,15 +11,15 @@
   --rail: #0c162a;
   --line: #293954;
   --text: #f4f7ff;
-  --muted: #afbdd5;
+  --muted: #c3cfe3;
   --cyan: #38dfef;
   --blue: #418fff;
   --mint: #4be3ae;
   --violet: #bb9aff;
   --gold: #ffcf5e;
   --mixk: 62%;
-  --text-2: #c2cee3;
-  --text-3: #8094b4;
+  --text-2: #d2dcec;
+  --text-3: #a3b4cf;
   --on-accent: #04121f;
   /* Surfaces (rgb triplets so alpha works) and the tint used for hover/border veils. */
   --s0: 6 15 30;
@@ -39,9 +39,9 @@
   --rail: #0f1116;
   --line: #2a2e38;
   --text: #eceef3;
-  --muted: #a0a7b5;
-  --text-2: #bcc2cf;
-  --text-3: #7f8796;
+  --muted: #b5bcc9;
+  --text-2: #cdd2dc;
+  --text-3: #a0a8b6;
   --s0: 10 11 15;
   --s1: 20 22 28;
   --s2: 30 33 42;
@@ -54,10 +54,10 @@
   --rail: #e8edf5;
   --line: #d3dae7;
   --text: #14203a;
-  --muted: #55627d;
+  --muted: #46526c;
   --mixk: 90%;
   --text-2: #34425f;
-  --text-3: #66728c;
+  --text-3: #55617a;
   --cyan: #0a8aa0;
   --blue: #2563eb;
   --mint: #0b8a5f;
@@ -76,7 +76,7 @@
   --mint: #77bfa3;
   --violet: #a89ccf;
   --gold: #cdb274;
-  --muted: #a2adbf;
+  --muted: #b6c0d0;
 }
 :root[data-muted="on"][data-theme="light"] {
   --cyan: #3c7f8c;

@@ -52,7 +52,7 @@
 .hs-blood-bar.blood-75 i { background: #c9d43b; }
 .hs-blood-bar.blood-50 i { background: #f29a2e; }
 .hs-blood-bar.blood-25 i { background: #e0413c; animation: hs-pulse 1.2s ease-in-out infinite; }
-.hs-blood-bar b { position: relative; display: block; text-align: center; font-size: 11px; line-height: 18px; color: var(--text); text-shadow: 0 1px 2px #0008; }
+.hs-blood-bar b { position: relative; display: block; text-align: center; font-size: 12px; line-height: 18px; color: var(--text); text-shadow: 0 1px 2px #0008; }
 @keyframes hs-pulse { 50% { opacity: .6; } }
 /* The art shows how the patient is doing; only death fades the colours. */
 .hs-patient { transition: filter .8s ease; }
@@ -205,7 +205,7 @@
 .hs-dept button:disabled { opacity: .5; cursor: not-allowed; }
 .hs-dept .hs-visit { border-color: #8fe9d188; background: #8fe9d11a; color: #a3eed9; }
 .hs-needs { color: #ffb3b3; font-size: 12px; text-transform: none; letter-spacing: normal; }
-@media (max-width: 760px) { .hs-scene .hs-win { top: 1%; padding: 4px 12px; } .hs-scene .hs-win b { font-size: 14px; } .hs-scene .hs-win i { font-size: 18px; } .hs-scene .hs-win small { font-size: 10px; } }
+@media (max-width: 760px) { .hs-scene .hs-win { top: 1%; padding: 4px 12px; } .hs-scene .hs-win b { font-size: 14px; } .hs-scene .hs-win i { font-size: 18px; } .hs-scene .hs-win small { font-size: 12px; } }
 /* Patient card additions. */
 .hs-card h3 small { color: var(--text-2); font-weight: 400; text-transform: none; letter-spacing: normal; }
 .hs-stay, .hs-absent { margin: 0; }
@@ -305,7 +305,7 @@
 .hs-option.on { border-color: #7ff0d6; box-shadow: 0 0 22px #7ff0d63d; }
 .hs-option.next { border-color: #f0c96a73; }
 .hs-option.locked .hs-pic > * { filter: grayscale(.8) brightness(.6); }
-.hs-option em { position: absolute; inset-inline-start: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; background: #7ff0d6; color: #06281f; font-size: 11px; font-style: normal; font-weight: 800; }
+.hs-option em { position: absolute; inset-inline-start: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; background: #7ff0d6; color: #06281f; font-size: 12px; font-style: normal; font-weight: 800; }
 .hs-option em svg, .hs-needs svg { width: 13px; height: 13px; }
 .hs-option-text { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; font-size: 14px; }
 .hs-stars { display: inline-flex; gap: 1px; flex: none; }

@@ -41,7 +41,7 @@
 .pl-ring .track { stroke: rgb(var(--veil) / .08); }
 .pl-ring .fill { stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
 .pl-ring b { position: relative; font-size: 15px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.pl-ring small { position: relative; font-size: 10px; }
+.pl-ring small { position: relative; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .pl-ring .fill { transition: none; } }
 .pl-stat { display: grid; justify-items: center; }
 .pl-stat b { font-size: 22px; color: var(--cyan); }
@@ -76,7 +76,7 @@
 .pl-table input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--mint); }
 .pl-day > .pl-row { padding: 8px 14px; }
 .planner .pl-add { margin: 6px 14px 10px; padding: 4px 8px; border: 0; color: var(--muted); font-weight: 600; font-size: 13px; }
-.pl-kind { padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; color: var(--text); background: #4a8df540; }
+.pl-kind { padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--text); background: #4a8df540; }
 .pl-kind.pl-review { background: #d9677f40; }
 .pl-kind.pl-revision { background: #b89a2c40; }
 /* Validated categorical trio on the dark panel: study, review, revision. */
@@ -94,7 +94,7 @@
 .pl-swatch.pl-line { height: 0; border-top: 2px dashed var(--muted); border-radius: 0; }
 .pl-chart { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; height: 196px; padding: 16px 0 20px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 .pl-limit { position: absolute; left: 0; right: 0; translate: 0 -20px; border-top: 2px dashed #afbdd566; pointer-events: none; }
-.pl-limit small { position: absolute; right: 0; top: -18px; font-size: 11px; }
+.pl-limit small { position: absolute; right: 0; top: -18px; font-size: 12px; }
 .planner .pl-col { position: relative; flex: 1 0 18px; min-width: 18px; max-width: 64px; height: 160px; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; padding: 0 2px; border: 0; border-radius: 4px 4px 0 0; }
 .planner .pl-col:hover, .planner .pl-col:focus-visible { background: rgb(var(--veil) / .05); }
 .pl-pair { display: flex; align-items: flex-end; gap: 2px; }
@@ -103,7 +103,7 @@
 .pl-stack i { display: block; min-height: 2px; }
 .pl-stack i:last-child { border-radius: 4px 4px 0 0; }
 .pl-col.past .pl-stack { opacity: .45; }
-.pl-col > small { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 11px; }
+.pl-col > small { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 12px; }
 .pl-col.today > small { color: var(--cyan); font-weight: 700; }
 .pl-legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 0; font-size: 13px; }
 .pl-legend span { display: flex; align-items: center; gap: 6px; }
@@ -265,7 +265,7 @@
 .pl-bl-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); }
 .pl-bl-topic { display: grid; min-width: 0; }
 .pl-bl-topic > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.pl-bl-topic small { color: var(--muted); font-size: 11px; }
+.pl-bl-topic small { color: var(--muted); font-size: 12px; }
 .pl-bl-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .planner .pl-bl-acts input[type="date"] { height: 32px; padding: 4px 8px; }
 .planner .pl-bl-acts > button:not(.pl-bl-move) { border: 0; color: var(--muted); }
@@ -304,7 +304,7 @@
 .pl-day.drop { border-color: var(--cyan); background: linear-gradient(180deg, #38dfef1f, rgb(var(--s2))); box-shadow: 0 0 0 2px #38dfef55, 0 10px 28px #38dfef22; }
 .pl-table td:first-child { white-space: nowrap; }
 @media (max-width: 800px) { .pl-grip { display: none; } }
-.planner .pl-kind-link { border: 0; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; padding: 2px 8px; }
+.planner .pl-kind-link { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; padding: 2px 8px; }
 .planner .pl-kind-link:hover { filter: brightness(1.25); color: #f6c4d0; }
 .pl-table td:first-child { display: table-cell; }
 .pl-table td:first-child .pl-grip { margin-right: 2px; }
@@ -329,4 +329,4 @@
 .pl-drag-topic:hover { box-shadow: inset 0 0 0 1px #38dfef80; }
 .planner .pl-pin { width: 12px; height: 12px; margin-left: 6px; color: var(--gold); vertical-align: -1px; }
 .planner .pl-table .pl-min input { width: 58px; padding: 3px 6px; text-align: right; font-size: 13px; }
-.pl-table .pl-min small { font-size: 11px; margin-left: 3px; }
+.pl-table .pl-min small { font-size: 12px; margin-left: 3px; }
