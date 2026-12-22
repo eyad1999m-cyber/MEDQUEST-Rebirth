@@ -944,3 +944,8 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 .side-feedback .fb-min:hover { opacity: 1; }
 .side-feedback .fb-min svg { width: 16px; height: 16px; }
 .side-feedback.min { padding-block: 8px; }
+/* Arabic: the text sits on the right, so the heart and brain art moves to the left */
+:root[dir="rtl"] .art:before { inset: 0 45% 0 0; }
+:root[dir="rtl"] .study:before { inset: 0 54% 0 -3%; }
+:root[dir="rtl"] .ai:before { inset: 0 52% 25% 0; }
+@media (max-width: 740px) { :root[dir="rtl"] .ai:before { inset: 0 55% 56% -5%; } }
