@@ -155,3 +155,23 @@
 .km-key.cards { background: none; border: 2px solid #5fe3a1; }
 @keyframes km-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .rv-due .km-review { animation: none; } }
+
+/* Universe: every book is a galaxy */
+.uv { padding: 14px; margin-bottom: 16px; }
+.uv-hint { color: #9fb4e6; font-size: 12px; }
+.uv-svg { transition: transform .65s cubic-bezier(.6, 0, .9, .5), opacity .65s ease-in; }
+.uv-svg.leaving { transform: scale(3.2); opacity: 0; }
+.uv-galaxy { cursor: pointer; outline: none; }
+.uv-hit { fill: transparent; }
+.uv-spin { animation: uv-turn 90s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes uv-turn { to { transform: rotate(360deg); } }
+.uv-ring { fill: none; stroke: #ffffff22; stroke-dasharray: 3 6; }
+.uv-prog { fill: none; stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 4px currentColor); }
+.uv-galaxy { transition: transform .3s; }
+.uv-galaxy:hover .uv-ring, .uv-galaxy:focus-visible .uv-ring { stroke: #ffffff88; }
+.uv-sub { fill: #9fb4e6; font-size: 11px; text-anchor: middle; }
+.uv-inside { animation: uv-arrive .6s cubic-bezier(.1, .6, .3, 1); }
+.uv-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 7px 14px; border-radius: 9px; font-weight: 700; color: #eef2ff; background: #1a1440cc; border: 1px solid #a88bff66; }
+.uv-back svg { width: 16px; height: 16px; }
+@keyframes uv-arrive { from { transform: scale(.55); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .uv-spin, .uv-inside { animation: none; } .uv-svg { transition: none; } }

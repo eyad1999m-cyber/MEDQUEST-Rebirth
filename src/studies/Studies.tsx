@@ -8,6 +8,7 @@ import { href } from "../navigation";
 import { cleanTitle, lectures, percent, readMarks, resume, type Status } from "./progress";
 import { readPlans } from "../planner/plan";
 import KnowledgeMap from "./KnowledgeMap";
+import Universe from "./Universe";
 import "./studies.css";
 import { tr } from "../i18n";
 
@@ -97,6 +98,7 @@ export default function Studies() {
   const { loading, subjects, stop, refresh } = useStudies();
   const [showMap] = useState(() => { const id = sessionStorage.getItem(SHOW_MAP); sessionStorage.removeItem(SHOW_MAP); return id; });
   useEffect(() => { if (!loading && showMap) document.getElementById("km-" + showMap)?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [loading]);
+  const galaxies = subjects.flatMap(s => s.books.flatMap(b => (b.book?.topics.length ? [{ id: b.file.id, name: title(b.file.name), subject: s.subject, book: b.book }] : [])));
   if (loading) return <p className="ms-empty">{tr("Loading your books…")}</p>;
   return (
     <article className="my-studies">
@@ -109,6 +111,7 @@ export default function Studies() {
           <button onClick={() => openBook(stop.file.id, stop.page)}><CirclePlay /> {tr("Continue")}</button>
         </section>
       )}
+      {galaxies.length > 1 && <Universe galaxies={galaxies} refresh={refresh} />}
       {!subjects.length && (
         <p className="ms-empty">{tr("No study books yet. Add your books under a subject in the")} <a href={href("Library")}>{tr("Library")}</a>{tr(", and their lectures show up here.")}</p>
       )}
