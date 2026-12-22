@@ -887,7 +887,7 @@ a.notice:hover, a.notice:focus-visible { border-color: var(--n); }
 .notice-text small b { color: var(--text); }
 .notice-go { padding: 7px 14px; border-radius: 10px; font-weight: 800; color: #06121f; background: var(--n); text-decoration: none; }
 .notice-empty { margin: 0; color: var(--muted); text-align: center; padding: 18px; }
-.notice.duel, .notice.race { --n: #ff9f43; } .notice.plan { --n: #6ea8ff; } .notice.missed { --n: #ff6b7d; } .notice.rank { --n: #ffcf5e; } .notice.cards { --n: #4be3ae; } .notice.room { --n: #ffcf5e; }
+.notice.race { --n: #ff9f43; } .notice.plan { --n: #6ea8ff; } .notice.missed { --n: #ff6b7d; } .notice.rank { --n: #ffcf5e; } .notice.cards { --n: #4be3ae; } .notice.invite { --n: #ffcf5e; }
 .theme-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .theme-pick button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .theme-pick button.on { border-color: var(--cyan); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); }

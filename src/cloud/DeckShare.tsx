@@ -4,6 +4,7 @@ import { supabase } from "./client";
 import { RequestsContext } from "./requests";
 import { putCards, readCards } from "../practice/cards";
 import { packDeck, unpackDeck } from "../practice/deckShare";
+import { trf } from "../hospital/words";
 import { tr } from "../i18n";
 
 type Friend = { id: string; student_no: number; full_name: string | null; state: string };
@@ -80,7 +81,7 @@ export function IncomingDecks() {
       {decks.map((d) => (
         <div key={d.id} className="fc-incoming-row">
           <span className="pr-emblem"><Layers /></span>
-          <span><b>{d.sender_name} sent you a deck</b><small>{d.deck_name} · {d.card_count} {d.card_count === 1 ? "card" : "cards"}</small></span>
+          <span><b>{trf("{who} sent you a deck", { who: d.sender_name })}</b><small><span data-own dir="auto">{d.deck_name}</span> · {d.card_count}</small></span>
           <button className="pr-main" disabled={busy === d.id} onClick={() => accept(d)}>{tr("Accept")}</button>
           <button className="pr-ghost" disabled={busy === d.id} onClick={() => decline(d)}>{tr("Decline")}</button>
         </div>

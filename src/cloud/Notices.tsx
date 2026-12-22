@@ -28,8 +28,8 @@ export function Notices({ requests, invites, duels, rooms, decks, news, cards, p
   const social = [
     ...(requests ? [line("requests", "request", UserPlus, "Friends", requests === 1 ? tr("New friend request") : trf("New friend requests: {n}", { n: requests }), tr("A classmate wants to add you"), tr("View"), friendsTab("add"))] : []),
     ...invites.map((t) => line("t" + t.name, "team", Users, "Friends", tr("Team invitation"), trf("{who} invited you to {name}", { who: t.invited_by ?? tr("A friend"), name: t.name }), tr("Open"), friendsTab("ranking"))),
-    ...rooms.map((r) => line("r" + r.code, "room", DoorOpen, "Study Room", tr("Study room invitation"), trf("{who} invited you to {name}", { who: r.invited_by, name: r.room_name }), tr("Open"))),
-    ...duels.map((who, i) => line(`d${who}${i}`, "duel", Swords, "Friends", tr("New challenge"), trf("{who} challenged you to a study duel", { who }), tr("Respond"), friendsTab("duels"))),
+    ...rooms.map((r) => line("r" + r.code, "invite", DoorOpen, "Study Room", tr("Study room invitation"), trf("{who} invited you to {name}", { who: r.invited_by, name: r.room_name }), tr("Open"))),
+    ...duels.map((who, i) => line(`d${who}${i}`, "race", Swords, "Friends", tr("New challenge"), trf("{who} challenged you to a study duel", { who }), tr("Respond"), friendsTab("duels"))),
     ...news.map((n) => { const [title, body] = newsText(n); return line(n.id, "race", n.team ? Users : Swords, "Friends", title, body, tr("Open"), friendsTab(n.team ? "ranking" : "duels")); }),
   ];
   const study = [

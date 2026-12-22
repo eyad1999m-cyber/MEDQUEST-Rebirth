@@ -248,6 +248,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     const machine = chamber.current?.closest<HTMLElement>(".bl-machine"), lab = machine?.closest<HTMLElement>(".benchlab");
     if (!machine || !lab) return;
     const seat = () => {
+      if (!chamber.current) return; // the page was left while a resize was on its way
       const room = lab.getBoundingClientRect(), body = chamber.current!.getBoundingClientRect();
       const height = Math.max(room.height, room.width * 732 / 1300);
       const counter = room.top + (room.height - height) / 2 + height * .71;

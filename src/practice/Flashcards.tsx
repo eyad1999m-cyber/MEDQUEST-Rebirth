@@ -45,7 +45,7 @@ function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, groups 
               {n.children.length ? (
                 <button className="fc-caret" aria-label={tr(collapsed.has(n.path) ? "Show subdecks" : "Hide subdecks")} onClick={() => toggle(n.path)}>{collapsed.has(n.path) ? <ChevronRight /> : <ChevronDown />}</button>
               ) : <span className="fc-caret" />}
-              <button className="fc-deck-name" onClick={() => open(n.path)}>{n.name}</button>
+              <button className="fc-deck-name" data-own dir="auto" onClick={() => open(n.path)}>{n.name}</button>
               <button className="fc-caret fc-move" title={tr("Move to a group")} aria-label={`${tr("Move to a group")}: ${n.name}`} aria-expanded={moving === n.path} onClick={() => move(moving === n.path ? "" : n.path)}><FolderInput /></button>
             </th>
             {num(n.counts.new, "new")}{num(n.counts.learn, "learn")}{num(n.counts.due, "due")}
@@ -73,7 +73,7 @@ function MoveDeck({ path, groups, close }: { path: string; groups: string[]; clo
     <form className="fc-name" onSubmit={submit}>
       <select autoFocus aria-label={tr("Group")} value={to} onChange={e => { setTo(e.target.value); setError(""); }}>
         {from && <option value="">{tr("No group")}</option>}
-        {options.map(g => <option key={g} value={g}>{label(g)}</option>)}
+        {options.map(g => <option key={g} data-own value={g}>{label(g)}</option>)}
         <option value={"\u0000new"}>{tr("+ New group…")}</option>
       </select>
       {to === "\u0000new" && <input aria-label={tr("Group name")} placeholder={tr("Group name")} value={fresh} onChange={e => setFresh(e.target.value)} maxLength={100} required />}
@@ -100,7 +100,7 @@ function NewGroup({ decks, close }: { decks: string[]; close: () => void }) {
       {decks.length > 0 && (
         <fieldset>
           <legend>{tr("Decks to put in it")}</legend>
-          {decks.map(d => <label key={d} className="fc-check"><input type="checkbox" checked={picked.includes(d)} onChange={() => setPicked(p => (p.includes(d) ? p.filter(x => x !== d) : [...p, d]))} /> <span dir="auto">{d}</span></label>)}
+          {decks.map(d => <label key={d} className="fc-check"><input type="checkbox" checked={picked.includes(d)} onChange={() => setPicked(p => (p.includes(d) ? p.filter(x => x !== d) : [...p, d]))} /> <span data-own dir="auto">{d}</span></label>)}
         </fieldset>
       )}
       <button className="pr-main" type="submit">{tr("Create group")}</button>
@@ -209,7 +209,7 @@ export default function Flashcards() {
         <>
           <div className="fc-deckbar">
             <button className="pr-ghost" onClick={() => { setOpened(false); setEditing(null); setNaming(""); }}><ArrowLeft /> {tr("Decks")}</button>
-            <span className="fc-deck-title"><b>{deck ? label(deck) : tr("Every deck")}</b></span>
+            <span className="fc-deck-title">{deck ? <b data-own dir="auto">{label(deck)}</b> : <b>{tr("Every deck")}</b>}</span>
             {deck && !naming && (
               <>
                 {cloudOn && chosen.length > 0 && <button className="pr-ghost" onClick={() => setSending(s => !s)}><Send /> {tr("Send to friend")}</button>}
