@@ -6,8 +6,10 @@ import { WALLET_EVENT } from "../economy/wallet";
 import { href } from "../navigation";
 import { readReviews, reviewOf, REVIEW_FOCUS } from "./review";
 import { claimStudy, rewardFor, type Reward } from "./rewards";
+import { usePan } from "./usePan";
 import { bodySize, cleanTitle, wrapTitle, examsByTopic, galaxyLayout, linkedTo, markKey, percent, readLinks, sections, setMark, toggleLink, type Lecture } from "./progress";
 import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 
 const fmtDay = (d: string) => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const short = (s: string, n = 16) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
@@ -21,7 +23,7 @@ const examColor = (c: number) => `var(--exam-${c % 4})`;
 export default function KnowledgeMap({ book, list, plans, changed }: {
   book: Book; list: Lecture[]; plans: Parameters<typeof examsByTopic>[0]; changed: () => void;
 }) {
-  const uid = useId().replace(/:/g, ""), [picked, setPicked] = useState<string>(), [linking, setLinking] = useState(false), [links, setLinks] = useState(() => readLinks(localStorage));
+  const uid = useId().replace(/:/g, ""), [picked, setPicked] = useState<string>(), [linking, setLinking] = useState(false), [panned, setPanned] = useState(false), [links, setLinks] = useState(() => readLinks(localStorage));
   const key = (id: string) => markKey(book.fileId, id), byKey = new Map(list.map(l => [key(l.id), l]));
   const exams = examsByTopic(plans, book.fileId), groups = sections(book, list), layout = galaxyLayout(groups.map(g => ({ ...g, name: g.name || book.fileName.replace(/\.pdf$/i, "") }))),
     sel = list.find(l => l.id === picked), near = sel ? linkedTo(links, key(sel.id)) : [],
@@ -29,7 +31,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
   const cards = readReviews(localStorage), rev = (l: Lecture) => reviewOf(cards, book.fileName, l), selRev = sel ? rev(sel) : null;
   const reviewNow = () => {
     if (!selRev) return;
-    sessionStorage.setItem(REVIEW_FOCUS, JSON.stringify({ subject: selRev.subject, lecture: selRev.lecture, tab: tr("study") }));
+    sessionStorage.setItem(REVIEW_FOCUS, JSON.stringify({ subject: selRev.subject, lecture: selRev.lecture, tab: "study" }));
     sessionStorage.setItem("medquest.practice.mode", "cards");
     window.dispatchEvent(new Event("medquest:open-cards"));
     location.hash = href("Practice");
@@ -45,7 +47,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
   };
   function choose(id: string) {
     if (linking && sel && id !== sel.id) { setLinks(toggleLink(localStorage, key(sel.id), key(id))); setLinking(false); return; }
-    setLinking(false);
+    setLinking(false); setPanned(false);
     setPicked(picked === id ? undefined : id);
   }
   const n = (s: keyof Lecture) => list.filter(l => l[s]).length;
@@ -54,6 +56,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
   const W = layout.width + 2 * PAD, H = layout.height + 2 * PAD, full = [-PAD, -PAD, W, H];
   const svg = useRef<SVGSVGElement>(null), back = useRef<SVGSVGElement>(null), vbNow = useRef(full), frame = useRef(0);
   useEffect(() => {
+    if (panned) return; // the student is holding the camera
     const p = sel && layout.nodes[sel.id], w = Math.min(W, Math.max(520, W / 2.4)), h = (w * H) / W;
     const to = p ? [p.x - w / 2, p.y - h / 2, w, h] : full, from = vbNow.current, start = performance.now();
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, ms = 1100;
@@ -71,27 +74,28 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
     };
     frame.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame.current);
-  }, [picked, W, H]);
-  const zoomOut = () => { setLinking(false); setPicked(undefined); };
+  }, [picked, W, H, panned]);
+  const zoomOut = () => { setLinking(false); setPanned(false); setPicked(undefined); };
+  const space = usePan(svg, back, vbNow, layout, () => { cancelAnimationFrame(frame.current); setPanned(true); });
   return (
     <section className={"km" + (sel ? " has-pick" : "") + (linking ? " linking" : "")} id={"km-" + book.fileId} aria-label={tr("Knowledge Map")}
-      onKeyDown={e => { if (e.key === "Escape" && sel) zoomOut(); }}>
+      onKeyDown={e => { if (e.key === "Escape" && (sel || panned)) zoomOut(); }}>
       <div className="km-head">
-        <h4><Network /> <span>{book.fileName.replace(/\.pdf$/i, "")} <em>{tr("Galaxy")}</em></span></h4>
+        <h4><Network /> <span><span data-own>{book.fileName.replace(/\.pdf$/i, "")}</span> <em>{tr("Galaxy")}</em></span></h4>
         <div className="km-legend">
-          <span><i className="km-key exam" /> In a Study Plan</span>
-          <span><i className="km-key viewed" /> Viewed {n("viewed")}</span>
-          <span><i className="km-key studied" /> Studied {n("studied")}</span>
-          <span><i className="km-key mastered" /> Mastered {n("mastered")}</span>
+          <span><i className="km-key exam" /> {tr("In a Study Plan")}</span>
+          <span><i className="km-key viewed" /> {tr("Viewed")} {n("viewed")}</span>
+          <span><i className="km-key studied" /> {tr("Studied")} {n("studied")}</span>
+          <span><i className="km-key mastered" /> {tr("Mastered")} {n("mastered")}</span>
           <span><i className="km-key link" /> {tr("Linked")}</span>
-          <span><i className="km-key due" /> Needs review {list.filter(l => rev(l).state === "due").length}</span>
-          <span><i className="km-key cards" /> Cards done {list.filter(l => rev(l).state === "done").length}</span>
+          <span><i className="km-key due" /> {tr("Needs review")} {list.filter(l => rev(l).state === "due").length}</span>
+          <span><i className="km-key cards" /> {tr("Cards done")} {list.filter(l => rev(l).state === "done").length}</span>
         </div>
       </div>
-      {linking && sel && <p className="km-hint" role="status">{tr("Pick a topic to link with")} <b>{cleanTitle(sel.title)}</b>, or pick a linked one to remove the link.</p>}
+      {linking && sel && <p className="km-hint" role="status">{tr("Pick a topic to link with")} <b data-own>{cleanTitle(sel.title)}</b>{tr(", or pick a linked one to remove the link.")}</p>}
       <i className="km-shoot" aria-hidden /><i className="km-shoot" aria-hidden /><i className="km-shoot" aria-hidden />
-      {sel && <button className="km-zoomout" onClick={zoomOut}><ZoomOut /> {tr("Whole galaxy")}</button>}
-      <div className="km-space">
+      {(sel || panned) && <button className="km-zoomout" onClick={zoomOut}><ZoomOut /> {tr("Whole galaxy")}</button>}
+      <div className="km-space" ref={space} onClick={e => { if (!(e.target as Element).closest(".km-node")) zoomOut(); }}>
       {/* Everything that moves by itself lives in this light layer, so the planets and their names are not repainted each frame. */}
       <svg ref={back} className="km-svg km-back" viewBox={vbNow.current.join(" ")} style={{ aspectRatio: `${W} / ${H}` }} aria-hidden="true">
         <defs>
@@ -129,7 +133,6 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
             <radialGradient key={si} id={`${uid}-sun${si}`} cx="38%" cy="32%" r="70%"><stop offset="0" stopColor="#fff" /><stop offset=".35" stopColor={SUNS[si % SUNS.length]} /><stop offset="1" stopColor="#120a2a" /></radialGradient>
           ))}
         </defs>
-        <rect className="km-bg" x={-PAD - W} y={-PAD - H} width={W * 3} height={H * 3} onClick={zoomOut} />
         {mine.map(([a, b]) => {
           const p = layout.nodes[byKey.get(a)!.id], q = layout.nodes[byKey.get(b)!.id], on = !!sel && (key(sel.id) === a || key(sel.id) === b);
           const mx = (p.x + q.x) / 2 + (q.y - p.y) * 0.15, my = (p.y + q.y) / 2 - (q.x - p.x) * 0.15; // a gentle arc
@@ -167,30 +170,30 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
       {sel && (
         <div className="km-card" role="region" aria-label={sel.title}>
           <div>
-            <small>Lecture {list.indexOf(sel) + 1} · pages {sel.from}–{sel.to}</small>
-            <h4>{cleanTitle(sel.title)}</h4>
+            <small>{trf("Lecture {n} · pages {a} to {b}", { n: list.indexOf(sel) + 1, a: sel.from, b: sel.to })}</small>
+            <h4 data-own>{cleanTitle(sel.title)}</h4>
             <div className="km-states">
-              <span className={sel.viewed ? "on" : ""}><Eye /> Viewed · {sel.read}/{sel.pages} pages</span>
-              <span className={sel.studied ? "on studied" : ""}><Check /> {sel.studied ? "Studied" : `Not studied yet · +${rewardFor("studied", sel.pages).coins} coins`}</span>
-              <span className={sel.mastered ? "on mastered" : ""}><Star /> {sel.mastered ? "Mastered" : `Not mastered · +${rewardFor("mastered", sel.pages).coins} more`}</span>
+              <span className={sel.viewed ? "on" : ""}><Eye /> {trf("Viewed {r} of {n} pages", { r: sel.read, n: sel.pages })}</span>
+              <span className={sel.studied ? "on studied" : ""}><Check /> {sel.studied ? tr("Studied") : trf("Not studied yet · +{n} coins", { n: rewardFor("studied", sel.pages).coins })}</span>
+              <span className={sel.mastered ? "on mastered" : ""}><Star /> {sel.mastered ? tr("Mastered") : trf("Not mastered · +{n} coins", { n: rewardFor("mastered", sel.pages).coins })}</span>
             </div>
-            {paid?.id === sel.id && <p className="km-reward" role="status">+{paid.r.coins} coins · +{paid.r.xp} XP</p>}
+            {paid?.id === sel.id && <p className="km-reward" role="status">{trf("+{n} coins · +{x} XP", { n: paid.r.coins, x: paid.r.xp })}</p>}
             {(exams[sel.id] ?? []).map(x => <p key={x.id} className="km-exam" style={{ "--exam": examColor(x.color) } as React.CSSProperties}>{x.exam} · {fmtDay(x.examDate)}</p>)}
             <div className="km-links">
               <small>{tr("Linked topics")}</small>
               {near.length ? near.map(k => { const t = byKey.get(k); return t ? (
                 <span key={k} className="km-chip">
-                  <button onClick={() => setPicked(t.id)}>{cleanTitle(t.title)}</button>
-                  <button aria-label={`Remove link to ${t.title}`} onClick={() => setLinks(toggleLink(localStorage, key(sel.id), k))}><X /></button>
-                </span>) : null; }) : <small> none yet</small>}
+                  <button data-own onClick={() => { setPanned(false); setPicked(t.id); }}>{cleanTitle(t.title)}</button>
+                  <button aria-label={trf("Remove link to {t}", { t: t.title })} onClick={() => setLinks(toggleLink(localStorage, key(sel.id), k))}><X /></button>
+                </span>) : null; }) : <small> {tr("none yet")}</small>}
             </div>
           </div>
           <div className="km-actions">
-            {selRev && selRev.state !== "none" && <button className={selRev.state === "due" ? "on gold" : ""} onClick={reviewNow}><Layers /> {selRev.state === "due" ? `Review ${selRev.due} card${selRev.due > 1 ? "s" : ""}` : `All ${selRev.total} cards done`}</button>}
-            <button onClick={() => openBook(book.fileId, sel.next)}><BookOpen /> Open at page {sel.next}</button>
-            <button className={sel.studied ? "on" : ""} aria-pressed={sel.studied} onClick={() => mark("studied", !sel.studied)}><Check /> {sel.studied ? "Studied ✓" : "I studied it"}</button>
-            <button className={sel.mastered ? "on gold" : ""} aria-pressed={sel.mastered} onClick={() => mark("mastered", !sel.mastered)}><Star /> {sel.mastered ? "Mastered ✓" : "I mastered it"}</button>
-            <button className={linking ? "on" : ""} aria-pressed={linking} onClick={() => setLinking(!linking)}><Link2 /> {linking ? "Cancel linking" : "Link a topic"}</button>
+            {selRev && selRev.state !== "none" && <button className={selRev.state === "due" ? "on gold" : ""} onClick={reviewNow}><Layers /> {selRev.state === "due" ? trf(selRev.due === 1 ? "Review 1 card" : "Review {n} cards", { n: selRev.due }) : trf("All {n} cards done", { n: selRev.total })}</button>}
+            <button onClick={() => openBook(book.fileId, sel.next)}><BookOpen /> {trf("Open at page {n}", { n: sel.next })}</button>
+            <button className={sel.studied ? "on" : ""} aria-pressed={sel.studied} onClick={() => mark("studied", !sel.studied)}><Check /> {tr(sel.studied ? "Studied ✓" : "I studied it")}</button>
+            <button className={sel.mastered ? "on gold" : ""} aria-pressed={sel.mastered} onClick={() => mark("mastered", !sel.mastered)}><Star /> {tr(sel.mastered ? "Mastered ✓" : "I mastered it")}</button>
+            <button className={linking ? "on" : ""} aria-pressed={linking} onClick={() => setLinking(!linking)}><Link2 /> {tr(linking ? "Cancel linking" : "Link a topic")}</button>
           </div>
         </div>
       )}

@@ -11,6 +11,7 @@ import KnowledgeMap from "./KnowledgeMap";
 import Universe from "./Universe";
 import "./studies.css";
 import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 
 const title = (name: string) => name.replace(/\.pdf$/i, "");
 /** Set by the Library's Map button: the book whose Knowledge Map to show. */
@@ -33,7 +34,7 @@ export function useStudies() {
 }
 
 const icons: Record<Status, typeof Circle> = { new: Circle, started: CirclePlay, done: CircleCheck };
-const labels: Record<Status, string> = { new: tr("Not started"), started: tr("Viewed"), done: tr("Studied") };
+const labels: Record<Status, string> = { new: "Not started", started: "Viewed", done: "Studied" };
 
 function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book | null; refresh: () => void; open: boolean; map: boolean }) {
   const [scanning, setScanning] = useState(false), [note, setNote] = useState(""), [galaxy, setGalaxy] = useState(map), [isOpen, setOpen] = useState(open);
@@ -52,12 +53,12 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
     <details className="ms-book" open={isOpen} onToggle={e => setOpen(e.currentTarget.open)}>
       <summary className="ms-book-head">
         <ChevronRight className="ms-chev" />
-        <BookOpen /> <b>{title(file.name)}</b>
-        {!!list.length && <small>{list.filter(l => l.studied).length}/{list.length} studied · {percent(read, pages)}%</small>}
+        <BookOpen /> <b data-own>{title(file.name)}</b>
+        {!!list.length && <small>{trf("{s} of {n} studied", { s: list.filter(l => l.studied).length, n: list.length })} · {percent(read, pages)}%</small>}
         {!!list.length && book && (
           <button className={"ms-galaxy-btn" + (galaxy ? " on" : "")} aria-pressed={galaxy}
             onClick={e => { e.preventDefault(); const next = !galaxy; setGalaxy(next); if (next) setOpen(true); }}>
-            <Orbit /> {galaxy ? tr("Hide planets") : "Discover planets"}
+            <Orbit /> {galaxy ? tr("Hide planets") : tr("Discover planets")}
           </button>
         )}
       </summary>
@@ -72,11 +73,11 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
             return (
               <li key={l.id}>
                 <button className={"ms-lecture " + l.status + (l.mastered ? " mastered" : "")} onClick={() => openBook(file.id, l.next)}
-                  title={l.read >= l.pages ? `Open at page ${l.next}` : `Continue at page ${l.next}`}>
-                  <Icon aria-label={l.mastered ? tr("Mastered") : labels[l.status]} />
-                  <span>{cleanTitle(l.title)}</span>
-                  <progress value={l.read} max={l.pages} aria-label={`${l.title} pages read`} />
-                  <small>{l.read}/{l.pages} p</small>
+                  title={l.read >= l.pages ? trf("Open at page {n}", { n: l.next }) : trf("Continue at page {n}", { n: l.next })}>
+                  <Icon aria-label={l.mastered ? tr("Mastered") : tr(labels[l.status])} />
+                  <span data-own>{cleanTitle(l.title)}</span>
+                  <progress value={l.read} max={l.pages} aria-label={trf("Pages read in {t}", { t: l.title })} />
+                  <small>{trf("{r}/{n} p", { r: l.read, n: l.pages })}</small>
                 </button>
               </li>
             );
@@ -85,9 +86,9 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
         </details>
       ) : (
         <p className="ms-empty-book">
-          No lectures for this book yet.{" "}
+          {tr("No lectures for this book yet.")}{" "}
           <button onClick={scan} disabled={scanning}><ScanSearch /> {scanning ? tr("Reading the contents…") : tr("Read the contents")}</button>
-          {note && <small role="status">{note}</small>}
+          {note && <small role="status">{tr(note)}</small>}
         </p>
       )}
     </details>
@@ -104,9 +105,9 @@ export default function Studies() {
     <article className="my-studies">
       {stop && (
         <section className="ms-resume">
-          <small>Continue where you stopped{stop.subject ? ` · ${stop.subject}` : ""}</small>
-          <h3>{stop.lecture ? cleanTitle(stop.lecture.title) : title(stop.file.name)}</h3>
-          <p>{stop.lecture ? `${title(stop.file.name)} · Lecture ${stop.number} of ${stop.total} · ` : ""}Page {stop.page}</p>
+          <small>{tr("Continue where you stopped")}{stop.subject ? ` · ${tr(stop.subject)}` : ""}</small>
+          <h3 data-own>{stop.lecture ? cleanTitle(stop.lecture.title) : title(stop.file.name)}</h3>
+          <p>{stop.lecture ? `${title(stop.file.name)} · ${trf("Lecture {n} of {t}", { n: stop.number, t: stop.total })} · ` : ""}{trf("Page {n}", { n: stop.page })}</p>
           {stop.lecture && <progress value={stop.lecture.read} max={stop.lecture.pages} aria-label={tr("Lecture pages read")} />}
           <button onClick={() => openBook(stop.file.id, stop.page)}><CirclePlay /> {tr("Continue")}</button>
         </section>
@@ -117,7 +118,7 @@ export default function Studies() {
       )}
       {subjects.map(s => (
         <details key={s.subject} className="ms-subject" open>
-          <summary><b>{s.subject}</b> <small>{s.books.length} {s.books.length === 1 ? "book" : "books"}</small></summary>
+          <summary><b>{s.subject}</b> <small>{s.books.length === 1 ? tr("1 book") : trf("{n} books", { n: s.books.length })}</small></summary>
           {s.books.map(b => <Book key={b.file.id} {...b} refresh={refresh} open={b.file.id === (showMap ?? stop?.file.id)} map={b.file.id === showMap} />)}
         </details>
       ))}

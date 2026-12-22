@@ -64,8 +64,10 @@
 .km-key.link { width: 18px; height: 2px; border-radius: 2px; background: #c9d4e6; }
 .km-hint { margin: 8px 0 0; font-size: 13px; color: var(--cyan); }
 .km-svg { display: block; width: 100% !important; height: auto !important; max-height: 900px; margin: 6px auto 0; overflow: hidden; border-radius: 12px; font-family: var(--font); }
-.km-space { display: grid; }
-.km-space > svg { grid-area: 1 / 1; will-change: transform; }
+.km-space { display: grid; overflow: hidden; border-radius: 12px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.km-space.grabbing, .km-space.grabbing .km-node { cursor: grabbing; }
+/* Drawn past its edges, so sliding the map shows planets at once instead of a blank strip. */
+.km-space > svg { grid-area: 1 / 1; will-change: transform; overflow: visible; }
 .km-back { pointer-events: none; }
 .km-back .dim { opacity: .3; }
 .km-glow { pointer-events: none; }
@@ -118,7 +120,6 @@
 .ms-lectures > summary:hover { background: #00d9ff10; }
 .ms-lectures[open] > summary .ms-chev { transform: rotate(90deg); }
 .ms-lectures > summary .ms-chev { width: 15px !important; height: 15px !important; transition: transform .15s; }
-.km-bg { fill: transparent; }
 .km-zoomout { position: absolute; z-index: 2; right: 18px; top: 58px; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px;
   font-size: 12px; font-weight: 700; color: #e9dcff; border: 1px solid #a88bff66; background: #1a1440cc; backdrop-filter: blur(4px); }
 .km-zoomout svg { width: 14px !important; height: 14px !important; }

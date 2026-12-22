@@ -50,7 +50,7 @@ export function install(lookup: (s: string) => string | undefined, active: () =>
     const kids = [...el.childNodes];
     if (kids.every((k) => k.nodeType === 3)) sentence(el, kids); else text(n);
   };
-  const own = ".textLayer, [contenteditable]"; // words of the student's book or notes, not ours
+  const own = ".textLayer, [contenteditable], [data-own], .km-label, .km-sun-name"; // words of the student's book or notes, not ours
   const walk = (root: Node) => {
     if (root.nodeType !== 1) return;
     const el = root as Element;

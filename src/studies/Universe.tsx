@@ -3,6 +3,8 @@ import { ArrowLeft, Network } from "lucide-react";
 import type { Book } from "../bookTopics";
 import { readPlans } from "../planner/plan";
 import { useZoom } from "../hospital/useZoom";
+import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 import KnowledgeMap from "./KnowledgeMap";
 import { lectures, percent, readMarks } from "./progress";
 
@@ -86,19 +88,19 @@ export default function Universe({ galaxies, refresh }: { galaxies: Galaxy[]; re
 
   const cols = Math.ceil(Math.sqrt(galaxies.length * 1.8)), rows = Math.ceil(galaxies.length / cols), R = Math.min(W / cols, H / rows) * 0.4;
   return (
-    <section className={"km uv" + (moving ? " moving" : "")} aria-label="Your study galaxies" ref={stage}>
+    <section className={"km uv" + (moving ? " moving" : "")} aria-label={tr("Your study galaxies")} ref={stage}>
       {at !== "planets" && (
         <div className="uv-sky" ref={sky} inert={moving}>
-          <div className="km-head"><h4><Network /> <span>Your <em>Universe</em></span></h4><small className="uv-hint">Hover a galaxy and scroll up, or tap it, to fly in</small></div>
+          <div className="km-head"><h4><Network /> <span>{tr("Your universe")}</span></h4><small className="uv-hint">{tr("Hover a galaxy and scroll up, or tap it, to fly in")}</small></div>
           <div className="uv-map" style={{ aspectRatio: `${W} / ${H}` }}>
             {galaxies.map((x, i) => {
               const list = lectures(x.book, readMarks(localStorage)), studied = list.filter(l => l.studied).length, pct = percent(studied, list.length), c = COLORS[i % COLORS.length];
               return (
-                <button key={x.id} className="uv-galaxy" data-picked={x.id === id || undefined} aria-label={`${x.name}: ${studied} of ${list.length} lectures studied`}
+                <button key={x.id} className="uv-galaxy" data-picked={x.id === id || undefined} aria-label={trf("{b}: {s} of {n} lectures studied", { b: x.name, s: studied, n: list.length })}
                   style={{ left: `${(((i % cols) + 0.5) / cols) * 100}%`, top: `${((Math.floor(i / cols) + 0.45) / rows) * 100}%`, width: `${((R * 2.5) / W) * 100}%` }}
                   onPointerEnter={() => setHover(x.id)} onPointerLeave={() => setHover(undefined)} onClick={() => enter(x.id)}>
                   <span className="uv-disc" style={{ transform: `rotate(${tilt(x.id)}deg) scaleY(.58)` }}><Disc id={x.id} tint={c} px={Math.round(R * 5)} /></span>
-                  <span className="uv-label"><span className="uv-name">{x.name}</span><small>{x.subject} · {studied}/{list.length} studied · {pct}%</small><i><b style={{ width: pct + "%", background: c }} /></i></span>
+                  <span className="uv-label"><span className="uv-name" data-own>{x.name}</span><small>{tr(x.subject)} · {trf("{s} of {n} studied", { s: studied, n: list.length })} · {pct}%</small><i><b style={{ width: pct + "%", background: c }} /></i></span>
                 </button>
               );
             })}
@@ -107,7 +109,7 @@ export default function Universe({ galaxies, refresh }: { galaxies: Galaxy[]; re
       )}
       {at !== "sky" && g && (
         <div className="uv-inside" ref={planets} inert={moving}>
-          <button className="uv-back" onClick={leave}><ArrowLeft /> All galaxies</button>
+          <button className="uv-back" onClick={leave}><ArrowLeft /> {tr("All galaxies")}</button>
           <KnowledgeMap book={g.book} list={lectures(g.book, readMarks(localStorage))} plans={readPlans()} changed={refresh} />
         </div>
       )}
