@@ -12,7 +12,7 @@
 .battle-bar{position:absolute;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgb(var(--s0) / .72);color:var(--text)}
 .foe-bar{top:4%;right:4%;min-width:240px}
 .foe-bar small{opacity:.7}
-.hp{flex:1;height:10px;border-radius:5px;background:rgb(var(--veil) / .15);overflow:hidden}
+.hp{flex:1;min-width:60px;height:10px;border-radius:5px;background:rgb(var(--veil) / .15);overflow:hidden}
 .hp i{display:block;height:100%;background:linear-gradient(90deg,#ff5a5a,#ffb347);transition:width .3s}
 .you-bar{top:4%;left:4%;font-size:22px}
 .heart{color:#ff5a7a}.heart.lost{color:rgb(var(--veil) / .2)}
