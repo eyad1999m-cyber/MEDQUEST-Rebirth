@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
@@ -34,6 +34,7 @@ export default function Planner() {
   const [plans, setPlans] = useState(() => readPlans()),
     [openId, setOpenId] = useState(() => readPlans()[0]?.id ?? ""),
     [notice, setNotice] = useState(""),
+    [editing, setEditing] = useState(false),
     [sessions, setSessions] = useState<Sample[]>([]);
   const plan = plans.find(p => p.id === openId);
   function save(next: Plan[]) {
@@ -61,13 +62,15 @@ export default function Planner() {
     <article className="planner">
       <div className="pl-tabs" role="group" aria-label={tr("Exams")}>
         {plans.map(p => (
-          <button key={p.id} aria-current={p.id === openId} onClick={() => setOpenId(p.id)}>{p.exam}</button>
+          <button key={p.id} aria-current={p.id === openId} onClick={() => { setOpenId(p.id); setEditing(false); }}>{p.exam}</button>
         ))}
-        <button aria-current={!plan} onClick={() => setOpenId("")}><Plus /> {tr("New exam plan")}</button>
+        <button aria-current={!plan} onClick={() => { setOpenId(""); setEditing(false); }}><Plus /> {tr("New exam plan")}</button>
       </div>
       <p role="status" className="pl-notice">{notice}</p>
-      {plan ? (
-        <PlanView key={plan.id} plan={plan} sessions={sessions} update={update}
+      {plan && editing ? (
+        <Setup key={plan.id} initial={plan} create={p => { update(p); setEditing(false); }} cancel={() => setEditing(false)} />
+      ) : plan ? (
+        <PlanView key={plan.id} plan={plan} sessions={sessions} update={update} edit={() => setEditing(true)}
           remove={() => { if (confirm(`Delete the plan for ${plan.exam}?`)) { save(plans.filter(p => p.id !== plan.id)); setOpenId(""); } }} />
       ) : (
         <Setup create={p => { save([...plans, p]); setOpenId(p.id); }} />
@@ -76,17 +79,18 @@ export default function Planner() {
   );
 }
 
-function Setup({ create }: { create: (p: Plan) => void }) {
-  const [exam, setExam] = useState(""),
-    [examDate, setExamDate] = useState(""),
-    [start, setStart] = useState(today()),
-    [daily, setDaily] = useState("3"),
-    [offDays, setOffDays] = useState<number[]>([5]),
-    [revision, setRevision] = useState("15"),
-    [pace, setPace] = useState("1"),
-    [reviewDays, setReviewDays] = useState(REVIEW_AFTER.join(", ")),
+/** initial: the student is editing an existing plan (change the dates, hours or topics, add topics from a book); finished and placed tasks stay. */
+function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial?: Plan; cancel?: () => void }) {
+  const [exam, setExam] = useState(initial?.exam ?? ""),
+    [examDate, setExamDate] = useState(initial?.examDate ?? ""),
+    [start, setStart] = useState(initial?.start ?? today()),
+    [daily, setDaily] = useState(String((initial?.dailyMinutes ?? 180) / 60)),
+    [offDays, setOffDays] = useState<number[]>(initial?.offDays ?? [5]),
+    [revision, setRevision] = useState(String(Math.round((initial?.revisionShare ?? 0.15) * 100))),
+    [pace, setPace] = useState(String(initial?.pace ?? 1)),
+    [reviewDays, setReviewDays] = useState((initial?.reviewAfter ?? REVIEW_AFTER).join(", ")),
     [perPage, setPerPage] = useState(String(MINUTES_PER_PAGE)),
-    [topics, setTopics] = useState<PlanTopic[]>([]),
+    [topics, setTopics] = useState<PlanTopic[]>(initial?.topics ?? []),
     [books, setBooks] = useState<{ id: string; name: string; subject: string; shelf: Shelf }[]>([]),
     [kind, setKind] = useState<Shelf>("study"),
     [perQuestion, setPerQuestion] = useState("1.5"),
@@ -177,12 +181,18 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     if (!(dailyMinutes >= 15 && dailyMinutes <= 960)) return setError("Study time per day must be between 0.25 and 16 hours.");
     if (offDays.length === 7) return setError("Leave at least one study day in the week.");
     if (!topics.length) return setError("Add at least one topic.");
+    if (initial) {
+      const next: Plan = { ...initial, exam: exam.trim(), examDate, start, dailyMinutes, offDays, revisionShare: Math.min(0.5, Math.max(0, +revision / 100)), reviewAfter: parseReviewDays(reviewDays), pace: +pace, topics,
+        tasks: initial.tasks.filter(t => topics.some(x => x.id === t.topicId)) };
+      return create(initial.mode === "auto" ? { ...next, tasks: replan(next, today()).tasks } : next);
+    }
     const base = { id: newId("PL-"), exam: exam.trim(), examDate, start, dailyMinutes, offDays, revisionShare: Math.min(0.5, Math.max(0, +revision / 100)), reviewAfter: parseReviewDays(reviewDays), pace: +pace, mode, topics };
     create({ ...base, tasks: mode === "auto" ? buildPlan(base).tasks : [] });
   }
 
   return (
     <form className="pl-setup" onSubmit={e => { e.preventDefault(); submit("auto"); }}>
+      {initial && <p className="pl-editing">{tr("Editing your plan: add topics from a book or change the details. Finished and placed tasks stay.")}</p>}
       <section className="pl-card">
         <h2><CalendarDays /> {tr("Exam")}</h2>
         <label>{tr("Exam name")}<input required maxLength={80} value={exam} placeholder="e.g. Obstetrics final" onChange={e => setExam(e.target.value)} /></label>
@@ -190,14 +200,14 @@ function Setup({ create }: { create: (p: Plan) => void }) {
           <label>{tr("Start")}<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
           <label>{tr("Exam date")}<input type="date" required min={start} value={examDate} onChange={e => setExamDate(e.target.value)} /></label>
         </div>
-        <div className="pl-row">
-          <label>{tr("How fast do you study?")}
+        <label>{tr("How fast do you study?")}
           <select value={pace} onChange={e => setPace(e.target.value)}>
-            <option value="0.75">{tr("Fast: less time per page")}</option><option value="1">{tr("Normal")}</option><option value="1.4">{tr("Slow: more time per page")}</option>
+            {![0.75, 1, 1.4].includes(+pace) && <option value={pace}>×{pace}</option>}<option value="0.75">{tr("Fast: less time per page")}</option><option value="1">{tr("Normal")}</option><option value="1.4">{tr("Slow: more time per page")}</option>
           </select>
           <small>{tr("The plan learns your real speed from the time you spend on each page in the reader, and offers to adjust.")}</small>
         </label>
-        <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
+        <div className="pl-row">
+          <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
           <label>{tr("Revision before exam (%)")}<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
         </div>
         <label>{tr("Review each lecture after (days)")}
@@ -312,17 +322,22 @@ function Setup({ create }: { create: (p: Plan) => void }) {
 
       <div className="pl-actions">
         <p role="alert">{error}</p>
-        <button type="submit" className="pl-primary">{tr("Make the best plan for me")}</button>
-        <button type="button" onClick={() => submit("manual")}>{tr("I'll build it myself")}</button>
+        {initial ? <>
+          <button type="button" onClick={cancel}>{tr("Cancel")}</button>
+          <button type="submit" className="pl-primary">{initial.mode === "auto" ? tr("Save and replan from today") : tr("Save changes")}</button>
+        </> : <>
+          <button type="submit" className="pl-primary">{tr("Make the best plan for me")}</button>
+          <button type="button" onClick={() => submit("manual")}>{tr("I'll build it myself")}</button>
+        </>}
       </div>
     </form>
   );
 }
 
-function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sample[]; update: (p: Plan) => void; remove: () => void }) {
+function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessions: Sample[]; update: (p: Plan) => void; remove: () => void; edit: () => void }) {
   const fx = focused(plan, sessions), focusTotal = Object.values(fx.byTopic).reduce((a, m) => a + m, 0);
   const studyTotal = plan.topics.reduce((a, t) => a + t.minutes, 0), span = Math.max(1, daysBetween(plan.start, plan.examDate));
-  const now = today(), [dragging, setDragging] = useState(""), [dragTopic, setDragTopic] = useState(""), [over, setOver] = useState(""), [adding, setAdding] = useState(""), [draft, setDraft] = useState({ topicId: plan.topics[0]?.id ?? "", minutes: "60" });
+  const now = today(), [dragging, setDragging] = useState(""), [dragTopic, setDragTopic] = useState(""), [over, setOver] = useState(""), [adding, setAdding] = useState(""), [newTopic, setNewTopic] = useState({ title: "", minutes: "60" }), [draft, setDraft] = useState({ topicId: plan.topics[0]?.id ?? "", minutes: "60" });
   const name = (id: string) => plan.topics.find(t => t.id === id)?.title ?? "Removed topic";
   const days = [...new Set([...studyDays(plan.start, plan.examDate, plan.offDays), ...plan.tasks.map(t => t.day)])].sort();
   const byDay = (d: string) => plan.tasks.filter(t => t.day === d);
@@ -424,6 +439,7 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         <Ring value={covered(plan)} big={Math.round(covered(plan) * 100) + "%"} small="tasks done" tone="cyan" />
         <Ring value={studyTotal ? focusTotal / studyTotal : 0} big={hours(focusTotal)} small="in Focus Lab" tone="mint" />
         <div className="pl-head-opts">
+        <div className="pl-tiles">
         <label className="pl-review-days">Hours a day (most)
           <input type="number" min="0.25" max="16" step="0.25" defaultValue={plan.dailyMinutes / 60}
             onBlur={e => { const m = Math.round(+e.target.value * 60); if (m >= 15 && m <= 960 && m !== plan.dailyMinutes) update({ ...plan, dailyMinutes: m }); else e.target.value = String(plan.dailyMinutes / 60); }} />
@@ -434,10 +450,14 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
             onBlur={e => { const n = parseReviewDays(e.target.value); e.target.value = n.join(", "); if (n.join() !== (plan.reviewAfter ?? REVIEW_AFTER).join()) update({ ...plan, reviewAfter: n }); }} />
           <small>{tr("Replan to apply")}</small>
         </label>}
+        </div>
+        <div className="pl-head-actions">
+        <button onClick={edit} title={tr("Go back to the plan setup: change dates and hours, add topics from a book")}><SlidersHorizontal /> {tr("Edit plan setup")}</button>
         {(plan.mode === "auto" || !plan.tasks.length) && <button onClick={() => update({ ...plan, mode: "auto", tasks: replan(plan, now).tasks })}
           title={tr("Keep finished tasks and spread the rest from today")}><RefreshCw /> {plan.mode === "auto" ? "Replan from today" : "Fill the plan for me"}</button>}
         {plan.mode === "auto" && <button onClick={() => update({ ...plan, mode: "manual" })} title="Keep the days as they are, and place everything yourself from now on">Make it my own plan</button>}
         <button className="pl-delete" onClick={remove} aria-label={tr("Delete this plan")}><Trash2 /></button>
+        </div>
         </div>
       </section>
       {learned !== null && Math.abs(learned / cur - 1) >= 0.15 && (
@@ -457,7 +477,20 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         </div>
         <Overview plan={plan} days={days} now={now} show={showDay} focusByDay={fx.byDay} />
         <section className="pl-card" aria-label={tr("Topics")}>
-          <h3>{tr("Topics")}</h3>
+          <div className="pl-topics-head"><h3>{tr("Topics")}</h3>
+            <button type="button" onClick={edit} title={tr("Go back to the plan setup: change dates and hours, add topics from a book")}><ArrowLeft /> {tr("Back to setup")}</button></div>
+          <form className="pl-addtopic" onSubmit={e => {
+            e.preventDefault();
+            const m = Math.round(+newTopic.minutes), title = newTopic.title.trim();
+            if (!title || !(m >= 5)) return;
+            const p = { ...plan, topics: [...plan.topics, { id: newId("P-"), title, minutes: m }] };
+            update(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p);
+            setNewTopic({ title: "", minutes: newTopic.minutes });
+          }}>
+            <input aria-label={tr("Topic")} maxLength={120} value={newTopic.title} placeholder={tr("Forgot a topic? Add it")} onChange={e => setNewTopic({ ...newTopic, title: e.target.value })} />
+            <input aria-label={tr("Minutes")} type="number" min="5" max="6000" value={newTopic.minutes} onChange={e => setNewTopic({ ...newTopic, minutes: e.target.value })} />
+            <button type="submit" disabled={!newTopic.title.trim() || !(+newTopic.minutes >= 5)}><Plus /> {tr("Add")}</button>
+          </form>
           {plan.topics.some(t => unplaced(plan, t.id)) && <p className="pl-hint">Drag a topic onto a day to place it there.</p>}
           <ul className="pl-progress">
             {plan.topics.map(t => {
