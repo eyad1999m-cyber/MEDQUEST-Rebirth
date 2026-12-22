@@ -175,3 +175,5 @@
 .uv-back svg { width: 16px; height: 16px; }
 @keyframes uv-arrive { from { transform: scale(.55); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .uv-spin, .uv-inside { animation: none; } .uv-svg { transition: none; } }
+
+.uv-bar { fill: #ffffff22; } .uv-barfill { filter: drop-shadow(0 0 3px currentColor); }
