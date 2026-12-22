@@ -78,15 +78,19 @@ export function Settings() {
       <a className="action" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {tr("WhatsApp")}</a>
     </article>
     <article className="settings-sound">
-      <h3 className="row"><Heart /> {t("Support MEDQUEST")}</h3>
-      <a className="action" href={donate} target="_blank" rel="noopener noreferrer"><Heart /> {t("Donate with InstaPay")}</a>
-      <p className="avatar-note">{t("Your support helps us keep improving MEDQUEST. A project that grows without funding may have to stop.")}</p>
-    </article>
-    <article className="settings-sound">
       <h3 className="row">{t("Legal and your data")}</h3>
       <p className="legal-links" style={{ border: 0, margin: 0, padding: 0 }}>
         <a href="#privacy-policy">{t("Privacy Policy")}</a><a href="#terms">{t("Terms of Service")}</a><a href="#delete-my-data">{t("Delete my data")}</a>
       </p>
+    </article>
+    <article className="settings-sound donate">
+      <svg className="donate-ecg" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 66H70l12-14 12 14h22l10 12 16-68 18 96 12-40h26l16-18 16 18H350l12-14 12 14h22l10 12 16-68 18 96 12-40h26l16-18 16 18H600" /></svg>
+      <span className="donate-heart" aria-hidden="true"><Heart /></span>
+      <div>
+        <h3>{t("Support MEDQUEST")}</h3>
+        <a className="action" href={donate} target="_blank" rel="noopener noreferrer"><Heart /> {t("Donate with InstaPay")}</a>
+        <p>{t("Your support helps us keep improving MEDQUEST. A project that grows without funding may have to stop.")}</p>
+      </div>
     </article>
     <FeedbackInbox />
     </div>
