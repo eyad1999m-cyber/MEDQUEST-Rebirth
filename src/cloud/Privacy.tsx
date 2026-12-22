@@ -14,7 +14,7 @@ type Blocked = { id: string; student_no: number; full_name: string | null };
 const labels: Record<Choice, string> = { me: tr("Only me"), friends: tr("Friends"), everyone: tr("Everyone") };
 const sections: [keyof Settings, string, string, Choice[]][] = [
   ["show_stats", "Statistics", "Level, XP, study hours, accuracy and streak", ["me", "friends", "everyone"]],
-  ["show_battles", "Battle record", "Monsters defeated and battle results", ["me", "friends", "everyone"]],
+  ["show_battles", "Battle record", "Monsters defeated and battle results. Every student can see your books unless this is Only me", ["me", "friends", "everyone"]],
   ["show_activity", "Activity", "Your milestones in your friends' feed", ["me", "friends"]],
   ["show_online", "Online status", "Online now and last active", ["me", "friends"]],
   ["show_hospital", "Hospital", "Visits to your hospital and its upgrades", ["me", "friends", "everyone"]],
