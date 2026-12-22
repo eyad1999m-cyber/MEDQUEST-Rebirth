@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AudioBus } from "../rush/audio";
+import { tr } from "../i18n";
+import { trf } from "./words";
 
 /** How long the build-up lasts before the new level shows (also --charge in hospital.css). */
 const CHARGE = 1000, SHOW = 3200, PIECES = 26;
@@ -38,8 +40,8 @@ export function Burst({ title, level, of, cheer }: Built) {
       } as CSSProperties} />)}
       <p className="hs-win">
         <b>{title}</b>
-        <span aria-label={`Level ${level} of ${of}`}>{Array.from({ length: of }, (_, i) => <i key={i} className={i < level ? "on" : ""} style={{ "--i": i } as CSSProperties}>★</i>)}</span>
-        <small>{cheer}</small>
+        <span aria-label={trf("Level {n} of {of}", { n: level, of })}>{Array.from({ length: of }, (_, i) => <i key={i} className={i < level ? "on" : ""} style={{ "--i": i } as CSSProperties}>★</i>)}</span>
+        <small>{tr(cheer)}</small>
       </p>
     </div>
   );

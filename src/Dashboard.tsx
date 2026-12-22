@@ -20,6 +20,7 @@ import {
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
 import { t, tr } from "./i18n";
+import { shown, trf } from "./hospital/words";
 import { useContext, useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Gift as GiftIcon } from "lucide-react";
@@ -265,20 +266,20 @@ function Patient() {
           <HeartPulse />
           {tr("Patient Care")}
         </h2>
-        <small>{c.condition}</small>
+        <small>{tr(c.condition)}</small>
       </div>
       <div className="row patient">
-        <i className="ward-face" role="img" aria-label={c.patient.name} style={{ backgroundImage: portrait(c.patient, "stand").reverse().map((src) => `url(${src})`).join(", ") }} />
+        <i className="ward-face" role="img" aria-label={shown(c.patient).name} style={{ backgroundImage: portrait(c.patient, "stand").reverse().map((src) => `url(${src})`).join(", ") }} />
         <div>
-          <h3>{c.patient.name}</h3>
-          <p>{c.died ? "Lost · a new patient is waiting" : c.complete ? "Recovered · ready to go home" : c.visitedToday ? tr("Visited today") : tr("Waiting for your visit today")}</p>
+          <h3>{shown(c.patient).name}</h3>
+          <p>{c.died ? tr("Lost · a new patient is waiting") : c.complete ? tr("Recovered · ready to go home") : c.visitedToday ? tr("Visited today") : tr("Waiting for your visit today")}</p>
         </div>
       </div>
       <div className="split">
         {tr("Blood")} <b>{c.blood}%</b>
       </div>
       <Bar value={c.blood} label="Blood level" />
-      <p>{c.done} of {c.length} care days done</p>
+      <p>{trf("{done} of {length} care days done", { done: c.done, length: c.length })}</p>
       <Action to="My Hospital">{tr("Visit Hospital")}</Action>
     </article>
   );

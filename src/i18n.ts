@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { ar1 } from "./i18n.ar1.ts";
 import { ar2 } from "./i18n.ar2.ts";
 import { ar3 } from "./i18n.ar3.ts";
+import { arHospital } from "./i18n.hospital.ts";
 import { install } from "./i18n.dom.ts";
 
 // Tiny i18n: t("English text") returns the Arabic text when the language is Arabic, else the English text.
@@ -30,7 +31,7 @@ export const ar: Record<string, string> = {
   "Applies to Desk Rush, Monster Battle, Bomb Defusal, Revenge Mode and My Hospital. Saved on this device.": "بتتطبق على Desk Rush وMonster Battle وBomb Defusal وRevenge Mode ومستشفاي. محفوظة على الجهاز ده.",
 };
 
-const all = { ...ar1, ...ar2, ...ar3, ...ar };
+const all = { ...ar1, ...ar2, ...ar3, ...arHospital, ...ar };
 export const t = (en: string) => (lang === "ar" && all[en]) || en;
 // Same as t; used by generated code because many components have a local variable called t.
 export const tr = t;
@@ -44,7 +45,7 @@ export function applyLang(l: Lang) {
 }
 applyLang(lang);
 if (typeof document !== "undefined") {
-  const rescan = install((k) => all[k], () => lang === "ar");
+  const rescan = install((k) => all[k]?.includes("{") ? undefined : all[k], /* wording with slots is filled in by trf() */ () => lang === "ar");
   addEventListener("DOMContentLoaded", rescan);
   subs.add(() => setTimeout(rescan, 0));
 }
