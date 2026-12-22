@@ -3,6 +3,7 @@
 .sprite{position:absolute;background-repeat:no-repeat;background-position:0 0}
 @keyframes sprite-play{from{background-position:0 0}to{background-position:100% 0}}
 .battle-foe{right:12%;bottom:30%;height:42%}
+.battle-foe.cyst{bottom:17%}.battle-foe.cyst~.battle-shot.blob{bottom:35%}
 .battle-doctor{left:6%;bottom:-6%;height:70.9%}
 .battle-shot{position:absolute;background-repeat:no-repeat;background-size:400% 100%;animation:sprite-play 450ms steps(4,jump-none) infinite}
 .battle-shot.bolt{aspect-ratio:256/176;height:22%;left:29%;bottom:27%;animation:sprite-play 330ms steps(4,jump-none) forwards,fly-right 330ms ease-in forwards}

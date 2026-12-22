@@ -205,7 +205,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
           {fight.shield && <Shield className="shield-on" />}
         </div>
         <div className="battle-bar progress-bar">{tr("Hits")} {fight.correct}/{setup.questions}</div>
-        <Sprite key={`f${seq}${foe}`} who={monster.id as keyof typeof art} anim={foe} loop={foe === "idle"} ms={foe === "idle" ? 800 : 380} className="battle-foe" />
+        <Sprite key={`f${seq}${foe}`} who={monster.id as keyof typeof art} anim={foe} loop={foe === "idle"} ms={foe === "idle" ? 800 : 380} className={`battle-foe ${monster.id}`} />
         {ready && <Sprite key={`d${seq}${doctor}`} who="doctor" anim={doctor} loop={doctor === "idle"} ms={doctor === "idle" ? 800 : doctor === "attack" ? 480 : 320} className="battle-doctor" />}
         {fx && <div className={`battle-flash ${fx}`} aria-hidden="true" />}
         {shot && <div className={`battle-shot ${shot}`} style={{ backgroundImage: `url(${shot === "bolt" ? shotArt(weapon) : `./battle/${monster.id}-projectile.webp`})` }} />}
