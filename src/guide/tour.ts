@@ -21,6 +21,8 @@ export type Step = {
   press?: boolean;
   /** Moves on by itself when the student did it. */
   done?: "editor" | "library" | "book" | "card" | "tap";
+  /** Passed over until the student has a study book. */
+  book?: true;
   next?: Say;
 };
 export const READER_EVENT = "medquest:tour-reader";
@@ -54,7 +56,7 @@ export const steps: Step[] = [
     next: ["I'll do it later", "هرفعه بعدين"] },
   tips("Library", ".lib-tabs", [["Library", 0], ["Library", 1]]),
   { page: "Professor AI", at: [".dock", ".study-split"], title: ["Study with Professor AI", "ذاكر مع الأستاذ الذكي"],
-    body: ["Your study book opens here. Select any words in it to explain or translate them, or open the chat and type your question. Now let's meet the tools on top, one by one.", "كتاب المذاكرة بيفتح هنا. حدد أي كلام فيه عشان تشرحه أو تترجمه، أو افتح الشات واكتب سؤالك. تعالى نعرف الأدوات اللي فوق واحدة واحدة."] },
+    body: ["This is where your study book opens. Select any words in it to explain or translate them, or open the chat and type your question. Now let's meet the tools on top, one by one.", "ده المكان اللي كتاب المذاكرة بيفتح فيه. حدد أي كلام فيه عشان تشرحه أو تترجمه، أو افتح الشات واكتب سؤالك. تعالى نعرف الأدوات اللي فوق واحدة واحدة."] },
   { page: "Professor AI", at: [".reader"], reader: { panel: "topics" }, point: '[data-tour="topics"]', title: ["The book index", "فهرس الكتاب"],
     body: ["This button shows the lectures of your book. Tap one to jump to its page. No index found? Read the contents pages, or add a lecture by hand.", "الزرار ده بيعرض محاضرات كتابك. اضغط على أي واحدة تروح لصفحتها. لو الفهرس مظهرش، اقرا صفحات المحتويات أو ضيف المحاضرة بإيدك."] },
   { page: "Professor AI", at: [".reader"], reader: { tool: "cover" }, point: '[data-tour="cover"]', title: ["Cover and test yourself", "غطّي واختبر نفسك"],
@@ -65,7 +67,7 @@ export const steps: Step[] = [
     body: ["Your highlights, notes, bookmarks, drawings and covers are all here, sorted by lecture and page. Choose which kinds show on the page.", "تعليمك وملاحظاتك وعلاماتك ورسمك وأغطيتك كلها هنا، مترتبة بالمحاضرة والصفحة. واختار أنهي نوع يظهر على الصفحة."] },
   { page: "Professor AI", at: [".reader"], reader: { tool: "pen" }, point: '[data-tour="translate"]', title: ["Translate on the page", "الترجمة على الصفحة"],
     body: ["Press Translate and draw a box around any text: the Arabic appears over the page. You can also select words and press Translate.", "اضغط ترجمة وارسم مربع حوالين أي كلام: العربي بيظهر فوق الصفحة. وممكن كمان تحدد الكلام وتضغط ترجمة."] },
-  { page: "Professor AI", at: [".reader"], done: "card", title: ["Make your first flashcard", "اعمل أول فلاش كارد ليك"],
+  { page: "Professor AI", at: [".reader"], book: true, done: "card", title: ["Make your first flashcard", "اعمل أول فلاش كارد ليك"],
     body: ["Select a question or a term, press Flashcard then Front. Select its answer and press Save as card back. It waits for you in Practice.", "حدد سؤال أو مصطلح، واضغط بطاقة وبعدين الأمام. حدد إجابته واضغط Save as card back. هتلاقيها مستنياك في التدريب."],
     next: ["Make it later", "هعملها بعدين"] },
   tips("Professor AI", ".reader", [["Professor AI", 0], ["Professor AI", 1]]),
@@ -79,6 +81,8 @@ export const steps: Step[] = [
   { page: "My Studies", at: [".uv:has(.uv-inside), .ms-book > .km", ".uv", ".my-studies"], enter: [".uv-galaxy", ".ms-galaxy-btn:not(.on)"], title: ["Light your planets", "نوّر كواكبك"],
     body: ["A planet changes colour as you go: viewed, studied, then mastered. Tap one to open its page, mark it and earn coins and XP, or link it to a related topic. A planet with cards due asks to be reviewed.", "لون الكوكب بيتغير معاك: شفتها، وبعدين ذاكرتها، وبعدين أتقنتها. اضغط على الكوكب تفتح صفحته أو تعلّم عليه وتاخد كوينز وXP، أو تربطه بموضوع قريب منه. والكوكب اللي عليه بطاقات ميعادها جه بيطلب مراجعة."] },
   tips("My Studies", ".my-studies", [["My Studies", 0], ["My Studies", 2]]),
+  { page: "Study Plan", at: [".planner"], title: ["Study Plan", "خطة المذاكرة"],
+    body: ["You can make your study plan from here whenever you like.", "تقدر تعمل خطة مذاكرتك من هنا في أي وقت."] },
   { page: "Practice", at: [".pr-modes"], title: ["Practice in peace", "اتدرب براحتك"],
     body: ["Solve your question book chapter by chapter, and review your flashcards. Practice is for learning only: no XP and no coins.", "حل كتاب الأسئلة بتاعك فصل فصل، وراجع بطاقاتك. التدريب للتعلّم بس: من غير XP ولا كوينز."] },
   tips("Practice", ".pr-modes", [["Practice", 0], ["Practice", 1]]),
@@ -96,6 +100,8 @@ export const steps: Step[] = [
   tips("Achievements", "main > .heading + *", [["Achievements", 0], ["Achievements", 1]]),
   { page: "Profile", at: [".bestiary-shelf"], title: ["Your books are on show", "كتبك الناس بتشوفها"],
     body: ["The monsters you defeated and the study room timers you finished are kept in two books. Other students can open them from your card, and see your doctor too.", "الوحوش اللي هزمتها والتايمرات اللي خلصتها في غرفة المذاكرة محفوظين في كتابين. أصحابك وباقي الطلاب يقدروا يفتحوهم من الكارنيه بتاعك ويشوفوا شخصيتك."] },
+  { page: "Profile", at: [".tome-dialog[open] .tome", ".bestiary-shelf"], enter: [".bestiary-shelf .tome-closed"], title: ["The monster book", "كتاب الوحوش"],
+    body: ["A page for every monster, with three achievements under each. Turn the pages with the arrows below.", "صفحة لكل وحش، وتحت كل واحد تلات إنجازات. قلّب الصفحات من الأسهم اللي تحت."] },
   { page: "My Hospital", at: [".hs-outside", ".hs-stage"], enter: [".hs-go-out", HOSPITAL_TAB], title: ["Your hospital", "المستشفى بتاعتك"],
     body: ["The coins you earn from studying build this hospital, room by room. Let's go inside.", "الكوينز اللي بتكسبها من المذاكرة بتبني المستشفى دي أوضة أوضة. يلا ندخل جوه."],
     next: ["Go inside", "ندخل"] },

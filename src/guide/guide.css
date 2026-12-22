@@ -60,3 +60,7 @@
 :root:has(.tour) .body > :not(header) { transition: opacity .3s ease; }
 .body.tour-turn > :not(header) { opacity: 0; transition-duration: .16s !important; }
 @media (prefers-reduced-motion: reduce) { :root:has(.tour) .body > :not(header) { transition: none; } }
+/* Inside an open book the book has its own dark room: only the card shows. */
+dialog > .tour, dialog > .tour .tour-say { animation: none; text-align: start; }
+dialog > .tour > :not(.tour-card) { display: none; }
+:root:has(dialog > .tour) :is(aside, .body > *) { opacity: .2; } /* stays dark while the book closes */

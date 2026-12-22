@@ -1,11 +1,12 @@
 import { useContext, useEffect, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { X } from "lucide-react";
 import { CardContext } from "../cloud/card";
 import { applyLang, tr, useLang } from "../i18n";
 import { openBook, readShelf } from "../library/shelf";
 import { CARDS_EVENT, readCards } from "../practice/cards";
 import { href } from "../navigation";
-import { warmHospital } from "../hospital/Views";
+import { warm, warmHospital } from "../hospital/Views";
 import { place, READER_EVENT, readTour, saveTour, steps, TOUR_EVENT, type Box, type Step } from "./tour";
 import "./guide.css";
 
@@ -55,18 +56,26 @@ export function Tour() {
 }
 
 function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
-  const step = steps[at], card = useRef<HTMLDivElement>(null), next = () => go(at + 1);
+  const step = steps[at], card = useRef<HTMLDivElement>(null), turnTo = (by: 1 | -1) => {
+    let n = at + by;
+    while (steps[n]?.book && !books().some(([, b]) => b.shelf === "study")) n += by;
+    go(n);
+  }, next = () => turnTo(1);
   const [view, setView] = useState<View | null>(null), now = useRef<(View & { h: number }) | null>(null), way = useRef({ at, back: false });
+  const [host, setHost] = useState<Element | null>(null); // an open book covers the page and blocks it, so the tour moves inside the book
   if (way.current.at !== at) way.current = { at, back: at < way.current.at };
   useEffect(() => {
     const turned = !!step.page && location.hash !== href(step.page), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const body = document.querySelector(".body");
-    let there = !turned || still;
-    if (turned && still) location.hash = href(step.page!);
+    // A book left open by the last step closes first; the tour goes on once it is shut.
+    const openBookDialog = () => document.querySelector(".tome-dialog[open]");
+    let shutting = !!openBookDialog() && !step.at?.[0].includes(".tome-dialog");
+    if (shutting) document.querySelector<HTMLElement>(".tome-dialog[open] .tome-x")?.click();
+    let there = false, turn = 0;
     // The old page fades out, and the new one fades in once its pictures are in (see `start` below).
-    const turn = there ? 0 : window.setTimeout(() => { there = true; opened = performance.now(); location.hash = href(step.page!); }, FADE);
-    if (!there) body?.classList.add("tour-turn");
-    if (at >= hospitalAt - 4 && at <= hospitalAt) warmHospital(); // its pictures are in before the tour walks in
+    const arrive = () => { there = true; opened = performance.now(); if (turned) location.hash = href(step.page!); };
+    const leave = () => { if (!turned || still) return arrive(); body?.classList.add("tour-turn"); turn = window.setTimeout(arrive, FADE); };
+    if (at >= hospitalAt - 4 && at <= hospitalAt) { warm(["/books/bestiary-front.webp", "/books/open-burgundy.webp"]); warmHospital(); } // in before the tour opens them
     card.current?.focus({ preventScroll: true });
     if (!step.at) scrollTo(0, 0);
     const had = new Set(books().map(([id]) => id)), added = () => books().find(([id]) => !had.has(id));
@@ -84,6 +93,7 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
     let opened = performance.now(), pressed = 0, presses = 0;
     // Pages open, pictures load and the menu slides, so the light follows its target every frame.
     const tick = () => {
+      if (shutting && !openBookDialog()) { shutting = false; setHost(null); leave(); }
       if (!there) { raf = requestAnimationFrame(tick); return; }
       if (done()) {
         const book = step.done === "book" && added();
@@ -94,6 +104,7 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
       if (point !== glow) { glow?.classList.remove("tour-point"); point?.classList.add("tour-point"); glow = point; }
       const els = targets(step), hole = frame(els), box = card.current;
       if (!box) return; // the tour has just closed
+      setHost(els[0]?.closest("dialog[open]") ?? null);
       const main = els.at(-1); // the last target is the one the student uses
       if (main && main !== scrolled) {
         const jump = still || !from || (turned && !scrolled);
@@ -106,7 +117,8 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
       const t = performance.now();
       // A camera move in the page: let it finish first, but while the page is still dark only wait for its pictures.
       const moving = !!document.querySelector(body?.classList.contains("tour-turn") ? ".hs-views.wait" : ".hs-views:not(.still), .uv.moving");
-      if (step.enter && !(moving && start) && presses < 6 && t - pressed > STEP_IN && ![...document.querySelectorAll(step.at![0])].some(shown)) {
+      if (step.enter && [...document.querySelectorAll(step.at![0])].some(shown)) presses = 6; // arrived: from here on the student decides
+      if (step.enter && !(moving && start) && presses < 6 && t - pressed > STEP_IN) {
         const door = step.enter.map((s) => document.querySelector(s)).find((d) => d && shown(d));
         if (door) { door.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); pressed = t; presses++; }
       }
@@ -119,7 +131,7 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
       box.style.height = "auto";
       const tall = box.offsetHeight;
       const r = main?.getBoundingClientRect(),
-        pos = place(hole, { w: box.offsetWidth, h: tall }, { w: innerWidth, h: innerHeight }, r && r.left + r.width / 2);
+        pos = place(hole, { w: box.offsetWidth, h: tall }, { w: innerWidth, h: innerHeight }, main?.closest("dialog") ? innerWidth : r && r.left + r.width / 2);
       // The card can change sides while the page scrolls, or a late picture can push the target away: glide there as well.
       if (aim !== null && Math.abs(pos.y - aim) > 60) { from = now.current; start = t; }
       aim = pos.y;
@@ -134,6 +146,7 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
       if (key !== last) { last = key; setView(v); }
       raf = requestAnimationFrame(tick);
     };
+    if (!shutting) leave();
     raf = requestAnimationFrame(tick);
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) go(null); };
     addEventListener("keydown", esc);
@@ -144,9 +157,15 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
       if (step.reader) dispatchEvent(new CustomEvent(READER_EVENT, { detail: {} }));
     };
   }, [at]);
-  const goBack = () => { document.querySelector<HTMLElement>('[data-tour="close-editor"]')?.click(); go(at - 1); }; // an open editor would send "This is your student card" forward again
+  useEffect(() => { // step out the moment the book shuts, or the card would blink for a frame
+    if (!host) return;
+    const shut = new MutationObserver(() => { if (!host.hasAttribute("open")) flushSync(() => setHost(null)); });
+    shut.observe(host, { attributes: true, attributeFilter: ["open"] });
+    return () => shut.disconnect();
+  }, [host]);
+  const goBack = () => { document.querySelector<HTMLElement>('[data-tour="close-editor"]')?.click(); turnTo(-1); }; // an open editor would send "This is your student card" forward again
   const h = view?.hole;
-  return (
+  const all = (
     <div className="tour">
       {h ? <>
         <i style={{ inset: `0 0 auto 0`, height: h.y }} /><i style={{ inset: `${h.y + h.h}px 0 0 0` }} />
@@ -172,4 +191,5 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
       </div>
     </div>
   );
+  return host ? createPortal(all, host) : all;
 }
