@@ -8,14 +8,15 @@ import { lines, portrait } from "./people";
 import { growth, keepWard } from "./share";
 import Archive from "./Archive";
 import { useBalance } from "../ui";
-import HospitalMap, { tileArt } from "./HospitalMap";
+import HospitalMap from "./HospitalMap";
+import Views, { streetArt, warm, warmHospital } from "./Views";
 import RoomArt from "./RoomArt";
-import { nameOf, readLevels, type DepartmentId } from "./departments";
+import { nameOf, type DepartmentId } from "./departments";
 import { shownRoom } from "./room";
 import RoomStudio, { StudioButton } from "./RoomStudio";
 import { pickSky, readSky, SKIES, type SkyId } from "./sky";
 import { Burst, useUpgrade } from "./Upgrade";
-import { useLeave, useZoom } from "./useZoom";
+import { useZoom } from "./useZoom";
 import { AudioBus } from "../rush/audio";
 import { LazyBoundary, lazyFeature } from "../LazyBoundary";
 import "./hospital.css";
@@ -43,6 +44,7 @@ export const VISIT_KEY = "medquest.hospital.visit";
 export default function Hospital() {
   const [tab, setTab] = useState<"room" | "map" | "outside" | "archive" | "friends">(() => cloudOn && sessionStorage.getItem(VISIT_KEY) ? "friends" : "room"), coins = useBalance();
   const [door, setDoor] = useState<DepartmentId>(); // the room behind the door used to come in from outside
+  useEffect(() => warmHospital(), []);
   return (
     <div className="hs-page">
       <div className="hs-tabs" role="tablist">
@@ -51,22 +53,20 @@ export default function Hospital() {
         <button role="tab" aria-selected={tab === "archive"} onClick={() => setTab("archive")}>{tr("Archive")}</button>
         {cloudOn && <button role="tab" aria-selected={tab === "friends"} onClick={() => setTab("friends")}>{tr("Friends' hospitals")}</button>}
       </div>
-      {tab === "room" ? <PatientRoom zoomOut={() => { setDoor(undefined); setTab("map"); }} />
+      <Views at={tab} depth={{ outside: 1, map: 2, room: 3, archive: 0, friends: 0 }[tab]}>{tab === "room" ? <PatientRoom zoomOut={() => { setDoor(undefined); setTab("map"); }} />
         : tab === "archive" ? <Archive />
         : tab === "friends" ? <LazyBoundary label="Friends' hospitals" feature={friendHospitals} render={() => <friendHospitals.current />} />
         : tab === "outside" ? <Outside enter={at => { setDoor(at); setTab("map"); }} />
-        : <HospitalMap door={door} goOutside={() => setTab("outside")} coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}
+        : <HospitalMap door={door} goOutside={() => setTab("outside")} coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}</Views>
     </div>
   );
 }
 
 /** The building from outside; its entrance and garage door open the rooms. */
 export function Outside({ enter: open, visiting }: { enter: (at: DepartmentId) => void; visiting?: Storage }) {
-  const [leaving, leave] = useLeave(800), [to, setTo] = useState<DepartmentId>("reception");
+  const [to, setTo] = useState<DepartmentId>("reception");
   const enter = (at: DepartmentId) => {
-    if (leaving) return;
-    for (const [id, level] of Object.entries(readLevels(visiting ?? localStorage))) if (id !== "room") new Image().src = tileArt(id as DepartmentId, level); // ready when the camera arrives
-    setTo(at); leave(() => open(at));
+    setTo(at); open(at); // the camera flies through this door
   };
   const view = useZoom({ onIn: () => enter("reception") }), coins = useBalance();
   const [sky, setSky] = useState(() => readSky(visiting ?? localStorage));
@@ -78,8 +78,8 @@ export function Outside({ enter: open, visiting }: { enter: (at: DepartmentId) =
   };
   return (<>
     <section className="hs-outside" aria-label={tr("Hospital from outside")} ref={view}>
-      <div className={`hs-street ${sky.on}` + (to === "garage" ? " by-garage" : "") + (leaving ? " leaving" : "")}>
-        <img src={art(sky.on === "night" ? "outside-night" : "outside")} alt="" />
+      <div className={`hs-street ${sky.on}` + (to === "garage" ? " by-garage" : "")}>
+        <img src={streetArt(sky.on)} alt="" />
         <i className="hs-sky" />
         <button type="button" className="hs-door" aria-label={tr("Enter the hospital")} onClick={() => enter("reception")} />
         <button type="button" className="hs-garage-door" aria-label={tr("Enter the ambulance garage")} onClick={() => enter("garage")} />
@@ -130,6 +130,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
   const [look, setLook] = useState(() => shownRoom(localStorage)), reveal = () => { refresh(); window.dispatchEvent(new Event(WALLET_EVENT)); };
   const { charging, built, start } = useUpgrade(), grown = growth(localStorage).percent;
   const [studio, setStudio] = useState(false);
+  useEffect(() => warm([...portrait(p, "awake"), ...portrait(p, "happy")]), [c.ward.patient]); // no blink of an empty bed when the patient wakes up
   const tubes = c.canTransfuse ? transfusionTubes(done, readUsed(localStorage), now) : null;
   const transfuse = () => {
     if (!tubes?.enough) return;
