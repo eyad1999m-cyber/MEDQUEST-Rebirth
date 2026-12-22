@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { IdCard } from "lucide-react";
 import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
+import { tourAgain } from "./progressReset";
 import { CardContext, cardColumns, type Card } from "./card";
 import { tr, useLang } from "../i18n";
 import { LangPick } from "../guide/TourOverlay";
@@ -39,6 +40,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
   // The card's choice decides the doctor: this browser's copy (the games) and the saved avatar (what friends see).
   useEffect(() => {
     if (state !== "done" || !card) return;
+    if (localStorage.getItem(tourAgain)) { localStorage.removeItem(tourAgain); saveTour(localStorage, card.student_no, 0); }
     saveGender(localStorage, card.gender);
     dispatchEvent(new Event(LOOK_EVENT));
     if ((card.avatar.gender ?? "male") === card.gender) return;
