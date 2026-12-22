@@ -1,8 +1,5 @@
 import {
-  example,
-  lecture,
   modes,
-  question,
   type Chat,
   type Preferences,
   type Reply,
@@ -12,7 +9,7 @@ import {
 import type { ReaderContext } from "./annotations";
 import { askAI } from "./aiAccount.ts";
 import { depthRules, sizeOfMessage, sizeOfRequest } from "./depth.ts";
-export type TutorRequest = Pick<Chat, "mode" | "selected" | "turns"> & {
+export type TutorRequest = Pick<Chat, "mode" | "turns"> & {
   preferences: Preferences;
   prompt: string;
   /** Present when the request comes from the book reader. */
@@ -208,27 +205,17 @@ export function readerReply(c: ReaderContext): Reply {
 }
 
 export const demoService: TutorService = {
-  async respond({ selected, prompt, context, turns, mode, preferences }, signal, onText) {
+  async respond({ prompt, context, turns, mode, preferences }, signal, onText) {
     if (context) {
       const live = await liveReply(context, turns, signal, onText);
       if (live) return live;
-    } else if (prompt !== question && !(prompt === "Quiz me" && !turns.some(t => t.reply?.live))) { // the sample lecture and its quiz stay scripted
+    } else {
       if (prompt.length > 45_000) throw new Error("That text is too long for one message. Send it in two or three parts."); // the server refuses prompts over 60k characters
       const text = await askAI(professorGuidelines, chatPrompt({ prompt, turns, mode, preferences }), signal, [], onText);
       if (text) return { text, refs: [], live: true };
     }
-    await delay(context ? 900 : 1600, signal);
+    await delay(900, signal);
     if (context) return readerReply(context);
-    if (prompt === question || prompt === "Quiz me") {
-      if (!selected.some((s) => s.id === lecture.id))
-        throw new Error(
-          "Select the sample Cardiac Cycle lecture in Sources, then retry.",
-        );
-      return example(selected);
-    }
-    return {
-      text: "This local demo cannot answer custom prompts or read attachments. Try the scripted **Cardiac Cycle** example below, or select text in the book and press **Explain**.",
-      refs: [],
-    };
+    throw new Error("Professor AI is not available right now. Try again in a little while.");
   },
 };

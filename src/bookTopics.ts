@@ -34,7 +34,7 @@ export function listBooks(storage: Storage = localStorage): Book[] {
   const books: Book[] = [];
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);
-    const b = key?.startsWith(prefix) ? readBook(key.slice(prefix.length), storage) : null;
+    const b = key?.startsWith(prefix) && key !== prefix + "sample:cardiac-cycle" /* the removed sample lecture */ ? readBook(key.slice(prefix.length), storage) : null;
     if (b) books.push(b);
   }
   return books.sort((a, b) => a.fileName.localeCompare(b.fileName));

@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { Session, trackRules } from "../src/rush/session.ts";
-import { demo } from "../src/rush/questions.ts";
-const make = () => new Session(demo.deck(["Heart Valves"], 2), () => {});
+import { loadBooks, provider, question, subjects } from "../src/rush/questions.ts";
+// No built-in questions: an empty bank gives an empty deck; an uploaded question book fills the games.
+let bank = null;
+globalThis.localStorage = { getItem: () => bank };
+loadBooks();
+assert.deepEqual([subjects, provider.deck(["Heart Sounds"], 5), question("Heart Sounds:sample-0")], [{}, [], null]);
+const chapter = (title) => ({ title, questions: [0, 1, 2, 3].map((n) => ({ no: n + 1, stem: `${title} ${n}?`, choices: ["a", "b", "c", "d"], answer: 1, explanation: "" })) });
+bank = JSON.stringify({ book: { subject: "Cardiology", chapters: [chapter("Cardiac Cycle"), chapter("Heart Valves")] } });
+loadBooks();
+assert.equal(question("Heart Valves:sample-2").stem, "Heart Valves 2?");
+const make = () => new Session(provider.deck(["Heart Valves"], 2), () => {});
 for (let i = 0; i < 1000; i++) {
   const g = make();
   assert.equal(g.normals.length, 2);
@@ -107,6 +116,6 @@ assert.equal(pace.z, stopped);
 
 // Setup order: book keeps lectures and questions as printed, whatever order they were ticked; random keeps every question once.
 const ids = (d) => d.map((q) => `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
-const book = ids(demo.deck(["Heart Valves", "Cardiac Cycle"], 8, "book"));
+const book = ids(provider.deck(["Heart Valves", "Cardiac Cycle"], 8, "book"));
 assert.deepEqual(book, [..."0123"].map((n) => `Cardiac Cycle:sample-${n}`).concat([..."0123"].map((n) => `Heart Valves:sample-${n}`)));
-assert.deepEqual(ids(demo.deck(["Heart Valves", "Cardiac Cycle"], 8, "random")).sort(), [...book].sort());
+assert.deepEqual(ids(provider.deck(["Heart Valves", "Cardiac Cycle"], 8, "random")).sort(), [...book].sort());

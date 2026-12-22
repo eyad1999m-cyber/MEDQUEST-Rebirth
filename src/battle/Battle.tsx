@@ -1,7 +1,7 @@
-import { LecturePicker } from "../rush/LecturePicker";
+import { allLectures, LecturePicker, NoQuestions, useHasQuestions } from "../rush/LecturePicker";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, Check, Lock, Shield, Volume2, VolumeX, X } from "lucide-react";
-import { demo, subjects } from "../rush/questions";
+import { provider } from "../rush/questions";
 import { logActivity, recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { answer, hearts, hiddenChoices, items, maxQuestions, medal, monsterFor, monsters, nextMedal, readItems, recordDefeat, score, spendItem, startFight, applyItem, type Item, type Monster } from "./fight";
@@ -69,10 +69,10 @@ const roasts = [
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Setup = { questions: number; lectures: string[] };
-const allLectures = Object.values(subjects).flat();
 
 export default function Battle() {
-  const [setup, choose] = useState<Setup | null>(null), [round, next] = useState(0);
+  const [setup, choose] = useState<Setup | null>(null), [round, next] = useState(0), has = useHasQuestions();
+  if (!has) return <><a className="battle-leave" href="#game-arena"><ArrowLeft /> {tr("Back")}</a><NoQuestions /></>;
   return setup
     ? <Fight key={round} setup={setup} again={() => next((r) => r + 1)} change={() => choose(null)} />
     : <SetupScreen start={(s) => { choose(s); next((r) => r + 1); }} />;
@@ -107,7 +107,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
         <a href={href("Inventory")} onClick={() => sessionStorage.setItem(INVENTORY_TAB, "weapons")}>{tr("Change weapon")}</a>
       </div>
       <LecturePicker picked={picked} pick={pick} />
-      <p className="setup-note">{trf("Answer {n} questions right before you lose {h} hearts. Files from your library come later.", { n: questions, h: hearts })}</p>
+      <p className="setup-note">{trf("Answer {n} questions right before you lose {h} hearts.", { n: questions, h: hearts })}</p>
       <button className="action" disabled={!ok} onClick={() => start({ questions, lectures: picked })}>{tr("Fight")} <bdi>{monster.art ? monster.name : ""}</bdi></button>
     </section>
   );
@@ -116,7 +116,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
 function Fight({ setup, again, change }: { setup: Setup; again: () => void; change: () => void }) {
   const monster: Monster = monsterFor(setup.questions);
   const [weapon] = useState<AnyWeapon>(() => readCosmetics(localStorage).weapon ?? "pen"), rig = rigs[weapon];
-  const [deck] = useState(() => demo.deck(setup.lectures, setup.questions + hearts - 1)),
+  const [deck] = useState(() => provider.deck(setup.lectures, setup.questions + hearts - 1)),
     [fight, setFight] = useState(() => startFight(setup.questions)),
     [owned, setOwned] = useState(() => readItems(localStorage)),
     [removed, setRemoved] = useState(0),
@@ -253,7 +253,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
               </button>
             ))}
           </div>
-          {source && !missed && <p className="battle-hint">{trf("Hint: see {lecture}, page {page}.", { lecture: cite.lectureId, page: cite.page ?? "" })}</p>}
+          {source && !missed && <p className="battle-hint">{trf("Hint: see {lecture}.", { lecture: cite.lectureId })}</p>}
           {missed && (
             <div className="battle-missed" role="status">
               <p className="battle-roast">{monster.name}: {tr(roasts[fight.answered % roasts.length])}</p>

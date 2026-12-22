@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { sizeOfText, sizeOfMessage, depthRules } from "../src/tutor/depth.ts";
 import { chatPrompt, demoService, historyText, livePrompt, professorGuidelines } from "../src/tutor/service.ts";
-import { question } from "../src/tutor/model.ts";
 
 const sentence = "It occurs in the distal 1/3 of the Fallopian tube, within the first 24 hours after ovulation.";
 const paragraph = Array(5).fill(sentence).join(" "), lecture = Array(20).fill(sentence).join("\n");
@@ -27,20 +26,20 @@ assert.doesNotMatch(professorGuidelines, /500 to 900|Big Picture/);
 
 // History: only real answers, trimmed.
 const prefs = { "Explanation language": "Egyptian Arabic" };
-const turns = [{ id: "s", prompt: question, reply: { text: "scripted", refs: [] } }, { id: "a", prompt: "Explain", context: { ...ctx, quotes: [{ text: sentence, page: 7 }] }, reply: { text: "x".repeat(9000), refs: [], live: true } }];
+const turns = [{ id: "s", prompt: "Why?", reply: { text: "scripted", refs: [] } }, { id: "a", prompt: "Explain", context: { ...ctx, quotes: [{ text: sentence, page: 7 }] }, reply: { text: "x".repeat(9000), refs: [], live: true } }];
 assert.ok(historyText(turns, 4, 3000).includes(sentence) && !historyText(turns, 4, 3000).includes("scripted") && historyText(turns, 4, 3000).length < 4000);
 const base = { mode: "Professor Mode", preferences: prefs };
 assert.deepEqual(rulesIn(chatPrompt({ ...base, prompt: "مش فاهم", turns })), ["confused"]);
 assert.deepEqual(rulesIn(chatPrompt({ ...base, prompt: "مش فاهم", turns: [] })), ["question"]);
 
-// A typed message reaches the AI once, with its history; the sample question stays scripted and free.
+// A typed message reaches the AI once, with its history, and no question is answered from a script.
 const store = {}, sent = [];
 globalThis.localStorage = { length: 0, key: () => null, getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
 globalThis.fetch = async (_u, init) => { sent.push(JSON.parse(init.body)); return new Response("إجابة", { headers: { "Content-Type": "text/plain; charset=utf-8" } }); };
 const seen = [], signal = new AbortController().signal;
-let r = await demoService.respond({ ...base, selected: [], prompt: "طب ليه؟", turns }, signal, t => seen.push(t));
+let r = await demoService.respond({ ...base, prompt: "طب ليه؟", turns }, signal, t => seen.push(t));
 assert.deepEqual([r.text, r.live, sent.length, seen.at(-1)], ["إجابة", true, 1, "إجابة"]);
 assert.ok(sent[0].stream && sent[0].prompt.includes(sentence) && sent[0].prompt.includes("طب ليه؟"));
-await assert.rejects(demoService.respond({ ...base, selected: [], prompt: "a ".repeat(30_000), turns: [] }, signal), /too long/);
-r = await demoService.respond({ ...base, selected: [{ id: "lecture" }], prompt: question, turns: [] }, signal);
-assert.ok(!r.live && sent.length === 1);
+await assert.rejects(demoService.respond({ ...base, prompt: "a ".repeat(30_000), turns: [] }, signal), /too long/);
+r = await demoService.respond({ ...base, prompt: "Quiz me", turns: [] }, signal, () => {});
+assert.ok(r.live && sent.length === 2);

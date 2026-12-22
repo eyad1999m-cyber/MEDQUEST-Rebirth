@@ -146,14 +146,12 @@ export function Sources({
   selected,
   toggle,
   add,
-  inspect,
   close,
 }: {
   items: Source[];
   selected: Source[];
   toggle: (s: Source) => void;
   add: (s: Source[]) => void;
-  inspect: (s: Source) => void;
   close: () => void;
 }) {
   const [kind, set] = useState("PDF");
@@ -166,7 +164,7 @@ export function Sources({
         </button>
       </div>
       <p>
-        {tr("Choose sources for the next response. Only sample pages have content.")}
+        {tr("Choose sources for the next response.")}
       </p>
       {items.map((s) => (
         <div className="source" key={s.id}>
@@ -179,14 +177,8 @@ export function Sources({
             {s.name}
           </label>
           <p>
-            {s.kind} · {s.text ? tr("Sample") : tr("Name only")}
+            {s.kind} · {tr("Name only")}
           </p>
-          {s.text && (
-            <button onClick={() => inspect(s)}>
-              <FileText />
-              Page {s.page}
-            </button>
-          )}
         </div>
       ))}
       <label>
@@ -223,7 +215,7 @@ export function Sources({
           }}
         />
       </label>
-      <p>{tr("Names only. Files are never uploaded or read. Use sample data only.")}</p>
+      <p>{tr("Names only. Files are never uploaded or read.")}</p>
     </section>
   );
 }

@@ -7,12 +7,13 @@ import { bySubject, OPEN_BOOK, readShelf, shelve, unshelve, type Shelf } from ".
 import "./library.css";
 import { bump } from "../achievements/engine.ts";
 import { tr } from "../i18n";
+import { LIBRARY_SHELF } from "../navigation";
 
 const shelves: [Shelf, string, typeof BookOpen][] = [["study", "Study books", BookOpen], ["questions", "Question books", FileQuestion]];
 const size = (n: number) => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB";
 
 export default function Library() {
-  const [shelf, setShelf] = useState<Shelf>("study"),
+  const [shelf, setShelf] = useState<Shelf>(() => sessionStorage.getItem(LIBRARY_SHELF) === "questions" ? "questions" : "study"),
     [files, setFiles] = useState<FileInfo[]>([]),
     [entries, setEntries] = useState(() => readShelf(localStorage)),
     [subject, setSubject] = useState(""),
@@ -23,6 +24,7 @@ export default function Library() {
   const input = useRef<HTMLInputElement>(null);
   const refresh = () => { listFiles().then(setFiles, () => setFiles([])); setEntries(readShelf(localStorage)); };
   useEffect(refresh, []);
+  useEffect(() => sessionStorage.removeItem(LIBRARY_SHELF), []);
   const [bank, setBank] = useState(() => readBank());
   useEffect(() => { const on = () => setBank(readBank()); window.addEventListener(QBANK_EVENT, on); return () => window.removeEventListener(QBANK_EVENT, on); }, []);
   // Question books shelved before questions were read, whose reading failed, or read by an older parser: read them once now.

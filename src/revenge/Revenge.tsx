@@ -1,7 +1,7 @@
-import { LecturePicker } from "../rush/LecturePicker";
+import { allLectures, LecturePicker, NoQuestions, useHasQuestions } from "../rush/LecturePicker";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, BookOpenCheck, Check, Sparkles, Volume2, VolumeX } from "lucide-react";
-import { question, subjects } from "../rush/questions";
+import { question } from "../rush/questions";
 import { logActivity, readMisses, recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
 import { recordRestore } from "../battle/achievements";
@@ -25,7 +25,8 @@ const motes = Array.from({ length: 26 }, (_, i) => ({ x: (i * 37) % 100, t: 9 + 
 const clip = (s: (typeof shards)[number]) => `polygon(${s.points.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(",")})`;
 
 export default function Revenge() {
-  const [setup, choose] = useState<Setup | null>(null), [round, next] = useState(0);
+  const [setup, choose] = useState<Setup | null>(null), [round, next] = useState(0), has = useHasQuestions();
+  if (!has) return <><a className="battle-leave" href="#game-arena"><ArrowLeft /> {tr("Back")}</a><NoQuestions /></>;
   if (!setup) return <SetupScreen start={(s) => { choose(s); next((r) => r + 1); }} />;
   return setup.mode === "review"
     ? <Review questions={setup.questions} back={() => choose(null)} />
@@ -33,8 +34,9 @@ export default function Revenge() {
 }
 
 function SetupScreen({ start }: { start: (s: Setup) => void }) {
-  const [misses] = useState(() => readMisses(localStorage)), lectures = (l: string) => misses.filter((m) => m.startsWith(l + ":")).length;
-  const [picked, pick] = useState<string[]>(() => Object.values(subjects).flat().filter(lectures));
+  // Misses whose book was removed (or came from the old built-in samples) have no question to show.
+  const [misses] = useState(() => readMisses(localStorage).filter(question)), lectures = (l: string) => misses.filter((m) => m.startsWith(l + ":")).length;
+  const [picked, pick] = useState<string[]>(() => allLectures().filter(lectures));
   const chosen = () => misses.filter((m) => picked.some((l) => m.startsWith(l + ":"))).map(question).filter((q): q is LectureMCQ => !!q);
   if (!misses.length) return (
     <section className="revenge-setup" aria-labelledby="revenge-title">
@@ -68,7 +70,7 @@ function Review({ questions, back }: { questions: LectureMCQ[]; back: () => void
       {questions.map((q, n) => (
         <article key={idOf(q)} className="battle-question">
           <small>{q.citations[0].lectureId}</small>
-          <p>{n + 1}. <Cued stem={q.stem} cue={(q as { cue?: string }).cue} /></p>
+          <p>{n + 1}. {q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => <div key={i} className={i === q.correct ? "right key" : ""}>{i === q.correct && <span className="key-badge"><Check /> {tr("Answer key")}</span>}{c}</div>)}
           </div>
@@ -77,13 +79,6 @@ function Review({ questions, back }: { questions: LectureMCQ[]; back: () => void
       ))}
     </section>
   );
-}
-
-// The words that unlock the answer, underlined with a glowing line so they come back to mind.
-function Cued({ stem, cue }: { stem: string; cue?: string }) {
-  const at = cue ? stem.indexOf(cue) : -1;
-  if (!cue || at < 0) return <>{stem}</>;
-  return <>{stem.slice(0, at)}<mark className="cue">{cue}</mark>{stem.slice(at + cue.length)}</>;
 }
 
 function Fragments({ questions, again, change }: { questions: LectureMCQ[]; again: () => void; change: () => void }) {

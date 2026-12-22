@@ -230,7 +230,6 @@
 .file-card.chosen { border-color: #9b7bff99; background: linear-gradient(135deg, #7047cf33, #7047cf10); box-shadow: 0 0 18px #7047cf33; }
 .file-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; justify-content: flex-start; text-align: start; padding: 6px !important; border: 0 !important; background: none !important; }
 .file-icon { display: grid; place-items: center; width: 34px; height: 40px; flex: none; border-radius: 8px; background: linear-gradient(160deg, #ff7a8a, #c23a5a); box-shadow: 0 4px 12px #c23a5a44; }
-.file-card.sample .file-icon { background: linear-gradient(160deg, #38dfef, #2a7fb8); box-shadow: 0 4px 12px #2a7fb844; }
 .file-icon svg { width: 18px; height: 18px; color: var(--text); }
 .file-info { display: grid; min-width: 0; gap: 2px; }
 .file-info b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -258,6 +257,9 @@
 .notes blockquote { margin: 6px 0 0; padding-inline-start: 8px; border-inline-start: 3px solid #ffd84a; color: var(--muted); font-size: 12px; }
 .notes form { display: grid; gap: 6px; margin-top: 6px; }
 .notes textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
+.reader-empty { display: grid; justify-items: center; gap: 12px; max-width: 46ch; margin: 12vh auto 0; padding: 0 16px; text-align: center; }
+.reader-empty > svg { width: 40px; height: 40px; color: #38dfef; }
+.reader-empty h3, .reader-empty p { margin: 0; }
 .reader-error { margin: 0 0 12px; color: #ffabb5; }
 .reader-notice { margin: 0; padding: 6px 10px; font-size: 12px; background: color-mix(in srgb, rgb(var(--s1)) var(--mixk), #3a2b00); color: #ffd84a; cursor: pointer; }
 

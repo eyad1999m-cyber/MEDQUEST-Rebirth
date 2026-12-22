@@ -12,9 +12,9 @@ Open the repository root as the workspace and work from `master`, which includes
 | Area | Smoke test |
 | --- | --- |
 | Shell | Start the focus timer, visit Professor AI, return and confirm time advanced. Pause and reset. Answer the daily question, reload and verify the recorded result and XP. |
-| Tutor | Open the sample page citation, answer its quiz, create a thread and attach a filename. Remove the sample cardiac lecture and retry its scripted question to see the missing-source state. |
+| Tutor | With no book saved, confirm the reader shows "No book open". Open a PDF, select words and press Explain. Create a thread and attach a filename. |
 | Character Lab | In development, inspect both doctors in the Desk Rush set. Step through Rear Run. Import a disposable uniform transparent PNG into a test slot, edit its anchor, reload and verify the saved clip. |
-| Desk Rush | Select lectures and doctor. Start, change lane with A/D and arrows, then pause. On touch, swipe and use the buttons. Confirm normal hits consume a shield or heart. At a question, check the slow approach, unlimited reading, disabled steering, action, explanation and results. |
+| Desk Rush | With no question book, confirm the game asks for one. Upload a question book in the Library, then select lectures. Start, change lane with A/D and arrows, then pause. On touch, swipe and use the buttons. Confirm normal hits consume a shield or heart. At a question, check the slow approach, unlimited reading, disabled steering, action, explanation and results. |
 | Responsive layout | Check desktop at 1920×1080 and 1366×768, tablet at 768×1024 and phone in portrait and landscape. Inspect the game HUD and answer targets with the keyboard and touch. |
 
 ## Build and deploy

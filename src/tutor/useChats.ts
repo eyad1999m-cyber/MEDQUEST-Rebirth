@@ -1,11 +1,11 @@
 import { sessionId } from "./model";
 import { useEffect, useState } from "react";
-import { seed, fresh, defaults, type Chat, type Turn } from "./model";
+import { fresh, defaults, type Chat, type Turn } from "./model";
 import { demoService } from "./service";
 import type { ReaderContext } from "./annotations";
 import { bump, bumpMax } from "../achievements/engine.ts";
 export function useChats() {
-  const [list, set] = useState(() => [seed()]),
+  const [list, set] = useState(() => [fresh()]),
     [id, select] = useState(list[0].id),
     [prefs, save] = useState(defaults),
     [pending, wait] = useState<{ turn: string; controller: AbortController }>(),
@@ -71,7 +71,6 @@ export function useChats() {
       const reply = await demoService.respond(
         {
           mode: c.mode,
-          selected: c.selected,
           preferences: prefs,
           prompt,
           context,
@@ -82,7 +81,7 @@ export function useChats() {
         controller.signal,
         setPartial,
       );
-      update(turn.id, { reply: { ...reply, answer: previous?.reply?.answer } });
+      update(turn.id, { reply });
     } catch (e) {
       update(turn.id, {
         status: e instanceof Error ? e.message : "Demo unavailable",

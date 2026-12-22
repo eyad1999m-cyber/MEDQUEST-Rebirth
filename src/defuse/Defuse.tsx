@@ -1,7 +1,7 @@
-import { LecturePicker } from "../rush/LecturePicker";
+import { allLectures, LecturePicker, NoQuestions, useHasQuestions } from "../rush/LecturePicker";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, Bomb as BombIcon, Volume2, VolumeX } from "lucide-react";
-import { demo, subjects } from "../rush/questions";
+import { provider } from "../rush/questions";
 import { logActivity, recordAnswer } from "../stats";
 import { bump } from "../achievements/engine";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
@@ -13,7 +13,6 @@ import "./defuse.css";
 import { tr } from "../i18n";
 import { trf } from "../hospital/words";
 
-const allLectures = Object.values(subjects).flat();
 type Setup = { minutes: number; lectures: string[] };
 // Debris and smoke for the explosion: fixed pseudo-random spreads so each render is identical.
 const debris = Array.from({ length: 28 }, (_, i) => ({ a: (i * 137.5) % 360, d: 28 + ((i * 53) % 40), s: 4 + ((i * 7) % 9), r: (i * 97) % 720 - 360, t: 0.7 + ((i * 13) % 6) / 10 }));
@@ -22,7 +21,8 @@ const embers = Array.from({ length: 18 }, (_, i) => ({ x: (i * 41) % 100, delay:
 const shuffled = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map(([, x]) => x);
 
 export default function Defuse() {
-  const [setup, choose] = useState<Setup | null>(null), [round, next] = useState(0);
+  const [setup, choose] = useState<Setup | null>(null), [round, next] = useState(0), has = useHasQuestions();
+  if (!has) return <><a className="battle-leave" href="#game-arena"><ArrowLeft /> {tr("Back")}</a><NoQuestions /></>;
   return setup
     ? <Round key={round} setup={setup} again={() => next((r) => r + 1)} change={() => choose(null)} />
     : <SetupScreen start={(s) => { choose(s); next((r) => r + 1); }} />;
@@ -49,7 +49,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
 }
 
 function Round({ setup, again, change }: { setup: Setup; again: () => void; change: () => void }) {
-  const [deck] = useState(() => shuffled(demo.deck(setup.lectures, goalFor(setup.minutes) * 4))),
+  const [deck] = useState(() => shuffled(provider.deck(setup.lectures, goalFor(setup.minutes) * 4))),
     [bomb, setBomb] = useState<Bomb>(() => arm(setup.minutes, Date.now())),
     [now, setNow] = useState(Date.now),
     [index, setIndex] = useState(0),

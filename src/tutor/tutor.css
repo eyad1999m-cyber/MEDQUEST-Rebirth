@@ -249,22 +249,6 @@
   color: var(--muted);
   border: none;
 }
-.checkpoint {
-  margin-top: 20px;
-  padding: 16px;
-  background: var(--panel);
-  border-radius: 12px;
-  border: 1px solid var(--line);
-}
-.checkpoint small {
-  color: var(--cyan);
-}
-.checkpoint h4 {
-  margin: 8px 0 12px;
-}
-.checkpoint button {
-  min-height: 42px;
-}
 .dock {
   padding-block: 10px;
 }
@@ -415,9 +399,6 @@
   }
   .response {
     font-size: 15px;
-  }
-  .checkpoint {
-    padding: 11px;
   }
 }
 @media (max-height: 550px) {

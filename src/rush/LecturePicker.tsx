@@ -1,9 +1,32 @@
 // The game setup "Lectures" picker: one collapsible row per subject with a select-all box.
-import { useEffect, useRef } from "react";
+import { useEffect, useReducer, useRef } from "react";
+import { Library } from "lucide-react";
 import { subjects } from "./questions";
 import "./lecturePicker.css";
 import { tr } from "../i18n";
 import { trf } from "../hospital/words";
+import { QBANK_EVENT } from "../qbook/bank";
+import { href, LIBRARY_SHELF } from "../navigation";
+
+export const allLectures = () => Object.values(subjects).flat();
+/** Whether any uploaded book has questions to play with; updates when the Library finishes reading one. */
+export function useHasQuestions() {
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { window.addEventListener(QBANK_EVENT, refresh); return () => window.removeEventListener(QBANK_EVENT, refresh); }, []);
+  return allLectures().length > 0;
+}
+/** Shown by every game until the student uploads a question book. */
+export function NoQuestions() {
+  return (
+    <section className="no-questions" aria-labelledby="no-questions-title">
+      <Library aria-hidden="true" />
+      <h3 id="no-questions-title">{tr("Upload a question book to play")}</h3>
+      <p>{tr("The games ask you questions from your own books. Add a question book in the Library and its lectures show up here.")}</p>
+      <small>{tr("Already added one? The games need questions with four choices or more and an answer key.")}</small>
+      <a className="action" href={href("Library")} onClick={() => sessionStorage.setItem(LIBRARY_SHELF, "questions")}>{tr("Go to the Library")}</a>
+    </section>
+  );
+}
 
 const titled = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : t);
 

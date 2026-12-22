@@ -28,7 +28,7 @@ import {
 } from "../bookTopics";
 import { tr as i18n } from "../i18n";
 
-const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
+const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older versions; may still be remembered as the last file
 const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
@@ -350,14 +350,7 @@ export default function Reader({
       setError("This file could not be opened as a PDF." + (e instanceof Error && e.message ? ` (${e.message})` : ""));
     }
   }
-  async function openSample() {
-    try {
-      const bytes = await (await fetch(SAMPLE.url)).arrayBuffer();
-      await show(SAMPLE.id, SAMPLE.name, bytes);
-    } catch { setError("The sample lecture could not be loaded."); }
-  }
   async function openStored(id: string, at?: number) {
-    if (id === SAMPLE.id) return openSample();
     const f = await loadFile(id).catch(() => undefined);
     if (f) await show(f.id, f.name, f.bytes, at);
     else setError("That file is no longer saved in this browser.");
@@ -385,7 +378,7 @@ export default function Reader({
   useEffect(() => {
     if (!active || started.current) return;
     started.current = true;
-    if (initialFile) openStored(initialFile, initialPage); else openSample();
+    if (initialFile && initialFile !== OLD_SAMPLE) openStored(initialFile, initialPage);
   }, [active]);
   useEffect(() => {
     const open = (e: Event) => { const r = bookRequest((e as CustomEvent<OpenBook>).detail); openStored(r.id, r.page); refreshFiles(); };
@@ -1093,7 +1086,7 @@ export default function Reader({
       {full && barOff && <button className="bar-peek" title={i18n("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
       <div className="reader-bar">
         <button title={i18n("Files")} aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
-        <b className="reader-name" title={file?.name}>{file?.name ?? "No file"}</b>
+        <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
         <span className="reader-spacer" />
         <div className="bar-group">
           <button title={i18n("Previous page")} disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
@@ -1273,6 +1266,17 @@ export default function Reader({
         <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
           onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null); }}>
           {error && <p role="alert" className="reader-error">{error}</p>}
+          {!file && (
+            <div className="reader-empty">
+              <FolderOpen aria-hidden="true" />
+              <h3>{i18n("No book open")}</h3>
+              <p>{i18n("Open a PDF here, or add your books in the Library. Then select any words to explain or translate them.")}</p>
+              <div className="row">
+                <button className="primary" onClick={() => setPanel("files")}>{i18n("Open a PDF")}</button>
+                <a href="#library">{i18n("Go to the Library")}</a>
+              </div>
+            </div>
+          )}
           {Array.from({ length: pages }, (_, i) => i + 1).map(n => {
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
             return (
@@ -1421,13 +1425,6 @@ export default function Reader({
                 </div>
               );
             })}
-            <h4>{i18n("Sample")}</h4>
-            <div className={"file-card sample" + (file?.id === SAMPLE.id ? " chosen" : "")}>
-              <button className="file-open" onClick={openSample}>
-                <span className="file-icon"><FileText /></span>
-                <span className="file-info"><b>{SAMPLE.name.replace(/\.pdf$/i, "")}</b><small>{i18n("Try the reader")}</small></span>
-              </button>
-            </div>
           </aside>
         )}
         {panel === "search" && (

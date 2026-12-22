@@ -22,3 +22,9 @@
 .lp-list label span { flex: 1; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
 .lp-list label small { opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .lp-subject, .lp-list label, .lp-subject > summary::after { transition: none; } }
+.no-questions { display: grid; justify-items: center; gap: 12px; padding: 40px 22px; border: 1px dashed rgba(41,223,236,.35); border-radius: 20px; background: rgb(var(--veil) / .04); text-align: center; }
+.no-questions > svg { width: 40px; height: 40px; color: #29dfec; }
+.no-questions h3, .no-questions p { margin: 0; }
+.no-questions p, .no-questions small { max-width: 52ch; }
+.no-questions small { font-weight: 500; letter-spacing: 0; text-transform: none; }
+.arena .no-questions { background: rgb(var(--s1) / .82); }

@@ -15,8 +15,8 @@ import {
   Gamepad2,
 } from "lucide-react";
 import { loadArt, type Art } from "./assets";
-import { subjects, demo, type Order } from "./questions";
-import { LecturePicker } from "./LecturePicker";
+import { provider, type Order } from "./questions";
+import { allLectures, LecturePicker, NoQuestions, useHasQuestions } from "./LecturePicker";
 import { Session, obstacles, pickups, trackRules } from "./session";
 import { AudioBus } from "./audio";
 import { render } from "./render";
@@ -43,7 +43,7 @@ function Game({ exit }: { exit: () => void }) {
   const [audio] = useState(() => new AudioBus()),
     [art, loaded] = useState<Art>(),
     [error, fail] = useState(false);
-  const [ids, lectures] = useState(subjects.Cardiology),
+  const [ids, lectures] = useState(allLectures),
     [count, setCount] = useState(10),
     [order, setOrder] = useState<Order>("book"),
     [style, setStyle] = useState<Style>("both");
@@ -52,7 +52,7 @@ function Game({ exit }: { exit: () => void }) {
   );
   const amount = (n: number) => setCount(Math.min(maxQuestions, Math.max(1, Math.round(n) || 1)));
   const make = () => {
-    const session: Session = new Session(demo.deck(ids, count, order), (s, b) => {
+    const session: Session = new Session(provider.deck(ids, count, order), (s, b) => {
       // The session emits "correct"/"wrong" once per answered question: count it for Study statistics and Revenge Mode.
       if (s === "correct" || s === "wrong") {
         const c = session.deck[session.answers.length - 1]?.citations[0];
@@ -188,7 +188,7 @@ function Game({ exit }: { exit: () => void }) {
   );
   const source = (i: number) => {
     const s = g.deck[i].citations[0];
-    return tr("Sample") + " · " + s.lectureId + " · p. " + s.page;
+    return s.lectureId;
   };
   function icon(name: string) {
     return <img data-token={name} src={art!.images[name].src} alt={name} />;
@@ -643,6 +643,7 @@ export default function Arena() {
       location.pathname === "/desk-rush" ||
       location.search.includes("play=desk-rush"),
   );
+  const has = useHasQuestions();
   return (
     <>
       <article className="arena">
@@ -653,12 +654,12 @@ export default function Arena() {
         <p>
           {tr("Run across the study desk. Clear each obstacle with a medical question.")}
         </p>
-        <button className="action" onClick={() => show(true)}>
+        {open && !has ? <NoQuestions /> : <button className="action" onClick={() => show(true)}>
           <Gamepad2 />
           {tr("Play Desk Rush")}
-        </button>
+        </button>}
       </article>
-      {open && <Game exit={() => show(false)} />}
+      {open && has && <Game exit={() => show(false)} />}
     </>
   );
 }

@@ -24,10 +24,7 @@ import { HistoryPanel, PreferencePanel, Sources } from "./Panels";
 import { Response, TutorAvatar } from "./Response";
 import { useChats } from "./useChats";
 import {
-  lecture,
-  notes,
   modes,
-  question,
   type Mode,
   type Source,
   type Chat,
@@ -71,7 +68,6 @@ export default function Tutor({
     create,
     remove,
     send,
-    update,
     pending,
     partial,
     stop,
@@ -80,7 +76,7 @@ export default function Tutor({
     [level, setLevel] = useState<Level>("Medical Student"),
     [jump, setJump] = useState<{ page: number; n: number }>(),
     [startPage, setStartPage] = useState<number>(), // page asked for when the reader was closed
-    [book, setBook] = useState("Cardiac Cycle (sample).pdf"),
+    [book, setBook] = useState(""),
     [tab, setTab] = useState<"book" | "chat">("book"),
     [card, setCard] = useState(false),
     study = useRef<HTMLDivElement>(null);
@@ -112,9 +108,9 @@ export default function Tutor({
   }
   const [panel, pane] = useState(innerWidth >= 1160 && !readLayout().open ? "history" : ""),
     [modal, show] = useState(""),
-    [ref, reference] = useState(lecture),
+    [ref, reference] = useState<Source>(),
     [target, manage] = useState<Chat>(c),
-    [items, add] = useState([lecture, notes]),
+    [items, add] = useState<Source[]>([]),
     [big, expand] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null),
     feed = useRef<HTMLDivElement>(null);
@@ -140,7 +136,7 @@ export default function Tutor({
       return;
     }
     reference(s);
-    show("Sample page");
+    show("Source page");
   }
   useEffect(() => {
     if (!active) {
@@ -237,11 +233,9 @@ export default function Tutor({
                       ) : last.reply && (
                         <Response
                           reply={last.reply}
-                          answer={(answer) => update(last.id, { reply: { ...last.reply!, answer } })}
                           inspect={inspect}
                           busy={busy}
                           retry={() => send(last.prompt, last, last.context)}
-                          act={(s) => show(s)}
                         />
                       )}
                       {pending?.turn !== last.id && <SiteButtons ctx={last.context} />}
@@ -314,11 +308,8 @@ export default function Tutor({
                     <TutorAvatar />
                     <h2>{tr("What would you like to study?")}</h2>
                     <p>
-                      {tr("Type a word, a question or a whole paragraph, or try the sample lecture.")}
+                      {tr("Type a word, a question or a whole paragraph.")}
                     </p>
-                    <button className="primary" onClick={() => send(question)}>
-                      {tr("Try Cardiac Cycle")}
-                    </button>
                   </div>
                 )}
                 {c.turns.map((t) => (
@@ -348,19 +339,9 @@ export default function Tutor({
                         {t.reply && (
                           <Response
                             reply={t.reply}
-                            answer={(answer) =>
-                              update(t.id, { reply: { ...t.reply!, answer } })
-                            }
                             inspect={inspect}
                             busy={busy}
                             retry={() => send(t.prompt, t)}
-                            act={(s) =>
-                              s === "Try sample lecture"
-                                ? send(question)
-                                : s === "Quiz me"
-                                  ? send(s)
-                                  : show(s)
-                            }
                           />
                         )}
                       </>
@@ -410,7 +391,7 @@ export default function Tutor({
                     value=""
                     disabled={busy || !c.draft.trim()}
                     onChange={(e) => {
-                      ask({ fileName: layout.open ? book : tr("General"), scope: "topic", page: 1, quotes: [], topic: c.draft.trim(), tool: e.target.value as Tool, level });
+                      ask({ fileName: layout.open && book ? book : tr("General"), scope: "topic", page: 1, quotes: [], topic: c.draft.trim(), tool: e.target.value as Tool, level });
                       patch({ draft: "" });
                     }}
                   >
@@ -452,7 +433,6 @@ export default function Tutor({
             <Sources
               items={items}
               selected={c.selected}
-              inspect={inspect}
               close={() => pane("")}
               add={(files) => {
                 add([...items, ...files]);
@@ -491,7 +471,7 @@ export default function Tutor({
                     </button>
                   ))}
                 </>
-              ) : modal === "Sample page" ? (
+              ) : modal === "Source page" && ref ? (
                 <>
                   <h3>
                     {ref.name} · p. {ref.page}
@@ -550,12 +530,7 @@ export default function Tutor({
                     {tr("Confirm delete")}
                   </button>
                 </>
-              ) : (
-                <p>
-                  This learning tool is planned for a future phase. MCQs and
-                  flashcards will require selected lecture content.
-                </p>
-              )}
+              ) : null}
             </Modal>
           )
         )}

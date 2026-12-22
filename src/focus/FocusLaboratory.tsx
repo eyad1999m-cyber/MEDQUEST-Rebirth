@@ -32,8 +32,8 @@ const art = (name: string) => "/focus/" + name + ".webp";
 const origin = (s: Sample) => s.friends ? "friends" : s.id.startsWith("room-") ? "room" : "";
 const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
-  const [subject, subjectSet] = useState("Cardiology"),
-    [topic, topicSet] = useState("Cardiac Cycle"),
+  const [subject, subjectSet] = useState(tr("General")),
+    [topic, topicSet] = useState(tr("Focus session")),
     [minutes, duration] = useState("90"),
     [breakMinutes, breakSet] = useState("20"),
     [autoBreak, autoBreakSet] = useState(() => localStorage.getItem("medquest.lab.autobreak") === "1"),
