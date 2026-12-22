@@ -6,13 +6,16 @@ import { achievements as battleRows, claim as claimBattle, readRecord } from "..
 import { addTitle, claimStar, readRec, rewards, rows, sections, type Section } from "./engine";
 import "./page.css";
 import { tr } from "../i18n";
+import { trf } from "../hospital/words";
+import { RewardCard } from "../Prize";
+import { quiet } from "../dailyGift";
 
 type Item = { id: string; section: Section; name: string; about: string; tiers: readonly number[]; title?: string; progress: number; stars: number; claimed: number; battle?: boolean };
 const battleTitle: Record<string, string> = { flawless: tr("Untouchable") }; // third star of Untouchable pays this title
 
 // Every achievement in one place: tabs per section, three stars each, the hardest of a section also pays a title.
 export default function AchievementsPage() {
-  const [, tick] = useState(0), [note, setNote] = useState(""), [tab, setTab] = useState<Section>(sections[0]);
+  const [, tick] = useState(0), [popup, setPopup] = useState<{ name: string; reward: { xp: number; coins: number; pills: number; boost?: boolean }; title?: string } | null>(null), [tab, setTab] = useState<Section>(sections[0]);
   useEffect(() => {
     const f = () => tick((n) => n + 1), events = ["medquest:ach", "medquest:cards", "storage"];
     events.forEach((e) => window.addEventListener(e, f));
@@ -28,9 +31,10 @@ export default function AchievementsPage() {
     const r = a.battle ? (() => { const x = claimBattle(localStorage, a.id, monsters); return x && { reward: x, title: a.claimed === 2 ? a.title : undefined }; })() : claimStar(localStorage, a.id);
     if (!r) return;
     if (a.battle && r.title) addTitle(localStorage, r.title);
+    quiet.until = Date.now() + 1500; // the reward card is the celebration, so the header coin and pill bursts skip this grant
     grant(localStorage, r.reward);
     tick((n) => n + 1);
-    setNote(`${a.name}: +${r.reward.xp} XP · +${r.reward.coins} coins · +${r.reward.pills} pills${"boost" in r.reward ? " · Double XP for 30 minutes" : ""}${r.title ? ` · New title: ${r.title}` : ""}`);
+    setPopup({ name: a.name, reward: { xp: r.reward.xp, coins: r.reward.coins, pills: r.reward.pills, boost: "boost" in r.reward }, title: r.title });
   }
   return (
     <article className="ap">
@@ -46,7 +50,7 @@ export default function AchievementsPage() {
           {titles.length ? titles.map((t) => <span key={t}><Crown aria-hidden="true" /> {t}</span>) : <em>{tr("Finish the hardest achievement of a section to earn one")}</em>}
         </div>
       </div>
-      {note && <p className="ap-note" role="status">{note}</p>}
+      {popup && <RewardCard {...popup} close={() => setPopup(null)} />}
       <div className="ap-tabs" role="tablist">
         {sections.map((s) => {
           const list = items.filter((a) => a.section === s), got = list.reduce((n, a) => n + a.claimed, 0), ready = list.some((a) => a.stars > a.claimed);
@@ -68,8 +72,8 @@ export default function AchievementsPage() {
                 <div className="ap-bar"><span><i style={{ width: `${Math.min(100, (100 * a.progress) / next)}%` }} /></span><small>{a.progress.toLocaleString()} / {next.toLocaleString()}</small></div>
               ) : <small className="ap-all">{tr("All stars earned")}</small>}
               {waiting
-                ? <button className="action" onClick={() => take(a)}>Claim star {a.claimed + 1}</button>
-                : a.claimed < 3 && <small className="ap-reward">Next: {r.xp} XP · {r.coins} coins · {r.pills} pills{a.claimed === 2 ? " · Double XP" : ""}</small>}
+                ? <button className="action" onClick={() => take(a)}>{trf("Claim star {n}", { n: a.claimed + 1 })}</button>
+                : a.claimed < 3 && <small className="ap-reward">{trf("Next: {xp} XP · {coins} coins · {pills} pills", { xp: r.xp, coins: r.coins, pills: r.pills })}{a.claimed === 2 ? ` · ${tr("Double XP")}` : ""}</small>}
             </div>
           );
         })}

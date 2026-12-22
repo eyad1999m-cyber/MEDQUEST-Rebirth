@@ -29,6 +29,7 @@ import { useDemo, useTimer } from "./demo";
 import { XP, Coins, Modal, Empty, Action, Skeleton } from "./ui";
 import Dashboard from "./Dashboard";
 import { LevelJourney, LevelUp } from "./LevelTrack";
+import { Prizes } from "./Prize";
 import { playChime, RequestsContext } from "./cloud/requests";
 import { Notices } from "./cloud/Notices";
 import { useCardReminder } from "./practice/useCardReminder";
@@ -137,6 +138,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
         />
       )}
       <LevelUp />
+      <Prizes />
       <Tour />
       <aside className={drawer ? "opened" : ""}>
         <div className="brand row">

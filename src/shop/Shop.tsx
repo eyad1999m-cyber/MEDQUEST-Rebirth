@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Coins, Lock, Store } from "lucide-react";
 import { buy, chairArt, chairs, coins, items, loadDesk, needLevel, price, themes, themePrices, type Chair, type Item, type Product, type Theme } from "../cloud/roomArt";
 import { level, readWallet } from "../wallet";
+import { announce } from "../Prize";
 import "./shop.css";
 import { tr } from "../i18n";
 
@@ -23,6 +24,7 @@ export function RoomShop() {
   function get(p: Product, name: string) {
     if (!buy(localStorage, p)) return setNotice(`You need ${(price(p) - coins(localStorage)).toLocaleString()} more coins for ${name}.`);
     setNotice(`${name} is yours.`);
+    announce(p.startsWith("chair-") ? { kind: "chair", id: p.slice(6), name } : p in items ? { kind: "desk", id: p, name } : { kind: "room", id: p, name });
     setDesk(loadDesk(localStorage)); setWallet(coins(localStorage));
   }
   const tag = (p: Product, name: string) => mine.includes(p)

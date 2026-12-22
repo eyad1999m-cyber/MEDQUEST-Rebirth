@@ -971,3 +971,16 @@ canvas, .page-fill { direction: ltr; }
 /* Phones: keep the heart and brain art faint so the small grey lines on top stay readable. */
 @media (max-width: 740px) { .art:before { opacity: .4; } }
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; pointer-events: none; }
+.prize-art { display: grid; place-items: center; width: 104px; height: 104px; margin: 0 auto 6px; border-radius: 18px; background: rgb(var(--s2) / .67); border: 1px solid rgb(var(--veil, 255 255 255) / .14); }
+.prize-art > img, .prize-art > .drink-icon, .prize-art > .lv-swatch, .prize-art > .lv-aa { width: 84px; height: 84px; object-fit: contain; display: grid; place-items: center; }
+.prize-art > svg { width: 52px; height: 52px; color: var(--cyan); }
+.prize-art .lv-aa { font-size: 40px; }
+.reward-box { position: relative; width: 150px; height: 96px; margin: 0 auto 8px; border-radius: 16px; overflow: hidden; background: rgb(var(--s2) / .67); border: 1px solid rgb(var(--veil, 255 255 255) / .14); box-shadow: inset 0 -14px 18px rgb(0 0 0 / .25); }
+.reward-box .rb { position: absolute; width: 26px; height: 26px; object-fit: contain; display: grid; place-items: center; font-style: normal; font-size: 16px; color: #3a2a00; border-radius: 50%; animation: rb-drop .9s cubic-bezier(.3, 1.5, .5, 1) both, rb-jiggle 1.8s ease-in-out .9s infinite alternate; animation-delay: calc(var(--i) * 90ms), calc(.9s + var(--i) * 90ms); }
+.reward-box .rb.coin { background: radial-gradient(circle at 35% 30%, #fff1b0, #ffcf5e 55%, #c98f12); box-shadow: 0 2px 6px #0006; }
+.reward-box .rb.pill { width: 34px; height: 34px; transform: rotate(calc(var(--i) * 47deg)); }
+.reward-line { line-height: 1.6; font-weight: 700; }
+@keyframes rb-drop { from { transform: translateY(-120px) rotate(0); opacity: 0; } }
+@keyframes rb-jiggle { to { transform: translateY(-3px) rotate(8deg); } }
+@media (prefers-reduced-motion: reduce) { .reward-box .rb { animation: none; } }
+.prize-card { text-align: center; } .prize-card h2 { justify-content: center; }

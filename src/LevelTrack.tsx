@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Award, Crown, IdCard, Lock, Shirt, Sparkles, Trophy } from "lucide-react";
 import { gates, levelOf, MAX_LEVEL, milestones, rankAt } from "./levels";
 import { backgroundArt, frameArt, nameColors, nameFonts, petArt, type Background, type Frame, type NameColor, type NameFont, type Pet, type Weapon } from "./shop/cosmetics";
+import { Confetti } from "./Confetti";
 import { WeaponArt } from "./battle/WeaponArt";
 import { DrinkIcon } from "./missions/Drinks";
 import { SHOP_TAB } from "./shop/ShopPage";
@@ -12,6 +13,7 @@ import { useWallet } from "./wallet";
 import { play } from "./battle/sfx";
 import "./levels.css";
 import { tr } from "./i18n";
+import { trf } from "./hospital/words";
 
 const marks = milestones;
 type Gate = (typeof gates)[number];
@@ -20,7 +22,7 @@ const gatesAt = new Map<number, Gate[]>();
 for (const g of gates) if (g.level > 1) gatesAt.set(g.level, [...(gatesAt.get(g.level) ?? []), g]);
 const img = (src: string) => <img src={src} alt="" loading="lazy" />;
 /** A small picture of what opens: its art where there is some, a swatch, a sample or an icon where there is not. */
-function Thumb({ g }: { g: Gate }) {
+export function Thumb({ g }: { g: Gate }) {
   switch (g.kind) {
     case "frame": return img(frameArt(g.id as Frame));
     case "background": return img(backgroundArt(g.id as Background));
@@ -105,7 +107,7 @@ const writeSeen = (n: number) => { try { localStorage.setItem(seenKey, String(n)
 
 /** A celebration the moment the level goes up. First visit just records the level, so nobody gets a fake popup. */
 export function LevelUp() {
-  const { xp } = useWallet(), lvl = levelOf(xp).level, [shown, setShown] = useState<{ from: number; to: number } | null>(null);
+  const { xp } = useWallet(), lvl = levelOf(xp).level, [shown, setShown] = useState<{ from: number; to: number } | null>(null), card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const seen = readSeen();
     if (seen === null || lvl < seen) return writeSeen(lvl);
@@ -113,18 +115,21 @@ export function LevelUp() {
   }, [lvl]);
   if (!shown) return null;
   const opened = [...marks].filter(([l]) => l > shown.from && l <= shown.to).flatMap(([, m]) => m);
+  const things = gates.filter((g) => g.level > shown.from && g.level <= shown.to), first = things.map((g) => ({ g, to: where(g) })).find((x) => x.to);
   return (
     <div className="lv-up" role="dialog" aria-label={`Level ${shown.to}`} onClick={() => setShown(null)}>
-      <div className="lv-burst" aria-hidden>
-        {Array.from({ length: 28 }, (_, i) => <i key={i} style={{ "--a": `${(i * 360) / 28}deg`, "--d": `${120 + (i % 4) * 40}px`, "--c": ["#38dfef", "#ffd166", "#7c5cff", "#3ee6a0"][i % 4] } as React.CSSProperties} />)}
-      </div>
-      <div className="lv-card" onClick={(e) => e.stopPropagation()}>
+      <Confetti target={card} />
+      <div className="lv-card" ref={card} onClick={(e) => e.stopPropagation()}>
         <Sparkles />
-        <small>{tr("LEVEL UP")}</small>
+        <small>LEVEL UP</small>
         <strong>{shown.to}</strong>
         <p>{rankAt(shown.to)}</p>
-        {opened.length > 0 && <p className="lv-open"><Trophy /> Unlocked: {opened.join(", ")}</p>}
-        <button className="action" onClick={() => setShown(null)}>{tr("Keep going")}</button>
+        {opened.length > 0 && <p className="lv-open"><Trophy /> {opened.length > 4 ? trf("{n} new things unlocked", { n: opened.length }) : `${tr("Unlocked")}: ${opened.join(", ")}`}</p>}
+        {things.length > 0 && <div className="lv-unlocked">{things.slice(0, 6).map((g) => <span key={g.kind + g.id} title={g.name}><Thumb g={g} /></span>)}</div>}
+        <div className="row gift-actions">
+          {first && <button className="action" onClick={() => { go(first.to!); setShown(null); }}>{tr("See it in the Shop")}</button>}
+          <button className={first ? "gift-no" : "action"} onClick={() => setShown(null)}>{tr("Keep going")}</button>
+        </div>
       </div>
     </div>
   );

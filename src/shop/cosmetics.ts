@@ -77,7 +77,7 @@ export const outfitShop: Partial<Record<Outfit, { level: number; price: number }
 export type Frame = keyof typeof frames;
 export type Background = keyof typeof backgrounds;
 type Kind = "frame" | "background" | "pet" | "title" | "color" | "font" | "weapon" | "outfit";
-type Worn = Exclude<Kind, "outfit">;
+export type Worn = Exclude<Kind, "outfit">;
 export type Cosmetics = { owned: string[]; frame: Frame | null; background: Background | null; pet: Pet | null; title: Title | null; color: NameColor | null; font: NameFont | null; weapon: Weapon | null };
 
 const key = "medquest.cosmetics.v1";
@@ -107,15 +107,15 @@ function save(s: Storage, c: Cosmetics) {
 }
 export const owns = (c: Cosmetics, kind: Kind, id: string) => c.owned.includes(tag(kind, id));
 
-// Pays and wears it at once; false when already owned, unknown, or coins are short.
-function pay(s: Storage, kind: Kind, id: string) {
+// Pays and wears it at once (the Shop passes wearNow = false and lets the prize card ask); false when already owned, unknown, or coins are short.
+function pay(s: Storage, kind: Kind, id: string, wearNow = true) {
   const c = readCosmetics(s), item = Object.hasOwn(catalog(kind), id) ? catalog(kind)[id] : null;
   if (!item || owns(c, kind, id) || !unlocked(s, kind, id) || !spend(s, readSamples(s), item.price)) return false;
-  save(s, { ...readCosmetics(s), owned: [...c.owned, tag(kind, id)], ...(kind === "outfit" ? {} : { [kind]: id }) });
+  save(s, { ...readCosmetics(s), owned: [...c.owned, tag(kind, id)], ...(kind === "outfit" || !wearNow ? {} : { [kind]: id }) });
   bump(s, "shop.bought");
   return true;
 }
-export const buyCosmetic = (s: Storage, kind: Worn, id: string) => pay(s, kind, id);
+export const buyCosmetic = (s: Storage, kind: Worn, id: string, wearNow = true) => pay(s, kind, id, wearNow);
 // Skins also need the level; the outfit is then worn from the Profile editor.
 export function buyOutfit(s: Storage, id: string) {
   const need = Object.hasOwn(outfitShop, id) ? outfitShop[id as Outfit] : null;

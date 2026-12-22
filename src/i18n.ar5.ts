@@ -331,4 +331,10 @@ export const ar5: Record<string, string> = {
   "Incorrect. The answer is B.": "غلط. الإجابة B.",
   "Max level. You are a Professor.": "أعلى مستوى. انت بروفيسور.",
   "Sit at one desk with your friends, each as your own doctor, and focus on one shared timer.": "اقعد على مكتب واحد مع أصحابك، كل واحد بدكتوره، وركّزوا على مؤقت واحد مشترك.",
+  "It's yours!": "بقت بتاعتك!", "Equip now": "البسها دلوقتي",
+  "See it in the Shop": "شوفها في الشوب",
+  "Claim star {n}": "استلم النجمة {n}", "Next: {xp} XP · {coins} coins · {pills} pills": "الجاية: {xp} XP · {coins} كوين · {pills} حبة",
+  "+{n} XP": "+{n} XP", "+{n} coins": "+{n} كوين", "+{n} pills": "+{n} حبة", "Double XP": "دبل XP", "Double XP for 30 minutes": "دبل XP لمدة ٣٠ دقيقة",
+  "New title: {t}": "لقب جديد: {t}", "Take it": "خدها",
+  "{n} new things unlocked": "{n} حاجات جديدة اتفتحت", Unlocked: "اتفتح",
 };

@@ -39,13 +39,15 @@
 .lv-card strong { font-size: 96px; line-height: 1; background: linear-gradient(#fff, #38dfef); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px #38dfef); }
 .lv-card p { margin: 0; font-size: 18px; }
 .lv-open { color: var(--gold); display: flex; align-items: center; gap: 6px; font-size: 14px !important; }
-.lv-card .action { margin-top: 14px; }
-.lv-burst { position: absolute; left: 50%; top: 50%; }
-.lv-burst i { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 2px; background: var(--c); animation: lv-fly 1.2s ease-out forwards; }
-@keyframes lv-fly { from { transform: rotate(var(--a)) translateX(0); opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) scale(.4); opacity: 0; } }
+.lv-card { max-width: min(560px, 94vw); }
+.lv-card .gift-actions { margin-top: 14px; }
+.lv-unlocked { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+.lv-unlocked > span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; background: rgb(var(--s2) / .67); border: 1px solid #ffcf5e88; }
+.lv-unlocked img, .lv-unlocked .drink-icon, .lv-unlocked .lv-swatch { width: 40px; height: 40px; object-fit: contain; }
+.lv-unlocked svg { width: 26px; height: 26px; color: var(--cyan); }
 @keyframes lv-in { from { opacity: 0; } }
 @keyframes lv-pop { from { transform: scale(.4); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .lv-up, .lv-card, .lv-burst i, .lv-node.here { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lv-up, .lv-card { animation: none; } }
 dialog:has(.lv-scroll) { width: min(560px, 94vw); }
 button.level-badge { border: 0; cursor: pointer; font: inherit; color: inherit; }
 button.level-badge:hover { filter: brightness(1.2); }

@@ -14,6 +14,7 @@ import { items, readItems, type Item } from "../battle/fight";
 import { balance, WALLET_EVENT } from "../economy/wallet";
 import { readSamples } from "../focus/samples";
 import { buyHelper, helperPrices } from "./helpers";
+import { announce } from "../Prize";
 import { gateLevel } from "../levels";
 import { href, INVENTORY_TAB } from "../navigation";
 import "../levels.css";
@@ -91,7 +92,8 @@ function useShelf() {
     const mine = owns(c, kind, id), on = c[kind] === id, short = price - wallet, need = gateLevel(kind, id), locked = !mine && lvl < need;
     const act = () => {
       if (mine) return wear(localStorage, kind, on ? null : id);
-      setNotice(buyCosmetic(localStorage, kind, id) ? kind === "weapon" ? `${name} is yours and ready for battle.` : `${name} is yours and you are wearing it.` : `You need ${short.toLocaleString("en-US")} more coins for ${name}.`);
+      if (buyCosmetic(localStorage, kind, id, false)) { announce({ kind, id, name }); setNotice(`${name} is yours.`); }
+      else setNotice(`You need ${short.toLocaleString("en-US")} more coins for ${name}.`);
     };
     return (
       <article key={id} className={`cosmetic-card ${kind}${on ? " on" : ""}${locked ? " locked" : ""}${rarity ? ` r-${rarity.toLowerCase()}` : ""}`}>
@@ -206,7 +208,7 @@ function Skins() {
               {comingSoon.includes(o) ? <span className="shop-wear locked" title={tr("For next update")}><Lock /> {tr("Soon")}</span>
                 : open ? <a className="shop-wear" href={href("Inventory")}><Check /> {tr("Yours · wear in Inventory")}</a>
                 : rule && lvl < rule.level ? <span className="shop-wear locked"><Lock /> Level {rule.level}</span>
-                : rule ? <button className="mp-claim" disabled={wallet < rule.price} onClick={() => setNotice(buyOutfit(localStorage, o) ? `${outfits[o].label} is yours. Wear it from your Inventory.` : `You need ${(rule.price - wallet).toLocaleString("en-US")} more coins.`)}>{wallet < rule.price ? <Lock /> : <Coins />} {rule.price.toLocaleString("en-US")}</button>
+                : rule ? <button className="mp-claim" disabled={wallet < rule.price} onClick={() => setNotice(buyOutfit(localStorage, o) ? (announce({ kind: "outfit", id: o, name: outfits[o].label }), `${outfits[o].label} is yours.`) : `You need ${(rule.price - wallet).toLocaleString("en-US")} more coins.`)}>{wallet < rule.price ? <Lock /> : <Coins />} {rule.price.toLocaleString("en-US")}</button>
                 : <span className="shop-wear locked"><Lock /> {tr("Locked")}</span>}
               {rule && !comingSoon.includes(o) && !open && lvl < rule.level && <small className="skin-price"><Coins /> {rule.price.toLocaleString("en-US")}</small>}
             </article>
