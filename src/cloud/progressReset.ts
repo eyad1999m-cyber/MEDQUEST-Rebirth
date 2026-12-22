@@ -18,7 +18,7 @@ export function applyReset(storage: Storage, epoch: unknown) {
   const doomed: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const k = storage.key(i);
-    if (k && (keys.includes(k) || prefixes.some((p) => k.startsWith(p)))) doomed.push(k);
+    if (k && (keys.some((d) => k === d || k.startsWith(d + ".")) || prefixes.some((p) => k.startsWith(p)))) doomed.push(k); // "key.<user>": another account's hospital put aside (switchHospital)
   }
   for (const k of doomed) storage.removeItem(k);
   storage.setItem(seen, epoch);

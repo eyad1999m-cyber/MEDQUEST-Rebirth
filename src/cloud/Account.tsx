@@ -102,7 +102,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
   }, []);
   useEffect(() => {
     // Hospital (migration 0026) and coins (0027) live on the account. Another student's things on this device are put aside first.
-    let sent: string | null = null, live = true, soon = 0, checked = false;
+    let sent: string | null = null, live = true, soon = 0;
     const before = linkedUser(localStorage);
     if (before && before !== userId) switchHospital(localStorage, before, userId);
     // Always merge the saved hospital in before saving, so an upgrade made on another device is never overwritten.
@@ -140,11 +140,19 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
         if (!error && live) finishCoins(localStorage, userId, mine, Number(data));
       });
     };
-    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => { if (!checked) return; syncCoins(); syncHospital(); syncCare(); }, 1500); };
+    // A progress reset (progress_epoch, migration 0028) clears this device before anything is saved, so old progress is not uploaded again.
+    // Asked before every save, because a reset can run while this tab is open. No answer: save nothing, try again next time.
+    const ifCurrent = (save: () => void) => {
+      supabase?.rpc("progress_epoch").then(({ data, error }) => {
+        if (error && error.code !== "PGRST202") return; // PGRST202: the function is not there yet, so there was no reset
+        if (applyReset(localStorage, data)) return location.reload();
+        if (live) save();
+      });
+    };
+    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => ifCurrent(() => { syncCoins(); syncHospital(); syncCare(); }), 1500); };
     addEventListener(WALLET_EVENT, spentOrWon);
-    const tick = () => {
-      refresh();
-      if (!supabase || !checked) return;
+    const save = () => {
+      if (!supabase) return;
       syncCoins();
       syncHospital(true);
       syncCare(true);
@@ -158,13 +166,8 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       if (trophies !== sentTrophies) supabase.from("profiles").update({ trophies: JSON.parse(trophies) }).eq("id", userId).then(({ error }) => { if (!error) sentTrophies = trophies; });
     };
     let sentBooks = "", sentTrophies = "";
-    refresh();
-    // A progress reset (progress_epoch, migration 0028) clears this device before anything is saved, so old progress is not uploaded again.
-    supabase?.rpc("progress_epoch").then(({ data }) => {
-      if (applyReset(localStorage, data)) return location.reload();
-      checked = true;
-      if (live) tick();
-    });
+    const tick = () => { refresh(); ifCurrent(save); };
+    tick();
     // Prizes of the last finished week and month, once per app open (migration 0011).
     supabase?.rpc("claim_leaderboard_awards").then(({ data }) => {
       const won = (data ?? []) as Award[];

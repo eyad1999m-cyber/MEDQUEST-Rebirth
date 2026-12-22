@@ -6,7 +6,7 @@ const store = (data) => ({get length() { return Object.keys(data).length }, key:
   getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = String(v) }, removeItem: (k) => { delete data[k] }, data})
 test('clears progress once per epoch and keeps study content', () => {
   const s = store({'medquest.wallet.v1': '{}', 'medquest.rewards.v1': '{"xp":9}', 'medquest.focus.sample.v1.a': '{}',
-    'medquest.focus.sample.v1.b': '{}', 'medquest.library.v1': 'books', 'medquest.card.v1': 'card', 'other': 'x'})
+    'medquest.focus.sample.v1.b': '{}', 'medquest.hospital.v1.other-student': '{}', 'medquest.library.v1': 'books', 'medquest.card.v1': 'card', 'other': 'x'})
   assert.equal(applyReset(s, null), false)
   assert.equal(applyReset(s, 'r1'), true)
   assert.deepEqual(Object.keys(s.data).sort(), ['medquest.card.v1', 'medquest.library.v1', 'medquest.reset.v1', 'other'])
