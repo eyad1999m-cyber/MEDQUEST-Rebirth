@@ -45,7 +45,7 @@ export const ar: Record<string, string> = {
   Dashboard: "الرئيسية", Library: "المكتبة", "Professor AI": "الأستاذ الذكي", Practice: "التدريب", Infographics: "إنفوجرافيك",
   Statistics: "الإحصائيات", Shop: "المتجر", Friends: "الأصدقاء", Missions: "المهام", Settings: "الإعدادات", Profile: "الملف الشخصي",
   Achievements: "الإنجازات", "My Studies": "دراستي", "Study Plan": "خطة المذاكرة", Planner: "المخطط", Hospital: "المستشفى",
-  "My Hospital": "مستشفاي", "Sign out": "تسجيل الخروج", "Toggle navigation": "فتح/إغلاق القائمة", "Back to Dashboard": "الرجوع للرئيسية",
+  "My Hospital": "المستشفى", "Sign out": "تسجيل الخروج", "Toggle navigation": "فتح/إغلاق القائمة", "Back to Dashboard": "الرجوع للرئيسية",
   HOME: "الرئيسية", LEARNING: "التعلّم", GAMING: "الألعاب", PROGRESSION: "التقدّم", "Focus Lab": "معمل التركيز", "Game Arena": "ساحة الألعاب", "Study Room": "غرفة المذاكرة", "Demo data": "بيانات تجريبية",
   // gift
   "Your daily gift": "هديتك اليومية", Accept: "قبول", "Not now": "مش دلوقتي", Continue: "كمّل", "Your gift is ready": "هديتك جاهزة",
@@ -59,7 +59,7 @@ export const ar: Record<string, string> = {
   Sound: "الصوت", "Sound effects": "المؤثرات الصوتية", "Background music": "موسيقى الخلفية", "Contact us": "تواصل معنا", Language: "اللغة",
   "Questions, ideas or a problem? Message us on WhatsApp.": "عندك سؤال أو فكرة أو مشكلة؟ ابعتلنا على واتساب.", Send: "إرسال",
   "Saved on this device.": "محفوظ على الجهاز ده.", "Sign in to send your rating.": "سجّل دخول عشان تبعت تقييمك.",
-  "Applies to Desk Rush, Monster Battle, Bomb Defusal, Revenge Mode and My Hospital. Saved on this device.": "بتتطبق على Desk Rush وMonster Battle وBomb Defusal وRevenge Mode ومستشفاي. محفوظة على الجهاز ده.",
+  "Applies to Desk Rush, Monster Battle, Bomb Defusal, Revenge Mode and My Hospital. Saved on this device.": "بتتطبق على Desk Rush وMonster Battle وBomb Defusal وRevenge Mode والمستشفى. محفوظة على الجهاز ده.",
   // Bestiary and timer books
   Normal: "عادي",
   "Open book": "افتح الكتاب", "achievements": "إنجازات", "Timer book": "كتاب التايمرات", "More pages coming.": "صفحات تانية جاية.", "win": "فوز", "wins": "انتصارات", "Defeat it": "اهزمه", "Win without taking damage": "اكسب من غير ما تتضرب", "Win without a helper": "اكسب من غير مساعدة", "Finish it once": "خلّصه مرة", "Finish it 5 times": "خلّصه ٥ مرات", "Finish it 15 times": "خلّصه ١٥ مرة", "The last two need a fight of 5 questions or more. Counted on this device.": "آخر اتنين محتاجين معركة ٥ أسئلة أو أكتر. محسوبة على الجهاز ده.", "Finishes are counted on this device, from now on.": "مرات الإنهاء بتتحسب على الجهاز ده من دلوقتي.", "Bronze": "برونزي", "Silver": "فضي", "Gold": "ذهبي", "Mini boss": "ميني بوس", "Boss": "بوس", "Monster": "وحش", "Tree": "الشجرة", "Candle": "الشمعة", "Hourglass": "الساعة الرملية", "Ice": "التلج", "Fireplace": "الدفاية", "4 students": "٤ طلاب", "2+ students": "طالبين أو أكتر", "3+ students": "٣ طلاب أو أكتر", "anyone": "أي حد", "900 coins each": "٩٠٠ كوين لكل واحد", "1.5x XP": "XP ×1.5", "2x XP": "XP ×2", "1.5x coins": "كوينز ×1.5", "a potion for a patient": "بوشن لمريض", "2x XP and 2x coins": "XP وكوينز ×2",

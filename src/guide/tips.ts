@@ -42,7 +42,8 @@ export const sections: Section[] = [
   { page: "Study Plan", what: ["Your exam date and lectures become a day-by-day plan.", "ميعاد امتحانك ومحاضراتك بيبقوا خطة يوم بيوم."], tips: [
     ["Pick a book from your Library and tick only the lectures in the exam.", "اختار كتاب من مكتبتك وعلّم على المحاضرات اللي في الامتحان بس."],
     ["Missed a day? Press Replan and the rest is spread again from today.", "فاتك يوم؟ اضغط إعادة التخطيط والباقي هيتوزع من النهارده."],
-    ["Drag a task to move it to another day.", "اسحب أي مهمة عشان تنقلها ليوم تاني."] ] },
+    ["Drag a task to move it to another day.", "اسحب أي مهمة عشان تنقلها ليوم تاني."],
+    ["Finish every task of a day for a drink. A day with 6 hours or more gives the best odds of the rare ones.", "خلّص كل مهام اليوم وخد مشروب. اليوم اللي فيه ٦ ساعات أو أكتر بيديك أحسن فرصة للمشاريب النادرة."] ] },
   { page: "Infographics", what: ["Turn a lecture into one picture.", "حوّل المحاضرة لصورة واحدة."], tips: [
     ["Choose a topic and a style, copy the prompt into your own AI, then save the picture here.", "اختار الموضوع والشكل، وانسخ الـ prompt في الذكاء الاصطناعي بتاعك، وبعدها احفظ الصورة هنا."],
     ["Cover parts of a saved picture and test yourself on them.", "غطّي أجزاء من الصورة المحفوظة واختبر نفسك فيها."] ] },
@@ -56,10 +57,15 @@ export const sections: Section[] = [
     ["Spend coins on departments: a bigger hospital treats patients in fewer days.", "اصرف كوينز على الأقسام: المستشفى الأكبر بتعالج المريض في أيام أقل."] ] },
   { page: "Study Room", what: ["Study with up to three friends, together on one timer.", "ذاكر مع لحد تلات أصحاب على تايمر واحد."], tips: [
     ["Open a room and send the code, or invite from your friends list.", "افتح غرفة وابعت الكود، أو اعزم من قايمة أصحابك."],
-    ["Study an hour in a room for a chance at a special timer with a prize.", "ذاكر ساعة في الغرفة وليك فرصة تكسب تايمر خاص بجايزة."] ] },
+    ["Study an hour in a room for a chance at a special timer with a prize. One roll a day.", "ذاكر ساعة في الغرفة وليك فرصة تكسب تايمر خاص بجايزة. فرصة واحدة في اليوم."],
+    ["Better odds: study with more friends. Each student in the room adds 5%.", "عشان تزود فرصتك: ذاكر مع أصحاب أكتر. كل طالب في الغرفة بيزود ٥٪."],
+    ["Keep a streak: every day in a row you reach the hour adds 2%, up to 10%.", "حافظ على أيامك المتتالية: كل يوم ورا بعض توصل فيه للساعة بيزود ٢٪، لحد ١٠٪."],
+    ["Study more in the week: every 5 hours in the last 7 days adds 1%, up to 10%.", "ذاكر أكتر في الأسبوع: كل ٥ ساعات في آخر ٧ أيام بتزود ١٪، لحد ١٠٪."],
+    ["Fireplace needs 3 students in the room and Tree needs 4, so bring your friends.", "تايمر الدفاية محتاج ٣ طلاب والشجرة ٤، فهات أصحابك."] ] },
   { page: "Missions", what: ["Three missions a day and five a week.", "تلات مهام كل يوم وخمسة كل أسبوع."], tips: [
     ["Come back and claim: the reward is not added by itself, and the set is replaced when its time ends.", "ارجع واستلم: المكافأة مش بتتضاف لوحدها، والمهام بتتغير لما وقتها يخلص."],
-    ["Finish the whole set for extra coins and a drink.", "خلّص المجموعة كلها وخد كوينز زيادة ومشروب."] ] },
+    ["Finish the whole set for extra coins and a drink.", "خلّص المجموعة كلها وخد كوينز زيادة ومشروب."],
+    ["The weekly set drops better drinks than the daily one: coffee at least, never tea.", "مجموعة الأسبوع بتديك مشاريب أحسن من اليومية: قهوة على الأقل، مش شاي."] ] },
   { page: "Achievements", what: ["Long goals for every section, three stars each.", "أهداف طويلة لكل قسم، وكل هدف ليه تلات نجوم."], tips: [
     ["Claim every star yourself: the third one also starts double XP.", "استلم كل نجمة بنفسك: التالتة كمان بتشغّل ضعف الـ XP."],
     ["Start playing right after you claim double XP, because its time runs at once.", "العب على طول بعد ما تستلم ضعف الـ XP، لأن وقته بيبدأ فورًا."] ] },
@@ -67,7 +73,9 @@ export const sections: Section[] = [
     ["Something locked shows the level it needs. Keep your coins until then.", "الحاجة المقفولة مكتوب عليها المستوى اللي محتاجاه. حوّش كوينزك لحد ما توصله."],
     ["What you buy waits in the Inventory. Wear it or use it from there.", "اللي بتشتريه بيستناك في المخزن. البسه أو استخدمه من هناك."] ] },
   { page: "Inventory", what: ["Everything you own.", "كل حاجة عندك."], tips: [
-    ["Take a drink just before you play: it boosts XP and coins for a short time, one drink at a time.", "اشرب مشروب قبل ما تلعب على طول: بيزوّد الـ XP والكوينز لوقت قصير، ومشروب واحد في المرة."] ] },
+    ["Take a drink just before you play: it boosts XP and coins for a short time, one drink at a time.", "اشرب مشروب قبل ما تلعب على طول: بيزوّد الـ XP والكوينز لوقت قصير، ومشروب واحد في المرة."],
+    ["More drinks: claim full mission sets, finish Study Plan days, and answer the daily question right on 10 days.", "عايز مشاريب أكتر: استلم مجموعات المهام كاملة، وخلّص أيام خطة المذاكرة، وجاوب سؤال اليوم صح ١٠ أيام."],
+    ["Achievement stars give pills, and pills buy the exact drink you want from the Shop.", "نجوم الإنجازات بتديك حبوب، والحبوب تشتري بيها المشروب اللي عايزه من المتجر."] ] },
   { page: "Friends", what: ["Add classmates, compare and challenge.", "ضيف زمايلك وقارن وتحدّى."], tips: [
     ["Send your Player ID (MQ-…) to a friend, or search with theirs.", "ابعت رقمك (MQ-…) لصاحبك، أو دوّر برقمه."],
     ["Choose what others can see from the Privacy tab.", "اختار الناس تشوف إيه عنك من تبويب الخصوصية."] ] },

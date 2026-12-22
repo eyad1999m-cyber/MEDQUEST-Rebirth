@@ -1,4 +1,5 @@
 import { decks as cardDecks, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
+import { READER_EVENT } from "../guide/tour";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -640,6 +641,17 @@ export default function Reader({
     return () => { clearTimeout(timer); document.removeEventListener("selectionchange", onChange); };
   }, []);
 
+  // The first-run tour opens the panel or tool it is talking about.
+  useEffect(() => {
+    const show = (e: Event) => {
+      const { panel = "", tool } = (e as CustomEvent<{ panel?: "topics" | "list"; tool?: "pen" | "cover" }>).detail;
+      setPanel(panel); setDraw(!!tool); setArea(false); setMenu(""); setSheet("");
+      if (tool) setTool(tool);
+    };
+    addEventListener(READER_EVENT, show);
+    return () => removeEventListener(READER_EVENT, show);
+  }, []);
+
   // ---- annotations ----
   async function save(a: Annotation) {
     setNotes(list => [...list.filter(x => x.id !== a.id), a]);
@@ -1109,8 +1121,8 @@ export default function Reader({
               </div>
             )}
           </span>
-          <button title={i18n("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
-          <button title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
+          <button data-tour="topics" title={i18n("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
+          <button data-tour="layers" title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
         </div>
         <div className="bar-group">
           <button className="ai-btn" title={i18n("Ask Professor AI about this page")} onClick={() => send("Explain", "page", [])}><Sparkles /></button>
@@ -1123,12 +1135,12 @@ export default function Reader({
 
       {draw && (
         <div className="reader-strip pen-strip">
-          <button aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> {i18n("Pen")}</button>
-          <button aria-pressed={tool === "cover"} title={i18n("A solid bar that hides text; click it later to peek")} onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> {i18n("Cover")}</button>
+          <button data-tour="pen" aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> {i18n("Pen")}</button>
+          <button data-tour="cover" aria-pressed={tool === "cover"} title={i18n("A solid bar that hides text; click it later to peek")} onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> {i18n("Cover")}</button>
           <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> {i18n("Eraser")}</button>
           {tool === "cover" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
           {tool === "cover" && <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />}
-          <button title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
+          <button data-tour="translate" title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
           <label className="upload-pic" title="Add a picture from your device to this page"><ImagePlus /> {i18n("Picture")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
           <button aria-pressed={tool === "image"} title="Move, resize or delete pictures" onClick={() => { setTool("image"); setSheet(""); }}><Move /> {i18n("Select")}</button>
           <button onClick={undoStroke}><Undo2 /> {i18n("Undo")}</button>

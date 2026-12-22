@@ -3,8 +3,9 @@ import { X } from "lucide-react";
 import { CardContext } from "../cloud/card";
 import { applyLang, tr, useLang } from "../i18n";
 import { openBook, readShelf } from "../library/shelf";
+import { CARDS_EVENT, readCards } from "../practice/cards";
 import { href } from "../navigation";
-import { place, readTour, saveTour, steps, TOUR_EVENT, type Box, type Step } from "./tour";
+import { place, READER_EVENT, readTour, saveTour, steps, TOUR_EVENT, type Box, type Step } from "./tour";
 import "./guide.css";
 
 export function LangPick() {
@@ -53,7 +54,16 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
     card.current?.focus({ preventScroll: true });
     if (!step.at) scrollTo(0, 0);
     const had = new Set(books().map(([id]) => id)), added = () => books().find(([id]) => !had.has(id));
-    const done = () => step.done === "editor" ? !!document.querySelector(".profile-editor") : step.done === "library" ? location.hash === "#library" : step.done === "book" && !!added();
+    dispatchEvent(new CustomEvent(READER_EVENT, { detail: step.reader ?? {} }));
+    // The flashcard step waits for the card itself, told by the reader's save.
+    let made = false;
+    const had_cards = readCards(localStorage).length, saved = () => { made = readCards(localStorage).length > had_cards; };
+    addEventListener(CARDS_EVENT, saved);
+    // "tap" steps move on once the student presses the glowing button.
+    const tapped = (e: Event) => { if (step.done === "tap" && (e.target as Element).closest(step.point!)) made = true; };
+    addEventListener("click", tapped, true);
+    let glow: Element | null = null;
+    const done = () => step.done === "card" || step.done === "tap" ? made : step.done === "editor" ? !!document.querySelector(".profile-editor") : step.done === "library" ? location.hash === "#library" : step.done === "book" && !!added();
     let raf = 0, last = "", scrolled: Element | null = null;
     // Pages open, pictures load and the menu slides, so the light follows its target every frame.
     const tick = () => {
@@ -62,6 +72,8 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
         if (book && book[1].shelf === "study") openBook(book[0]); // the next step shows it in Professor AI
         return next();
       }
+      const point = step.point ? document.querySelector(step.point) : null;
+      if (point !== glow) { glow?.classList.remove("tour-point"); point?.classList.add("tour-point"); glow = point; }
       const els = targets(step), hole = frame(els), box = card.current!;
       const main = els.at(-1); // the last target is the one the student uses
       if (main && main !== scrolled) {
@@ -78,7 +90,11 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
     raf = requestAnimationFrame(tick);
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) go(null); };
     addEventListener("keydown", esc);
-    return () => { cancelAnimationFrame(raf); removeEventListener("keydown", esc); };
+    return () => {
+      cancelAnimationFrame(raf); removeEventListener("keydown", esc); removeEventListener(CARDS_EVENT, saved); removeEventListener("click", tapped, true);
+      glow?.classList.remove("tour-point");
+      if (step.reader) dispatchEvent(new CustomEvent(READER_EVENT, { detail: {} }));
+    };
   }, []);
   const h = view?.hole;
   return (

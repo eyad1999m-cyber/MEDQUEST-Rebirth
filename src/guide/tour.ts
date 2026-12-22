@@ -10,15 +10,21 @@ export type Step = {
   at?: string[];
   /** Instead of `at` on a phone, where both columns do not fit. */
   phone?: string[];
+  /** What the book reader opens for this step (Reader listens for READER_EVENT). */
+  reader?: { panel?: "topics" | "list"; tool?: "pen" | "cover" };
+  /** One button to make glow inside the lit area. */
+  point?: string;
   /** The student does this step on the real button; Next presses it for them. */
   press?: boolean;
   /** Moves on by itself when the student did it. */
-  done?: "editor" | "library" | "book";
+  done?: "editor" | "library" | "book" | "card" | "tap";
   next?: Say;
 };
+export const READER_EVENT = "medquest:tour-reader";
+const game = (page: string) => [`.battle-card:has([href="#${page}"])`];
 export const steps: Step[] = [
   { page: "Profile", title: ["Welcome to MEDQUEST!", "أهلًا بيك في MEDQUEST!"],
-    body: ["Two minutes and you will know your way around: your doctor, your books, and how to study and play with them.", "دقيقتين وهتبقى عارف كل حاجة: شخصيتك، وكتبك، وإزاي تذاكر وتلعب بيها."],
+    body: ["A few minutes and you will know your way around: your doctor, your books, and how to study and play with them.", "كام دقيقة وهتبقى عارف كل حاجة: شخصيتك، وكتبك، وإزاي تذاكر وتلعب بيها."],
     next: ["Let's go", "يلا نبدأ"] },
   { page: "Profile", at: [".card-portrait"], press: true, done: "editor", title: ["This is your student card", "ده الكارنيه بتاعك"],
     body: ["It holds your name, your Player ID and your level. Tap the picture to build your doctor.", "عليه اسمك ورقمك ومستواك. اضغط على الصورة عشان تعمل شخصيتك."],
@@ -35,11 +41,38 @@ export const steps: Step[] = [
     body: ["Choose the kind, write the subject, pick the PDF and press Add. The book stays on this device.", "اختار النوع، واكتب اسم المادة، واختار ملف الـ PDF، واضغط إضافة. الكتاب بيفضل على جهازك."],
     next: ["I'll do it later", "هرفعه بعدين"] },
   { page: "Professor AI", at: [".dock", ".study-split"], title: ["Study with Professor AI", "ذاكر مع الأستاذ الذكي"],
-    body: ["Your study book opens here. Select any words in it to explain, translate, highlight or turn them into a flashcard. Or open the chat and type your question.", "كتاب المذاكرة بيفتح هنا. حدد أي كلام فيه عشان تشرحه أو تترجمه أو تعلّم عليه أو تعمله بطاقة. أو افتح الشات واكتب سؤالك."] },
+    body: ["Your study book opens here. Select any words in it to explain or translate them, or open the chat and type your question. Now let's meet the tools on top, one by one.", "كتاب المذاكرة بيفتح هنا. حدد أي كلام فيه عشان تشرحه أو تترجمه، أو افتح الشات واكتب سؤالك. تعالى نعرف الأدوات اللي فوق واحدة واحدة."] },
+  { page: "Professor AI", at: [".reader"], reader: { panel: "topics" }, point: '[data-tour="topics"]', title: ["The book index", "فهرس الكتاب"],
+    body: ["This button shows the lectures of your book. Tap one to jump to its page. No index found? Read the contents pages, or add a lecture by hand.", "الزرار ده بيعرض محاضرات كتابك. اضغط على أي واحدة تروح لصفحتها. لو الفهرس مظهرش، اقرا صفحات المحتويات أو ضيف المحاضرة بإيدك."] },
+  { page: "Professor AI", at: [".reader"], reader: { tool: "cover" }, point: '[data-tour="cover"]', title: ["Cover and test yourself", "غطّي واختبر نفسك"],
+    body: ["Drag over an answer or a definition to hide it. Try to remember it, then tap the bar to peek.", "اسحب على إجابة أو تعريف عشان تخبيه. حاول تفتكره، وبعدها اضغط على الشريط تبص."] },
+  { page: "Professor AI", at: [".reader"], reader: { tool: "pen" }, point: '[data-tour="pen"]', title: ["The pen", "القلم"],
+    body: ["Write and draw on the page like paper. Press the pen again to change its type, colour and thickness. Eraser and Undo are beside it.", "اكتب وارسم على الصفحة كأنها ورقة. اضغط على القلم تاني تغيّر نوعه ولونه وسُمكه. والممحاة والتراجع جنبه."] },
+  { page: "Professor AI", at: [".reader"], reader: { panel: "list" }, point: '[data-tour="layers"]', title: ["Layers: everything you marked", "اللايرز: كل اللي علّمت عليه"],
+    body: ["Your highlights, notes, bookmarks, drawings and covers are all here, sorted by lecture and page. Choose which kinds show on the page.", "تعليمك وملاحظاتك وعلاماتك ورسمك وأغطيتك كلها هنا، مترتبة بالمحاضرة والصفحة. واختار أنهي نوع يظهر على الصفحة."] },
+  { page: "Professor AI", at: [".reader"], reader: { tool: "pen" }, point: '[data-tour="translate"]', title: ["Translate on the page", "الترجمة على الصفحة"],
+    body: ["Press Translate and draw a box around any text: the Arabic appears over the page. You can also select words and press Translate.", "اضغط ترجمة وارسم مربع حوالين أي كلام: العربي بيظهر فوق الصفحة. وممكن كمان تحدد الكلام وتضغط ترجمة."] },
+  { page: "Professor AI", at: [".reader"], done: "card", title: ["Make your first flashcard", "اعمل أول فلاش كارد ليك"],
+    body: ["Select a question or a term, press Flashcard then Front. Select its answer and press Save as card back. It waits for you in Practice.", "حدد سؤال أو مصطلح، واضغط بطاقة وبعدين الأمام. حدد إجابته واضغط Save as card back. هتلاقيها مستنياك في التدريب."],
+    next: ["Make it later", "هعملها بعدين"] },
   { page: "Practice", at: [".pr-modes"], title: ["Practice in peace", "اتدرب براحتك"],
-    body: ["Solve your question book chapter by chapter, and review with flashcards. Practice is for learning only: no XP and no coins.", "حل كتاب الأسئلة بتاعك فصل فصل، وراجع بالبطاقات. التدريب للتعلّم بس: من غير XP ولا كوينز."] },
-  { page: "Game Arena", at: ['.battle-card:has([href="#monster-battle"])'], title: ["Play with the same questions", "العب بنفس أسئلتك"],
-    body: ["Desk Rush, Monster Battle and Bomb Defusal use your question book too, and here you earn XP and coins. What you get wrong comes back in Revenge Mode.", "Desk Rush ومعركة الوحوش وتفكيك القنبلة بيلعبوا من كتاب الأسئلة بتاعك برضو، وهنا بتكسب XP وكوينز. واللي تغلط فيه بيرجعلك في وضع الانتقام."] },
+    body: ["Solve your question book chapter by chapter, and review your flashcards. Practice is for learning only: no XP and no coins.", "حل كتاب الأسئلة بتاعك فصل فصل، وراجع بطاقاتك. التدريب للتعلّم بس: من غير XP ولا كوينز."] },
+  { page: "Game Arena", at: ["main > .heading + *"], title: ["The first game: Desk Rush", "أول لعبة: Desk Rush"],
+    body: ["Run as your doctor and answer questions from your question book on the way. Here you earn XP and coins.", "اجري بشخصيتك وجاوب أسئلة من كتاب الأسئلة بتاعك في الطريق. هنا بتكسب XP وكوينز."] },
+  { page: "Game Arena", at: game("monster-battle"), title: ["Monster Battle", "معركة الوحوش"],
+    body: ["A right answer hits the monster, a wrong one hits you. Defeated monsters go into your book.", "الإجابة الصح بتضرب الوحش، والغلط بيضربك. الوحوش اللي تهزمها بتتسجل في كتابك."] },
+  { page: "Game Arena", at: game("bomb-defusal"), title: ["Bomb Defusal", "تفكيك القنبلة"],
+    body: ["Every question has a 45 second fuse. Great practice for exam speed.", "كل سؤال ليه ٤٥ ثانية قبل ما القنبلة تنفجر. تمرين ممتاز على سرعة الامتحان."] },
+  { page: "Game Arena", at: game("revenge-mode"), title: ["Revenge Mode", "وضع الانتقام"],
+    body: ["Every question you got wrong comes back here until you win it.", "كل سؤال غلطت فيه بيرجعلك هنا لحد ما تكسبه."] },
+  { page: "Achievements", at: ["main > .heading + *"], title: ["Achievements", "الإنجازات"],
+    body: ["Every section has goals with three stars. Claim each star for XP, coins and pills, and some give you a title for your card.", "كل قسم ليه أهداف بتلات نجوم. استلم كل نجمة وخد XP وكوينز وحبوب، وبعضها بيديك لقب على الكارنيه."] },
+  { page: "Profile", at: [".bestiary-shelf"], title: ["Your books are on show", "كتبك الناس بتشوفها"],
+    body: ["The monsters you defeated and the study room timers you finished are kept in two books. Other students can open them from your card, and see your doctor too.", "الوحوش اللي هزمتها والتايمرات اللي خلصتها في غرفة المذاكرة محفوظين في كتابين. أصحابك وباقي الطلاب يقدروا يفتحوهم من الكارنيه بتاعك ويشوفوا شخصيتك."] },
+  { page: "My Hospital", at: [".hs-scene"], point: ".hs-patient-button", done: "tap", title: ["Your patient", "المريض بتاعك"],
+    body: ["This patient depends on your studying. Tap the patient to check on them.", "المريض ده معتمد على مذاكرتك. اضغط على المريض عشان تطمن عليه."] },
+  { page: "My Hospital", at: [".hs-card"], title: ["Don't leave your patient", "متسيبش المريض"],
+    body: ["Miss one day and the patient gets sicker: the blood drops by a quarter. Four days in a row and you lose them. Check in daily, and finish a focus session to move towards discharge.", "لو غبت يوم واحد المريض بيتعب: الدم بينزل ربع. ولو أربع أيام ورا بعض بيضيع منك. اطمن عليه كل يوم، وخلّص جلسة تركيز عشان يقرب يروّح."] },
   { page: "Guide", at: [".guide-hero"], title: ["You are ready!", "كده أنت جاهز!"],
     body: ["Tips for every section live here in the Guide, with what is new. You can replay this tour from here any time.", "نصايح لكل قسم موجودة هنا في الدليل، ومعاها الجديد. وتقدر تعيد الجولة دي من هنا في أي وقت."],
     next: ["Start studying", "ابدأ المذاكرة"] },

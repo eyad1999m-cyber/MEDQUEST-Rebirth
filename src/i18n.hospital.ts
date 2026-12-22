@@ -43,7 +43,7 @@ export const arHospital: Record<string, string> = {
   "{name} is here!": "{name}: وصل!", "{name} upgraded!": "{name}: اتطور!", "{name} is open!": "{name}: اتفتح!",
   "Bedside table": "ترابيزة السرير", Cabinet: "كومودينو", "Cabinet with water": "كومودينو ومية", "Cabinet with flowers": "كومودينو وورد", "Oxygen cylinder": "أنبوبة أكسجين", "Patient monitor": "شاشة المتابعة", Ventilator: "جهاز التنفس", Monitoring: "المتابعة", "IV drip": "المحلول", "Infusion pump": "مضخة محاليل", "IV stand": "حامل محاليل", "IV stand with saline": "حامل محاليل ومحلول ملح", Equipment: "الأجهزة", "Crash cart": "عربة الطوارئ",
   "Beautiful work, doctor!": "شغل جميل يا دكتور!", "Your focus built this.": "تركيزك هو اللي بنى ده.", "Your patients will love it.": "العيانين هيحبوه.", "The hospital is growing!": "المستشفى بيكبر!", "Every minute counted.": "كل دقيقة فرقت.", "Level {n} of {of}": "مستوى {n} من {of}",
-  "Your patient room": "أوضة العيان بتاعتك", "Open my hospital": "افتح مستشفاي",
+  "Your patient room": "أوضة العيان بتاعتك", "Open my hospital": "افتح المستشفى",
   "Put away": "شيله", "Use it": "استخدمه", "After level {n}": "بعد مستوى {n}", 
   "Change the room": "غيّر الأوضة", "Walls, floor and equipment": "الحيطان والأرض والأجهزة", "What you buy stays yours. Change it whenever you like.": "اللي تشتريه يفضل بتاعك. غيّره براحتك في أي وقت.", "What to change": "هتغيّر إيه", "In use": "مستخدم", "{n} more coins": "ناقص {n} كوين", Minimize: "تصغير",
   // outside and map
