@@ -9,7 +9,7 @@ test('clears progress once per epoch and keeps study content', () => {
     'medquest.focus.sample.v1.b': '{}', 'medquest.hospital.v1.other-student': '{}', 'medquest.library.v1': 'books', 'medquest.card.v1': 'card', 'medquest.tour.v1': '{"step":3,"no":1}', 'other': 'x'})
   assert.equal(applyReset(s, null), false)
   assert.equal(applyReset(s, 'r1'), true)
-  assert.deepEqual(Object.keys(s.data).sort(), ['medquest.card.v1', 'medquest.flashcards.v1', 'medquest.library.v1', 'medquest.reset.v1', 'medquest.tour.again', 'other'])
+  assert.deepEqual(Object.keys(s.data).sort(), ['medquest.card.v1', 'medquest.flashcards.v1', 'medquest.library.v1', 'medquest.reset.v1', 'other'])
   s.setItem('medquest.wallet.v1', '{"spent":1}')
   assert.equal(applyReset(s, 'r1'), false)
   assert.equal(s.getItem('medquest.wallet.v1'), '{"spent":1}')

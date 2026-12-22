@@ -18,7 +18,7 @@ import { toast } from "../notify/toast";
 import { dayKey, weekStart } from "../missions/missions";
 import { RequestsContext, roomStatusKey, SESSION_DONE, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
-import { applyReset } from "./progressReset";
+import { applyReset, resetKey } from "./progressReset";
 import { packBooks, SHARE_BOOKS } from "./sharedBooks";
 import { packTrophies } from "../battle/trophies";
 import { keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital, type CareState, type HospitalState } from "../hospital/share";
@@ -236,7 +236,10 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     beat();
     const seat = setInterval(beat, 30_000);
     addEventListener("focus", tick);
-    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); };
+    // Another tab of this browser applied a reset: this one still holds the old student in memory.
+    const resetElsewhere = (e: StorageEvent) => { if (e.key === resetKey) location.reload(); };
+    addEventListener("storage", resetElsewhere);
+    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); removeEventListener("storage", resetElsewhere); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); };
   }, [refresh, userId]);
   return (
     <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, news, ready, seen, refresh }}>

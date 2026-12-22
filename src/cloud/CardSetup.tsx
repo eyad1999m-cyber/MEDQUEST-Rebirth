@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { IdCard } from "lucide-react";
 import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
-import { tourAgain } from "./progressReset";
 import { CardContext, cardColumns, type Card } from "./card";
 import { tr, useLang } from "../i18n";
 import { LangPick } from "../guide/TourOverlay";
@@ -33,7 +32,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
       .then(({ data, error }) => {
         if (error) return setState("error");
         setCard(data);
-        setState(data.full_name && !localStorage.getItem(tourAgain) ? "done" : "missing"); // after a progress reset the student picks their doctor again
+        setState(data.full_name && !data.avatar.again ? "done" : "missing"); // "again" is set on the account by the progress reset: the student picks their doctor once more
       });
   }
   useEffect(load, [userId]);
@@ -71,7 +70,6 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     e.preventDefault();
     const form = new FormData(e.currentTarget),
       text = (name: string) => String(form.get(name) ?? "").trim() || null;
-    const again = !!localStorage.getItem(tourAgain);
     setBusy(true);
     setError("");
     const { data, error } = await supabase!
@@ -82,7 +80,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
         academic_year: Number(form.get("academic_year")),
         university: text("university"),
         specialization: text("specialization"),
-        ...(again ? { avatar: { gender: text("gender") } } : {}), // fresh doctor: no outfit or look left from before the reset
+        avatar: { gender: text("gender") }, // fresh doctor: no outfit or look left from before a reset
       })
       .eq("id", userId)
       .select(cardColumns)
@@ -90,7 +88,6 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     setBusy(false);
     if (error) return setError("Could not save your card. Check your connection and try again.");
     setCard(data);
-    localStorage.removeItem(tourAgain);
     location.hash = "#profile";
     saveTour(localStorage, data.student_no, 0); // new student: show them around
     setState("done");

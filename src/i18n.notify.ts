@@ -14,4 +14,5 @@ export const arNotify: Record<string, string> = {
   "You are #{rank} this week": "ترتيبك الأسبوع ده: {rank}", "{gap} XP to reach {who}": "باقي {gap} XP وتوصل لـ {who}",
   "News from your challenges and teams": "جديد التحديات والفرق", "Got it": "تمام",
   "Something is waiting for you": "في حاجة مستنياك", "Decks: {n}": "المجموعات: {n}", "Unfinished tasks from past days: {n}": "مهام فايتة ماخلصتش: {n}", "Your plan today: {n} min": "خطة النهارده: {n} دقيقة", "From your friends: {n}": "من أصحابك: {n}", "Show me": "وريني",
+  "University (optional)": "الجامعة (اختياري)", "Specialization (optional)": "التخصص (اختياري)",
 };
