@@ -177,7 +177,7 @@ export function Profile() {
         </div>
       </div>
       <div className="avatar-options">
-        <button className="swatch" onClick={() => { setTrying(null); setEditing(false); }}>{tr("← Back to student card")}</button>
+        <button className="swatch" data-tour="close-editor" onClick={() => { setTrying(null); setEditing(false); }}>{tr("← Back to student card")}</button>
         <h2>{tr("Customize your doctor")}</h2>
         {!account && row(tr("Doctor"), [["male", tr("Male")], ["female", tr("Female")]], look.gender, (g) => { setTrying(null); setTab("outfit"); update({ ...look, gender: g as Gender, outfit: outfitsFor(g as Gender).includes(look.outfit) ? look.outfit : "student" }); })}
         <div className="avatar-tabs" role="tablist">
