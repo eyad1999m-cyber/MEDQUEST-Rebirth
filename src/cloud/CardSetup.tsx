@@ -50,7 +50,8 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
       const bg = readCosmetics(localStorage).background ?? undefined;
       if ((card.avatar as { bg?: string }).bg === bg) return;
       const avatar = { ...card.avatar, bg } as Card["avatar"];
-      setCard({ ...card, avatar });
+      // Functional update: another effect may change the avatar in the same render (only bg is touched here).
+      setCard((c) => c && { ...c, avatar: { ...c.avatar, bg } as Card["avatar"] });
       void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
     };
     sync();
