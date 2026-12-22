@@ -514,10 +514,11 @@ export default function Reader({
   // Time on each page (while the tab is visible) feeds the Study Plan's pace.
   useEffect(() => {
     if (!file) return;
-    // Away (another tab, another app page) still counts for up to 3 minutes, then the clock pauses until the student is back.
+    // The clock stops the moment the student leaves (tab or Professor AI) and resumes on return.
+    // Away for more than 3 minutes: that unfinished visit to the page is dropped.
     let secs = 0, away = 0;
     const t = setInterval(() => {
-      if (document.visibilityState === "visible" && activeRef.current) { secs++; away = 0; } else if (++away <= 180) secs++;
+      if (document.visibilityState === "visible" && activeRef.current) { secs++; away = 0; } else if (++away === 181) secs = 0;
     }, 1000);
     return () => { clearInterval(t); addPageTime(file.id, page, secs); };
   }, [file, page]);
