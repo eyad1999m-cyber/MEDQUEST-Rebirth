@@ -47,7 +47,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
 }
 
 function Round({ setup, again, change }: { setup: Setup; again: () => void; change: () => void }) {
-  const [deck] = useState(() => shuffled(demo.deck(setup.lectures, goalFor(setup.minutes) * 4, false))),
+  const [deck] = useState(() => shuffled(demo.deck(setup.lectures, goalFor(setup.minutes) * 4))),
     [bomb, setBomb] = useState<Bomb>(() => arm(setup.minutes, Date.now())),
     [now, setNow] = useState(Date.now),
     [index, setIndex] = useState(0),

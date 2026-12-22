@@ -137,6 +137,8 @@
 }
 .setup-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .setup-chips.two { grid-template-columns: 1fr 1fr; }
+.setup-chips.three { grid-template-columns: repeat(3, 1fr); }
+.setup-hint { margin: 10px 0 0; font-size: 13px; opacity: 0.75; }
 .setup-chips button { justify-content: center; padding: 6px; border: 1px solid rgb(var(--veil) / 0.12); border-radius: 11px; background: rgb(var(--veil) / 0.04); font-weight: 700; }
 .setup-chips button[aria-pressed="true"] { border-color: #29dfec; background: rgba(41, 223, 236, 0.16); box-shadow: 0 0 14px rgba(41, 223, 236, 0.2); }
 .setup-foot { display: grid; gap: 10px; padding: 14px 22px 20px; border-top: 1px solid rgb(var(--veil) / 0.1); }

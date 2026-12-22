@@ -38,11 +38,15 @@ return {stem,choices,correct,explanation,cue:cues[stem],citations:[{lectureId:le
 }
 // The words in each stem that unlock the answer (highlighted in Revenge Mode's review).
 const cues:Record<string,string>={"Which valve opens as left ventricular ejection begins?": "ejection begins", "During left ventricular ejection, ventricular volume…": "ejection", "Pressure rises after mitral closure but before aortic opening. Why is volume unchanged?": "after mitral closure but before aortic opening", "A tracing shows rising LV pressure at fixed volume. Which event ends this interval?": "rising LV pressure at fixed volume", "Which sound accompanies closure of the atrioventricular valves?": "atrioventricular valves", "S1 occurs near the start of which phase?": "S1", "A student hears S1. Which pair of valves has just closed?": "hears S1", "Which valve separates the left atrium and left ventricle?": "left atrium and left ventricle", "Which valve guards the right ventricular outlet?": "right ventricular outlet", "Trace flow from the right atrium toward the lungs. Which valves are crossed in order?": "right atrium toward the lungs", "Which valve prevents backflow from the aorta into the left ventricle?": "backflow from the aorta"}
-export interface SessionProvider {deck(lectures:string[],count:number,applied:boolean):LectureMCQ[]}
-export const demo:SessionProvider={deck(ids,count,applied){
-const rows=Array.from({length:Math.max(4,...ids.map(id=>bank[id]?.length??0))},(_,i)=>ids.flatMap(id=>{const n=bank[id]?.length??0,j=applied?n-1-i:i;return bank[id]?.[j]?[{id,j,row:bank[id][j]}]:[]})).flat()
-// Book chapters are long: start each game at a random spot so the same questions do not open every run.
-if(rows.length>16)rows.push(...rows.splice(0,Math.floor(Math.random()*rows.length)))
+/** book: lecture after lecture, as printed. random: all shuffled. Left out: lectures take turns, long books start at a random spot. */
+export type Order='book'|'random'
+export interface SessionProvider {deck(lectures:string[],count:number,order?:Order):LectureMCQ[]}
+export const demo:SessionProvider={deck(ids,count,order){
+const at=(id:string,j:number)=>bank[id]?.[j]?[{id,j,row:bank[id][j]}]:[]
+const printed=Object.values(subjects).flat().filter(id=>ids.includes(id)) // the book's lecture order, not the order they were ticked
+const rows=order?printed.flatMap(id=>(bank[id]??[]).flatMap((_,j)=>at(id,j))):Array.from({length:Math.max(4,...ids.map(id=>bank[id]?.length??0))},(_,i)=>ids.flatMap(id=>at(id,i))).flat()
+if(order==='random')for(let i=rows.length-1;i>0;i--){const k=Math.floor(Math.random()*(i+1));[rows[i],rows[k]]=[rows[k],rows[i]]}
+if(!order&&rows.length>16)rows.push(...rows.splice(0,Math.floor(Math.random()*rows.length)))
 return Array.from({length:count},(_,i)=>{
 const {id,j,row:[stem,a,b,c,d,explanation]}=rows[i%rows.length]
 const correct=Math.floor(Math.random()*4) as LectureMCQ['correct'],choices:[string,string,string,string]=[a,b,c,d]

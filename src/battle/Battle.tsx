@@ -95,7 +95,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
 
 function Fight({ setup, again, change }: { setup: Setup; again: () => void; change: () => void }) {
   const monster: Monster = monsterFor(setup.questions);
-  const [deck] = useState(() => demo.deck(setup.lectures, setup.questions + hearts - 1, false)),
+  const [deck] = useState(() => demo.deck(setup.lectures, setup.questions + hearts - 1)),
     [fight, setFight] = useState(() => startFight(setup.questions)),
     [owned, setOwned] = useState(() => readItems(localStorage)),
     [removed, setRemoved] = useState(0),

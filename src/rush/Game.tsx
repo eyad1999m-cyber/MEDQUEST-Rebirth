@@ -15,7 +15,7 @@ import {
   Gamepad2,
 } from "lucide-react";
 import { loadArt, type Art } from "./assets";
-import { subjects, demo } from "./questions";
+import { subjects, demo, type Order } from "./questions";
 import { LecturePicker } from "./LecturePicker";
 import { Session, obstacles, pickups, trackRules } from "./session";
 import { AudioBus } from "./audio";
@@ -29,6 +29,13 @@ import { tr } from "../i18n";
 const developer =
   import.meta.env.DEV && new URLSearchParams(location.search).has("rushDev");
 const maxQuestions = 100;
+// How a question gate is answered; "both" picks one of the two at random for every gate.
+const answerStyles = {
+  lanes: { label: "Run into it", about: "The question shows while you run: steer into the lane with the right answer." },
+  stop: { label: "Stop and solve", about: "The run stops at each question. Take your time, then run on." },
+  both: { label: "Both", about: "A mix: some questions stop the run, others you answer by running into a lane." },
+};
+type Style = keyof typeof answerStyles;
 function Game({ exit }: { exit: () => void }) {
   // The runner is the player's own doctor from Profile.
   const [gender] = useState<Character>(() => loadLook(localStorage).gender === "female" ? "Female" : "Male");
@@ -37,13 +44,14 @@ function Game({ exit }: { exit: () => void }) {
     [error, fail] = useState(false);
   const [ids, lectures] = useState(subjects.Cardiology),
     [count, setCount] = useState(10),
-    [hard, difficulty] = useState(false);
+    [order, setOrder] = useState<Order>("book"),
+    [style, setStyle] = useState<Style>("both");
   const [reduced, reduce] = useState(
     matchMedia("(prefers-reduced-motion:reduce)").matches,
   );
   const amount = (n: number) => setCount(Math.min(maxQuestions, Math.max(1, Math.round(n) || 1)));
   const make = () => {
-    const session: Session = new Session(demo.deck(ids, count, hard), (s, b) => {
+    const session: Session = new Session(demo.deck(ids, count, order), (s, b) => {
       // The session emits "correct"/"wrong" once per answered question: count it for Study statistics and Revenge Mode.
       if (s === "correct" || s === "wrong") {
         const c = session.deck[session.answers.length - 1]?.citations[0];
@@ -52,8 +60,8 @@ function Game({ exit }: { exit: () => void }) {
       }
       audio.play(s, b);
     });
-    session.mixed = true;
-    session.laneMode = Math.random() < 0.5;
+    session.mixed = style === "both";
+    session.laneMode = style === "lanes" || (session.mixed && Math.random() < 0.5);
     return session;
   };
   const [g, reset] = useState(make),
@@ -342,10 +350,19 @@ function Game({ exit }: { exit: () => void }) {
                 </fieldset>
                 <LecturePicker picked={ids} pick={lectures} />
                 <fieldset className="setup-box">
-                  <legend>{tr("Difficulty")}</legend>
+                  <legend>{tr("How you answer")}</legend>
+                  <div className="setup-chips three">
+                    {(Object.keys(answerStyles) as Style[]).map((k) => (
+                      <button key={k} aria-pressed={style === k} onClick={() => setStyle(k)}>{tr(answerStyles[k].label)}</button>
+                    ))}
+                  </div>
+                  <p className="setup-hint">{tr(answerStyles[style].about)}</p>
+                </fieldset>
+                <fieldset className="setup-box">
+                  <legend>{tr("Question order")}</legend>
                   <div className="setup-chips two">
-                    <button aria-pressed={!hard} onClick={() => difficulty(false)}>{tr("Recall first")}</button>
-                    <button aria-pressed={hard} onClick={() => difficulty(true)}>{tr("Applied first")}</button>
+                    <button aria-pressed={order === "book"} onClick={() => setOrder("book")}>{tr("Book order")}</button>
+                    <button aria-pressed={order === "random"} onClick={() => setOrder("random")}>{tr("Random")}</button>
                   </div>
                 </fieldset>
                 <div className="setup-box">{settings}</div>
@@ -396,11 +413,8 @@ function Game({ exit }: { exit: () => void }) {
                         <small>Desk Rush · {count} gates</small>
                         <h2>{tr("Ready to run?")}</h2>
                         <p>
-                          Use A / D, arrow keys or swipe to collect items. Dodge
-                          desk obstacles and follow the coin trails. Gates
-                          marked ? bring a medical question. Some stop the run so you
-                          choose; others show the question in slow motion with an
-                          answer over each lane, so run into the right one.
+                          {tr("Use A / D, arrow keys or swipe to collect items. Dodge desk obstacles and follow the coin trails. Gates marked ? bring a medical question.")}{" "}
+                          {tr(answerStyles[style].about)}
                         </p>
                         <p>
                           Three hearts · One shield absorbs one hit · Esc to

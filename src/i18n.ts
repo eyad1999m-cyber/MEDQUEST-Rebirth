@@ -37,6 +37,11 @@ export const ar: Record<string, string> = {
   "Women's skins": "سكنات البنات", "Men's skins": "سكنات الولاد", "Look only: these are for women students.": "للفرجة بس: دي للطالبات.", "Look only: these are for men students.": "للفرجة بس: دي للطلاب الولاد.",
   "Women only": "للبنات بس", "Men only": "للولاد بس", "Burgundy scrubs": "سكراب نبيتي", "Only the front view is drawn for the female doctor so far.": "الدكتورة مرسومة من قدام بس لحد دلوقتي.",
   // Desk Rush setup
+  "How you answer": "طريقة الإجابة", "Run into it": "اجري على الإجابة", "Stop and solve": "اقف وحل", Both: "الاتنين", "Question order": "ترتيب الأسئلة", "Book order": "بترتيب الكتاب", Random: "عشوائي",
+  "The question shows while you run: steer into the lane with the right answer.": "السؤال بيظهر وانت بتجري: روح ناحية الإجابة الصح.",
+  "The run stops at each question. Take your time, then run on.": "الجري بيقف عند كل سؤال. حل براحتك وبعدها كمّل.",
+  "A mix: some questions stop the run, others you answer by running into a lane.": "خليط: أسئلة بتقف تحلها، وأسئلة بتجري ناحية إجابتها.",
+  "Use A / D, arrow keys or swipe to collect items. Dodge desk obstacles and follow the coin trails. Gates marked ? bring a medical question.": "اتحرك بـ A / D أو الأسهم أو السحب عشان تجمع الحاجات. ابعد عن العقبات وامشي ورا الكوينز. البوابات اللي عليها ? فيها سؤال طبي.",
   picked: "مختارة", "Sound & motion": "الصوت والحركة",
   "Set up your run": "إعدادات الجولة", "You run as your own doctor": "بتجري بشخصيتك أنت", "Fewer questions": "أسئلة أقل", "More questions": "أسئلة أكتر",
   "No time limit. Questions repeat if the lectures have fewer.": "من غير وقت محدد. الأسئلة بتتكرر لو المحاضرات فيها أقل.",

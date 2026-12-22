@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Session, trackRules } from "../src/rush/session.ts";
 import { demo } from "../src/rush/questions.ts";
-const make = () => new Session(demo.deck(["Heart Valves"], 2, false), () => {});
+const make = () => new Session(demo.deck(["Heart Valves"], 2), () => {});
 for (let i = 0; i < 1000; i++) {
   const g = make();
   assert.equal(g.normals.length, 2);
@@ -104,3 +104,9 @@ assert.equal(pace.z, stopped);
   assert.equal(g.phase, "action");
   console.log("pick-by-lane answers by lane");
 }
+
+// Setup order: book keeps lectures and questions as printed, whatever order they were ticked; random keeps every question once.
+const ids = (d) => d.map((q) => `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
+const book = ids(demo.deck(["Heart Valves", "Cardiac Cycle"], 8, "book"));
+assert.deepEqual(book, [..."0123"].map((n) => `Cardiac Cycle:sample-${n}`).concat([..."0123"].map((n) => `Heart Valves:sample-${n}`)));
+assert.deepEqual(ids(demo.deck(["Heart Valves", "Cardiac Cycle"], 8, "random")).sort(), [...book].sort());
