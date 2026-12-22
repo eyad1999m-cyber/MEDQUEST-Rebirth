@@ -14,6 +14,7 @@ import { addDone, potionsKey, prize, roomPrizeEvent, timers, type TimerKind } fr
 import { grant } from "../wallet";
 import { RequestsContext, roomStatusKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
+import { applyReset } from "./progressReset";
 import { packBooks, SHARE_BOOKS } from "./sharedBooks";
 import { packTrophies } from "../battle/trophies";
 import { keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital, type CareState, type HospitalState } from "../hospital/share";
@@ -101,7 +102,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
   }, []);
   useEffect(() => {
     // Hospital (migration 0026) and coins (0027) live on the account. Another student's things on this device are put aside first.
-    let sent: string | null = null, live = true, soon = 0;
+    let sent: string | null = null, live = true, soon = 0, checked = false;
     const before = linkedUser(localStorage);
     if (before && before !== userId) switchHospital(localStorage, before, userId);
     // Always merge the saved hospital in before saving, so an upgrade made on another device is never overwritten.
@@ -139,11 +140,11 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
         if (!error && live) finishCoins(localStorage, userId, mine, Number(data));
       });
     };
-    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => { syncCoins(); syncHospital(); syncCare(); }, 1500); };
+    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => { if (!checked) return; syncCoins(); syncHospital(); syncCare(); }, 1500); };
     addEventListener(WALLET_EVENT, spentOrWon);
     const tick = () => {
       refresh();
-      if (!supabase) return;
+      if (!supabase || !checked) return;
       syncCoins();
       syncHospital(true);
       syncCare(true);
@@ -157,7 +158,13 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       if (trophies !== sentTrophies) supabase.from("profiles").update({ trophies: JSON.parse(trophies) }).eq("id", userId).then(({ error }) => { if (!error) sentTrophies = trophies; });
     };
     let sentBooks = "", sentTrophies = "";
-    tick();
+    refresh();
+    // A progress reset (progress_epoch, migration 0028) clears this device before anything is saved, so old progress is not uploaded again.
+    supabase?.rpc("progress_epoch").then(({ data }) => {
+      if (applyReset(localStorage, data)) return location.reload();
+      checked = true;
+      if (live) tick();
+    });
     // Prizes of the last finished week and month, once per app open (migration 0011).
     supabase?.rpc("claim_leaderboard_awards").then(({ data }) => {
       const won = (data ?? []) as Award[];
