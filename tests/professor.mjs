@@ -13,21 +13,27 @@ const run = async (statuses) => {
   return { r: await professor(body, "k", "main"), models };
 };
 
-// Busy: straight to the lighter model (no waiting on the busy one).
+// Fast answers start on the light model; when it is busy the main model is the spare.
+const light = "gemini-flash-lite-latest";
 let { r, models } = await run([503, 200]);
 assert.equal(r.status, 200);
-assert.deepEqual(models, ["main", "gemini-flash-lite-latest"]);
+assert.deepEqual(models, [light, "main"]);
 
-// Busy every time: the lighter model once more after a second, then a friendly 503.
+// Busy every time: the spare once more after a second, then a friendly 503.
 ({ r, models } = await run([503, 503, 503]));
 assert.equal(r.status, 503);
-assert.deepEqual(models, ["main", "gemini-flash-lite-latest", "gemini-flash-lite-latest"]);
+assert.deepEqual(models, [light, "main", "main"]);
 assert.match(r.body.error, /Gemini/);
 
-// Quota spent: straight to the lighter model.
+// Quota spent: straight to the other model.
 ({ r, models } = await run([429, 200]));
 assert.equal(r.status, 200);
-assert.deepEqual(models, ["main", "gemini-flash-lite-latest"]);
+assert.deepEqual(models, [light, "main"]);
+
+// Deep uses the main model first.
+globalThis.fetch = async (url) => { models.length = 0; models.push(decodeURIComponent(url.split("/models/")[1].split(":")[0])); return new Response(JSON.stringify(ok), { status: 200 }); };
+await professor(JSON.stringify({ system: "s", prompt: "p", deep: true }), "k", "main");
+assert.deepEqual(models, ["main"]);
 
 // Scanned-page areas: images go to Gemini as inline JPEGs before the text; junk is refused.
 let sent;
