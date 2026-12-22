@@ -33,6 +33,10 @@ function frame(els: Element[]): Box | null {
 }
 const books = () => Object.entries(readShelf(localStorage));
 
+const GLIDE = 460, WAIT = 900; // ms: the light's move between steps, and how long it holds still for the next page to load
+const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+type View = { hole: Box | null; x: number; y: number };
+
 /** Dims the app and lights up one thing at a time. Runs after the student card is created, or from the Guide page. */
 export function Tour() {
   const no = useContext(CardContext)?.card.student_no ?? null;
@@ -43,14 +47,16 @@ export function Tour() {
     addEventListener(TOUR_EVENT, sync);
     return () => removeEventListener(TOUR_EVENT, sync);
   }, [no]);
-  return at === null ? null : <Card key={at} at={at} go={(n) => saveTour(localStorage, no, n)} />;
+  return at === null ? null : <Card at={at} go={(n) => saveTour(localStorage, no, n)} />;
 }
 
 function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
   const step = steps[at], card = useRef<HTMLDivElement>(null), next = () => go(at + 1);
-  const [view, setView] = useState<{ hole: Box | null; x: number; y: number } | null>(null);
+  const [view, setView] = useState<View | null>(null), now = useRef<(View & { h: number }) | null>(null), way = useRef({ at, back: false });
+  if (way.current.at !== at) way.current = { at, back: at < way.current.at };
   useEffect(() => {
-    if (step.page && location.hash !== href(step.page)) location.hash = href(step.page);
+    const turned = !!step.page && location.hash !== href(step.page), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (turned) location.hash = href(step.page!);
     card.current?.focus({ preventScroll: true });
     if (!step.at) scrollTo(0, 0);
     const had = new Set(books().map(([id]) => id)), added = () => books().find(([id]) => !had.has(id));
@@ -64,7 +70,8 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
     addEventListener("click", tapped, true);
     let glow: Element | null = null;
     const done = () => step.done === "card" || step.done === "tap" ? made : step.done === "editor" ? !!document.querySelector(".profile-editor") : step.done === "library" ? location.hash === "#library" : step.done === "book" && !!added();
-    let raf = 0, last = "", scrolled: Element | null = null;
+    let raf = 0, last = "", scrolled: HTMLElement | null = null, from = now.current, start = 0, aim: number | null = null;
+    const opened = performance.now();
     // Pages open, pictures load and the menu slides, so the light follows its target every frame.
     const tick = () => {
       if (done()) {
@@ -74,17 +81,37 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
       }
       const point = step.point ? document.querySelector(step.point) : null;
       if (point !== glow) { glow?.classList.remove("tour-point"); point?.classList.add("tour-point"); glow = point; }
-      const els = targets(step), hole = frame(els), box = card.current!;
+      const els = targets(step), hole = frame(els), box = card.current;
+      if (!box) return; // the tour has just closed
       const main = els.at(-1); // the last target is the one the student uses
       if (main && main !== scrolled) {
+        if (scrolled) scrolled.style.scrollMarginTop = "";
+        from = now.current; start = 0; // the page loaded, or the target itself changed: glide to it
         scrolled = main;
-        const tall = main.offsetHeight > innerHeight * 0.6;
-        main.scrollIntoView({ block: tall ? "start" : "center" });
-        if (tall) scrollBy(0, -90); // clear the sticky header
+        main.style.scrollMarginTop = "90px"; // clear the sticky header
+        main.scrollIntoView({ block: main.offsetHeight > innerHeight * 0.6 ? "start" : "center", behavior: turned || still || !from ? "auto" : "smooth" });
       }
+      const t = performance.now();
+      if (!start) {
+        if (from && step.at && !hole && t - opened < WAIT) { raf = requestAnimationFrame(tick); return; }
+        start = t;
+      }
+      box.style.height = "auto";
+      const tall = box.offsetHeight;
       const r = main?.getBoundingClientRect(),
-        pos = place(hole, { w: box.offsetWidth, h: box.offsetHeight }, { w: innerWidth, h: innerHeight }, r && r.left + r.width / 2), now = JSON.stringify([hole, pos]);
-      if (now !== last) { last = now; setView({ hole, ...pos }); }
+        pos = place(hole, { w: box.offsetWidth, h: tall }, { w: innerWidth, h: innerHeight }, r && r.left + r.width / 2);
+      // The card can change sides while the page scrolls, or a late picture can push the target away: glide there as well.
+      if (aim !== null && Math.abs(pos.y - aim) > 60) { from = now.current; start = t; }
+      aim = pos.y;
+      const k = still || !from ? 1 : ease(Math.min(1, (t - start) / GLIDE)), mix = (a: number, b: number) => a + (b - a) * k, h = from ? mix(from.h, tall) : tall;
+      box.style.height = k < 1 ? h + "px" : "";
+      box.style.overflow = k < 1 ? "hidden" : "";
+      // With nothing lit before, the light opens from the middle of its target.
+      const a = hole && (from?.hole ?? { x: hole.x + hole.w / 2, y: hole.y + hole.h / 2, w: 0, h: 0 });
+      const v: View = { hole: hole && a && { x: mix(a.x, hole.x), y: mix(a.y, hole.y), w: mix(a.w, hole.w), h: mix(a.h, hole.h) }, x: from ? mix(from.x, pos.x) : pos.x, y: from ? mix(from.y, pos.y) : pos.y };
+      now.current = { ...v, h };
+      const key = JSON.stringify(v);
+      if (key !== last) { last = key; setView(v); }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -93,9 +120,11 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
     return () => {
       cancelAnimationFrame(raf); removeEventListener("keydown", esc); removeEventListener(CARDS_EVENT, saved); removeEventListener("click", tapped, true);
       glow?.classList.remove("tour-point");
+      if (scrolled) scrolled.style.scrollMarginTop = "";
       if (step.reader) dispatchEvent(new CustomEvent(READER_EVENT, { detail: {} }));
     };
-  }, []);
+  }, [at]);
+  const goBack = () => { document.querySelector<HTMLElement>('[data-tour="close-editor"]')?.click(); go(at - 1); }; // an open editor would send "This is your student card" forward again
   const h = view?.hole;
   return (
     <div className="tour">
@@ -110,11 +139,14 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
           <button className="tour-x" aria-label={tr("Skip the tour")} title={tr("Skip the tour")} onClick={() => go(null)}><X /></button>
         </div>
         <progress value={at + 1} max={steps.length} aria-hidden />
-        <h2 id="tour-title">{tr(step.title[0])}</h2>
-        <p id="tour-body">{tr(step.body[0])}</p>
-        {at === 0 && <LangPick />}
+        <div key={at} className={"tour-say" + (way.current.back ? " back" : "")}>
+          <h2 id="tour-title">{tr(step.title[0])}</h2>
+          <p id="tour-body">{tr(step.body[0])}</p>
+          {at === 0 && <LangPick />}
+        </div>
         <div className="split">
           {at + 1 < steps.length ? <button className="tour-skip" onClick={() => go(null)}>{tr("Skip the tour")}</button> : <span />}
+          {at > 0 && <button className="tour-back" onClick={goBack}>{tr("Back")}</button>}
           <button className="tour-next" onClick={() => { const el = step.press && targets(step)[0]; if (el) el.click(); else next(); }}>{tr((step.next ?? ["Next"])[0])}</button>
         </div>
       </div>

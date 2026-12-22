@@ -5,10 +5,20 @@
 .tour-light { position: fixed; border-radius: 12px; border: 2px solid var(--cyan); box-shadow: 0 0 0 200vmax rgb(2 6 16 / .8), 0 0 26px color-mix(in srgb, var(--cyan) 55%, transparent); }
 .tour-card { position: fixed; pointer-events: auto; width: min(360px, calc(100vw - 28px)); max-height: calc(100svh - 28px); overflow: auto; display: grid; gap: 10px; padding: 16px 18px 18px; border-radius: 16px; background: var(--panel); color: var(--text); border: 1px solid color-mix(in srgb, var(--cyan) 45%, var(--line)); box-shadow: 0 20px 50px rgb(0 0 0 / .45); outline: none; }
 .tour-card small { letter-spacing: 0; text-transform: none; }
+.tour { animation: tour-in .3s ease-out; }
 .tour-card progress { margin: 0; height: 4px; }
+.tour-card progress::-webkit-progress-value { transition: width .46s cubic-bezier(.65, 0, .35, 1); }
+.tour-say { display: grid; gap: 10px; --from: 22px; animation: tour-say .42s cubic-bezier(.2, .8, .2, 1); }
+.tour-say.back, [dir="rtl"] .tour-say { --from: -22px; }
+[dir="rtl"] .tour-say.back { --from: 22px; }
+@keyframes tour-in { from { opacity: 0; } }
+@keyframes tour-say { from { opacity: 0; transform: translateX(var(--from)); } }
+@media (prefers-reduced-motion: reduce) { .tour, .tour-say { animation: none; } .tour-card progress::-webkit-progress-value { transition: none; } }
 .tour-card p { color: var(--text-2); font-size: 15px; line-height: 1.7; }
 .tour-x { padding: 6px; }
 .tour-skip { color: var(--muted); padding: 10px 6px; }
+.tour-back { margin-inline-start: auto; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); }
+.tour-back:hover { border-color: var(--cyan); }
 .tour-next { padding: 10px 18px; border-radius: 10px; background: var(--cyan); color: var(--on-accent, #04121f); font-weight: 800; }
 .tour-next:hover:not(:disabled) { background: var(--cyan); filter: brightness(1.08); }
 .tour-lang button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; }
@@ -45,3 +55,4 @@
 [dir="rtl"] .guide-go svg { scale: -1 1; }
 .tour-point { outline: 3px solid var(--cyan); outline-offset: 2px; border-radius: 8px; box-shadow: 0 0 18px var(--cyan); }
 .tour-card #tour-body { white-space: pre-line; }
+@media (max-width: 740px) { .tour-skip:has(+ .tour-back) { display: none; } .tour-back { margin-inline-start: 0; } } /* no room for three buttons: the X skips */

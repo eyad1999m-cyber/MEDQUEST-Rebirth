@@ -28,7 +28,7 @@ export const sections: Section[] = [
     ["Professor AI can be wrong. Check important facts in your book.", "الأستاذ الذكي ممكن يغلط. راجع المعلومات المهمة من كتابك."] ] },
   { page: "My Studies", what: ["How far you got in every book and lecture.", "وصلت لفين في كل كتاب ومحاضرة."], tips: [
     ["Press Continue to go back to the page where you stopped.", "اضغط متابعة عشان ترجع للصفحة اللي وقفت عندها."],
-    ["Open Discover planets in a book: every lecture is a planet that lights up as you study it.", "افتح Discover planets في أي كتاب: كل محاضرة كوكب بينوّر لما تذاكرها."],
+    ["Open Discover planets in a book: every lecture is a planet that lights up as you study it.", "افتح اكتشف الكواكب في أي كتاب: كل محاضرة كوكب بينوّر لما تذاكرها."],
     ["Mark a lecture as studied, then mastered, to earn coins and XP once for each.", "علّم على المحاضرة إنك ذاكرتها وبعدها إنك أتقنتها، وخد كوينز وXP مرة على كل واحدة."] ] },
   { page: "Practice", what: ["Questions and flashcards for learning only: no XP and no coins.", "أسئلة وبطاقات للتعلّم بس: من غير XP ولا كوينز."], tips: [
     ["Choose your question book, then a chapter, and solve. Solved questions shows them all with their answers.", "اختار كتاب الأسئلة وبعده الفصل وحل. والأسئلة المحلولة بتعرضهم كلهم بإجاباتهم."],
