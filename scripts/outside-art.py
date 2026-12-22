@@ -236,5 +236,9 @@ for x, y in ((172, 400), (70, 450), (640, 300), (735, 348), (245, 175), (555, 17
     q.ellipse([x - 8, y - 4, x + 8, y + 4], fill="#3b4a52", outline=LINE); q.rectangle([x - 2, y - 92, x + 2, y], fill="#3b4a52", outline=LINE)
     q.rectangle([x - 9, y - 106, x + 9, y - 90], fill="#ffe39a", outline=LINE, width=2); q.rectangle([x - 12, y - 111, x + 12, y - 105], fill="#2f7f86", outline=LINE, width=2)
 scene = scene.convert("RGB")
-scene.save(out.with_name("garden.webp"), quality=88)
-at_night(scene, lamps).save(out.with_name("garden-night.webp"), quality=88)
+def calm(im):
+    """Out of focus and dim, so that the rooms stand out and the garden is only a backdrop."""
+    im = ImageEnhance.Color(im.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(5))).enhance(.6)
+    return Image.blend(im, Image.new("RGB", im.size, "#0c1a33"), .66)
+calm(scene).save(out.with_name("garden.webp"), quality=85)
+calm(at_night(scene, lamps)).save(out.with_name("garden-night.webp"), quality=85)

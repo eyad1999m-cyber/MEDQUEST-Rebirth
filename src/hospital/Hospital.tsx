@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { markUsed, readSamples, readUsed } from "../focus/samples";
 import { care, LENGTHS, logOutcome, nextPatient, readWard, TRANSFUSION_MINUTES, transfusionTubes, visit, writeWard, type Condition } from "./care";
 import { useBalance } from "../ui";
-import HospitalMap from "./HospitalMap";
+import HospitalMap, { tileArt } from "./HospitalMap";
 import RoomArt from "./RoomArt";
 import { nameOf, readLevels, type DepartmentId } from "./departments";
 import { readRoom, readSpots, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoom, upgradeSpot, type RoomPart } from "./room";
 import { pickSky, readSky, SKIES, type SkyId } from "./sky";
 import { Burst, useUpgrade } from "./Upgrade";
-import { useZoom } from "./useZoom";
+import { useLeave, useZoom } from "./useZoom";
 import { AudioBus } from "../rush/audio";
 import { LazyBoundary, lazyFeature } from "../LazyBoundary";
 import "./hospital.css";
@@ -56,7 +56,13 @@ export default function Hospital() {
 }
 
 /** The building from outside; its entrance and garage door open the rooms. */
-export function Outside({ enter, visiting }: { enter: (at: DepartmentId) => void; visiting?: Storage }) {
+export function Outside({ enter: open, visiting }: { enter: (at: DepartmentId) => void; visiting?: Storage }) {
+  const [leaving, leave] = useLeave(800), [to, setTo] = useState<DepartmentId>("reception");
+  const enter = (at: DepartmentId) => {
+    if (leaving) return;
+    for (const [id, level] of Object.entries(readLevels(visiting ?? localStorage))) if (id !== "room") new Image().src = tileArt(id as DepartmentId, level); // ready when the camera arrives
+    setTo(at); leave(() => open(at));
+  };
   const view = useZoom({ onIn: () => enter("reception") }), coins = useBalance();
   const [sky, setSky] = useState(() => readSky(visiting ?? localStorage));
   const choose = (id: SkyId) => {
@@ -67,7 +73,7 @@ export function Outside({ enter, visiting }: { enter: (at: DepartmentId) => void
   };
   return (<>
     <section className="hs-outside" aria-label="Hospital from outside" ref={view}>
-      <div className={`hs-street ${sky.on}`}>
+      <div className={`hs-street ${sky.on}` + (to === "garage" ? " by-garage" : "") + (leaving ? " leaving" : "")}>
         <img src={art(sky.on === "night" ? "outside-night" : "outside")} alt="" />
         <i className="hs-sky" />
         <button type="button" className="hs-door" aria-label="Enter the hospital" onClick={() => enter("reception")} />

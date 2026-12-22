@@ -94,8 +94,8 @@
 .hs-map-intro { color: var(--muted); }
 .hs-map-intro b { color: #f3d98b; }
 /* The garden stands behind the rooms and moves with them; its picture is measured in scripts/outside-art.py. */
-.hs-stage { position: relative; overflow: hidden; padding: 2.5% 0; border-radius: 16px; background: #79a34c; }
-.hs-stage.night { background: #223e2d; }
+.hs-stage { position: relative; overflow: hidden; padding: 2.5% 0; border-radius: 16px; background: #334644; }
+.hs-stage.night { background: #152235; }
 .hs-garden { position: absolute; left: 50%; top: -7.5%; height: 115%; aspect-ratio: 1600 / 1104; transform: translateX(-50%); pointer-events: none; }
 .hs-garden img { display: block; width: 100%; height: 100%; }
 .hs-stage.close .hs-plan { transform: scale(var(--zoom)) translate(var(--cx), var(--cy)); }
@@ -110,8 +110,8 @@
 /* Rooms are the same hexagon, so each row starts where the row behind it ends: 1188 of the 1760px-wide art. */
 /* The whole building fits the screen height, so scrolling is free to zoom out. */
 .hs-plan { position: relative; width: min(94%, max(320px, (100vh - 340px) * .8255)); aspect-ratio: 5280 / 6396; margin: 0 auto; padding: 0; list-style: none; transform-origin: 50% 50%; transition: transform .7s cubic-bezier(.3, .8, .3, 1); animation: hs-zoom-out .6s cubic-bezier(.2, .8, .3, 1); }
-.hs-plan.entered { animation-name: hs-zoom-in; }
-@keyframes hs-zoom-in { from { transform: scale(.5); opacity: 0; } }
+.hs-plan.entered { animation: hs-zoom-in .8s cubic-bezier(.2, .8, .3, 1); }
+@keyframes hs-zoom-in { from { transform: scale(.25); opacity: 0; } }
 .hs-go-out { margin-right: 10px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--cyan); font: inherit; font-weight: 700; cursor: pointer; }
 .hs-visit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
 .hs-visit-bar .hs-go-out { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
@@ -123,8 +123,16 @@
 .hs-growth progress { width: 100%; height: 8px; accent-color: #8fe9d1; }
 .hs-growth small, .hs-friends small { color: var(--muted); text-transform: none; letter-spacing: normal; }
 /* The building from outside. Door shapes are measured on the picture. */
-.hs-outside { width: min(100%, 1100px); margin: 0 auto; border-radius: 16px; overflow: hidden; animation: hs-zoom-out .6s cubic-bezier(.2, .8, .3, 1); }
-.hs-street { position: relative; }
+.hs-outside { width: min(100%, 1100px); margin: 0 auto; border-radius: 16px; overflow: hidden; }
+/* The camera: into a door from the street, then the rooms grow; the way out is the same move backwards. */
+.hs-street { position: relative; transform-origin: 60.5% 52%; animation: hs-from-door .9s cubic-bezier(.2, .7, .2, 1); }
+.hs-street.by-garage { transform-origin: 42.5% 56%; }
+.hs-street.leaving .hs-plate { visibility: hidden; }
+.hs-street.leaving { animation: hs-to-door .8s cubic-bezier(.6, 0, .9, .5) forwards; }
+@keyframes hs-from-door { from { transform: scale(6); filter: brightness(1.8); opacity: 0; } 35% { opacity: 1; } }
+@keyframes hs-to-door { 70% { opacity: 1; } to { transform: scale(8); filter: brightness(1.8); opacity: 0; } }
+.hs-stage.leaving { animation: hs-shrink .45s ease-in forwards; }
+@keyframes hs-shrink { to { transform: scale(.35); opacity: 0; } }
 @media (max-width: 760px) { .hs-street { width: 160%; margin-left: -30%; } } /* keeps the building big; the street edges run off screen */
 .hs-outside img { display: block; width: 100%; height: auto; }
 /* Atmospheres: night has its own picture, sunset and rain are laid over the day. */
@@ -214,4 +222,4 @@
 .hs-dept .hs-visit { border-color: #8fe9d188; background: #8fe9d11a; color: #a3eed9; }
 .hs-needs { color: #ffb3b3; font-size: 12px; text-transform: none; letter-spacing: normal; }
 @media (max-width: 760px) { .hs-scene .hs-win { top: 1%; padding: 4px 12px; } .hs-scene .hs-win b { font-size: 14px; } .hs-scene .hs-win i { font-size: 18px; } .hs-scene .hs-win small { font-size: 10px; } }
-@media (prefers-reduced-motion: reduce) { .hs-patient, .hs-bubble, .hs-blood-bar.blood-25 i { animation: none !important; } .hs-shine, .hs-old, .hs-rays, .hs-flash, .hs-confetti { display: none; } .hs-plan { transition: none; } .hs-plan, .hs-outside, .rain .hs-sky, .hs-win, .hs-win i.on, .charging, .hs-tile-art.built, .hs-tile-art.built > img:first-child, .hs-device.fresh, .hs-room.fresh { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .hs-patient, .hs-bubble, .hs-blood-bar.blood-25 i { animation: none !important; } .hs-shine, .hs-old, .hs-rays, .hs-flash, .hs-confetti { display: none; } .hs-plan { transition: none; } .hs-plan, .hs-street, .rain .hs-sky, .hs-win, .hs-win i.on, .charging, .hs-tile-art.built, .hs-tile-art.built > img:first-child, .hs-device.fresh, .hs-room.fresh { animation: none !important; } }

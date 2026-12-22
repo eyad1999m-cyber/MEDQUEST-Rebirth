@@ -8,16 +8,16 @@ import RoomArt from "./RoomArt";
 import { growth } from "./share";
 import { readSky } from "./sky";
 import { Burst, useUpgrade } from "./Upgrade";
-import { useZoom } from "./useZoom";
+import { useLeave, useZoom } from "./useZoom";
 
 // The 3 × 3 building seen from its front corner, back rows first so nearer rooms cover the ones behind.
 const PLAN: DepartmentId[][] = [["icu", "ot", "lab"], ["er", "room", "ultrasound"], ["garage", "pharmacy", "reception"]];
 const CELLS = PLAN.flatMap((row, r) => row.map((id, c) => ({ id, x: c - r + 2, y: c + r }))).sort((a, b) => a.y - b.y);
-const tileArt = (id: DepartmentId, level: number) => `/hospital/dept/${id}-${Math.max(1, level)}.webp`;
+export const tileArt = (id: DepartmentId, level: number) => `/hospital/dept/${id}-${Math.max(1, level)}.webp`;
 /** The rooms from left to right on the screen, for the side arrows. */
 const TOUR = [...CELLS].sort((a, b) => a.x - b.x || a.y - b.y).map(c => c.id);
 
-export default function HospitalMap({ visiting, door, goOutside, coins = 0, sessions, openRoom }: {
+export default function HospitalMap({ visiting, door, goOutside: showOutside, coins = 0, sessions, openRoom }: {
   /** A friend's saved hospital to look at; without it this is the student's own. */
   visiting?: Storage;
   door?: DepartmentId; goOutside: () => void; coins?: number; sessions?: () => { minutes: number }[]; openRoom?: () => void;
@@ -25,6 +25,7 @@ export default function HospitalMap({ visiting, door, goOutside, coins = 0, sess
   const storage = visiting ?? localStorage;
   const [levels, setLevels] = useState(() => readLevels(storage));
   const [picked, setPicked] = useState<DepartmentId>(door ?? "room"), [close, setClose] = useState(false);
+  const [leaving, leave] = useLeave(450), goOutside = () => leave(showOutside);
   const view = useZoom({ onOut: () => (close ? setClose(false) : goOutside()), onIn: close ? undefined : () => setClose(true) });
   const { charging, built, start } = useUpgrade(), from = useRef(0), stage = useRef<HTMLDivElement>(null), swipe = useRef(0);
   useEffect(() => {
@@ -54,7 +55,7 @@ export default function HospitalMap({ visiting, door, goOutside, coins = 0, sess
         <button type="button" className="hs-go-out" onClick={goOutside}>← Outside</button>{visiting ? "Tap a room to look inside." : <>Tap a room to go in, then open or upgrade it with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.</>}
         {import.meta.env.DEV && !visiting && <button type="button" className="hs-test-coins" onClick={() => addTestCoins(localStorage, 5000)}>+5,000 test coins (dev only)</button>}
       </p>
-      <div className={`hs-stage ${sky}` + (close ? " close" : "")} ref={stage}
+      <div className={`hs-stage ${sky}` + (close ? " close" : "") + (leaving ? " leaving" : "")} ref={stage}
         onKeyDown={e => { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (close && by) { e.preventDefault(); step(by); } else if (close && e.key === "Escape") setClose(false); }}
         onTouchStart={e => { swipe.current = e.touches.length === 1 ? e.touches[0].clientX : NaN; }}
         onTouchEnd={e => { const dx = e.changedTouches[0].clientX - swipe.current; if (close && Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }}>
