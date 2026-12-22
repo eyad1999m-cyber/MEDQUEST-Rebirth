@@ -602,7 +602,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   }
   return (
     <>
-      <div className={"clock row" + (rang ? " rang" : "")}>
+      <div className={"clock row" + (rang ? " rang" : "") + (timer.running ? " running" : "")}>
         <a href="#focus-lab" title={tr("Focus Lab")}>
           <FlaskConical />
         </a>
