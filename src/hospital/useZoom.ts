@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 type Zoom = { onOut?: () => void; onIn?: () => void };
 
@@ -32,16 +32,4 @@ export function useZoom(zoom: Zoom) {
     return () => { el.removeEventListener("wheel", wheel); el.removeEventListener("touchstart", down); el.removeEventListener("touchmove", move); };
   }, []);
   return ref;
-}
-
-/** Plays the camera move out of a view (class "leaving", `ms` long in hospital.css), then opens the next one. */
-export function useLeave(ms: number) {
-  const [leaving, setLeaving] = useState(false), timer = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const leave = (open: () => void) => {
-    if (leaving) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return open();
-    setLeaving(true); timer.current = window.setTimeout(open, ms);
-  };
-  return [leaving, leave] as const;
 }

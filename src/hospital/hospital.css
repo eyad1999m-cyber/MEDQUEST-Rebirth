@@ -93,9 +93,7 @@
 .hs-move button:hover, .hs-move button:focus-visible { border-color: #8fe9d1; color: #8fe9d1; }
 /* Rooms are the same hexagon, so each row starts where the row behind it ends: 1188 of the 1760px-wide art. */
 /* The whole building fits the screen height, so scrolling is free to zoom out. */
-.hs-plan { position: relative; width: min(94%, max(320px, (100vh - 340px) * .8255)); aspect-ratio: 5280 / 6396; margin: 0 auto; padding: 0; list-style: none; transform-origin: 50% 50%; transition: transform .7s cubic-bezier(.3, .8, .3, 1); animation: hs-zoom-out .6s cubic-bezier(.2, .8, .3, 1); }
-.hs-plan.entered { animation: hs-zoom-in .8s cubic-bezier(.2, .8, .3, 1); }
-@keyframes hs-zoom-in { from { transform: scale(.25); opacity: 0; } }
+.hs-plan { position: relative; width: min(94%, max(320px, (100vh - 340px) * .8255)); aspect-ratio: 5280 / 6396; margin: 0 auto; padding: 0; list-style: none; transform-origin: 50% 50%; transition: transform .8s cubic-bezier(.45, .05, .2, 1); }
 .hs-go-out { margin-right: 10px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--cyan); font: inherit; font-weight: 700; cursor: pointer; }
 .hs-visit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
 .hs-visit-bar .hs-go-out { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
@@ -108,15 +106,33 @@
 .hs-growth small, .hs-friends small { color: var(--muted); text-transform: none; letter-spacing: normal; }
 /* The building from outside. Door shapes are measured on the picture. */
 .hs-outside { width: min(100%, 1100px); margin: 0 auto; border-radius: 16px; overflow: hidden; }
-/* The camera: into a door from the street, then the rooms grow; the way out is the same move backwards. */
-.hs-street { position: relative; transform-origin: 60.5% 52%; animation: hs-from-door .9s cubic-bezier(.2, .7, .2, 1); }
+/* The camera (Views.tsx): the next view waits unseen until its pictures are ready, then both share one move, so there is
+   no empty moment between them. Only scale and opacity change, which phones draw smoothly. */
+.hs-views { --move: .85s; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.hs-views > .hs-now, .hs-views > .hs-gone { grid-area: 1 / 1; min-width: 0; }
+.hs-views > .hs-now { z-index: 1; }
+.hs-views.wait > .hs-now { visibility: hidden; }
+.hs-views.wait > .hs-now:only-child, .hs-views.wait > .hs-now:first-child { min-height: 60vh; }
+.hs-wait { grid-area: 1 / 1; z-index: 2; justify-self: center; width: 34px; height: 34px; margin-top: 24vh; border: 3px solid #8fe9d133; border-top-color: #8fe9d1; border-radius: 50%; opacity: 0; animation: hs-wait .8s linear infinite, hs-appear .3s .5s forwards; }
+@keyframes hs-wait { to { rotate: 1turn; } }
+@keyframes hs-appear { to { opacity: 1; } }
+.hs-views.move > .hs-gone { pointer-events: none; animation: hs-fade-out var(--move) cubic-bezier(.4, 0, .2, 1) both; }
+.hs-views.move > .hs-now { animation: hs-fade-in calc(var(--move) * .7) calc(var(--move) * .15) cubic-bezier(.4, 0, .2, 1) both; }
+.hs-views.move.fade > .hs-now { animation: hs-fade-in .4s ease-out both; }
+.hs-views.move.fade > .hs-gone { animation: hs-fade-out .4s ease-out both; }
+@keyframes hs-fade-in { from { opacity: 0; } }
+@keyframes hs-fade-out { 45% { opacity: 1; } to { opacity: 0; } }
+/* Into the building or a room: the old view comes at you while the next one settles; out is the reverse. */
+.hs-views.move:not(.fade) :is(.hs-street, .hs-plan, .hs-scene) { will-change: scale; }
+.hs-views.move:not(.fade) > .hs-now :is(.hs-street, .hs-plan, .hs-scene) { animation: hs-settle var(--move) cubic-bezier(.3, 0, .1, 1) both; }
+.hs-views.move:not(.fade) > .hs-gone :is(.hs-street, .hs-plan, .hs-scene) { animation: hs-depart var(--move) cubic-bezier(.5, 0, .3, 1) both; }
+.hs-views.move > .hs-gone :is(.hs-card, .hs-studio, .hs-move, .hs-dept, .hs-map-intro, .hs-skies, .hs-plate, .hs-tag, .hs-tag-small, .hs-bubble) { animation: hs-leave .2s ease-out both; } /* no text over text */
+.hs-views.in { --from: .72; --to: 2.6; } .hs-views.out { --from: 2.2; --to: .72; }
+.hs-tile .hs-scene { animation: none !important; } /* the room on the map moves with the map */
+@keyframes hs-settle { from { scale: var(--from); } }
+@keyframes hs-depart { to { scale: var(--to); } }
+.hs-street { position: relative; transform-origin: 60.5% 52%; }
 .hs-street.by-garage { transform-origin: 42.5% 56%; }
-.hs-street.leaving .hs-plate { visibility: hidden; }
-.hs-street.leaving { animation: hs-to-door .8s cubic-bezier(.6, 0, .9, .5) forwards; }
-@keyframes hs-from-door { from { transform: scale(6); filter: brightness(1.8); opacity: 0; } 35% { opacity: 1; } }
-@keyframes hs-to-door { 70% { opacity: 1; } to { transform: scale(8); filter: brightness(1.8); opacity: 0; } }
-.hs-stage.leaving { animation: hs-shrink .45s ease-in forwards; }
-@keyframes hs-shrink { to { transform: scale(.35); opacity: 0; } }
 @media (max-width: 760px) { .hs-street { width: 160%; margin-left: -30%; } } /* keeps the building big; the street edges run off screen */
 .hs-outside img { display: block; width: 100%; height: auto; }
 /* Atmospheres: night has its own picture, sunset and rain are laid over the day. */
@@ -135,10 +151,10 @@
 .hs-door { clip-path: polygon(55.3% 47.5%, 65.0% 40.8%, 67.5% 42.8%, 65.7% 46.1%, 66.0% 55.2%, 67.6% 56.9%, 60.4% 63.1%, 55.4% 59.5%); }
 .hs-garage-door { clip-path: polygon(37.5% 45.1%, 48.1% 52.8%, 48.1% 63.1%, 39.6% 66.9%, 35.2% 64.5%, 35.3% 60.4%, 37.5% 56.9%); }
 .hs-outside .hs-plate { left: 60.5%; top: 41%; bottom: auto; cursor: pointer; }
-@keyframes hs-zoom-out { from { transform: scale(2.2); opacity: 0; } }
 .hs-tile { position: absolute; left: calc(var(--x) * 100% / 6); top: calc(var(--y) * 118800% / 6396); width: calc(100% / 3); aspect-ratio: 1760 / 1644; pointer-events: none; }
 .hs-tile-art { position: absolute; inset: 0; transition: filter .3s; }
 .hs-tile-art > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hs-tile .hs-scene img.hs-device { filter: none; } /* keeps the map light to move */
 /* The patient room keeps its own scene layout, sized so that its walls fill the tile. */
 .hs-tile .hs-scene { position: absolute; left: calc(-900% / 82); top: 0; width: calc(10000% / 82); margin: 0; transform: scaleY(1.0224); transform-origin: top; }
 .hs-tile.locked .hs-tile-art { filter: grayscale(1) brightness(.5); }
@@ -239,7 +255,7 @@
 .hs-tome dt{color:#7a6248}
 .hs-tome dd{margin:0;font-weight:700;text-align:end}
 .hs-stamp{position:absolute;inset-inline-end:2em;top:4em;padding:.2em .8em;border:3px solid;border-radius:.4em;color:#2e7d5b;text-transform:uppercase;transform:rotate(-10deg);opacity:.75}
-@media (prefers-reduced-motion: reduce) { .hs-patient, .hs-bubble, .hs-blood-bar.blood-25 i { animation: none !important; } .hs-shine, .hs-old, .hs-rays, .hs-flash, .hs-confetti { display: none; } .hs-plan { transition: none; } .hs-plan, .hs-street, .rain .hs-sky, .hs-win, .hs-win i.on, .charging, .hs-tile-art.built, .hs-tile-art.built > img:first-child, .hs-device.fresh, .hs-room.fresh { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .hs-views.move > .hs-gone { display: none; } .hs-patient, .hs-bubble, .hs-blood-bar.blood-25 i { animation: none !important; } .hs-shine, .hs-old, .hs-rays, .hs-flash, .hs-confetti { display: none; } .hs-plan { transition: none; } .hs-page-right, .hs-now, .hs-gone, .hs-views :is(.hs-street, .hs-plan, .hs-scene), .rain .hs-sky, .hs-win, .hs-win i.on, .charging, .hs-tile-art.built, .hs-tile-art.built > img:first-child, .hs-device.fresh, .hs-room.fresh { animation: none !important; } }
 @media (max-width: 760px) { .hs-tabs { flex-wrap: wrap; } .hs-tabs button { padding: 9px 12px; } .hs-bubble { left: 6%; right: 6%; top: auto; bottom: 88%; max-width: none; width: fit-content; margin: 0 auto; border-radius: 14px; padding: 8px 12px; } }
 /* Blood line card: opens on the bag, folds into a small button. */
 .hs-tag { position: absolute; z-index: 95; right: 2%; top: 26%; width: min(290px, 78%); overflow: hidden; border: 1px solid #ff8a8a55; border-radius: 18px; background: linear-gradient(165deg, #3a1622f2, #10162bf5 45%); color: #eef3ff; box-shadow: 0 18px 44px #0009, inset 0 1px 0 #ffffff24; backdrop-filter: blur(10px); font-size: 13px; animation: hs-pop .25s ease-out; }

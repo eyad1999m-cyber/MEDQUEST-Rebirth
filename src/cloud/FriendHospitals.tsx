@@ -5,6 +5,7 @@ import { supabase } from "./client";
 import { playerId } from "./card";
 import HospitalMap from "../hospital/HospitalMap";
 import { Outside, VISIT_KEY } from "../hospital/Hospital";
+import Views from "../hospital/Views";
 import { growth, hospitalStorage, type HospitalState } from "../hospital/share";
 import type { DepartmentId } from "../hospital/departments";
 import { tr } from "../i18n";
@@ -32,7 +33,7 @@ export function FriendHospitals() {
           <h3>{name}'s hospital</h3>
           <Growth storage={storage} />
         </div>
-        {door ? <HospitalMap visiting={storage} door={door} goOutside={() => setDoor(undefined)} /> : <Outside visiting={storage} enter={setDoor} />}
+        <Views at={door ? "map" : "outside"} depth={door ? 2 : 1}>{door ? <HospitalMap visiting={storage} door={door} goOutside={() => setDoor(undefined)} /> : <Outside visiting={storage} enter={setDoor} />}</Views>
       </section>
     );
   }
