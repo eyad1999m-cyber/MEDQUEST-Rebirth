@@ -35,3 +35,4 @@ Object.assign(ar3, {
   Subjects: "المواد", Topics: "المواضيع", Questions: "الأسئلة", "Solve questions": "حل الأسئلة", "Solved questions": "الأسئلة المحلولة", "Add question": "أضف سؤال", "My questions": "أسئلتي", Learning: "التعلّم",
   "Correct!": "صح!", "Healthy": "سليم", "Continue previous conversation": "كمّل المحادثة السابقة", "Upload lecture": "ارفع محاضرة", "Explain a medical topic": "اشرح موضوع طبي", "Start study session": "ابدأ جلسة مذاكرة",
 });
+Object.assign(ar3, { "Rating opens a day after you join.": "التقييم بيفتح بعد يوم من انضمامك.", Minimize: "تصغير" });

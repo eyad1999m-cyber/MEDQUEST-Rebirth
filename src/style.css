@@ -939,3 +939,8 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 ::-webkit-scrollbar-thumb:hover { background: var(--sb-hot); background-clip: padding-box; border-width: 2px; }
 ::-webkit-scrollbar-thumb:active { background: var(--cyan, #38dfef); background-clip: padding-box; }
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--sb) transparent; } }
+.side-feedback { position: relative; }
+.side-feedback .fb-min { position: absolute; top: 6px; inset-inline-end: 6px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; background: none; border: 0; color: inherit; opacity: .7; cursor: pointer; }
+.side-feedback .fb-min:hover { opacity: 1; }
+.side-feedback .fb-min svg { width: 16px; height: 16px; }
+.side-feedback.min { padding-block: 8px; }
