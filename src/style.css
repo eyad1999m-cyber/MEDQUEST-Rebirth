@@ -922,20 +922,14 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 .gift-card p { margin: 0 0 16px; opacity: .8; }
 .gift-actions { justify-content: center; gap: 10px; }
 .gift-no { background: none; border: 1px solid rgb(var(--veil, 255 255 255) / .2); color: inherit; border-radius: 10px; padding: 10px 16px; cursor: pointer; }
-.gift-rain { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-.gift-rain .rain { position: absolute; top: -30px; width: 9px; height: 13px; border-radius: 2px; background: var(--c); opacity: 0; animation: rain-fall linear forwards; }
-.gift-rain .coin { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3cf, var(--gold) 55%, #b9791c); }
-.gift-rain .pill { width: 22px; height: 10px; border-radius: 99px; background: linear-gradient(90deg, #fff 50%, var(--cyan) 50%); }
 @keyframes gift-fade { from { opacity: 0; } }
 @keyframes gift-pop { from { transform: scale(.85) translateY(10px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .gift-rain { display: none; } .gift-card, .gift-modal { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gift-card, .gift-modal { animation: none; } }
 @media (max-width: 900px) { aside.opened { display: flex; } }
 .gift small { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .gift b { text-transform: none; letter-spacing: 0; }
-@keyframes rain-fall { 0% { opacity: 0; transform: translateY(0) rotate(0); } 10% { opacity: 1; } 100% { opacity: 1; transform: translateY(112vh) rotate(var(--r, 300deg)); } }
 /* Arabic / RTL: mirror the sidebar and keep numbers readable */
 :root[dir="rtl"] body { font-family: "Segoe UI", Tahoma, system-ui, sans-serif; }
-:root[dir="rtl"] .gift-rain { direction: ltr; }
 /* The game banners are dark on the left for English text; in Arabic the text sits on the right. */
 :root[dir="rtl"] :is(.arena, .battle-card) { position: relative; overflow: hidden; }
 :root[dir="rtl"] :is(.arena, .battle-card)::before { content: ""; position: absolute; inset: 0; background: linear-gradient(270deg, rgb(5 10 24 / .85), transparent 70%); }
@@ -976,3 +970,4 @@ canvas, .page-fill { direction: ltr; }
 @media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
 /* Phones: keep the heart and brain art faint so the small grey lines on top stay readable. */
 @media (max-width: 740px) { .art:before { opacity: .4; } }
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; pointer-events: none; }

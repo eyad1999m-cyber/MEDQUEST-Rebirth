@@ -21,9 +21,10 @@ import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
 import { t, tr } from "./i18n";
 import { shown, trf } from "./hospital/words";
-import { useContext, useEffect, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Gift as GiftIcon } from "lucide-react";
+import { Confetti } from "./Confetti";
 import { giftCoins, giftSeconds, useGift } from "./dailyGift";
 import { countdown } from "./missions/useMissions";
 import { nextReset } from "./missions/missions";
@@ -48,13 +49,13 @@ import { openBook } from "./library/shelf";
 // Daily gift: five minutes with MEDQUEST open. The ring fills as time passes; the message changes as the gift gets close.
 // The gift card: an app-coloured rectangle with Accept / Not now. Accepting pays the coins and lets coins, pills and confetti
 // fall from the top of the screen, onto the card and past it. Pure CSS; reduced motion keeps the card and drops the falling.
-const rain = Array.from({ length: 44 }, (_, i) => ({ l: (i * 23 + 5) % 100, k: i % 7 === 0 ? "pill" : i % 4 === 0 ? "coin" : "bit", c: ["var(--gold)", "var(--cyan)", "var(--mint)", "var(--violet)", "#ff7a8a"][i % 5], t: (i % 11) * 110, d: 1800 + (i * 97) % 1400, r: (i * 53) % 360 }));
 function GiftCard({ state, coins, accept, close }: { state: "offer" | "won"; coins: number; accept: () => void; close: () => void }) {
+  const card = useRef<HTMLDivElement>(null);
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && close(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [close]);
   return (
     <div className="gift-modal" role="dialog" aria-modal="true" aria-labelledby="gift-title">
-      {state === "won" && <div className="gift-rain" aria-hidden="true">{rain.map((q, i) => <i key={i} className={"rain " + q.k} style={{ left: `${q.l}%`, "--c": q.c, "--r": `${q.r}deg`, animationDelay: `${q.t}ms`, animationDuration: `${q.d}ms` } as CSSProperties} />)}</div>}
-      <div className="gift-card">
+      {state === "won" && <Confetti target={card} />}
+      <div className="gift-card" ref={card}>
         <GiftIcon />
         <h2 id="gift-title">{state === "won" ? `+${coins} coins` : t("Your daily gift")}</h2>
         <p>{state === "won" ? t("Added to your coins. A new gift is waiting tomorrow.") : `You studied here for 5 minutes. Take ${giftCoins} coins.`}</p>
