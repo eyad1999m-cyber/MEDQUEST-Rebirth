@@ -22,7 +22,7 @@ import {
   writeState, type FileInfo,
 } from "./readerStore";
 import {
-  findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
+  addPageTime, findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
   writeBook, indexGroups, indexName, type Book, type BookIndex, type BookTopic,
 } from "../bookTopics";
 import { tr as i18n } from "../i18n";
@@ -508,6 +508,13 @@ export default function Reader({
       setBook(readBook(file.id));
     }, READ_AFTER_MS);
     return () => clearTimeout(t);
+  }, [file, page]);
+  // Time on each page (while the tab is visible) feeds the Study Plan's pace.
+  useEffect(() => {
+    if (!file) return;
+    let secs = 0;
+    const t = setInterval(() => { if (document.visibilityState === "visible") secs++; }, 1000);
+    return () => { clearInterval(t); addPageTime(file.id, page, secs); };
   }, [file, page]);
   const topics = book?.topics ?? [];
   const lecture = (n: number) => topicAt(topics, n)?.title;

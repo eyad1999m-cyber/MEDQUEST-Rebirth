@@ -224,14 +224,17 @@ export function tickFromSessions(plan: Plan, sessions: { topic: string; complete
   return changed ? { ...plan, tasks } : plan;
 }
 
-/** Pace the student's own Focus Lab time points to: real focus minutes over the study minutes planned for the same ticked lectures,
- *  times the current pace. null until at least 60 planned minutes are done (too little to learn from). */
-export function learnedPace(plan: Plan, sessions: { topic: string; minutes: number; completedAt: number }[]) {
-  const by = focused(plan, sessions).byTopic, done = studied(plan);
-  let planned = 0, real = 0;
-  for (const id of Object.keys(done)) if (by[id]) { planned += done[id]; real += by[id]; }
-  if (planned < 60) return null;
-  return Math.round(Math.min(2.5, Math.max(0.5, (plan.pace ?? 1) * real / planned)) * 20) / 20;
+/** Pace the student's own reading points to: seconds kept on pages of the plan's lectures against the minutes the book's
+ *  size gives those pages. times: fileId -> page -> seconds. null until 10 pages are measured (too little to learn from). */
+export function learnedPace(plan: Plan, times: Record<string, Record<number, number>>) {
+  let pages = 0, planned = 0, real = 0;
+  for (const t of plan.topics) {
+    if (!t.fileId || !t.from || !t.to) continue;
+    const size = t.to - t.from + 1, perPage = t.minutes / size;
+    for (let n = t.from; n <= t.to; n++) { const s = times[t.fileId]?.[n]; if (s) { pages++; planned += perPage; real += s / 60; } }
+  }
+  if (pages < 10 || planned <= 0) return null;
+  return Math.round(Math.min(2.5, Math.max(0.5, real / planned)) * 20) / 20;
 }
 
 /** Focus Lab minutes spent on the plan's lectures (session topic = lecture title), per day and per lecture. */

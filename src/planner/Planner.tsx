@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
-import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
+import { indexEntries, readBook, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
 import { parsePages, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
@@ -194,7 +194,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
           <select value={pace} onChange={e => setPace(e.target.value)}>
             <option value="0.75">{tr("Fast: less time per page")}</option><option value="1">{tr("Normal")}</option><option value="1.4">{tr("Slow: more time per page")}</option>
           </select>
-          <small>{tr("The plan learns your real speed from Focus Lab and offers to adjust.")}</small>
+          <small>{tr("The plan learns your real speed from the time you spend on each page in the reader, and offers to adjust.")}</small>
         </label>
         <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
           <label>Revision before exam (%)<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
@@ -327,7 +327,7 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
   const byDay = (d: string) => plan.tasks.filter(t => t.day === d);
   const missed = plan.tasks.filter(t => !t.done && t.day < now).length;
   const left = daysBetween(now, plan.examDate);
-  const learned = plan.mode === "auto" ? learnedPace(plan, sessions) : null, cur = plan.pace ?? 1;
+  const learned = plan.mode === "auto" ? learnedPace(plan, Object.fromEntries(plan.topics.flatMap(t => t.fileId ? [[t.fileId, readPageTimes(t.fileId)]] : []))) : null, cur = plan.pace ?? 1;
   const check = plan.mode === "auto" ? replan(plan, now) : null; // only for the "does it fit" warning
   // Moving a task or changing its time is the student's own decision: Replan keeps it (pinned).
   const setTask = (id: string, change: Partial<Task>) => update({ ...plan, tasks: plan.tasks.map(t => (t.id === id ? { ...t, ...change, ...("day" in change || "minutes" in change ? { pinned: true } : {}) } : t)).sort((a, b) => a.day.localeCompare(b.day)) });

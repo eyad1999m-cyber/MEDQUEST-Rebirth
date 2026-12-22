@@ -50,6 +50,19 @@ export function markRead(fileId: string, fileName: string, n: number, storage: S
   window.dispatchEvent(new CustomEvent(PAGE_READ, { detail: { fileId, page: n } }));
 }
 
+const timeKey = "medquest.pagetime.v1.";
+/** Seconds the student kept each page open in the reader (separate from the read marks): { page: seconds }. */
+export function readPageTimes(fileId: string, storage: Pick<Storage, "getItem"> = localStorage): Record<number, number> {
+  try { const o = JSON.parse(storage.getItem(timeKey + fileId) ?? "{}"); return o && typeof o === "object" ? o : {}; } catch { return {}; }
+}
+/** Adds a visit to a page. A visit counts at most 5 minutes (a page left open while away is not study time); under 3 seconds is a skim. */
+export function addPageTime(fileId: string, n: number, seconds: number, storage: Storage = localStorage) {
+  if (!page(n) || !(seconds >= 3)) return;
+  const t = readPageTimes(fileId, storage);
+  t[n] = Math.round((t[n] ?? 0) + Math.min(300, seconds));
+  try { storage.setItem(timeKey + fileId, JSON.stringify(t)); } catch { /* storage full or blocked */ }
+}
+
 export const topicId = () => "T-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 type Entry = { title: string; page: number; index?: number; chapter?: string };
