@@ -1,5 +1,6 @@
 import {FlaskConical} from "lucide-react";import {
   LayoutGrid,
+  Compass,
   CalendarDays,
   BrainCircuit,
   BookOpen,
@@ -24,7 +25,7 @@ import {FlaskConical} from "lucide-react";import {
   type LucideIcon,
 } from "lucide-react";
 export const groups: Record<string, Record<string, LucideIcon>> = {
-  Home: { Dashboard: LayoutGrid },
+  Home: { Dashboard: LayoutGrid, Guide: Compass },
   Learning: {"Focus Lab":FlaskConical,
     "Professor AI": BrainCircuit,
     "My Studies": BookOpen,

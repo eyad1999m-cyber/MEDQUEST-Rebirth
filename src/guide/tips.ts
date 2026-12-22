@@ -1,0 +1,89 @@
+// The Guide page: what is new, and tips for every section. Every text is [English, Egyptian Arabic]; i18n.ts reads the Arabic from here.
+// When a feature ships, add a line to `news` (newest first) and drop the oldest.
+export type Say = [en: string, ar: string];
+export type Section = { page: string; what: Say; tips: Say[] };
+
+export const news: { page: string; text: Say }[] = [
+  { page: "Professor AI", text: ["Answers now fit your question: a word gets a line, a page gets a full explanation. Press Fast to switch to Deep for hard topics.", "الشرح بقى على قد سؤالك: الكلمة ليها سطر، والصفحة ليها شرح كامل. اضغط \"سريع\" عشان تحوّل لـ Deep في المواضيع الصعبة."] },
+  { page: "Study Plan", text: ["Pick just the lectures you want from a book, and the plan learns your real reading speed.", "اختار المحاضرات اللي عايزها بس من الكتاب، والخطة بتتعلم سرعتك الحقيقية في القراية."] },
+  { page: "Shop", text: ["Seven new weapons for Monster Battle, and things for your hospital's patient room.", "سبع أسلحة جديدة لمعركة الوحوش، وحاجات لأوضة المريض في المستشفى."] },
+  { page: "Game Arena", text: ["Desk Rush: choose 1 to 100 questions, and answer while running or stop and solve.", "Desk Rush: اختار من 1 لـ 100 سؤال، وجاوب وأنت بتجري أو اقف وحل."] },
+  { page: "My Hospital", text: ["Patients now stay up to seven study days, and everyone you treated is kept in the archive book.", "المريض بقى بيقعد لحد سبع أيام مذاكرة، وكل اللي عالجتهم محفوظين في كتاب الأرشيف."] },
+  { page: "Profile", text: ["Two books on your profile: the monsters you defeated and the study room timers you finished.", "كتابين في ملفك الشخصي: الوحوش اللي هزمتها، والتايمرات اللي خلصتها في غرفة المذاكرة."] },
+];
+
+export const sections: Section[] = [
+  { page: "Dashboard", what: ["Your day at a glance.", "يومك كله في نظرة."], tips: [
+    ["Answer the daily question: it comes from your own question books and pays coins and XP.", "جاوب سؤال اليوم: بييجي من كتب الأسئلة بتاعتك وبيديك كوينز وXP."],
+    ["Stay five minutes and open your daily gift.", "اقعد خمس دقايق وافتح هديتك اليومية."],
+    ["Tap your level at the top to see what opens next.", "اضغط على مستواك فوق عشان تشوف إيه اللي هيفتح بعد كده."] ] },
+  { page: "Library", what: ["The home of your books. Start here.", "بيت كتبك. ابدأ من هنا."], tips: [
+    ["Put reading books in Study books and MCQ books in Question books: each kind opens different things.", "حط كتب القراية في كتب المذاكرة، وكتب الـ MCQ في كتب الأسئلة: كل نوع بيفتحلك حاجات مختلفة."],
+    ["Open a question book's row to see its chapters and how many questions are ready to play.", "افتح سطر كتاب الأسئلة عشان تشوف فصوله وكام سؤال جاهز للعب."],
+    ["Books are saved on this device only. On another phone or computer, upload them again.", "الكتب محفوظة على الجهاز ده بس. على موبايل أو كمبيوتر تاني ارفعها من جديد."] ] },
+  { page: "Professor AI", what: ["Read your book with a professor beside you.", "اقرا كتابك والأستاذ جنبك."], tips: [
+    ["Select text in the book, then choose: explain, translate, listen, highlight, note or flashcard.", "حدد كلام في الكتاب وبعدها اختار: شرح، ترجمة، استماع، تعليم، ملاحظة أو بطاقة."],
+    ["Select only what you did not understand. A short selection gets a short, clear answer.", "حدد اللي مفهمتوش بس. التحديد القصير بييجيله رد قصير وواضح."],
+    ["The free AI has a daily limit. After it ends, continue in your own ChatGPT, Claude or Gemini account from the buttons under the answer.", "الذكاء الاصطناعي المجاني ليه حد يومي. لما يخلص كمّل على حسابك في ChatGPT أو Claude أو Gemini من الأزرار اللي تحت الرد."],
+    ["Professor AI can be wrong. Check important facts in your book.", "الأستاذ الذكي ممكن يغلط. راجع المعلومات المهمة من كتابك."] ] },
+  { page: "My Studies", what: ["How far you got in every book and lecture.", "وصلت لفين في كل كتاب ومحاضرة."], tips: [
+    ["Press Continue to go back to the page where you stopped.", "اضغط متابعة عشان ترجع للصفحة اللي وقفت عندها."],
+    ["Open Discover planets in a book: every lecture is a planet that lights up as you study it.", "افتح Discover planets في أي كتاب: كل محاضرة كوكب بينوّر لما تذاكرها."],
+    ["Mark a lecture as studied, then mastered, to earn coins and XP once for each.", "علّم على المحاضرة إنك ذاكرتها وبعدها إنك أتقنتها، وخد كوينز وXP مرة على كل واحدة."] ] },
+  { page: "Practice", what: ["Questions and flashcards for learning only: no XP and no coins.", "أسئلة وبطاقات للتعلّم بس: من غير XP ولا كوينز."], tips: [
+    ["Choose your question book, then a chapter, and solve. Solved questions shows them all with their answers.", "اختار كتاب الأسئلة وبعده الفصل وحل. والأسئلة المحلولة بتعرضهم كلهم بإجاباتهم."],
+    ["If a book's answer is wrong or missing, press Edit in Solved questions and set it yourself.", "لو إجابة في الكتاب غلط أو ناقصة، اضغط تعديل في الأسئلة المحلولة وحطها بنفسك."],
+    ["Rate each flashcard honestly: Again comes back in a minute, Easy after three days.", "قيّم كل بطاقة بصراحة: Again بترجع بعد دقيقة، وEasy بعد تلات أيام."],
+    ["The bell at the top tells you when flashcards are due.", "الجرس اللي فوق بيقولك لما ييجي ميعاد البطاقات."] ] },
+  { page: "Focus Lab", what: ["A study timer that turns your time into samples and coins.", "تايمر مذاكرة بيحوّل وقتك لعينات وكوينز."], tips: [
+    ["Every minute you focus is a coin.", "كل دقيقة تركيز بكوين."],
+    ["Write the subject and topic before you start, so your statistics mean something later.", "اكتب المادة والموضوع قبل ما تبدأ عشان إحصائياتك تفيدك بعدين."],
+    ["The timer stays at the top of every page: start it and go read.", "التايمر بيفضل فوق في كل الصفحات: شغّله وروح ذاكر."] ] },
+  { page: "Study Plan", what: ["Your exam date and lectures become a day-by-day plan.", "ميعاد امتحانك ومحاضراتك بيبقوا خطة يوم بيوم."], tips: [
+    ["Pick a book from your Library and tick only the lectures in the exam.", "اختار كتاب من مكتبتك وعلّم على المحاضرات اللي في الامتحان بس."],
+    ["Missed a day? Press Replan and the rest is spread again from today.", "فاتك يوم؟ اضغط إعادة التخطيط والباقي هيتوزع من النهارده."],
+    ["Drag a task to move it to another day.", "اسحب أي مهمة عشان تنقلها ليوم تاني."] ] },
+  { page: "Infographics", what: ["Turn a lecture into one picture.", "حوّل المحاضرة لصورة واحدة."], tips: [
+    ["Choose a topic and a style, copy the prompt into your own AI, then save the picture here.", "اختار الموضوع والشكل، وانسخ الـ prompt في الذكاء الاصطناعي بتاعك، وبعدها احفظ الصورة هنا."],
+    ["Cover parts of a saved picture and test yourself on them.", "غطّي أجزاء من الصورة المحفوظة واختبر نفسك فيها."] ] },
+  { page: "Game Arena", what: ["Four games that run on your question books.", "أربع ألعاب شغالة من كتب الأسئلة بتاعتك."], tips: [
+    ["In the setup of any game, pick the lectures you want to be asked about.", "في إعدادات أي لعبة اختار المحاضرات اللي عايز تتسأل فيها."],
+    ["A question pays XP only the first time you get it right, so new chapters earn more than replays.", "السؤال بيدي XP أول مرة تجاوبه صح بس، فالفصول الجديدة بتكسّبك أكتر من الإعادة."],
+    ["Your mistakes wait in Revenge Mode. Visit it before the exam.", "أغلاطك مستنياك في وضع الانتقام. زوره قبل الامتحان."] ] },
+  { page: "My Hospital", what: ["Your studying treats a patient and builds a hospital.", "مذاكرتك بتعالج مريض وبتبني مستشفى."], tips: [
+    ["Finish a focus session or visit the patient every day: a missed day lowers the blood, and four in a row lose the patient.", "خلّص جلسة تركيز أو زور المريض كل يوم: اليوم اللي يفوتك بينزّل الدم، وأربع أيام ورا بعض بيضيّعوا المريض."],
+    ["Only days with a focus session count toward sending the patient home.", "أيام جلسات التركيز بس هي اللي بتتحسب عشان المريض يروّح."],
+    ["Spend coins on departments: a bigger hospital treats patients in fewer days.", "اصرف كوينز على الأقسام: المستشفى الأكبر بتعالج المريض في أيام أقل."] ] },
+  { page: "Study Room", what: ["Study with up to three friends, together on one timer.", "ذاكر مع لحد تلات أصحاب على تايمر واحد."], tips: [
+    ["Open a room and send the code, or invite from your friends list.", "افتح غرفة وابعت الكود، أو اعزم من قايمة أصحابك."],
+    ["Study an hour in a room for a chance at a special timer with a prize.", "ذاكر ساعة في الغرفة وليك فرصة تكسب تايمر خاص بجايزة."] ] },
+  { page: "Missions", what: ["Three missions a day and five a week.", "تلات مهام كل يوم وخمسة كل أسبوع."], tips: [
+    ["Come back and claim: the reward is not added by itself, and the set is replaced when its time ends.", "ارجع واستلم: المكافأة مش بتتضاف لوحدها، والمهام بتتغير لما وقتها يخلص."],
+    ["Finish the whole set for extra coins and a drink.", "خلّص المجموعة كلها وخد كوينز زيادة ومشروب."] ] },
+  { page: "Achievements", what: ["Long goals for every section, three stars each.", "أهداف طويلة لكل قسم، وكل هدف ليه تلات نجوم."], tips: [
+    ["Claim every star yourself: the third one also starts double XP.", "استلم كل نجمة بنفسك: التالتة كمان بتشغّل ضعف الـ XP."],
+    ["Start playing right after you claim double XP, because its time runs at once.", "العب على طول بعد ما تستلم ضعف الـ XP، لأن وقته بيبدأ فورًا."] ] },
+  { page: "Shop", what: ["Where your coins go.", "المكان اللي بتصرف فيه الكوينز."], tips: [
+    ["Something locked shows the level it needs. Keep your coins until then.", "الحاجة المقفولة مكتوب عليها المستوى اللي محتاجاه. حوّش كوينزك لحد ما توصله."],
+    ["What you buy waits in the Inventory. Wear it or use it from there.", "اللي بتشتريه بيستناك في المخزن. البسه أو استخدمه من هناك."] ] },
+  { page: "Inventory", what: ["Everything you own.", "كل حاجة عندك."], tips: [
+    ["Take a drink just before you play: it boosts XP and coins for a short time, one drink at a time.", "اشرب مشروب قبل ما تلعب على طول: بيزوّد الـ XP والكوينز لوقت قصير، ومشروب واحد في المرة."] ] },
+  { page: "Friends", what: ["Add classmates, compare and challenge.", "ضيف زمايلك وقارن وتحدّى."], tips: [
+    ["Send your Player ID (MQ-…) to a friend, or search with theirs.", "ابعت رقمك (MQ-…) لصاحبك، أو دوّر برقمه."],
+    ["Choose what others can see from the Privacy tab.", "اختار الناس تشوف إيه عنك من تبويب الخصوصية."] ] },
+  { page: "Leaderboard", what: ["The ranking of all students: day, week, month and all time.", "ترتيب كل الطلاب: اليوم والأسبوع والشهر وكل الأوقات."], tips: [
+    ["Tap a student to open their card.", "اضغط على أي طالب عشان تفتح الكارنيه بتاعه."] ] },
+  { page: "Statistics", what: ["Your streaks, best hours and accuracy.", "أيامك المتتالية، وأحسن ساعاتك، ودقة إجاباتك."], tips: [
+    ["Look for the hour you study best in, and put your hardest lecture there.", "شوف الساعة اللي بتذاكر فيها أحسن، وحط فيها أصعب محاضرة."] ] },
+  { page: "Profile", what: ["Your student card and your doctor.", "الكارنيه بتاعك وشخصيتك."], tips: [
+    ["Tap the picture on the card to change your doctor.", "اضغط على الصورة في الكارنيه عشان تغيّر شخصيتك."],
+    ["Add your university and specialization from Edit under the card.", "ضيف جامعتك وتخصصك من زرار التعديل تحت الكارنيه."] ] },
+  { page: "Settings", what: ["Language, colors and sound.", "اللغة والألوان والصوت."], tips: [
+    ["Switch between Arabic and English, and dark or light, any time.", "بدّل بين العربي والإنجليزي، والغامق والفاتح، في أي وقت."],
+    ["Stuck? Message us on WhatsApp from here.", "وقفت في حاجة؟ ابعتلنا على واتساب من هنا."] ] },
+];
+export const words: Say[] = [
+  ["Guide", "الدليل"], ["How MEDQUEST works", "إزاي تستخدم MEDQUEST"],
+  ["Short tips for every section, and what changed lately. New here? Take the tour.", "نصايح قصيرة لكل قسم، وإيه اللي اتغير قريب. لسه جديد؟ خد الجولة."],
+  ["Start the tour", "ابدأ الجولة"], ["What's new", "الجديد"], ["Tips for every section", "نصايح لكل قسم"], ["Open this section", "افتح القسم"], ["Your account", "حسابك"],
+];

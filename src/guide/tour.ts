@@ -1,0 +1,81 @@
+// The first-run tour: what each step says, which part of the screen it lights up, and how it moves on.
+// Pure data and geometry, so it also runs in node tests. Every text is [English, Egyptian Arabic].
+import type { Say } from "./tips.ts";
+
+export type Step = {
+  title: Say; body: Say;
+  /** Page the step happens on; the tour opens it. */
+  page?: string;
+  /** What to light up: the first selector with something visible wins, and all its matches are framed together. None: a card in the middle. */
+  at?: string[];
+  /** Instead of `at` on a phone, where both columns do not fit. */
+  phone?: string[];
+  /** The student does this step on the real button; Next presses it for them. */
+  press?: boolean;
+  /** Moves on by itself when the student did it. */
+  done?: "editor" | "library" | "book";
+  next?: Say;
+};
+export const steps: Step[] = [
+  { page: "Profile", title: ["Welcome to MEDQUEST!", "أهلًا بيك في MEDQUEST!"],
+    body: ["Two minutes and you will know your way around: your doctor, your books, and how to study and play with them.", "دقيقتين وهتبقى عارف كل حاجة: شخصيتك، وكتبك، وإزاي تذاكر وتلعب بيها."],
+    next: ["Let's go", "يلا نبدأ"] },
+  { page: "Profile", at: [".card-portrait"], press: true, done: "editor", title: ["This is your student card", "ده الكارنيه بتاعك"],
+    body: ["It holds your name, your Player ID and your level. Tap the picture to build your doctor.", "عليه اسمك ورقمك ومستواك. اضغط على الصورة عشان تعمل شخصيتك."],
+    next: ["Open it for me", "افتحها لي"] },
+  { at: [".avatar-stage, .avatar-options", ".student-card"], phone: [".avatar-options", ".student-card"], title: ["Build your doctor", "اعمل شخصيتك"],
+    body: ["Pick the outfit, hair, skin and eyes. Every change saves by itself. This is who plays in the games and who your friends see. More outfits open as you level up.", "اختار اللبس والشعر ولون البشرة والعين، وكل حاجة بتتحفظ لوحدها. دي الشخصية اللي هتلعب بيها واللي أصحابك هيشوفوها. ولبس أكتر بيفتح مع المستوى."],
+    next: ["My doctor is ready", "شخصيتي جاهزة"] },
+  { page: "Profile", at: ['aside a[href="#library"]', ".body > header > button:first-child"], press: true, done: "library", title: ["Now go to the Library", "دلوقتي روح على المكتبة"],
+    body: ["Everything in MEDQUEST starts from your own books. Open the Library from the menu.", "كل حاجة في MEDQUEST بتبدأ من كتبك أنت. افتح المكتبة من القايمة."],
+    next: ["Take me there", "وديني هناك"] },
+  { page: "Library", at: [".lib-tabs"], title: ["Two kinds of books", "عندك نوعين كتب"],
+    body: ["Study books: the ones you read and get explained. Question books: MCQs, and they become practice and games.", "كتب المذاكرة: اللي بتقرا منها وتتشرحلك. كتب الأسئلة: الـ MCQ، ودي بتتحول لتدريب وألعاب."] },
+  { page: "Library", at: [".lib-tabs, .lib-add"], done: "book", title: ["Upload your first book", "ارفع أول كتاب ليك"],
+    body: ["Choose the kind, write the subject, pick the PDF and press Add. The book stays on this device.", "اختار النوع، واكتب اسم المادة، واختار ملف الـ PDF، واضغط إضافة. الكتاب بيفضل على جهازك."],
+    next: ["I'll do it later", "هرفعه بعدين"] },
+  { page: "Professor AI", at: [".dock", ".study-split"], title: ["Study with Professor AI", "ذاكر مع الأستاذ الذكي"],
+    body: ["Your study book opens here. Select any words in it to explain, translate, highlight or turn them into a flashcard. Or open the chat and type your question.", "كتاب المذاكرة بيفتح هنا. حدد أي كلام فيه عشان تشرحه أو تترجمه أو تعلّم عليه أو تعمله بطاقة. أو افتح الشات واكتب سؤالك."] },
+  { page: "Practice", at: [".pr-modes"], title: ["Practice in peace", "اتدرب براحتك"],
+    body: ["Solve your question book chapter by chapter, and review with flashcards. Practice is for learning only: no XP and no coins.", "حل كتاب الأسئلة بتاعك فصل فصل، وراجع بالبطاقات. التدريب للتعلّم بس: من غير XP ولا كوينز."] },
+  { page: "Game Arena", at: ['.battle-card:has([href="#monster-battle"])'], title: ["Play with the same questions", "العب بنفس أسئلتك"],
+    body: ["Desk Rush, Monster Battle and Bomb Defusal use your question book too, and here you earn XP and coins. What you get wrong comes back in Revenge Mode.", "Desk Rush ومعركة الوحوش وتفكيك القنبلة بيلعبوا من كتاب الأسئلة بتاعك برضو، وهنا بتكسب XP وكوينز. واللي تغلط فيه بيرجعلك في وضع الانتقام."] },
+  { page: "Guide", at: [".guide-hero"], title: ["You are ready!", "كده أنت جاهز!"],
+    body: ["Tips for every section live here in the Guide, with what is new. You can replay this tour from here any time.", "نصايح لكل قسم موجودة هنا في الدليل، ومعاها الجديد. وتقدر تعيد الجولة دي من هنا في أي وقت."],
+    next: ["Start studying", "ابدأ المذاكرة"] },
+];
+/** Said above the student card form, before the app opens. */
+export const cardNote: [Say, Say] = [
+  ["Step one: your student card", "أول خطوة: الكارنيه بتاعك"],
+  ["Write your name, choose your doctor and your year. You get your own Player ID, and then I'll show you around.", "اكتب اسمك واختار الدكتور وسنتك. هتاخد رقم خاص بيك، وبعدها هلففك في المكان."],
+];
+export const buttons: Say[] = [["Next", "التالي"], ["Skip the tour", "تخطي الجولة"], ["Step", "خطوة"]];
+
+export type Box = { x: number; y: number; w: number; h: number };
+/** Where the card goes: below what is lit up, else above, beside, or at the bottom of the screen (centred on `dock`). Never off screen. */
+export function place(hole: Box | null, card: { w: number; h: number }, view: { w: number; h: number }, dock = hole ? hole.x + hole.w / 2 : 0, gap = 14): { x: number; y: number } {
+  const fit = (n: number, size: number, max: number) => Math.max(gap, Math.min(n, max - size - gap));
+  if (!hole) return { x: fit((view.w - card.w) / 2, card.w, view.w), y: fit((view.h - card.h) / 2, card.h, view.h) };
+  const x = fit(hole.x + hole.w / 2 - card.w / 2, card.w, view.w), y = fit(hole.y + hole.h / 2 - card.h / 2, card.h, view.h);
+  if (hole.y + hole.h + card.h + 2 * gap <= view.h) return { x, y: hole.y + hole.h + gap };
+  if (hole.y - card.h - 2 * gap >= 0) return { x, y: hole.y - card.h - gap };
+  if (hole.x - card.w - 2 * gap >= 0) return { x: hole.x - card.w - gap, y };
+  if (hole.x + hole.w + card.w + 2 * gap <= view.w) return { x: hole.x + hole.w + gap, y };
+  return { x: fit(dock - card.w / 2, card.w, view.w), y: view.h - card.h - gap };
+}
+
+/** The running tour: its step, and the student it is for (null in the signed-out demo). */
+export type Run = { step: number; no: number | null };
+const KEY = "medquest.tour.v1";
+export const TOUR_EVENT = "medquest:tour";
+export function readTour(storage: Pick<Storage, "getItem">, no: number | null): number | null {
+  try {
+    const r = JSON.parse(storage.getItem(KEY) ?? "null") as Run | null;
+    return r && r.no === no && Number.isInteger(r.step) && r.step >= 0 && r.step < steps.length ? r.step : null;
+  } catch { return null; }
+}
+/** Saves the step, so a reload continues the tour; past the last step (or null) ends it. */
+export function saveTour(storage: Pick<Storage, "setItem">, no: number | null, step: number | null) {
+  try { storage.setItem(KEY, JSON.stringify(step === null || step >= steps.length ? null : { step, no })); } catch { /* storage blocked: no tour */ }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(TOUR_EVENT));
+}

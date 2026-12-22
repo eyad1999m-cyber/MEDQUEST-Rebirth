@@ -1,0 +1,45 @@
+/* First-run tour: everything dark except what the step is about. The four <i> panels stop clicks outside the light. */
+.tour { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.tour > i { position: fixed; pointer-events: auto; }
+.tour-dim { background: rgb(2 6 16 / .8); }
+.tour-light { position: fixed; border-radius: 12px; border: 2px solid var(--cyan); box-shadow: 0 0 0 200vmax rgb(2 6 16 / .8), 0 0 26px color-mix(in srgb, var(--cyan) 55%, transparent); }
+.tour-card { position: fixed; pointer-events: auto; width: min(360px, calc(100vw - 28px)); max-height: calc(100svh - 28px); overflow: auto; display: grid; gap: 10px; padding: 16px 18px 18px; border-radius: 16px; background: var(--panel); color: var(--text); border: 1px solid color-mix(in srgb, var(--cyan) 45%, var(--line)); box-shadow: 0 20px 50px rgb(0 0 0 / .45); outline: none; }
+.tour-card small { letter-spacing: 0; text-transform: none; }
+.tour-card progress { margin: 0; height: 4px; }
+.tour-card p { color: var(--text-2); font-size: 15px; line-height: 1.7; }
+.tour-x { padding: 6px; }
+.tour-skip { color: var(--muted); padding: 10px 6px; }
+.tour-next { padding: 10px 18px; border-radius: 10px; background: var(--cyan); color: var(--on-accent, #04121f); font-weight: 800; }
+.tour-next:hover:not(:disabled) { background: var(--cyan); filter: brightness(1.08); }
+.tour-lang button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.tour-lang button[aria-checked="true"] { border-color: var(--cyan); color: var(--cyan); }
+/* The student card form is the tour's first stop, before the app itself opens. */
+.auth-gate .card-note { display: grid; gap: 8px; margin: 14px 0 18px; padding: 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--cyan) 45%, var(--line)); background: color-mix(in srgb, var(--cyan) 9%, transparent); }
+.auth-gate .account:has(.card-note) { box-shadow: 0 0 0 2px var(--cyan), 0 0 0 200vmax rgb(2 6 16 / .6); }
+
+.guide { display: grid; gap: 16px; max-width: 980px; }
+.guide h3 { font-size: 18px; margin-top: 8px; }
+.guide h3 svg { color: var(--cyan); }
+.guide-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.guide-hero p { margin-top: 6px; }
+.guide ul { margin: 0; padding: 0; list-style: none; }
+.guide-news { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.guide-news a { display: grid; gap: 6px; height: 100%; align-content: start; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.guide-news a:hover { border-color: var(--cyan); }
+.guide-news svg { color: var(--cyan); }
+.guide-group { display: grid; gap: 8px; }
+.guide-group > small { color: var(--text-3); margin-top: 6px; }
+.guide details { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.guide summary { display: flex; align-items: center; gap: 14px; padding: 13px 16px; cursor: pointer; list-style: none; border-radius: 12px; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary > svg:first-child { color: var(--cyan); }
+.guide summary > svg:last-child { margin-inline-start: auto; transition: rotate .18s; }
+.guide details[open] summary > svg:last-child { rotate: 180deg; }
+.guide summary span { display: grid; }
+.guide summary span span { color: var(--muted); font-weight: 500; }
+.guide details ul { display: grid; gap: 8px; padding: 2px 16px 6px 49px; }
+.guide details li { position: relative; font-weight: 500; line-height: 1.7; }
+.guide details li::before { content: ""; position: absolute; inset-inline-start: -16px; top: .7em; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); }
+[dir="rtl"] .guide details ul { padding: 2px 49px 6px 16px; }
+.guide-go { width: fit-content; margin: 6px 16px 14px; margin-inline-start: 49px; color: var(--cyan); }
+[dir="rtl"] .guide-go svg { scale: -1 1; }

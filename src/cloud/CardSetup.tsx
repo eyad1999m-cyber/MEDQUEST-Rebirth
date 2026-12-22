@@ -4,7 +4,9 @@ import { IdCard } from "lucide-react";
 import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { CardContext, cardColumns, type Card } from "./card";
-import { tr } from "../i18n";
+import { tr, useLang } from "../i18n";
+import { LangPick } from "../guide/Tour";
+import { cardNote, saveTour } from "../guide/tour";
 import { Portrait } from "../avatar/Portrait";
 import { LOOK_EVENT, original, saveGender, type Gender } from "../avatar/colors";
 
@@ -14,6 +16,7 @@ import { WALLET_EVENT } from "../economy/wallet";
 
 // First sign-in: the student fills the ID card fields (migration 0002) before the app opens.
 export function CardSetup({ userId, email, children }: { userId: string; email: string; children: ReactNode }) {
+  useLang();
   const [state, setState] = useState<"loading" | "missing" | "done" | "error">("loading"),
     [card, setCard] = useState<Card | null>(null),
     [busy, setBusy] = useState(false),
@@ -85,6 +88,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     if (error) return setError("Could not save your card. Check your connection and try again.");
     setCard(data);
     location.hash = "#profile";
+    saveTour(localStorage, data.student_no, 0); // new student: show them around
     setState("done");
   }
 
@@ -131,6 +135,11 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
               <IdCard />
               {tr("Create your student card")}
             </h2>
+            <div className="card-note">
+              <b>{tr(cardNote[0][0])}</b>
+              <p>{tr(cardNote[1][0])}</p>
+              <LangPick />
+            </div>
             <form onSubmit={submit}>
               <label>
                 {tr("Full name")}
