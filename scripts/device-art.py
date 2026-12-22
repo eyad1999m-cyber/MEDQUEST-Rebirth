@@ -2,7 +2,7 @@
 Usage: python scripts/device-art.py <folder of PNGs>."""
 import sys
 from pathlib import Path
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 src, out = Path(sys.argv[1]), Path(__file__).parent.parent / "public/hospital/devices"
 out.mkdir(exist_ok=True)
@@ -22,9 +22,10 @@ flowers.alpha_composite(vase, (0, 25))
 
 for name, im in {
     "table-1": table, "table-2": cut("cabinet-2"), "table-3": flowers,
-    "monitor-1": cut("monitor-1"), "monitor-2": cut("ventilator-1"), "oxygen-1": cut("oxygen-1"),
-    "drip-1": cut("drip-1"), "drip-2": cut("drip-2"), "drip-3": cut("drip-3"), "lamp-1": cut("lamp-1"),
-    "ultrasound-1": cut("ultrasound-1"), "cart-1": cut("cart-1"), "blood": cut("blood"),
+    # These stand along the left wall, so they are mirrored to face the patient.
+    **{f"monitor-{i}": ImageOps.mirror(cut(n)) for i, n in enumerate(("monitor-1", "ventilator-1"), 1)},
+    **{f"drip-{i}": ImageOps.mirror(cut(f"drip-{i}")) for i in (1, 2, 3)},
+    "equip-1": cut("oxygen-1"), "equip-2": cut("ultrasound-1"), "equip-3": cut("cart-1"), "blood": cut("blood"),
 }.items():
     im.save(out / f"{name}.webp", quality=92)
     print(name, im.size)

@@ -135,7 +135,7 @@ console.log("Patient room upgrade rules passed");
 {
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
   const studied = [{ minutes: 1000 }];
-  assert.equal(upgradeSpot(st, studied, "oxygen"), null); // Pharmacy not open
+  assert.equal(upgradeSpot(st, studied, "drip"), null); // Pharmacy not open
   assert.equal(upgradeSpot(st, studied, "table").table, 1);
   assert.equal(upgradeSpot(st, studied, "table"), null); // level 2 needs Reception level 2
   mem.set("medquest.hospital.departments.v1", '{"reception":3,"icu":1}');
@@ -144,11 +144,12 @@ console.log("Patient room upgrade rules passed");
   assert.equal(upgradeSpot(st, [{ minutes: 9000 }], "table"), null); // top level
   assert.equal(upgradeSpot(st, studied, "nope"), null);
   mem.set("medquest.hospital.devices.v1", '{"table":9,"monitor":1}');
-  const none = { table: 0, monitor: 0, drip: 0, oxygen: 0, lamp: 0, cart: 0, ultrasound: 0 };
+  const none = { table: 0, monitor: 0, drip: 0, equip: 0 };
   assert.deepEqual(readSpots(st), { ...none, monitor: 1 });
   assert.equal(upgradeSpot(st, studied, "monitor"), null); // 200 coins left, the ventilator costs 900
   mem.set("medquest.hospital.devices.v1", '{"table":1,"care":3,"machine":2}'); // saved when devices shared spots: nothing bought is lost
-  assert.deepEqual(readSpots(st), { ...none, table: 1, oxygen: 1, monitor: 2, ultrasound: 1, cart: 1 });
+  assert.deepEqual(readSpots(st), { ...none, table: 1, monitor: 2, equip: 3 });
+  mem.set("medquest.hospital.devices.v1", '{"care":1}'); assert.deepEqual(readSpots(st), { ...none, equip: 1 });
 }
 // Owned things are swapped freely, never above what is owned; a new purchase is shown at once.
 {
