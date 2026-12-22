@@ -343,3 +343,5 @@
 .pl-found-head { flex-wrap: wrap; }
 .pl-found li { user-select: none; cursor: pointer; }
 .planner .pl-found li input:not([type="checkbox"]) { cursor: text; user-select: text; }
+.planner .pl-found li input[readonly]:not([type="checkbox"]) { cursor: pointer; user-select: none; background: transparent; border-color: transparent; }
+.planner .pl-found li input[readonly]:not([type="checkbox"]):focus { outline: none; box-shadow: none; }

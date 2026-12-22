@@ -93,6 +93,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     [found, setFound] = useState<(FoundTopic & { on: boolean })[]>([]),
     [source, setSource] = useState<Found["source"] | "">(""),
     [query, setQuery] = useState(""),
+    [editing, setEditing] = useState(-1),
     [scan, setScan] = useState({ pages: 0, which: "1-4", busy: false, note: "" }),
     [reading, setReading] = useState(""),
     [pasted, setPasted] = useState(""),
@@ -253,14 +254,15 @@ function Setup({ create }: { create: (p: Plan) => void }) {
                   <button type="button" onClick={() => setMany(shown.map(x => x.i), true)}>{tr("All")}{q ? ` (${shown.length})` : ""}</button>
                   <button type="button" onClick={() => setMany(shown.map(x => x.i), false)}>{tr("None")}</button>
                 </div>
-                {found.length > 8 && <small>{tr("Shift-click to pick a range.")}</small>}
+                <small>{tr("Click a topic to pick it")}{found.length > 8 ? " · " + tr("Shift-click to pick a range.") : ""} · {tr("Double-click a name to rename it.")}</small>
                 <ol>
                   {shown.map(({ t, i }) => (
                     <li key={i} className={t.on ? "on" : "off"}
-                      onPointerDown={e => { if (e.button !== 0 || (e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).type !== "checkbox") return; guard.current = true; shift.current = e.shiftKey; brush.current = !t.on; toggle(i, !t.on); }}
+                      onPointerDown={e => { if (e.button !== 0 || (e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).type !== "checkbox" && !(e.target as HTMLInputElement).readOnly) return; guard.current = true; shift.current = e.shiftKey; brush.current = !t.on; toggle(i, !t.on); }}
                       onPointerEnter={e => { if (brush.current !== null && e.buttons === 1 && found[i].on !== brush.current) { setMany([i], brush.current); anchor.current = i; } }}>
                       <input type="checkbox" aria-label={`${tr("Use")} ${t.title}`} checked={t.on} onChange={e => { if (guard.current) return; shift.current = false; toggle(i, e.target.checked); }} />
-                      <input aria-label={tr("Topic name")} maxLength={120} value={t.title} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                      <input aria-label={tr("Topic name")} maxLength={120} value={t.title} readOnly={editing !== i} autoFocus={editing === i} title={tr("Double-click to rename")}
+                        onDoubleClick={() => setEditing(i)} onBlur={() => setEditing(-1)} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
                       <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${t.from}–${t.to} · ${hours(fromPages(t.from, t.to!))}` : ""}</small>
                     </li>
                   ))}
