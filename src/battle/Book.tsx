@@ -7,7 +7,7 @@ import "./bestiary.css";
 
 export type Entry = { id: string; art: ReactNode; name: string; sub: string; tag?: string; feats: [label: string, done: boolean][] };
 /** Which of the owner's pixel art books (public/books, scripts/book-art.py). */
-export type Cover = "bestiary" | "timer";
+export type Cover = "bestiary" | "timer" | "archive";
 
 const media = (q: string) => () => useSyncExternalStore((f) => { const m = matchMedia(q); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, () => matchMedia(q).matches);
 const useNarrow = media("(max-width:640px)"), useStill = media("(prefers-reduced-motion:reduce)");
@@ -49,12 +49,17 @@ function Strip({ i, front, back }: { i: number; front: ReactNode; back: ReactNod
   );
 }
 
-/** A small closed book; pressing it opens it large, two entries to a spread (one on a phone), each with its achievements underneath. */
-export function Book({ id, title, entries, note, cover }: { id: string; title: string; entries: Entry[]; note: string; cover: Cover }) {
+/** Two entries to a spread (one on a phone), each with its achievements underneath. */
+export function Book({ entries, ...book }: { id: string; title: string; entries: Entry[]; note: string; cover: Cover }) {
+  const feats = entries.flatMap((e) => e.feats), done = feats.filter(([, d]) => d).length;
+  return <Tome {...book} count={entries.length} page={(n) => <Page entry={entries[n]} no={n + 1} />} summary={`${done} / ${feats.length} ${tr("achievements")}`} />;
+}
+
+/** A small closed book; pressing it opens it large. `page(n)` draws the nth page, a `.tome-page` element. */
+export function Tome({ id, title, cover, note, summary, count, page: drawPage }: { id: string; title: string; cover: Cover; note?: string; summary: string; count: number; page: (n: number) => ReactNode }) {
   const [phase, setPhase] = useState<"closed" | "opening" | "open" | "closing">("closed"), [at, setAt] = useState(0), [turn, setTurn] = useState<1 | -1 | 0>(0);
   const ref = useRef<HTMLDialogElement>(null), per = useNarrow() ? 1 : 2, still = useStill();
-  const spreads = Math.ceil(entries.length / per), spread = Math.min(at, spreads - 1), rtl = document.documentElement.dir === "rtl";
-  const feats = entries.flatMap((e) => e.feats), done = feats.filter(([, d]) => d).length;
+  const spreads = Math.ceil(count / per), spread = Math.min(at, spreads - 1), rtl = document.documentElement.dir === "rtl";
   useEffect(() => { if (phase === "opening") ref.current?.showModal(); if (phase === "closed") ref.current?.close(); }, [phase]);
 
   const open = () => { play("page"); setPhase(still ? "open" : "opening"); if (still) ref.current?.showModal(); };
@@ -66,7 +71,7 @@ export function Book({ id, title, entries, note, cover }: { id: string; title: s
   }
   const endTurn = () => { setAt(spread + turn); setTurn(0); };
   // side 0 is the page read first. On a phone only one page shows, and the back of a sheet is blank paper.
-  const page = (s: number, side: number) => { const n = s * per + side; return <Page entry={entries[n]} no={n + 1} />; };
+  const page = (s: number, side: number) => drawPage(s * per + side);
   const low = turn < 0 ? spread - 1 : spread, high = turn > 0 ? spread + 1 : spread; // the turning sheet lies between these two spreads
   const first = per === 2 ? page(low, 0) : null, last = page(high, per - 1);
   const moving = phase === "opening" || phase === "closing";
@@ -78,7 +83,7 @@ export function Book({ id, title, entries, note, cover }: { id: string; title: s
         <span className="tome-solid"><CoverArt title={title} cover={cover} /></span>
       </button>
       <h2 id={id}>{tr(title)}</h2>
-      <p>{done} / {feats.length} {tr("achievements")}</p>
+      <p>{summary}</p>
       <dialog ref={ref} className={`tome-dialog ${phase}`} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => e.target === e.currentTarget && close()}
         onKeyDown={(e) => { if (e.key === "ArrowRight") flip(rtl ? -1 : 1); if (e.key === "ArrowLeft") flip(rtl ? 1 : -1); }}>
         {phase !== "closed" && <>
@@ -103,7 +108,7 @@ export function Book({ id, title, entries, note, cover }: { id: string; title: s
             <bdi dir="ltr">{spread + 1} / {spreads}</bdi>
             <button type="button" aria-label={tr("Next page")} disabled={spread + 1 >= spreads} onClick={() => flip(1)}><ArrowRight /></button>
           </p>
-          <p className="tome-note">{tr(note)}</p>
+          {note && <p className="tome-note">{tr(note)}</p>}
         </>}
       </dialog>
     </section>

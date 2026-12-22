@@ -26,6 +26,7 @@
 .tome-x{position:fixed;z-index:9;top:18px;inset-inline-end:18px;display:grid;place-items:center;width:44px;height:44px;border:1px solid #e9c46f88;border-radius:50%;background:#1a1016;color:#e9c46f;cursor:pointer}
 .tome{--w:min(1040px,94vw,(100dvh - 130px)*1.35);--pw:calc(var(--w)*.4234);--c:calc(var(--w)*.4979);--top:3.29%;--bottom:20.58%;--art:url("/books/open-burgundy.webp");--dir:1;position:relative;width:var(--w);height:calc(var(--w)*.741);perspective:2400px;color:#3b2a1c;font-size:calc(var(--w)*.0165)}
 .tome.timer{--art:url("/books/open-navy.webp")}
+.tome.archive{--art:url("/books/open-teal.webp")}
 .tome.rtl{--dir:-1}
 /* the drawing, in two halves so the left one can stay hidden while the cover is still shut */
 .tome::before,.tome::after{content:"";position:absolute;inset:0;background:var(--art) 0 0/100% 100%}
