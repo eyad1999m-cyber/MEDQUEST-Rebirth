@@ -30,15 +30,22 @@ export function readMemory(storage: Pick<Storage, "getItem"> = localStorage): Me
 }
 export function writeMemory(m: Memory, storage: Pick<Storage, "setItem"> = localStorage) { try { storage.setItem(MEM, JSON.stringify(m)); } catch { /* ring again next time */ } }
 
-/** Due cards grouped by lecture, for the bell. */
+/** Due cards per deck (its full path), for the bell: one notification each. */
 export function dueSummary(cards: Card[], now = Date.now()) {
-  const groups = new Map<string, { subject: string; lecture: string; count: number }>();
+  const groups = new Map<string, { deck: string; count: number }>();
   for (const c of cards) if (isDue(c, now)) {
-    const k = c.subject.toLowerCase() + "|" + c.lecture.toLowerCase(), g = groups.get(k) ?? { subject: c.subject, lecture: c.lecture, count: 0 };
+    const k = c.subject.toLowerCase(), g = groups.get(k) ?? { deck: c.subject, count: 0 };
     g.count++; groups.set(k, g);
   }
   const list = [...groups.values()].sort((a, b) => b.count - a.count);
   return { total: list.reduce((n, g) => n + g.count, 0), groups: list };
+}
+
+/** Sends the student to Practice › Flashcards, on one deck when its path is given. */
+export function openCards(deck?: string) {
+  if (deck) sessionStorage.setItem(OPEN_DECK_KEY, JSON.stringify({ subject: deck, lecture: "", tab: "study" }));
+  sessionStorage.setItem(OPEN_CARDS_KEY, "cards");
+  window.dispatchEvent(new Event(OPEN_CARDS));
 }
 
 /**

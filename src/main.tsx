@@ -30,8 +30,10 @@ import { XP, Coins, Modal, Empty, Action, Skeleton } from "./ui";
 import Dashboard from "./Dashboard";
 import { LevelJourney, LevelUp } from "./LevelTrack";
 import { Prizes } from "./Prize";
-import { playChime, RequestsContext } from "./cloud/requests";
-import { Notices } from "./cloud/Notices";
+import { RequestsContext } from "./cloud/requests";
+import { FriendNews, Notices } from "./cloud/Notices";
+import { Toasts, toast } from "./notify/toast";
+import { useMore, usePlanDue, useReady } from "./notify/useNotify";
 import { useCardReminder } from "./practice/useCardReminder";
 import { Profile } from "./avatar/Profile";
 import { RoomShop } from "./shop/Shop";
@@ -88,14 +90,12 @@ const focusLab = lazyFeature(
 
 function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
-  const { count: friendRequests, invites, duels, rooms, decks } = useContext(RequestsContext), social = friendRequests + invites.length + duels.length, requests = social + rooms.length + decks.length;
-  // Chime and ring the bell when a new request or invitation arrives (not for ones already waiting at sign-in).
-  const seen = useRef<number | null>(null), [ring, setRing] = useState(false);
-  useEffect(() => {
-    if (seen.current !== null && requests > seen.current) { playChime(); setRing(true); setTimeout(() => setRing(false), 1200); }
-    seen.current = requests;
-  }, [requests]);
-  const cardsDue = useCardReminder(() => { setRing(true); setTimeout(() => setRing(false), 1200); }), bell = requests + (cardsDue.total ? 1 : 0);
+  const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext), social = friendRequests + invites.length + duels.length + news.length;
+  const [ring, setRing] = useState(false), ringBell = () => { setRing(true); setTimeout(() => setRing(false), 1200); };
+  useMore("friend", friendRequests + invites.length + duels.length + rooms.length, loaded, () => { ringBell(); toast({ kind: "friend", title: friendRequests ? tr("New friend request") : invites.length ? tr("Team invitation") : duels.length ? tr("New challenge") : tr("Study room invitation"), body: tr("Open the bell to answer."), href: href(friendRequests || invites.length || duels.length ? "Friends" : "Study Room") }); });
+  useMore("cards", decks.length, loaded, () => { ringBell(); toast({ kind: "cards", title: tr("A friend sent you a deck"), body: tr("Open the bell to see it."), href: href("Practice") }); });
+  const cardsDue = useCardReminder(ringBell), plans = usePlanDue(ringBell), waiting = useReady(), [rankNew, setRankNew] = useState(false);
+  const bell = social + rooms.length + decks.length + cardsDue.groups.length + plans.reduce((n, p) => n + (p.tasks.length ? 1 : 0) + (p.missed ? 1 : 0), 0);
   const [entry, enter] = useState("");
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
@@ -107,6 +107,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
   // Tells the study room what I am doing (read by the room heartbeat, see cloud/roomBeat.ts).
   useEffect(() => {
     const write = () => localStorage.setItem("medquest.room.page", JSON.stringify({ page, hidden: document.hidden }));
+    if (page === "Leaderboard") setRankNew(false);
     write(); document.addEventListener("visibilitychange", write);
     return () => document.removeEventListener("visibilitychange", write);
   }, [page]);
@@ -140,6 +141,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       )}
       <LevelUp />
       <Prizes />
+      <Toasts onShow={(m) => { if (m.kind === "rank" && page !== "Leaderboard") setRankNew(true); }} />
       <Tour />
       <aside className={drawer ? "opened" : ""}>
         <div className="brand row">
@@ -183,6 +185,8 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
                   <span>{t(name)}</span>
                   {name === "Guide" && page !== "Guide" && guideUnseen() && <b className="nav-badge">{t("New")}</b>}
                   {name === "Friends" && social > 0 && <b className="nav-badge" aria-label={`${social} friend requests, invitations and challenges`}>{social}</b>}
+                  {waiting[name] > 0 && <b className="nav-badge" aria-label={`${waiting[name]} rewards to collect`}>{waiting[name]}</b>}
+                  {name === "Leaderboard" && rankNew && page !== "Leaderboard" && <b className="nav-badge" aria-label={tr("News about your place")}>1</b>}
                   {name === "Study Room" && rooms.length > 0 && <b className="nav-badge" aria-label={`${rooms.length} study room invitations`}>{rooms.length}</b>}
                 </a>
               ))}
@@ -283,7 +287,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
                 }}
               />
             ) : (
-              page==="Guide"?<Guide />:page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Skeleton label={tr("Loading the battle…")} />} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Skeleton label={tr("Loading your memories…")} />} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Skeleton label={tr("Loading the bomb…")} />} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<ShopPage room={<RoomShop />} />:page==="My Studies"?<Studies />:page==="Friends"?<LazyBoundary label="Friends" feature={friends} fallback={<Skeleton label={tr("Loading friends…")} />} render={() => <friends.current />} />:page==="Study Room"?<LazyBoundary label="Study Room" feature={studyRoom} fallback={<Skeleton label={"Loading study rooms…"} />} render={() => <studyRoom.current />} />:page==="Leaderboard"?<LazyBoundary label="Leaderboard" feature={leaderboard} fallback={<Skeleton label={tr("Loading leaderboard…")} />} render={() => <leaderboard.current />} />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Skeleton label={tr("Loading Desk Rush…")} />} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">{tr("Question battle · New")}</small><h2>{tr("MONSTER")} <em>{tr("BATTLE")}</em></h2><p>{tr("Answer right to strike with your pen. Answer wrong and the monster strikes back.")}</p><a className="action" href="#monster-battle"><Skull />{tr("Fight a monster")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">{tr("Timed quiz · New")}</small><h2>{tr("BOMB")} <em className="red">{tr("DEFUSAL")}</em></h2><p>{tr("Every question has a 45 second fuse. Answer fast and right before the bomb blows.")}</p><a className="action" href="#bomb-defusal"><Bomb />{tr("Defuse the bomb")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">{tr("Your wrong answers · New")}</small><h2>{tr("REVENGE")} <em className="glass">{tr("MODE")}</em></h2><p>{tr("Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.")}</p><a className="action" href="#revenge-mode"><Gem />{tr("Take revenge")}</a></article></>:page==="Statistics"?<Statistics/>:page==="Profile"?<Profile/>:<article className="placeholder">
+              page==="Guide"?<Guide />:page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Skeleton label={tr("Loading the battle…")} />} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Skeleton label={tr("Loading your memories…")} />} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Skeleton label={tr("Loading the bomb…")} />} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<ShopPage room={<RoomShop />} />:page==="My Studies"?<Studies />:page==="Friends"?<><FriendNews news={news} seen={seen} /><LazyBoundary label="Friends" feature={friends} fallback={<Skeleton label={tr("Loading friends…")} />} render={() => <friends.current />} /></>:page==="Study Room"?<LazyBoundary label="Study Room" feature={studyRoom} fallback={<Skeleton label={"Loading study rooms…"} />} render={() => <studyRoom.current />} />:page==="Leaderboard"?<LazyBoundary label="Leaderboard" feature={leaderboard} fallback={<Skeleton label={tr("Loading leaderboard…")} />} render={() => <leaderboard.current />} />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Skeleton label={tr("Loading Desk Rush…")} />} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">{tr("Question battle · New")}</small><h2>{tr("MONSTER")} <em>{tr("BATTLE")}</em></h2><p>{tr("Answer right to strike with your pen. Answer wrong and the monster strikes back.")}</p><a className="action" href="#monster-battle"><Skull />{tr("Fight a monster")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">{tr("Timed quiz · New")}</small><h2>{tr("BOMB")} <em className="red">{tr("DEFUSAL")}</em></h2><p>{tr("Every question has a 45 second fuse. Answer fast and right before the bomb blows.")}</p><a className="action" href="#bomb-defusal"><Bomb />{tr("Defuse the bomb")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">{tr("Your wrong answers · New")}</small><h2>{tr("REVENGE")} <em className="glass">{tr("MODE")}</em></h2><p>{tr("Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.")}</p><a className="action" href="#revenge-mode"><Gem />{tr("Take revenge")}</a></article></>:page==="Statistics"?<Statistics/>:page==="Profile"?<Profile/>:<article className="placeholder">
                 <Icon />
                 <h2>{tr("In development")}</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
@@ -295,7 +299,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       </div>
       {modal && (
         <Modal title={modal} close={() => show("")}>
-          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} rooms={rooms} decks={decks} cards={cardsDue} close={() => show("")} /> : <Empty>
+          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} rooms={rooms} decks={decks} news={news} cards={cardsDue.groups} plans={plans} close={() => show("")} /> : <Empty>
             {modal === "XP booster"
                 ? `Questions answered right for the first time pay double XP for ${demo.boostLeft} more minutes. Earned from a third achievement star.`
                 : modal === "About this demo"

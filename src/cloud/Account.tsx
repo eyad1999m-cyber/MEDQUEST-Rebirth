@@ -1,5 +1,5 @@
 import { creditAwards, month, titleText, type Award } from "./awards";
-import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { LogOut, UserRound } from "lucide-react";
 import { Empty, Skeleton } from "../ui";
@@ -11,8 +11,12 @@ import { Brand, GoogleLogo } from "./Brand";
 import { roomItems } from "./roomArt";
 import { roomBeat } from "./roomBeat";
 import { addDone, potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
-import { grant } from "../wallet";
-import { RequestsContext, roomStatusKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
+import { grant, readWallet } from "../wallet";
+import { duelNews, rankNews, readSocial, teamNews, writeSocial, type Duel, type Member, type News, type Social } from "../notify/social";
+import { newsText, rankText } from "../notify/words";
+import { toast } from "../notify/toast";
+import { dayKey, weekStart } from "../missions/missions";
+import { RequestsContext, roomStatusKey, SESSION_DONE, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import { applyReset } from "./progressReset";
 import { packBooks, SHARE_BOOKS } from "./sharedBooks";
@@ -86,20 +90,45 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     [invites, setInvites] = useState<TeamInvite[]>([]),
     [duels, setDuels] = useState<string[]>([]),
     [rooms, setRooms] = useState<RoomInvite[]>([]),
-    [decks, setDecks] = useState<DeckShare[]>([]);
+    [decks, setDecks] = useState<DeckShare[]>([]),
+    [news, setNews] = useState<News[]>(() => readSocial(localStorage, userId).news),
+    [ready, setReady] = useState(false),
+    teamsAt = useRef(0);
+  // Compares with the last check, keeps the result and tells the student about anything new.
+  const tell = useCallback((next: (s: Social) => Social) => {
+    const before = readSocial(localStorage, userId), after = next(before), old = new Set(before.news.map((n) => n.id));
+    writeSocial(localStorage, userId, after);
+    setNews(after.news);
+    after.news.filter((n) => !old.has(n.id)).slice(0, 3).forEach((n) => { const [title, body] = newsText(n); toast({ kind: "race", title, body, href: "#friends" }); });
+  }, [userId]);
+  const seen = useCallback(() => {
+    writeSocial(localStorage, userId, { ...readSocial(localStorage, userId), news: [] });
+    setNews([]);
+  }, [userId]);
   const refresh = useCallback(() => {
-    supabase?.rpc("friends").then(({ data }) => {
+    if (!supabase) return;
+    const friends = supabase.rpc("friends").then(({ data }) => {
       if (Array.isArray(data)) setCount(data.filter((f: { state: string }) => f.state === "incoming").length);
     });
-    supabase?.rpc("my_teams").then(({ data }) => {
-      if (Array.isArray(data)) setInvites(data.filter((t: { joined: boolean }) => !t.joined));
+    const teams = supabase.rpc("my_teams").then(({ data }) => {
+      if (!Array.isArray(data)) return;
+      setInvites(data.filter((t: { joined: boolean }) => !t.joined));
+      // Team boards cost one request per team, so they are read every 5 minutes only.
+      if (Date.now() - teamsAt.current < 300_000) return;
+      teamsAt.current = Date.now();
+      const mine = (data as { id: string; name: string; joined: boolean; members: number }[]).filter((t) => t.joined && t.members > 1);
+      Promise.all(mine.map((t) => supabase!.rpc("team_leaderboard", { team: t.id, period: "week" }).then(({ data }) => (Array.isArray(data) ? { id: t.id, name: t.name, rows: data as Member[] } : null))))
+        .then((boards) => { if (boards.every((b) => b !== null)) { const now = new Date(); tell((s) => teamNews(s, boards, dayKey(weekStart(now)), dayKey(now), now.getTime())); } });
     });
-    supabase?.rpc("my_challenges").then(({ data }) => {
-      if (Array.isArray(data)) setDuels(data.filter((c: { state: string }) => c.state === "incoming").map((c: { other_name: string }) => c.other_name));
+    const challenges = supabase.rpc("my_challenges").then(({ data }) => {
+      if (!Array.isArray(data)) return;
+      setDuels(data.filter((c: { state: string }) => c.state === "incoming").map((c: { other_name: string }) => c.other_name));
+      tell((s) => duelNews(s, data as Duel[], Date.now()));
     });
-    supabase?.rpc("my_room_invites").then(({ data }) => { if (Array.isArray(data)) setRooms(data); });
-    supabase?.rpc("my_deck_shares").then(({ data }) => { if (Array.isArray(data)) setDecks(data); });
-  }, []);
+    const invited = supabase.rpc("my_room_invites").then(({ data }) => { if (Array.isArray(data)) setRooms(data); });
+    const shares = supabase.rpc("my_deck_shares").then(({ data }) => { if (Array.isArray(data)) setDecks(data); });
+    Promise.all([friends, teams, challenges, invited, shares]).then(() => setReady(true));
+  }, [tell]);
   useEffect(() => {
     // Hospital (migration 0026) and coins (0027) live on the account. Another student's things on this device are put aside first.
     let sent: string | null = null, live = true, soon = 0;
@@ -165,6 +194,20 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       const trophies = JSON.stringify(packTrophies(localStorage));
       if (trophies !== sentTrophies) supabase.from("profiles").update({ trophies: JSON.parse(trophies) }).eq("id", userId).then(({ error }) => { if (!error) sentTrophies = trophies; });
     };
+    // After a focus session, or on leaving a page where XP was earned (a game, missions): save the day, then say where the student stands this week.
+    let xp = readWallet(localStorage).xp, ranked = 0;
+    const standing = () => {
+      xp = readWallet(localStorage).xp;
+      if (Date.now() - ranked < 60_000) return;
+      ranked = Date.now();
+      ifCurrent(() => supabase!.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => supabase!.rpc("global_leaderboard", { period: "week" })).then(({ data }) => {
+        const r = live && Array.isArray(data) ? rankNews(data) : null;
+        if (r) { const [title, body] = rankText(r); toast({ kind: "rank", title, body, href: "#leaderboard" }); }
+      }));
+    };
+    const moved = () => { if (readWallet(localStorage).xp > xp) standing(); };
+    addEventListener(SESSION_DONE, standing);
+    addEventListener("hashchange", moved);
     let sentBooks = "", sentTrophies = "";
     const tick = () => { refresh(); ifCurrent(save); };
     tick();
@@ -193,10 +236,10 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     beat();
     const seat = setInterval(beat, 30_000);
     addEventListener("focus", tick);
-    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); };
+    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); };
   }, [refresh, userId]);
   return (
-    <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, refresh }}>
+    <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, news, ready, seen, refresh }}>
       {children}
       {won.length > 0 && (
         <div className="award-pop" role="dialog" aria-label={tr("Leaderboard prize")}>

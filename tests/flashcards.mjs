@@ -35,7 +35,8 @@ import { dayKey, defaults, dueSummary, shouldNotify } from "../src/practice/remi
 const at = (h, m) => new Date(2026, 11, 20, h, m);
 const mk = (o) => cleanCard({ subject: "OBG", front: "f", back: "b", ...o }, 0);
 const sum = dueSummary([mk({ lecture: "A", due: 0 }), mk({ lecture: "A", due: 0 }), mk({ lecture: "B", due: 0 }), mk({ lecture: "C", due: 9e15 })], 100);
-assert.equal(sum.total, 3); assert.deepEqual(sum.groups.map(g => [g.lecture, g.count]), [["A", 2], ["B", 1]]);
+assert.equal(sum.total, 3); assert.deepEqual(sum.groups, [{ deck: "OBG", count: 3 }]);
+assert.deepEqual(dueSummary([mk({ due: 0 }), mk({ subject: "OBG::Fetus", due: 0 }), mk({ subject: "obg::fetus", due: 0 })], 100).groups, [{ deck: "OBG::Fetus", count: 2 }, { deck: "OBG", count: 1 }]);
 assert.equal(shouldNotify(defaults, 0, at(9, 0), null), false);            // nothing due
 assert.equal(shouldNotify(defaults, 2, at(9, 0), null), true);             // cards found due, never told
 const told = { day: dayKey(at(9, 0)), count: 2, at: at(9, 0).getTime() };

@@ -34,7 +34,7 @@ export const sections: Section[] = [
     ["Choose your question book, then a chapter, and solve. Solved questions shows them all with their answers.", "اختار كتاب الأسئلة وبعده الفصل وحل. والأسئلة المحلولة بتعرضهم كلهم بإجاباتهم."],
     ["If a book's answer is wrong or missing, press Edit in Solved questions and set it yourself.", "لو إجابة في الكتاب غلط أو ناقصة، اضغط تعديل في الأسئلة المحلولة وحطها بنفسك."],
     ["Rate each flashcard honestly: Again comes back in a minute, Easy after three days.", "قيّم كل بطاقة بصراحة: Again بترجع بعد دقيقة، وEasy بعد تلات أيام."],
-    ["The bell at the top tells you when flashcards are due.", "الجرس اللي فوق بيقولك لما ييجي ميعاد البطاقات."] ] },
+    ["The bell at the top has a line for each deck with cards due. Press it to open that deck.", "الجرس اللي فوق فيه إشعار لكل مجموعة بطاقات عليها مراجعة. اضغط عليه تفتح المجموعة دي."] ] },
   { page: "Focus Lab", what: ["A study timer that turns your time into samples and coins.", "تايمر مذاكرة بيحوّل وقتك لعينات وكوينز."], tips: [
     ["Every minute you focus is a coin.", "كل دقيقة تركيز بكوين."],
     ["Write the subject and topic before you start, so your statistics mean something later.", "اكتب المادة والموضوع قبل ما تبدأ عشان إحصائياتك تفيدك بعدين."],

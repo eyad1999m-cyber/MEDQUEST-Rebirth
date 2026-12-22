@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { playChime } from "../cloud/requests";
+import { playNotice } from "../notify/sounds";
 import { CARDS_EVENT, readCards } from "./cards";
 import { dayKey, dueSummary, readMemory, readReminder, REMINDER_EVENT, shouldNotify, writeMemory } from "./reminders";
 
-/** Watches the flashcards: rings (and chimes) when the reminder rule says so, and returns what the bell should list. */
+const GREETED = "medquest.flashcards.greeted"; // session storage: this visit was already told
+/** Watches the flashcards: rings (and plays its sound) each time the site is opened with cards due and when the reminder rule says so, and returns what the bell should list. */
 export function useCardReminder(onFire: () => void) {
   const [due, setDue] = useState<ReturnType<typeof dueSummary>>({ total: 0, groups: [] });
   const fire = useRef(onFire);
@@ -13,9 +14,11 @@ export function useCardReminder(onFire: () => void) {
       const now = new Date(), r = readReminder(), s = dueSummary(readCards(localStorage), now.getTime()), last = readMemory();
       const reached = !r.time || now.getHours() * 60 + now.getMinutes() >= +r.time.slice(0, 2) * 60 + +r.time.slice(3);
       setDue(r.on && reached ? s : { total: 0, groups: [] });
-      if (shouldNotify(r, s.total, now, last)) {
+      const arrived = r.on && reached && s.total > 0 && !sessionStorage.getItem(GREETED);
+      if (arrived || shouldNotify(r, s.total, now, last)) {
+        sessionStorage.setItem(GREETED, "1");
         writeMemory({ day: dayKey(now), count: s.total, at: now.getTime() });
-        if (r.sound) playChime();
+        if (r.sound) playNotice("cards");
         fire.current();
       } else if (last && s.total < last.count) writeMemory({ ...last, count: s.total }); // studied some: the next rise counts as new
     }

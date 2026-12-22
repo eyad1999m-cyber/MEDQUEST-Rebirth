@@ -21,7 +21,7 @@ import {
 import { machineLayers } from "./calibration";
 import { listBooks, PAGE_READ, type Book } from "../bookTopics";
 import { labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
-import { playChime, roomStatusKey } from "../cloud/requests";
+import { playChime, roomStatusKey, SESSION_DONE } from "../cloud/requests";
 import { readSound, startAlarm } from "../cloud/roomSound";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import "./focus.css";
@@ -122,6 +122,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       const sample: Sample = { ...session, completedAt: date, ...(linked.current || read ? { pages: read } : {}) };
       setPagesDraft(sample.pages === undefined ? "" : String(sample.pages));
       completed(sample);
+      setTimeout(() => window.dispatchEvent(new Event(SESSION_DONE)), 0); // after the sample below is stored
       if (sample.friends) { holdSample(localStorage, sample); notify("Studied with friends: store this sample from the study room."); } else save(sample);
       // The study room page rings by itself (its sound depends on the timer), so the lab stays quiet while it is open.
       if (!document.querySelector("[data-study-room]")) {
@@ -215,6 +216,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
         const sample: Sample = { ...saved.session, completedAt: saved.end };
         if (sample.friends) holdSample(localStorage, sample); else storeSample(localStorage, sample);
         localStorage.removeItem(labRunKey);
+        window.dispatchEvent(new Event(SESSION_DONE));
       }
     }
     const onRoom = (e: Event) => {
