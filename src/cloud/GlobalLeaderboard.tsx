@@ -44,8 +44,8 @@ export function GlobalLeaderboard() {
   if (!supabase) return <Empty>{tr("The leaderboard needs a student account.")}</Empty>;
 
   const ranked = (rows ?? []).filter((r) => r.rank > 0),
-    podium = ranked.filter((r) => r.rank <= 3),
-    rest = ranked.filter((r) => r.rank > 3 && (r.rank <= 50 || !r.me)),
+    podium = ranked.slice(0, 3), // by order, not rank: tied students share a rank
+    rest = ranked.slice(3).filter((r) => r.rank <= 50 || !r.me),
     mine = rows?.find((r) => r.me),
     above = mine && mine.rank > 1 ? [...ranked].reverse().find((r) => r.rank < mine.rank) : undefined;
 
@@ -92,9 +92,9 @@ export function GlobalLeaderboard() {
       ) : (
         <>
           <div className="podium">
-            {[2, 1, 3].map((place) => podium.filter((r) => r.rank === place).slice(0, 1).map((r) => (
+            {[podium[1], podium[0], podium[2]].map((r) => r && (
               <Podium key={r.id} row={r} title={titles[r.id]} open={() => setOpen(r)} />
-            )))}
+            ))}
           </div>
           {rest.length > 0 && (
             <ol className="board-list">

@@ -103,7 +103,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
     if (ok && solve(localStorage, idOf(q))) setFresh((f) => f + 1);
     if (!ok) {
       setCrack((c) => c + 1);
-      if (!matchMedia("(prefers-reduced-motion:reduce)").matches) mirror.current?.animate([{ transform: tr("none") }, { transform: "translate(-1.2%,.5%)" }, { transform: "translate(1%,-.5%)" }, { transform: "translate(-.6%,.3%)" }, { transform: tr("none") }], 400);
+      if (!matchMedia("(prefers-reduced-motion:reduce)").matches) mirror.current?.animate([{ transform: "none" }, { transform: "translate(-1.2%,.5%)" }, { transform: "translate(1%,-.5%)" }, { transform: "translate(-.6%,.3%)" }, { transform: tr("none") }], 400);
     }
     play(nextRun.result === "shattered" ? "shatter" : nextRun.result === "restored" ? "restore" : ok ? "chime" : "crack");
     setPicked(i); setRun(nextRun);

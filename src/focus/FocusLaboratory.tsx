@@ -530,7 +530,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           { transform: `translate(${dx}%, 0)` },
           { transform: `translate(${dx}%, -75%)`, offset: .25 },
           { transform: "translateY(-75%)", offset: .75 },
-          { transform: tr("none") }
+          { transform: "none" }
         ], { duration: 650, easing: "ease-in-out" });
       });
     } catch { notify("Could not save this move. Try again."); }
