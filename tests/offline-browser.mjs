@@ -136,6 +136,23 @@ try {
   assert.equal(loads, 1, "the reset runs once");
   assert.equal(await page.evaluate(() => localStorage.getItem("medquest.offline.v1")), "1", "the offline switch stays");
 
+  // The same reset on a device that opens online: a cleared one keeps what was earned since, one that never cleared is emptied once.
+  const reopen = async (clear) => {
+    await page.evaluate((c) => { localStorage.setItem("medquest.rewards.v1", JSON.stringify({ xp: 55 })); if (c) localStorage.removeItem("medquest.reset.v2"); }, clear);
+    await page.goto("about:blank"); loads = 0; await page.goto(`${base}/#dashboard`);
+    await page.waitForFunction(() => localStorage.getItem("medquest.reset.v2") === "r1");
+    await page.waitForTimeout(3000);
+    return page.evaluate(() => JSON.parse(localStorage.getItem("medquest.rewards.v1") ?? "{}").xp ?? 0);
+  };
+  assert.equal(await reopen(false), 55); assert.equal(loads, 1, "no extra reload");
+  assert.equal(await reopen(true), 0); assert.equal(loads, 2, "one reload after the clear");
+  // The account asks for the doctor again: the card kept here must not skip that step, and nothing overwrites the mark.
+  row.avatar = { again: true }; const asked = doctors.length;
+  await page.goto("about:blank"); await page.goto(`${base}/#dashboard`);
+  await page.getByRole("heading", { name: "Create your student card" }).waitFor({ timeout: 10000 });
+  assert.equal(doctors.length, asked);
+  row.avatar = { gender: "male" };
+
   await page.evaluate(() => localStorage.setItem("medquest.lang", "ar"));
   await page.goto("about:blank"); await page.goto(`${base}/#settings`);
   await page.getByRole("heading", { name: "استخدام الموقع بدون نت" }).waitFor({ timeout: 8000 });
