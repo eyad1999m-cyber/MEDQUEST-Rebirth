@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Award, Clock, Crown, Flame, Skull, Sparkles } from "lucide-react";
-import { Empty } from "../ui";
+import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
@@ -33,7 +33,7 @@ export function Activity() {
     });
   }, []);
   if (error) return <p className="account-error" role="alert">{error}</p>;
-  if (!items) return <Empty>{tr("Loading activity…")}</Empty>;
+  if (!items) return <Skeleton label={tr("Loading activity…")} />;
   if (!items.length) return <Empty>{tr("No milestones yet. Level ups, streaks, monster wins, study hours and prizes from you and your friends show here.")}</Empty>;
   return (
     <ol className="feed" role="tabpanel" aria-label={tr("Friends activity")}>

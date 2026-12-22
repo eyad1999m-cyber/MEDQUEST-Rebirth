@@ -1,7 +1,7 @@
 import { Brand } from "./Brand";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { IdCard } from "lucide-react";
-import { Empty } from "../ui";
+import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { CardContext, cardColumns, type Card } from "./card";
 import { tr } from "../i18n";
@@ -116,7 +116,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
       <Brand />
       <article className="account">
         {state === "loading" ? (
-          <Empty>{tr("Loading your student card…")}</Empty>
+          <Skeleton label={tr("Loading your student card…")} />
         ) : state === "error" ? (
           <>
             <p role="alert" className="account-error">{tr("Your student card could not load.")}</p>

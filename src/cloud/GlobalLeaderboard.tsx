@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Empty } from "../ui";
+import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { playerId } from "./card";
 import { useBust } from "../avatar/StudentCard";
@@ -87,7 +87,7 @@ export function GlobalLeaderboard() {
           </div>
         </section>
       )}
-      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>{tr("Loading leaderboard…")}</Empty> : !ranked.length ? (
+      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Skeleton label={tr("Loading leaderboard…")} /> : !ranked.length ? (
         <Empty>{tr("Nobody has scored in this period yet. Study or answer questions to take first place.")}</Empty>
       ) : (
         <>

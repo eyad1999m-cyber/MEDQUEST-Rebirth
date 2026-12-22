@@ -956,3 +956,7 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 .legal-links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 30px; padding-top: 14px; border-top: 1px solid rgb(var(--veil, 255 255 255) / .12); font-size: 14px; }
 .account-legal { display: flex; justify-content: center; gap: 14px; margin-top: 10px; font-size: 12px; }
 .account-legal a { color: inherit; opacity: .75; }
+.skel { display: grid; gap: 12px; padding: 18px; }
+.skel i { display: block; height: 46px; border-radius: 12px; background: linear-gradient(90deg, rgb(var(--veil, 255 255 255) / .06) 25%, rgb(var(--veil, 255 255 255) / .14) 50%, rgb(var(--veil, 255 255 255) / .06) 75%) 0 0 / 300% 100%; animation: skel-shimmer 1.3s linear infinite; }
+@keyframes skel-shimmer { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }

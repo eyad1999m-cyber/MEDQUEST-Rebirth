@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Swords } from "lucide-react";
-import { Empty } from "../ui";
+import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { RequestsContext } from "./requests";
 import { useBust } from "../avatar/StudentCard";
@@ -62,7 +62,7 @@ export function Challenges() {
         </form>
       )}
       {notice && <p className="team-notice" role="status">{notice}</p>}
-      {!list ? <Empty>{tr("Loading challenges…")}</Empty> : !list.length ? (
+      {!list ? <Skeleton label={tr("Loading challenges…")} /> : !list.length ? (
         <Empty>{friends.length ? tr("No challenges yet. Start one and race a friend.") : tr("Add friends first, then challenge them here.")}</Empty>
       ) : (
         <ul className="duel-list">
