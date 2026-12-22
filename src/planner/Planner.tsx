@@ -10,7 +10,7 @@ import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, focused, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, focused, learnedPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import "./planner.css";
 import { tr } from "../i18n";
@@ -83,6 +83,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     [daily, setDaily] = useState("3"),
     [offDays, setOffDays] = useState<number[]>([5]),
     [revision, setRevision] = useState("15"),
+    [pace, setPace] = useState("1"),
     [reviewDays, setReviewDays] = useState(REVIEW_AFTER.join(", ")),
     [perPage, setPerPage] = useState(String(MINUTES_PER_PAGE)),
     [topics, setTopics] = useState<PlanTopic[]>([]),
@@ -175,7 +176,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     if (!(dailyMinutes >= 15 && dailyMinutes <= 960)) return setError("Study time per day must be between 0.25 and 16 hours.");
     if (offDays.length === 7) return setError("Leave at least one study day in the week.");
     if (!topics.length) return setError("Add at least one topic.");
-    const base = { id: newId("PL-"), exam: exam.trim(), examDate, start, dailyMinutes, offDays, revisionShare: Math.min(0.5, Math.max(0, +revision / 100)), reviewAfter: parseReviewDays(reviewDays), mode, topics };
+    const base = { id: newId("PL-"), exam: exam.trim(), examDate, start, dailyMinutes, offDays, revisionShare: Math.min(0.5, Math.max(0, +revision / 100)), reviewAfter: parseReviewDays(reviewDays), pace: +pace, mode, topics };
     create({ ...base, tasks: mode === "auto" ? buildPlan(base).tasks : [] });
   }
 
@@ -189,7 +190,13 @@ function Setup({ create }: { create: (p: Plan) => void }) {
           <label>{tr("Exam date")}<input type="date" required min={start} value={examDate} onChange={e => setExamDate(e.target.value)} /></label>
         </div>
         <div className="pl-row">
-          <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
+          <label>{tr("How fast do you study?")}
+          <select value={pace} onChange={e => setPace(e.target.value)}>
+            <option value="0.75">{tr("Fast: less time per page")}</option><option value="1">{tr("Normal")}</option><option value="1.4">{tr("Slow: more time per page")}</option>
+          </select>
+          <small>{tr("The plan learns your real speed from Focus Lab and offers to adjust.")}</small>
+        </label>
+        <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
           <label>Revision before exam (%)<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
         </div>
         <label>Review each lecture after (days)
@@ -320,6 +327,7 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
   const byDay = (d: string) => plan.tasks.filter(t => t.day === d);
   const missed = plan.tasks.filter(t => !t.done && t.day < now).length;
   const left = daysBetween(now, plan.examDate);
+  const learned = plan.mode === "auto" ? learnedPace(plan, sessions) : null, cur = plan.pace ?? 1;
   const check = plan.mode === "auto" ? replan(plan, now) : null; // only for the "does it fit" warning
   // Moving a task or changing its time is the student's own decision: Replan keeps it (pinned).
   const setTask = (id: string, change: Partial<Task>) => update({ ...plan, tasks: plan.tasks.map(t => (t.id === id ? { ...t, ...change, ...("day" in change || "minutes" in change ? { pinned: true } : {}) } : t)).sort((a, b) => a.day.localeCompare(b.day)) });
@@ -431,6 +439,11 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         <button className="pl-delete" onClick={remove} aria-label={tr("Delete this plan")}><Trash2 /></button>
         </div>
       </section>
+      {learned !== null && Math.abs(learned / cur - 1) >= 0.15 && (
+        <p className="pl-warn pl-learn" role="status">
+          {learned > cur ? tr("You take longer than planned on your lectures.") : tr("You finish faster than planned.")}{" "}
+          <button onClick={() => { const p = { ...plan, pace: learned }; update({ ...p, tasks: replan(p, now).tasks }); }}>{tr("Fit the plan to my real speed")}</button>
+        </p>)}
       {!!check?.short && <p className="pl-warn" role="alert">The content does not fit before the revision days: {hours(check.short)} are left out. About {hours(check.need)} a day would fit it, or move the exam date or drop topics.</p>}
       {missed > 0 && <Backlog plan={plan} now={now} name={name} update={update} />}
       {plan.mode === "manual" && !plan.tasks.length && <p className="pl-hint">Your own plan: drag a topic from Topics onto a day (or use Add a task on a day), or let MEDQUEST fill the plan.</p>}

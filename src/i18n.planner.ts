@@ -2,5 +2,8 @@
 export const arPlanner: Record<string, string> = {
   "selected of": "متحدد من", "Find a topic": "دوّر على موضوع", All: "الكل", None: "ولا واحد", Use: "استخدم",
   "Double-click to rename": "اضغط ضغطتين لتغيير الاسم", "Click a topic to pick it": "اضغط على الموضوع لتحديده", "Double-click a name to rename it.": "اضغط ضغطتين على الاسم لتغييره.",
+  "How fast do you study?": "سرعتك في المذاكرة؟", "Fast: less time per page": "سريع: وقت أقل للصفحة", "Normal": "عادي", "Slow: more time per page": "بطيء: وقت أكتر للصفحة",
+  "The plan learns your real speed from Focus Lab and offers to adjust.": "الخطة بتتعلم سرعتك الحقيقية من Focus Lab وبتقترح تعديل.",
+  "You take longer than planned on your lectures.": "بتاخد وقت أطول من المخطط في محاضراتك.", "You finish faster than planned.": "بتخلّص أسرع من المخطط.", "Fit the plan to my real speed": "ظبّط الخطة على سرعتي الحقيقية",
   "Shift-click to pick a range.": "اضغط Shift وانت بتحدد عشان تختار مجموعة ورا بعض.", "No topic matches.": "مفيش موضوع مطابق.",
 };

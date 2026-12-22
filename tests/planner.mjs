@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-const { parseReviewDays, buildPlan, replan, studyDays, covered, readPlans, writePlans, addDays } = await import("../src/planner/plan.ts");
+const { parseReviewDays, buildPlan, replan, studyDays, covered, readPlans, writePlans, addDays, learnedPace } = await import("../src/planner/plan.ts");
 
 const sum = (ts, f = () => true) => ts.filter(f).reduce((a, t) => a + t.minutes, 0);
 // 2027-01-04 is a Monday; exam on Monday 2027-02-01 → 28 days, Fridays off → 24 study days.
@@ -161,3 +161,15 @@ const { tickFromSessions } = await import("../src/planner/plan.ts");
   assert.ok(Math.max(...Object.values(load)) <= 180, "still never past the daily time");
 }
 console.log("planner ok");
+
+// pace scales study time; learnedPace reads real focus time
+{
+  const base = { start: "2030-01-01", examDate: "2030-01-20", dailyMinutes: 600, offDays: [], revisionShare: 0, topics: [{ id: "a", title: "A", minutes: 100 }] };
+  const sum = p => buildPlan(p).tasks.filter(t => t.kind === "study").reduce((a, t) => a + t.minutes, 0);
+  assert.equal(sum({ ...base, pace: 1 }), 100);
+  assert.equal(sum({ ...base, pace: 1.5 }), 150);
+  const plan = { ...base, id: "x", exam: "E", mode: "auto", pace: 1, tasks: [{ id: "t", topicId: "a", day: "2030-01-02", kind: "study", minutes: 100, done: true }] };
+  const at = new Date(2030, 0, 2, 12).getTime();
+  assert.equal(learnedPace(plan, [{ topic: "A", minutes: 150, completedAt: at }]), 1.5);
+  assert.equal(learnedPace({ ...plan, tasks: [{ ...plan.tasks[0], minutes: 30 }] }, [{ topic: "A", minutes: 60, completedAt: at }]), null);
+}

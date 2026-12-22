@@ -13,6 +13,8 @@ export type Plan = {
   revisionShare: number; mode: "auto" | "manual"; topics: PlanTopic[]; tasks: Task[];
   /** Days after a lecture is finished on which it is reviewed (when the day has time); missing means REVIEW_AFTER. */
   reviewAfter?: number[];
+  /** How fast the student studies: 1 = the book's minutes, 0.75 = faster, 1.4 = slower. Scales study time; missing means 1. */
+  pace?: number;
 };
 /** short: study minutes that did not fit before the revision days; need: minutes per day that would fit them. */
 export type Built = { tasks: Task[]; short: number; need: number };
@@ -63,7 +65,7 @@ function pack(items: { topicId: string; minutes: number }[], days: string[], roo
  *  (reviewAfter, default 3 days; a review that finds no time before the revision days is left out),
  *  one lighter day a week with no new topic, and the last revisionShare of days for revising everything.
  *  remaining: study minutes still to do per topic (for replanning); missing topics are skipped for study. */
-export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | "offDays" | "revisionShare" | "topics" | "reviewAfter">, remaining?: Record<string, number>, fixed: Task[] = []): Built {
+export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | "offDays" | "revisionShare" | "topics" | "reviewAfter" | "pace">, remaining?: Record<string, number>, fixed: Task[] = []): Built {
   const days = studyDays(p.start, p.examDate, p.offDays), daily = Math.max(1, Math.round(p.dailyMinutes));
   const revisionCount = days.length < 2 || p.revisionShare <= 0 ? 0 : Math.max(1, Math.round(days.length * p.revisionShare));
   const learn = days.slice(0, days.length - revisionCount), revise = days.slice(learn.length);
@@ -72,7 +74,7 @@ export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | 
   const tasks: Task[] = [];
   // Reviews are reserved first on their day (or the next learning day with room), so new study fits around them.
   const reviews: { topicId: string; from: string; minutes: number }[] = [];
-  const study = p.topics.map(t => ({ topicId: t.id, minutes: Math.round(remaining ? remaining[t.id] ?? 0 : t.minutes) })).filter(t => t.minutes > 0);
+  const study = p.topics.map(t => ({ topicId: t.id, minutes: Math.round(remaining ? remaining[t.id] ?? 0 : t.minutes * (p.pace ?? 1)) })).filter(t => t.minutes > 0);
   // Every 7th learning day is a lighter buffer day: reviews only.
   const newDays = learn.filter((_, i) => i % 7 !== 6 || learn.length < 7);
   // Walk day by day: place due reviews, then new study in the room left.
@@ -125,15 +127,15 @@ export function studied(plan: Plan) {
 export function replan(plan: Plan, from: string): Built {
   const kept = plan.tasks.filter(t => t.done || t.pinned), placed: Record<string, number> = {};
   for (const t of kept) if (t.kind === "study") placed[t.topicId] = (placed[t.topicId] ?? 0) + t.minutes;
-  const remaining = Object.fromEntries(plan.topics.map(t => [t.id, Math.max(0, t.minutes - (placed[t.id] ?? 0))]));
+  const remaining = Object.fromEntries(plan.topics.map(t => [t.id, Math.max(0, t.minutes * (plan.pace ?? 1) - (placed[t.id] ?? 0))]));
   const built = buildPlan({ ...plan, start: from > plan.start ? from : plan.start }, remaining, kept);
   return { ...built, tasks: [...kept, ...built.tasks].sort((a, b) => a.day.localeCompare(b.day)) };
 }
 
 /** Share of study minutes ticked, 0–1. */
 export function covered(plan: Plan) {
-  const total = plan.topics.reduce((a, t) => a + t.minutes, 0), done = studied(plan);
-  return total ? Math.min(1, plan.topics.reduce((a, t) => a + Math.min(t.minutes, done[t.id] ?? 0), 0) / total) : 0;
+  const k = plan.pace ?? 1, total = plan.topics.reduce((a, t) => a + t.minutes * k, 0), done = studied(plan);
+  return total ? Math.min(1, plan.topics.reduce((a, t) => a + Math.min(t.minutes * k, done[t.id] ?? 0), 0) / total) : 0;
 }
 
 const isDay = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -196,6 +198,7 @@ function valid(p: any): p is Plan {
   return p && typeof p.id === "string" && typeof p.exam === "string" && isDay(p.examDate) && isDay(p.start) && num(p.dailyMinutes) &&
     Array.isArray(p.offDays) && p.offDays.every((d: any) => Number.isInteger(d) && d >= 0 && d <= 6) && num(p.revisionShare) &&
     (p.mode === "auto" || p.mode === "manual") &&
+    (p.pace === undefined || (num(p.pace) && p.pace >= 0.5 && p.pace <= 2.5)) &&
     (p.reviewAfter === undefined || (Array.isArray(p.reviewAfter) && p.reviewAfter.every((n: any) => Number.isInteger(n) && n >= 1 && n <= 60))) &&
     Array.isArray(p.topics) && p.topics.every((t: any) => t && typeof t.id === "string" && typeof t.title === "string" && num(t.minutes)) &&
     Array.isArray(p.tasks) && p.tasks.every((t: any) => t && typeof t.id === "string" && typeof t.topicId === "string" && isDay(t.day) &&
@@ -219,6 +222,16 @@ export function tickFromSessions(plan: Plan, sessions: { topic: string; complete
     if (task) { task.done = true; changed = true; }
   }
   return changed ? { ...plan, tasks } : plan;
+}
+
+/** Pace the student's own Focus Lab time points to: real focus minutes over the study minutes planned for the same ticked lectures,
+ *  times the current pace. null until at least 60 planned minutes are done (too little to learn from). */
+export function learnedPace(plan: Plan, sessions: { topic: string; minutes: number; completedAt: number }[]) {
+  const by = focused(plan, sessions).byTopic, done = studied(plan);
+  let planned = 0, real = 0;
+  for (const id of Object.keys(done)) if (by[id]) { planned += done[id]; real += by[id]; }
+  if (planned < 60) return null;
+  return Math.round(Math.min(2.5, Math.max(0.5, (plan.pace ?? 1) * real / planned)) * 20) / 20;
 }
 
 /** Focus Lab minutes spent on the plan's lectures (session topic = lecture title), per day and per lecture. */
