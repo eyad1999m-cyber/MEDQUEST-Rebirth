@@ -4,7 +4,7 @@ import { addTestCoins, COINS_PER_MINUTE, spend } from "../economy/wallet";
 import { readWard } from "./care";
 import { departments, MAX_LEVEL, nameOf, nextLevel, readLevels, writeLevels, type DepartmentId } from "./departments";
 import { person, portrait } from "./people";
-import { readRoom, readSpots } from "./room";
+import { shownRoom } from "./room";
 import RoomArt from "./RoomArt";
 import { growth } from "./share";
 import { readSky } from "./sky";
@@ -71,7 +71,7 @@ export default function HospitalMap({ visiting, door, goOutside: showOutside, co
             <li key={id} className={"hs-tile" + (locked ? " locked" : "") + (picked === id ? " picked" : "")} style={{ "--x": x, "--y": y } as CSSProperties}>
               <div className={"hs-tile-art" + (fresh ? " built" : "") + (charging === id ? " charging" : "")} key={fresh?.at}>
                 {id === "room"
-                  ? <div className="hs-scene"><RoomArt room={readRoom(storage)} spots={readSpots(storage)}>{portrait(patient, "asleep").map(src => <img key={src} className="hs-patient" src={src} alt="" />)}</RoomArt></div>
+                  ? <div className="hs-scene"><RoomArt {...shownRoom(storage)}>{portrait(patient, "asleep").map(src => <img key={src} className="hs-patient" src={src} alt="" />)}</RoomArt></div>
                   : <img src={tileArt(id, levels[id])} alt="" />}
                 {fresh && <><img className={"hs-old" + (from.current === 0 ? " was-locked" : "")} src={tileArt(id, from.current)} alt="" /><i className="hs-shine" /></>}
               </div>

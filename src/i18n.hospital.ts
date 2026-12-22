@@ -42,9 +42,11 @@ export const arHospital: Record<string, string> = {
   // room upgrades
   "Upgrade room": "طوّر الأوضة", "Left wall": "الحيطة الشمال", "Right wall": "الحيطة اليمين", Floor: "الأرض", Max: "الأقصى", "{name} · level {n}": "{name} · مستوى {n}", "{name} · empty": "{name} · فاضي",
   "{name}: needs {dept} level {n}": "{name}: محتاج {dept} مستوى {n}", "Next: {name}": "الجاي: {name}", "Upgrade {name} for {n} coins": "طوّر {name} بـ {n} كوين", "Get {name} for {n} coins": "اشتري {name} بـ {n} كوين",
-  "{name} is here!": "{name} وصل!", "{name} upgraded!": "{name}: اتطور!", "{name} is open!": "{name}: اتفتح!",
+  "{name} is here!": "{name}: وصل!", "{name} upgraded!": "{name}: اتطور!", "{name} is open!": "{name}: اتفتح!",
   "Bedside table": "ترابيزة السرير", Cabinet: "كومودينو", "Cabinet with water": "كومودينو ومية", "Cabinet with flowers": "كومودينو وورد", "Patient support": "دعم المريض", "Oxygen cylinder": "أنبوبة أكسجين", "Patient monitor": "شاشة المتابعة", Ventilator: "جهاز التنفس", Equipment: "الأجهزة", "Crash cart": "عربة الطوارئ",
   "Beautiful work, doctor!": "شغل جميل يا دكتور!", "Your focus built this.": "تركيزك هو اللي بنى ده.", "Your patients will love it.": "العيانين هيحبوه.", "The hospital is growing!": "المستشفى بيكبر!", "Every minute counted.": "كل دقيقة فرقت.", "Level {n} of {of}": "مستوى {n} من {of}",
+  "Your patient room": "أوضة العيان بتاعتك", "Buy things for your hospital, then change them whenever you like. What you bought stays yours.": "اشتري حاجات لمستشفاك، وبعدين غيّرها براحتك في أي وقت. اللي اشتريته يفضل بتاعك.", "Open my hospital": "افتح مستشفاي",
+  "Walls and floor": "الحيطان والأرض", "Room equipment": "أجهزة الأوضة", "Hospital atmosphere": "أجواء المستشفى", "In your room": "في أوضتك", "On your street": "شغال دلوقتي", "Put away": "شيله", "Use it": "استخدمه", "After level {n}": "بعد مستوى {n}", "Change it": "غيّره", "See everything in the Shop": "شوف كل الحاجات في المتجر",
   // outside and map
   "Hospital from outside": "المستشفى من برا", "Enter the hospital": "ادخل المستشفى", "Enter the ambulance garage": "ادخل جراش الإسعاف", "Enter hospital": "ادخل المستشفى", Atmosphere: "الأجواء", Daytime: "نهار", Sunset: "غروب", Rain: "مطر", Night: "ليل",
   "← Outside": "برا المستشفى", "Tap a room to look inside.": "اضغط على أوضة تشوفها من جوا.", "Tap a room to go in, then open or upgrade it with coins from your focus sessions. You have ✦ {n}.": "اضغط على أوضة تدخلها، وبعدين افتحها أو طوّرها بكوينز جلسات التركيز. معاك ✦ {n}.",

@@ -280,3 +280,19 @@
 .hs-write-end { grid-column: 1 / -1; display: flex; gap: 10px; }
 .hs-book .hs-failed { grid-column: 1 / -1; color: #a12c25; }
 @media (max-width: 760px) { .hs-stamp { top: 70px; } }
+/* Swapping owned things, and the Shop's hospital tab. */
+.hs-swap { display: flex; gap: 6px; margin-top: 6px; }
+.hs-upgrade .hs-swap button { min-width: 34px; min-height: 30px; padding: 2px 8px; border-color: rgb(var(--veil) / .25); background: transparent; color: var(--text-2); }
+.hs-upgrade .hs-swap button[aria-pressed="true"] { border-color: #8fe9d1; background: #8fe9d122; color: #8fe9d1; }
+.hs-to-shop { display: inline-block; margin-top: 12px; color: #8fe9d1; font-size: 13px; font-weight: 700; }
+.hs-shop-top { position: relative; display: grid; justify-items: center; gap: 12px; padding: 18px; border-radius: 20px; background: #5f636e; overflow: hidden; }
+.hs-shop-top .hs-scene { width: min(100%, 620px); margin: 0 auto; transform: none; }
+.hs-shop-top .mp-intro { margin: 0; color: #fff; text-align: center; }
+.hs-shop-top a { color: #b9fff0; font-weight: 700; white-space: nowrap; }
+.hs-goods .cosmetic-art { height: 130px; overflow: hidden; }
+.hs-goods .cosmetic-art > img { max-width: 100%; height: 120px; object-fit: contain; }
+.hs-goods .hs-goods-wall { width: 170px; max-width: none; height: 156px; }
+.hs-goods .hs-goods-wall.left { translate: 25% 14%; } .hs-goods .hs-goods-wall.right { translate: -25% 14%; } .hs-goods .hs-goods-wall.floor { translate: 0 -22%; }
+.hs-goods-sky { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; }
+.hs-goods-sky img { width: 100%; height: 100%; object-fit: cover; }
+.hs-shop .hs-goods .shop-wear.locked { font-size: 12px; }

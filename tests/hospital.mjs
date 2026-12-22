@@ -5,7 +5,7 @@ import { growth, hospitalStorage, keepWard, mergeCare, mergeHospital, packCare, 
 import { ADDED, addPatient, MAX_ADDED, mergeAdded, readAdded, removePatient } from "../src/hospital/added.ts";
 import { readLevels } from "../src/hospital/departments.ts";
 import { pickSky, readSky } from "../src/hospital/sky.ts";
-import { readRoom, readSpots, roomPrice, upgradeRoom, upgradeSpot } from "../src/hospital/room.ts";
+import { pickLook, readLook, readRoom, readSpots, shownRoom, roomPrice, upgradeRoom, upgradeSpot } from "../src/hospital/room.ts";
 import { care, dayPassed, DEFAULT_LENGTH, givePotion, nextPatient, readHistory, readWard, stayDays, transfusionTubes, visit, writeWard } from "../src/hospital/care.ts";
 
 const start = new Date(2026, 11, 1, 9).getTime();
@@ -147,6 +147,18 @@ console.log("Patient room upgrade rules passed");
   mem.set("medquest.hospital.devices.v1", '{"table":9,"care":2}');
   assert.deepEqual(readSpots(st), { table: 0, care: 2, machine: 0 });
   assert.equal(upgradeSpot(st, studied, "care"), null); // 200 coins left, the ventilator costs 900
+}
+// Owned things are swapped freely, never above what is owned; a new purchase is shown at once.
+{
+  const mk = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+  const st = mk(), rich = [{ minutes: 5000 }];
+  upgradeRoom(st, rich, "left"); pickLook(st, "left", 1); assert.equal(shownRoom(st).room.left, 1); assert.equal(readRoom(st).left, 2);
+  upgradeRoom(st, rich, "left"); assert.equal(shownRoom(st).room.left, 3);
+  pickLook(st, "floor", 3); assert.equal(shownRoom(st).room.floor, 1);
+  upgradeSpot(st, rich, "table"); pickLook(st, "table", 0); assert.equal(shownRoom(st).spots.table, 0); assert.equal(readSpots(st).table, 1);
+  const other = mk(); mergeHospital(other, JSON.parse(JSON.stringify(packHospital(st))));
+  assert.deepEqual(shownRoom(other), shownRoom(st)); assert.deepEqual(shownRoom(hospitalStorage(packHospital(st))), shownRoom(st));
+  st.setItem("medquest.hospital.look.v1", '{"at":"x","pick":{"left":0,"nope":2,"care":"1"}}'); assert.deepEqual(readLook(st), { at: 0, pick: {} });
 }
 console.log("Room equipment rules passed");
 

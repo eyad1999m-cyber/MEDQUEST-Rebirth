@@ -2,19 +2,19 @@
 import { care, checkHistory, checkWard, logOutcome, readHistory, readWard, stayDays, writeHistory, writeWard, type Care, type Ward } from "./care.ts";
 import { ADDED, mergeAdded, readAll } from "./added.ts";
 import { departments, readLevels, writeLevels, type DepartmentId } from "./departments.ts";
-import { readRoom, readSpots } from "./room.ts";
+import { readLook, readRoom, readSpots, writeLook } from "./room.ts";
 import { readSky } from "./sky.ts";
 
 const KEYS = {
   departments: "medquest.hospital.departments.v1", room: "medquest.hospital.room.v1", devices: "medquest.hospital.devices.v1",
-  sky: "medquest.hospital.sky.v1", ward: "medquest.hospital.v1",
+  sky: "medquest.hospital.sky.v1", look: "medquest.hospital.look.v1", ward: "medquest.hospital.v1",
 };
 export type HospitalState = Partial<Record<keyof typeof KEYS, unknown>>;
 
 export function packHospital(storage: Storage): HospitalState {
   const ward = readWard(storage);
   return {
-    departments: readLevels(storage), room: readRoom(storage), devices: readSpots(storage), sky: readSky(storage),
+    departments: readLevels(storage), room: readRoom(storage), devices: readSpots(storage), sky: readSky(storage), look: readLook(storage),
     ...(ward ? { ward: { patient: ward.patient, since: ward.since, who: ward.who } } : {}), // who is in the bed, not how they are treated
   };
 }
@@ -35,6 +35,7 @@ export function mergeHospital(storage: Storage, state: HospitalState) {
   writeLevels(storage, best(readLevels(storage), readLevels(saved)));
   storage.setItem(KEYS.room, JSON.stringify(best(readRoom(storage), readRoom(saved))));
   storage.setItem(KEYS.devices, JSON.stringify(best(readSpots(storage), readSpots(saved))));
+  if (readLook(saved).at > readLook(storage).at) writeLook(storage, readLook(saved));
   const a = readSky(storage), b = readSky(saved);
   storage.setItem(KEYS.sky, JSON.stringify({ on: storage.getItem(KEYS.sky) ? a.on : b.on, owned: [...new Set([...a.owned, ...b.owned])] }));
 }
