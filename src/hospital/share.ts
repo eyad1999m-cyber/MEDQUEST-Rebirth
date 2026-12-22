@@ -1,6 +1,5 @@
 // The hospital as saved on the student's account (public.hospitals, migration 0026) and shown to friends.
 import { care, checkHistory, checkWard, logOutcome, readHistory, readWard, stayDays, writeHistory, writeWard, type Care, type Ward } from "./care.ts";
-import { ADDED, mergeAdded, readAll } from "./added.ts";
 import { departments, readLevels, writeLevels, type DepartmentId } from "./departments.ts";
 import { readLook, readRoom, readSpots, writeLook } from "./room.ts";
 import { readSky } from "./sky.ts";
@@ -49,8 +48,8 @@ export function keepWard(storage: Storage, completed: number[], now: number): Ca
 }
 
 /** The patient and the archive as saved on the account (column care, migration 0030); friends never get it. */
-export type CareState = { ward?: unknown; history?: unknown; added?: unknown };
-export const packCare = (storage: Storage): CareState => ({ ward: readWard(storage), history: readHistory(storage).slice(-120), added: readAll(storage) }); // 120 past patients and 80 added ones fit the column's size limit
+export type CareState = { ward?: unknown; history?: unknown };
+export const packCare = (storage: Storage): CareState => ({ ward: readWard(storage), history: readHistory(storage).slice(-300) }); // 300 patients fit the column's size limit
 export function mergeCare(storage: Storage, saved: CareState) {
   const here = readWard(storage), there = checkWard(saved.ward);
   const both = (a?: string[], b?: string[]) => [...new Set([...(a ?? []), ...(b ?? [])])];
@@ -61,14 +60,13 @@ export function mergeCare(storage: Storage, saved: CareState) {
   })!);
   // Different patients: the later one is newer; for the same number, the one who arrived first (a new device starts its own).
   else if (there && (!here || there.patient > here.patient || (there.patient === here.patient && there.since < here.since))) writeWard(storage, there);
-  mergeAdded(storage, saved.added);
   const known = readHistory(storage), more = checkHistory(saved.history).filter(o => !known.some(k => k.patient === o.patient && k.since === o.since));
   if (more.length) writeHistory(storage, [...known, ...more].sort((a, b) => a.end - b.end));
 }
 
 /** Another student signed in on this device: put the last one's hospital aside and bring back theirs, if it was here. */
 export function switchHospital(storage: Storage, from: string, to: string) {
-  for (const key of [...Object.values(KEYS), "medquest.hospital.history.v1", ADDED, "medquest.room.potions"]) {
+  for (const key of [...Object.values(KEYS), "medquest.hospital.history.v1", "medquest.room.potions"]) {
     const now = storage.getItem(key), back = storage.getItem(`${key}.${to}`);
     if (now !== null) storage.setItem(`${key}.${from}`, now);
     if (back !== null) storage.setItem(key, back); else storage.removeItem(key);

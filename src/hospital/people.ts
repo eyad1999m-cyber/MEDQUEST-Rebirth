@@ -3,9 +3,8 @@
 const men = ["Adam", "Omar", "Youssef", "Karim", "Hassan", "Ziad", "Tarek", "Mostafa", "Amr", "Khaled", "Sherif", "Mahmoud", "Ali", "Hany", "Seif", "Marwan", "Bassem", "Fady", "Ramy", "Nabil", "Ibrahim", "Sami", "Walid", "Yassin"];
 const women = ["Nour", "Mariam", "Salma", "Farida", "Hana", "Laila", "Aya", "Yasmin", "Dina", "Habiba", "Malak", "Rana", "Sara", "Jana", "Nada", "Heba", "Amina", "Reem", "Mona", "Nadine", "Shahd", "Judy", "Rahma", "Zeina"];
 const families = ["Hassan", "Salem", "Fathy", "Mansour", "Abdelrahman", "Farouk", "Gamal", "Naguib", "Shawky", "Ezzat", "Hamdy", "Kamal", "Sabry", "Lotfy", "Rashad", "Anwar", "Tawfik", "Zaki", "Helmy", "Badawy", "Saad", "Mounir", "Refaat", "Wahba"];
-export const illnesses = ["Pneumonia", "Iron deficiency anemia", "Acute appendicitis", "Dengue fever", "Kidney infection", "Severe dehydration", "Asthma attack", "Typhoid fever", "Bleeding peptic ulcer", "Sickle cell crisis", "Diabetic ketoacidosis", "Acute pancreatitis", "Gallbladder infection", "Fractured femur"];
-export const hairs = ["black", "brown", "blonde", "ginger", "silver"] as const;
-export const bloods = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
+const illnesses = ["Pneumonia", "Iron deficiency anemia", "Acute appendicitis", "Dengue fever", "Kidney infection", "Severe dehydration", "Asthma attack", "Typhoid fever", "Bleeding peptic ulcer", "Sickle cell crisis", "Diabetic ketoacidosis", "Acute pancreatitis", "Gallbladder infection", "Fractured femur"];
+const hairs = ["black", "brown", "blonde", "ginger", "silver"] as const;
 export type Sex = "male" | "female";
 export type Person = { name: string; first: string; sex: Sex; hair: (typeof hairs)[number]; age: number; illness: string; blood: string };
 
@@ -34,7 +33,7 @@ export function person({ patient, who }: { patient: number; who?: number }): Per
 
 const OWN: Record<Sex, string> = { male: "black", female: "brown" }; // the hair colour drawn in the picture itself
 /** The pictures of a patient, bottom to top: the body, then the hair colour if it is not the drawn one (scripts/hair-art.py). */
-export const portrait = (p: Pick<Person, "sex" | "hair">, mood: string) =>
+export const portrait = (p: Person, mood: string) =>
   [`/hospital/${p.sex}_${mood}.webp`, ...(p.hair === OWN[p.sex] ? [] : [`/hospital/hair/${p.sex}_${mood}_${p.hair}.webp`])];
 
 type Lines = readonly string[];

@@ -36,9 +36,7 @@ export const arHospital: Record<string, string> = {
   "Patient archive": "أرشيف العيانين", "My patients": "عيانيني", Age: "السن", "Blood type": "فصيلة الدم", Diagnosis: "التشخيص", Admitted: "تاريخ الدخول", "Went home": "تاريخ الخروج", "Date of death": "تاريخ الوفاة", "Still in care": "لسه تحت العلاج",
   "Days in hospital": "أيام في المستشفى", "Care days": "أيام العلاج", "Absent days": "أيام الغياب", Treatment: "العلاج", "{n} potions": "{n} عقارات", "Focus sessions": "جلسات تركيز",
   ", ": "، ", "Page {n} of {of}": "صفحة {n} من {of}", "Newer patients": "العيانين الأحدث", "Older patients": "العيانين الأقدم", "Patient no. {n}": "عيان رقم {n}",
-  "Add a patient": "ضيف عيان", "For your own notes. Do not write a real patient's name.": "لملاحظاتك إنت. متكتبش اسم مريض حقيقي.", Name: "الاسم", Sex: "النوع", Male: "راجل", Female: "ست", "Hair colour": "لون الشعر",
-  "Black hair": "أسود", "Brown hair": "بني", "Blonde hair": "أشقر", "Ginger hair": "أحمر", "Silver hair": "فضي", Cancel: "إلغاء", Delete: "امسح", "Tap again to delete": "اضغط تاني للمسح", "Added by you": "إنت اللي ضفته", "Added on": "اتضاف يوم",
-  "Not saved. The book holds {n} added patients, or this device has no space left.": "متحفظش. الكتاب بياخد {n} عيان مضاف، أو مساحة الجهاز خلصت.",
+  "No patient on this page yet.": "مفيش عيانين في الصفحة دي لسه.",
   // room upgrades
   "Upgrade room": "طوّر الأوضة", "Left wall": "الحيطة الشمال", "Right wall": "الحيطة اليمين", Floor: "الأرض", Max: "الأقصى", "{name} · level {n}": "{name} · مستوى {n}", "{name} · empty": "{name} · فاضي",
   "{name}: needs {dept} level {n}": "{name}: محتاج {dept} مستوى {n}", "Next: {name}": "الجاي: {name}", "Upgrade {name} for {n} coins": "طوّر {name} بـ {n} كوين", "Get {name} for {n} coins": "اشتري {name} بـ {n} كوين",
