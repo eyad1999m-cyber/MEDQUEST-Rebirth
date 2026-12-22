@@ -61,6 +61,8 @@ export const ar: Record<string, string> = {
   // settings and feedback
   Sound: "الصوت", "Sound effects": "المؤثرات الصوتية", "Background music": "موسيقى الخلفية", "Contact us": "تواصل معنا", Language: "اللغة",
   "Questions, ideas or a problem? Message us on WhatsApp.": "عندك سؤال أو فكرة أو مشكلة؟ ابعتلنا على واتساب.", Send: "إرسال",
+  "Support MEDQUEST": "ادعم MEDQUEST", "Donate with InstaPay": "تبرع عن طريق InstaPay",
+  "Your support helps us keep improving MEDQUEST. A project that grows without funding may have to stop.": "تقدر تدعمنا علشان نطور المشروع أكتر. المشروع لو كبر من غير راس مال ممكن يقف.",
   "Saved on this device.": "محفوظ على الجهاز ده.", "Sign in to send your rating.": "سجّل دخول عشان تبعت تقييمك.",
   "Applies to Desk Rush, Monster Battle, Bomb Defusal, Revenge Mode and My Hospital. Saved on this device.": "بتتطبق على Desk Rush وMonster Battle وBomb Defusal وRevenge Mode والمستشفى. محفوظة على الجهاز ده.",
   // Bestiary and timer books
