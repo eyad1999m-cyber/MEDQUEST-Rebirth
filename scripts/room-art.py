@@ -2,6 +2,7 @@
 Usage: python scripts/room-art.py <folder of PNGs>. Every picture is a whole room on the same camera."""
 import sys
 from pathlib import Path
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 src, out = Path(sys.argv[1]), Path(__file__).parent.parent / "public/hospital/room"
@@ -31,6 +32,17 @@ parts = {
     "right": ImageChops.multiply(walls, mask([(965, 0), (1932, 0), (1932, 1932), (965, 1932)])),
 }
 
+def plain_shine(im):
+    """The glossy floor was painted with the reflection of one fixed room: keep the shine and lines, drop the furniture in it."""
+    a = np.asarray(im).astype(float)
+    light = a.min(2) > 120
+    line = (a[..., 2] - a[..., 0] > 38) & (a[..., 0] < 185)
+    keep = Image.fromarray(((light & ~line) * 255).astype("uint8")).filter(ImageFilter.MinFilter(5))
+    w = np.asarray(keep.filter(ImageFilter.BoxBlur(90))).astype(float)[..., None] + 1e-3
+    soft = np.dstack([np.asarray(Image.fromarray((a[..., i] * (np.asarray(keep) > 0)).astype("uint8")).filter(ImageFilter.BoxBlur(90))) for i in range(3)]) / w * 255
+    m = np.asarray(keep.filter(ImageFilter.GaussianBlur(1)))[..., None] / 255
+    return Image.fromarray((np.clip(soft, 0, 255) * m + a * (1 - m)).astype("uint8"))
+
 for part, names in SOURCES.items():
     for level, name in enumerate(names, 1):
         im = Image.open(src / f"{name}.png").convert("RGB")
@@ -38,6 +50,7 @@ for part, names in SOURCES.items():
         r, g, b = im.split()
         magenta = ImageChops.subtract(ImageChops.darker(r, b), g)  # min(r, b) - g
         alpha = magenta.point(lambda v: 0 if v > 90 else 255).filter(ImageFilter.MinFilter(3))
+        if (part, level) == ("floor", 3): im = plain_shine(im)
         im.putalpha(ImageChops.multiply(alpha, parts[part]))
         im = im.crop(BOX).resize((1400, round(1400 * (BOX[3] - BOX[1]) / (BOX[2] - BOX[0]))), Image.LANCZOS)
         im.save(out / f"{part}_{level}.webp", quality=92)

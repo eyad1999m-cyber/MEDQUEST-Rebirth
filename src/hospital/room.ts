@@ -26,24 +26,37 @@ export function upgradeRoom(storage: Storage, sessions: { minutes: number }[], p
   return upgraded;
 }
 
-// Equipment spots. A spot holds one thing at a time: each level replaces the one before it.
+// Equipment spots. Every device has its own place on the floor, clear of the bed, the doors and the other devices.
+// A later level of the same spot replaces the one before it.
 // x / y: where it stands on the floor, h: its height, all in % of the scene. Prices are provisional.
 type SpotLevel = { name: string; price: number; dept: DepartmentId; deptLevel: number; h: number };
 type Spot = { id: string; name: string; x: number; y: number; levels: SpotLevel[] };
 export const SPOTS: Spot[] = [
-  { id: "table", name: "Bedside table", x: 46, y: 56, levels: [
-    { name: "Cabinet", price: 150, dept: "reception", deptLevel: 1, h: 18 },
-    { name: "Cabinet with water", price: 250, dept: "reception", deptLevel: 2, h: 18 },
-    { name: "Cabinet with flowers", price: 400, dept: "reception", deptLevel: 3, h: 22.5 },
+  { id: "table", name: "Bedside table", x: 48.3, y: 54.5, levels: [
+    { name: "Cabinet", price: 150, dept: "reception", deptLevel: 1, h: 14 },
+    { name: "Cabinet with water", price: 250, dept: "reception", deptLevel: 2, h: 14 },
+    { name: "Cabinet with flowers", price: 400, dept: "reception", deptLevel: 3, h: 17.5 },
   ] },
-  { id: "care", name: "Patient support", x: 35, y: 63, levels: [
-    { name: "Oxygen cylinder", price: 300, dept: "pharmacy", deptLevel: 1, h: 23 },
-    { name: "Patient monitor", price: 450, dept: "lab", deptLevel: 1, h: 27 },
-    { name: "Ventilator", price: 900, dept: "icu", deptLevel: 1, h: 29 },
+  { id: "monitor", name: "Monitoring", x: 33.6, y: 62, levels: [
+    { name: "Patient monitor", price: 450, dept: "lab", deptLevel: 1, h: 21 },
+    { name: "Ventilator", price: 900, dept: "icu", deptLevel: 1, h: 21.5 },
   ] },
-  { id: "machine", name: "Equipment", x: 83.5, y: 73.5, levels: [
-    { name: "Ultrasound", price: 500, dept: "ultrasound", deptLevel: 1, h: 24 },
-    { name: "Crash cart", price: 800, dept: "er", deptLevel: 1, h: 24 },
+  { id: "drip", name: "IV drip", x: 85.6, y: 74, levels: [
+    { name: "Infusion pump", price: 200, dept: "pharmacy", deptLevel: 1, h: 20 },
+    { name: "IV stand", price: 300, dept: "pharmacy", deptLevel: 2, h: 24 },
+    { name: "IV stand with saline", price: 400, dept: "pharmacy", deptLevel: 3, h: 24 },
+  ] },
+  { id: "oxygen", name: "Oxygen", x: 18.5, y: 76, levels: [
+    { name: "Oxygen cylinder", price: 300, dept: "pharmacy", deptLevel: 1, h: 18 },
+  ] },
+  { id: "lamp", name: "Exam lamp", x: 30, y: 83.5, levels: [
+    { name: "Exam lamp", price: 600, dept: "ot", deptLevel: 1, h: 23 },
+  ] },
+  { id: "cart", name: "Crash cart", x: 70, y: 84.5, levels: [
+    { name: "Crash cart", price: 800, dept: "er", deptLevel: 1, h: 17.5 },
+  ] },
+  { id: "ultrasound", name: "Ultrasound", x: 59.5, y: 91, levels: [
+    { name: "Ultrasound", price: 500, dept: "ultrasound", deptLevel: 1, h: 19 },
   ] },
 ];
 const SPOT_KEY = "medquest.hospital.devices.v1";
@@ -52,6 +65,8 @@ const SPOT_KEY = "medquest.hospital.devices.v1";
 export function readSpots(storage: Storage): Record<string, number> {
   let saved: Record<string, unknown> = {};
   try { saved = JSON.parse(storage.getItem(SPOT_KEY) ?? "{}") ?? {}; } catch { /* unreadable: empty room */ }
+  const care = Number(saved.care) || 0, machine = Number(saved.machine) || 0; // devices bought when several shared one spot
+  if (care || machine) saved = { oxygen: +(care > 0), monitor: Math.max(care - 1, 0), ultrasound: +(machine > 0), cart: +(machine > 1), ...saved };
   return Object.fromEntries(SPOTS.map(({ id, levels }) => {
     const n = saved[id];
     return [id, Number.isInteger(n) && (n as number) > 0 && (n as number) <= levels.length ? (n as number) : 0];
