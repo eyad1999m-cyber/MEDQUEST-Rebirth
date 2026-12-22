@@ -337,4 +337,6 @@ export const ar5: Record<string, string> = {
   "+{n} XP": "+{n} XP", "+{n} coins": "+{n} كوين", "+{n} pills": "+{n} حبة", "Double XP": "دبل XP", "Double XP for 30 minutes": "دبل XP لمدة ٣٠ دقيقة",
   "New title: {t}": "لقب جديد: {t}", "Take it": "خدها",
   "{n} new things unlocked": "{n} حاجات جديدة اتفتحت", Unlocked: "اتفتح",
+  "rewards opened": "مكافأة اتفتحت", "Next reward": "المكافأة الجاية", "Show it on the road": "وريهالي على الطريق", "My level": "مستواي", Ranks: "الرتب", Rank: "رتبة", "to level": "لمستوى",
+  "ID card": "كارت الهوية", "Face style": "ستايل الوش",
 };

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Award, Crown, IdCard, Lock, Shirt, Sparkles, Trophy } from "lucide-react";
-import { gates, levelOf, MAX_LEVEL, milestones, rankAt } from "./levels";
+import { Award, Check, Crown, IdCard, Lock, Shirt, Sparkles, Trophy } from "lucide-react";
+import { gates, levelOf, MAX_LEVEL, milestones, rankAt, ranks } from "./levels";
 import { backgroundArt, frameArt, nameColors, nameFonts, petArt, type Background, type Frame, type NameColor, type NameFont, type Pet, type Weapon } from "./shop/cosmetics";
 import { Confetti } from "./Confetti";
 import { WeaponArt } from "./battle/WeaponArt";
@@ -42,6 +42,8 @@ export function Thumb({ g }: { g: Gate }) {
   }
 }
 
+/** What kind of thing a gate is, for the small caption on its card. */
+const label = (g: Gate) => ({ drink: "Drink", helper: "Helper", frame: "Frame", background: "Background", pet: "Pet", card: "ID card", outfit: "Student skin", title: "Title", color: "Name color", font: "Name font", weapon: "Weapon", room: "Study room", desk: "Desk item", chair: "Chair", face: "Face style" })[g.kind];
 const shopTab: Partial<Record<Gate["kind"], string>> = { drink: "drinks", helper: "helpers", frame: "looks", background: "looks", pet: "pets", outfit: "skins", title: "names", color: "names", font: "names", weapon: "weapons", room: "room", desk: "room", chair: "room" };
 const where = (g: Gate) => (g.kind === "card" || g.kind === "face" ? { page: "Profile" } : shopTab[g.kind] ? { page: "Shop", tab: shopTab[g.kind] } : null);
 function go(to: { page: string; tab?: string }) {
@@ -49,34 +51,65 @@ function go(to: { page: string; tab?: string }) {
   location.hash = href(to.page);
 }
 
-/** The whole road, top = level 100 so you can see where it ends: blue up to where you are, a card wherever something opens. */
+/** The level ring: your level inside a ring that fills with the XP of this level. */
+function Ring({ level, fraction }: { level: number; fraction: number }) {
+  const r = 46, c = 2 * Math.PI * r;
+  return (
+    <div className="lv-ring" role="img" aria-label={`Level ${level}`}>
+      <svg viewBox="0 0 108 108" aria-hidden="true">
+        <defs><linearGradient id="lv-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#38dfef" /><stop offset="1" stopColor="#7c5cff" /></linearGradient></defs>
+        <circle cx="54" cy="54" r={r} className="lv-ring-bg" />
+        <circle cx="54" cy="54" r={r} className="lv-ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - fraction)} transform="rotate(-90 54 54)" />
+      </svg>
+      <b>{level}</b><small>LEVEL</small>
+    </div>
+  );
+}
+
+/** The whole road, top = level 100 so you can see where it ends: lit up to where you are, a card wherever something opens. */
 function Track({ xp, close }: { xp: number; close: () => void }) {
-  const { level, fraction, left } = levelOf(xp), ref = useRef<HTMLDivElement>(null);
+  const { level, into, size, fraction, left } = levelOf(xp), ref = useRef<HTMLDivElement>(null);
+  const jump = (n: number, smooth = false) => { const el = ref.current, row = el?.querySelector<HTMLElement>(`[data-lv="${n}"]`); if (el && row) el.scrollTo({ top: row.offsetTop - el.clientHeight / 2 + row.clientHeight / 2, behavior: smooth ? "smooth" : "auto" }); };
   // The dialog is only laid out after showModal(), so scroll to your level on the next frame.
-  useEffect(() => {
-    const id = requestAnimationFrame(() => { const el = ref.current, row = el?.querySelector<HTMLElement>(".here"); if (el && row) el.scrollTo({ top: row.offsetTop - el.clientHeight / 2 }); });
-    return () => cancelAnimationFrame(id);
-  }, []);
-  const next = [...marks].filter(([l]) => l > level).sort((a, b) => a[0] - b[0])[0];
+  useEffect(() => { const id = requestAnimationFrame(() => jump(level)); return () => cancelAnimationFrame(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const nextAt = [...marks].filter(([l]) => l > level).sort((a, b) => a[0] - b[0])[0], nextGate = nextAt && gatesAt.get(nextAt[0])?.[0];
+  const opened = [...marks].filter(([l]) => l <= level).reduce((n, [, m]) => n + m.length, 0), all = [...marks].reduce((n, [, m]) => n + m.length, 0);
   return (
     <>
-      <p className="lv-sum">
-        <b>Level {level}</b> · {rankAt(level)}
-        {level < MAX_LEVEL && <> · {left.toLocaleString("en-US")} XP to level {level + 1}{next && <>, then <b>{next[1].join(" + ")}</b> at level {next[0]}</>}</>}
-      </p>
+      <div className="lv-hero">
+        <Ring level={level} fraction={fraction} />
+        <div className="lv-hero-text">
+          <strong>{rankAt(level)}</strong>
+          {level < MAX_LEVEL ? <>
+            <div className="lv-xp" role="progressbar" aria-valuemin={0} aria-valuemax={size} aria-valuenow={into}><i style={{ width: `${fraction * 100}%` }} /></div>
+            <small>{into.toLocaleString("en-US")} / {size.toLocaleString("en-US")} XP · {left.toLocaleString("en-US")} {tr("to level")} {level + 1}</small>
+          </> : <small>{tr("Max level. You are a Professor.")}</small>}
+          <small className="lv-count">{opened} / {all} {tr("rewards opened")}</small>
+        </div>
+        {nextAt && (
+          <button className="lv-next" onClick={() => jump(nextAt[0], true)} title={tr("Show it on the road")}>
+            <span className="lv-next-art">{nextGate ? <Thumb g={nextGate} /> : <Crown />}</span>
+            <span><small>{tr("Next reward")} · {tr("Level")} {nextAt[0]}</small><b>{nextAt[1].join(" + ")}</b></span>
+          </button>
+        )}
+      </div>
+      <div className="lv-ranks" role="group" aria-label={tr("Ranks")}>
+        {ranks.map(([from, name]) => <button key={from} className={rankAt(level) === name ? "on" : ""} onClick={() => jump(from, true)}>{name}<small>{from}</small></button>)}
+        <button className="lv-me" onClick={() => jump(level, true)}>{tr("My level")}</button>
+      </div>
       <div className="lv-scroll" ref={ref}>
         <div className="lv-road">
           {Array.from({ length: MAX_LEVEL }, (_, i) => {
             const n = MAX_LEVEL - i, m = marks.get(n), cls = n < level ? "done" : n === level ? "here" : "";
             return (
-              <div key={n} className={`lv-row ${cls}` + (m ? " mark" : "") + (n === MAX_LEVEL ? " top" : "")} style={n === level ? { "--p": `${50 + fraction * 50}%` } as CSSProperties : undefined}>
-                <span className="lv-dot" />
-                <span className="lv-num">Level {n}</span>
-                {n === level && <span className="lv-here">{tr("You are here")}</span>}
+              <div key={n} data-lv={n} className={`lv-row ${cls}` + (m ? " mark" : "") + (n === MAX_LEVEL ? " top" : "")} style={n === level ? { "--p": `${50 + fraction * 50}%` } as CSSProperties : undefined}>
+                {m ? <span className="lv-medal">{n}</span> : <span className="lv-dot" title={`Level ${n}`} />}
+                {!m && <span className="lv-num">{n}</span>}
+                {n === level && <span className="lv-here">You are here</span>}
                 {m && <span className="lv-items">{m.map((x) => {
                   const g = gatesAt.get(n)?.find((y) => x.endsWith(y.name));
                   const to = g && where(g);
-                  const cls = "lv-item" + (n <= level ? " open" : ""), body = <>{g ? <Thumb g={g} /> : <Crown />}<em>{x}</em>{n > level && <Lock />}</>;
+                  const cls = "lv-item" + (n <= level ? " open" : "") + (g ? "" : " rank"), body = <>{g ? <Thumb g={g} /> : <Crown />}<span><small>{g ? tr(label(g)) : tr("Rank")}</small><em>{g ? g.name : x.replace(/^Rank: /, "")}</em></span>{n > level ? <Lock /> : <Check />}</>;
                   const tip = n > level ? `Opens at level ${n}` : `Open since level ${n}`;
                   // Ranks have nowhere to go; everything else opens in the Shop (cards on the Profile).
                   return to ? <button key={x} className={cls} title={`${tip} · click to see it${to.page === "Shop" ? " in the Shop" : ""}`} onClick={() => { go(to); close(); }}>{body}</button> : <span key={x} className={cls} title={tip}>{body}</span>;
