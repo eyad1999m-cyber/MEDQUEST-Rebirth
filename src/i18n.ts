@@ -71,7 +71,7 @@ export const ar: Record<string, string> = {
   "No time limit. Questions repeat if the lectures have fewer.": "من غير وقت محدد. الأسئلة بتتكرر لو المحاضرات فيها أقل.",
 };
 
-const all = { ...ar1, ...ar2, ...ar3, ...arHospital, ...arPlanner, ...arShowcase, ...ar };
+const all = { ...ar1, ...ar2, ...ar3, ...ar4, ...arHospital, ...arPlanner, ...arShowcase, ...ar };
 export const t = (en: string) => (lang === "ar" && all[en]) || en;
 // Same as t; used by generated code because many components have a local variable called t.
 export const tr = t;
