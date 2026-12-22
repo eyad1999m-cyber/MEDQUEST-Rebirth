@@ -1,5 +1,5 @@
 // Battle sounds, synthesized with Web Audio so no sound files ship.
-type Sound = "zap" | "hit" | "throw" | "hurt" | "win" | "lose" | "tick" | "boom" | "right" | "wrong" | "chime" | "crack" | "shatter" | "restore" | "snip" | "alarm" | "beep" | "defused";
+export type Sound = "zap" | "clang" | "dart" | "splash" | "slash" | "shock" | "hit" | "throw" | "hurt" | "win" | "lose" | "tick" | "boom" | "right" | "wrong" | "chime" | "crack" | "shatter" | "restore" | "snip" | "alarm" | "beep" | "defused";
 import { volumes } from "../sound";
 
 let ctx: AudioContext | undefined;
@@ -132,6 +132,11 @@ export function play(sound: Sound) {
   const t = c.currentTime;
   switch (sound) {
     case "zap": tone(c, t, "sawtooth", 500, 1600, 0.16, 0.08); tone(c, t, "sine", 900, 2400, 0.2, 0.06); break;
+    case "clang": tone(c, t, "square", 320, 90, 0.14, 0.1); tone(c, t + 0.03, "sine", 1250, 1180, 0.45, 0.1); break;
+    case "dart": noise(c, t, 0.1, 2600, 0.22); tone(c, t, "triangle", 1400, 500, 0.16, 0.1); break;
+    case "splash": noise(c, t, 0.32, 700, 0.35); tone(c, t, "sine", 260, 620, 0.12, 0.12); tone(c, t + 0.1, "sine", 420, 900, 0.1, 0.08); break;
+    case "slash": noise(c, t, 0.16, 4200, 0.35); tone(c, t, "triangle", 2600, 900, 0.14, 0.06); break;
+    case "shock": tone(c, t, "sawtooth", 90, 60, 0.3, 0.16); noise(c, t, 0.28, 3200, 0.25); tone(c, t + 0.04, "square", 1900, 300, 0.2, 0.05); break;
     case "hit": tone(c, t, "sine", 180, 50, 0.22, 0.35); noise(c, t, 0.18, 900, 0.35); tone(c, t + 0.04, "triangle", 420, 160, 0.16, 0.12); break;
     case "throw": tone(c, t, "triangle", 140, 320, 0.18, 0.14); noise(c, t, 0.12, 400, 0.12); break;
     case "hurt": tone(c, t, "square", 380, 110, 0.28, 0.12); noise(c, t, 0.22, 300, 0.4); tone(c, t, "sine", 120, 40, 0.3, 0.3); break;

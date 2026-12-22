@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Award, Crown, IdCard, Lock, Shirt, Sparkles, Trophy } from "lucide-react";
 import { gates, levelOf, MAX_LEVEL, milestones, rankAt } from "./levels";
-import { backgroundArt, frameArt, nameColors, nameFonts, petArt, type Background, type Frame, type NameColor, type NameFont, type Pet } from "./shop/cosmetics";
+import { backgroundArt, frameArt, nameColors, nameFonts, petArt, type Background, type Frame, type NameColor, type NameFont, type Pet, type Weapon } from "./shop/cosmetics";
+import { WeaponArt } from "./battle/WeaponArt";
 import { DrinkIcon } from "./missions/Drinks";
 import { SHOP_TAB } from "./shop/ShopPage";
 import { href } from "./navigation";
@@ -24,6 +25,7 @@ function Thumb({ g }: { g: Gate }) {
     case "frame": return img(frameArt(g.id as Frame));
     case "background": return img(backgroundArt(g.id as Background));
     case "pet": return img(petArt(g.id as Pet, "idle"));
+    case "weapon": return <WeaponArt id={g.id as Weapon} shot={false} />;
     case "helper": return img(`./shop/${g.id}.webp`);
     case "drink": return <DrinkIcon id={g.id as DrinkId} />;
     case "color": return <i className="lv-swatch" style={{ background: nameColors[g.id as NameColor].css }} />;
@@ -34,7 +36,7 @@ function Thumb({ g }: { g: Gate }) {
   }
 }
 
-const shopTab: Partial<Record<Gate["kind"], string>> = { drink: "drinks", helper: "helpers", frame: "looks", background: "looks", pet: "pets", outfit: "skins", title: "names", color: "names", font: "names" };
+const shopTab: Partial<Record<Gate["kind"], string>> = { drink: "drinks", helper: "helpers", frame: "looks", background: "looks", pet: "pets", outfit: "skins", title: "names", color: "names", font: "names", weapon: "weapons" };
 const where = (g: Gate) => (g.kind === "card" ? { page: "Profile" } : shopTab[g.kind] ? { page: "Shop", tab: shopTab[g.kind] } : null);
 function go(to: { page: string; tab?: string }) {
   if (to.tab) { sessionStorage.setItem(SHOP_TAB, to.tab); dispatchEvent(new CustomEvent(SHOP_TAB, { detail: to.tab })); }

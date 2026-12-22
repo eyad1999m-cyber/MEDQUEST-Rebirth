@@ -20,20 +20,26 @@ const c = store(); c.setItem("medquest.rewards.v1", JSON.stringify({ xp: 1e6, co
 assert.equal(buyCosmetic(c, "frame", "gold"), false); // no coins
 addTestCoins(c, 1000);
 assert.equal(buyCosmetic(c, "frame", "gold"), true);
-assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: "gold", background: null, pet: null, title: null, color: null, font: null });
+assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: "gold", background: null, pet: null, title: null, color: null, font: null, weapon: null });
 assert.equal(buyCosmetic(c, "frame", "gold"), false); // already owned, not charged twice
 assert.equal(buyCosmetic(c, "background", "gold"), false); // a frame id is not a background
 assert.equal(buyCosmetic(c, "background", "campus"), false); // 300 left, costs 400
 assert.equal(wear(c, "background", "campus"), false); // not owned
 assert.equal(wear(c, "frame", null), true); assert.equal(readCosmetics(c).frame, null);
 c.setItem("medquest.cosmetics.v1", JSON.stringify({ owned: ["frame:gold", "frame:hack"], frame: "hack", background: "galaxy" }));
-assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: null, background: null, pet: null, title: null, color: null, font: null });
+assert.deepEqual(readCosmetics(c), { owned: ["frame:gold"], frame: null, background: null, pet: null, title: null, color: null, font: null, weapon: null });
 console.log("Shop cosmetics passed");
 
 const q = store(); q.setItem("medquest.rewards.v1", JSON.stringify({ xp: 1e6, coins: 0, solved: [] })); addTestCoins(q, 700);
 assert.equal(buyCosmetic(q, "pet", "chick"), true); assert.equal(readCosmetics(q).pet, "chick");
 assert.equal(buyCosmetic(q, "pet", "owl"), false); assert.equal(buyCosmetic(q, "pet", "gold"), false);
-console.log("Shop pets passed");
+// Weapons: the level opens them, coins buy them, the free pen is weapon null.
+const wp = store(); wp.setItem("medquest.rewards.v1", JSON.stringify({ xp: 0, coins: 0, solved: [] })); addTestCoins(wp, 600);
+assert.equal(buyCosmetic(wp, "weapon", "hammer"), false); // level 1, needs 5
+wp.setItem("medquest.rewards.v1", JSON.stringify({ xp: 1e6, coins: 0, solved: [] }));
+assert.equal(buyCosmetic(wp, "weapon", "scalpel"), false); assert.equal(buyCosmetic(wp, "weapon", "hammer"), true);
+assert.equal(readCosmetics(wp).weapon, "hammer"); assert.equal(wear(wp, "weapon", null), true); assert.equal(readCosmetics(wp).weapon, null);
+console.log("Shop pets and weapons passed");
 
 import { buyOutfit, nameStyle, outfitShop } from "../src/shop/cosmetics.ts";
 import { startXP } from "../src/levels.ts";

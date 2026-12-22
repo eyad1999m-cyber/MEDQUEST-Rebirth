@@ -1,20 +1,21 @@
 import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import "./shop-page.css";
 import "./fonts.css";
-import { Armchair, Check, Coins, CupSoda, Hospital, Image as ImageIcon, Lock, PawPrint, Shield, Shirt, Type } from "lucide-react";
+import { Armchair, Check, Coins, CupSoda, Hospital, Image as ImageIcon, Lock, PawPrint, Shield, Shirt, Swords, Type } from "lucide-react";
 import { CardContext } from "../cloud/card";
 import { PillIcon } from "../missions/Drinks";
 import { level, useWallet } from "../wallet";
 import { Portrait } from "../avatar/Portrait";
 import { loadLook, original, outfitsFor, outfitUnlocked, outfits, type Gender } from "../avatar/colors";
-import { backgroundArt, backgrounds, buyCosmetic, buyOutfit, frameArt, frames, nameColors, nameFonts, nameStyle, outfitShop, owns, petArt, pets, titles, useCosmetics, wear, type Background, type Frame, type NameColor, type NameFont, type Pet, type Title } from "./cosmetics";
+import { backgroundArt, backgrounds, buyCosmetic, buyOutfit, frameArt, frames, nameColors, nameFonts, nameStyle, outfitShop, owns, petArt, pets, starterWeapon, titles, useCosmetics, weapons, wear, type Background, type Frame, type NameColor, type NameFont, type Pet, type Rarity, type Title, type Weapon } from "./cosmetics";
 import { Shop as DrinkShop } from "../missions/Drinks";
+import { WeaponArt } from "../battle/WeaponArt";
 import { items, readItems, type Item } from "../battle/fight";
 import { balance, WALLET_EVENT } from "../economy/wallet";
 import { readSamples } from "../focus/samples";
 import { buyHelper, helperPrices } from "./helpers";
 import { gateLevel } from "../levels";
-import { href } from "../navigation";
+import { href, INVENTORY_TAB } from "../navigation";
 import "../levels.css";
 import { tr } from "../i18n";
 import HospitalShop from "../hospital/HospitalShop";
@@ -77,7 +78,7 @@ export function WornFrame({ children }: { children: ReactNode }) {
   return <FramedHead frame={useCosmetics().frame}>{children}</FramedHead>;
 }
 
-type Wearable = "frame" | "background" | "pet" | "title" | "color" | "font";
+type Wearable = "frame" | "background" | "pet" | "title" | "color" | "font" | "weapon";
 // One shop card for anything you buy once and then wear or take off. A bought item is worn at once.
 function useShelf() {
   const c = useCosmetics(), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState(""), lvl = level(useWallet().xp);
@@ -86,18 +87,19 @@ function useShelf() {
     addEventListener(WALLET_EVENT, sync);
     return () => removeEventListener(WALLET_EVENT, sync);
   }, []);
-  function card(kind: Wearable, id: string, name: string, price: number, art: ReactNode) {
+  function card(kind: Wearable, id: string, name: string, price: number, art: ReactNode, rarity?: Rarity) {
     const mine = owns(c, kind, id), on = c[kind] === id, short = price - wallet, need = gateLevel(kind, id), locked = !mine && lvl < need;
     const act = () => {
       if (mine) return wear(localStorage, kind, on ? null : id);
-      setNotice(buyCosmetic(localStorage, kind, id) ? `${name} is yours and you are wearing it.` : `You need ${short.toLocaleString("en-US")} more coins for ${name}.`);
+      setNotice(buyCosmetic(localStorage, kind, id) ? kind === "weapon" ? `${name} is yours and ready for battle.` : `${name} is yours and you are wearing it.` : `You need ${short.toLocaleString("en-US")} more coins for ${name}.`);
     };
     return (
-      <article key={id} className={`cosmetic-card ${kind}${on ? " on" : ""}${locked ? " locked" : ""}`}>
+      <article key={id} className={`cosmetic-card ${kind}${on ? " on" : ""}${locked ? " locked" : ""}${rarity ? ` r-${rarity.toLowerCase()}` : ""}`}>
+        {rarity && <span className="drink-rarity">{tr(rarity)}</span>}
         <div className="cosmetic-art">{art}</div>
         <b>{name}</b>
         {mine
-          ? <a className="shop-wear" href={href("Inventory")} title="Wear or take it off in your Inventory">{on ? <><Check /> {tr("Wearing")}</> : "Owned"} · Inventory</a>
+          ? <a className="shop-wear" href={href("Inventory")} onClick={() => kind === "weapon" && sessionStorage.setItem(INVENTORY_TAB, "weapons")} title="Wear or take it off in your Inventory">{on ? <><Check /> {tr(kind === "weapon" ? "Equipped" : "Wearing")}</> : "Owned"} · Inventory</a>
           : <button className="mp-claim" disabled={locked || short > 0} onClick={act}>{locked ? <><Lock /> Level {need}</> : <>{short > 0 ? <Lock /> : <Coins />} {price.toLocaleString("en-US")}</>}</button>}
       </article>
     );
@@ -131,6 +133,26 @@ function Pets() {
       <p className="mp-intro">{tr("Your pet sits next to the focus timer. It watches while you study, sleeps in your breaks and cheers when you finish a session.")}</p>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
       <div className="cosmetic-grid">{(Object.keys(pets) as Pet[]).map((p) => card("pet", p, pets[p].name, pets[p].price, img(petArt(p, "idle"))))}</div>
+    </div>
+  );
+}
+
+function Weapons() {
+  const { c, card, notice } = useShelf();
+  return (
+    <div className="drinks-page">
+      <p className="mp-intro">{tr("Weapons change how your doctor attacks in Monster Battle: the weapon, the shot and the sound. Every weapon hits as hard.")}</p>
+      {notice && <p className="shop-notice" role="status">{notice}</p>}
+      <div className="cosmetic-grid skins">
+        <article className={`cosmetic-card weapon r-common${c.weapon ? "" : " on"}`}>
+          <span className="drink-rarity">{tr(starterWeapon.rarity)}</span>
+          <div className="cosmetic-art"><WeaponArt id="pen" /></div>
+          <b>{starterWeapon.name}</b>
+          <a className="shop-wear" href={href("Inventory")} onClick={() => sessionStorage.setItem(INVENTORY_TAB, "weapons")}>{c.weapon ? tr("Free") : <><Check /> {tr("Equipped")}</>} · Inventory</a>
+        </article>
+        {(Object.keys(weapons) as Weapon[]).map((w) => card("weapon", w, weapons[w].name, weapons[w].price, <WeaponArt id={w} />, weapons[w].rarity))}
+      </div>
+      <a className="avatar-note" href="#monster-battle">{tr("Use them in Monster Battle")}</a>
     </div>
   );
 }
@@ -207,7 +229,7 @@ function Skins() {
 
 export const SHOP_TAB = "medquest:shoptab";
 const tabs = [
-  ["drinks", "Drinks", CupSoda], ["helpers", "Battle helpers", Shield], ["looks", "Frames & backgrounds", ImageIcon],
+  ["drinks", "Drinks", CupSoda], ["weapons", "Weapons", Swords], ["helpers", "Battle helpers", Shield], ["looks", "Frames & backgrounds", ImageIcon],
   ["pets", "Pets", PawPrint], ["skins", "Student skins", Shirt], ["names", "Names", Type], ["hospital", "Hospital", Hospital],
 ] as const;
 // Shop page: a hero with your balances, then one tab per kind of goods. room is the study room shop once Study Rooms ship.
@@ -234,7 +256,7 @@ export default function ShopPage({ room }: { room?: ReactNode }) {
         {tabs.map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon />{tr(label)}</button>)}
         {room && <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}><Armchair />Study room</button>}
       </div>
-      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "looks" ? <Looks /> : tab === "pets" ? <Pets /> : tab === "skins" ? <Skins /> : tab === "names" ? <Names /> : tab === "hospital" ? <HospitalShop /> : room}
+      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "weapons" ? <Weapons /> : tab === "looks" ? <Looks /> : tab === "pets" ? <Pets /> : tab === "skins" ? <Skins /> : tab === "names" ? <Names /> : tab === "hospital" ? <HospitalShop /> : room}
     </div>
   );
 }

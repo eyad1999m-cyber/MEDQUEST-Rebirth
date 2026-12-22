@@ -1,5 +1,5 @@
 import { LecturePicker } from "../rush/LecturePicker";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Heart, Lightbulb, Lock, Scissors, Shield, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { logActivity, recordAnswer } from "../stats";
@@ -12,10 +12,14 @@ import { recolored } from "../avatar/recolor";
 import { Portrait } from "../avatar/Portrait";
 import "./battle.css";
 import { tr } from "../i18n";
+import { href, INVENTORY_TAB } from "../navigation";
+import { readCosmetics, useCosmetics, weaponInfo, type AnyWeapon } from "../shop/cosmetics";
+import { arm, frame, rigs, shotArt } from "./weapons";
+import { WeaponArt } from "./WeaponArt";
 
 // Sprite strips from scripts/battle-art.py: frames side by side, aspect = one frame's width / height.
 const art = {
-  doctor: { aspect: 343 / 420, idle: 4, attack: 4, hurt: 2, win: 4 },
+  doctor: { aspect: 1, idle: 4, attack: 4, hurt: 2, win: 4 },
   staph: { aspect: 400 / 360, idle: 4, attack: 4, hit: 2, defeat: 4 },
   phage: { aspect: 341 / 360, idle: 4, attack: 4, hit: 2, defeat: 4 },
   wraith: { aspect: 287 / 360, idle: 4, attack: 4, hit: 2, defeat: 4 },
@@ -38,16 +42,17 @@ function Sprite({ who, anim, loop, ms, className }: Pose & { ms: number; classNa
 }
 
 const strips = (who: keyof typeof art) => Object.keys(art[who]).filter((k) => k !== "aspect").map((anim) => `${who}-${anim}`);
-// The strips one fight needs: the doctor, the chosen monster, both projectiles and the background.
-const sheets = (m: Monster) => [...strips("doctor"), ...strips(m.id as keyof typeof art), "pen-bolt", `${m.id}-projectile`, m.background];
+// The strips one fight needs: the doctor, the chosen monster, both shots and the background.
+const sheets = (m: Monster, weapon: AnyWeapon) => [...strips("doctor"), ...strips(m.id as keyof typeof art), `shot-${weapon}`, `${m.id}-projectile`, m.background];
 // Decode every strip before the fight so the first attack does not stall on a download.
-// Doctor strips wear the player's skin tone and hair color from the Profile editor.
+// Doctor strips wear the player's skin tone and hair color from the Profile editor and hold the equipped weapon.
 const dressed: Record<string, string> = {};
-const preload = (names: string[]) => {
-  const look = loadLook(localStorage);
+const preload = (names: string[], weapon: AnyWeapon) => {
+  const look = loadLook(localStorage), woman = look.gender === "female";
   return Promise.all(names.map((n) => {
     // The female strips are stand-ins from her Desk Rush sheet (scripts/avatar-female.py) until her battle poses are drawn.
-    if (n.startsWith("doctor-")) return recolored(look.gender === "female" ? `./battle/${n.replace("-", "-f-")}.webp` : `./battle/${n}.webp`, look.gender === "female" ? { ...look, style: "classic" } : look, [343, 420]).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
+    if (n.startsWith("doctor-")) return recolored(woman ? `./battle/${n.replace("-", "-f-")}.webp` : `./battle/${n}.webp`, woman ? { ...look, style: "classic" } : look, [frame.w, frame.h])
+      .then((u) => arm(u, n.slice(7) as "idle", woman ? "female" : "male", weapon)).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
     const i = new Image(); i.src = `./battle/${n}.webp`; return i.decode().catch(() => {});
   }));
 };
@@ -67,6 +72,7 @@ export default function Battle() {
 
 function SetupScreen({ start }: { start: (s: Setup) => void }) {
   const [questions, setQuestions] = useState(10), [picked, pick] = useState<string[]>(allLectures);
+  const weapon = useCosmetics().weapon ?? "pen", { name: weaponName, rarity } = weaponInfo(weapon);
   const monster = monsterFor(questions), ok = monster.art && picked.length > 0;
   return (
     <section className="battle battle-setup" aria-labelledby="setup-title">
@@ -86,6 +92,11 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
         ))}
       </div>
       {!monster.art && <p className="setup-note">This monster's art is still coming. Pick {monsters[0].upTo} questions or fewer for now.</p>}
+      <div className={`setup-weapon r-${rarity.toLowerCase()}`}>
+        <WeaponArt id={weapon} shot={false} />
+        <span><small>{tr("Your weapon")}</small><b>{weaponName}</b><em>{tr(rarity)}</em></span>
+        <a href={href("Inventory")} onClick={() => sessionStorage.setItem(INVENTORY_TAB, "weapons")}>{tr("Change weapon")}</a>
+      </div>
       <LecturePicker picked={picked} pick={pick} />
       <p className="setup-note">Answer {questions} {questions === 1 ? "question" : "questions"} right before you lose {hearts} hearts. Files from your library come later.</p>
       <button className="action" disabled={!ok} onClick={() => start({ questions, lectures: picked })}>Fight {monster.art ? monster.name : ""}</button>
@@ -95,6 +106,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
 
 function Fight({ setup, again, change }: { setup: Setup; again: () => void; change: () => void }) {
   const monster: Monster = monsterFor(setup.questions);
+  const [weapon] = useState<AnyWeapon>(() => readCosmetics(localStorage).weapon ?? "pen"), rig = rigs[weapon];
   const [deck] = useState(() => demo.deck(setup.lectures, setup.questions + hearts - 1)),
     [fight, setFight] = useState(() => startFight(setup.questions)),
     [owned, setOwned] = useState(() => readItems(localStorage)),
@@ -114,9 +126,9 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     [seq, setSeq] = useState(0); // restarts one-shot animations
   const live = useRef(true);
   useEffect(() => {
-    preload(sheets(monster)).then(() => live.current && setReady(true));
+    preload(sheets(monster, weapon), weapon).then(() => live.current && setReady(true));
     return () => { live.current = false; };
-  }, [monster]);
+  }, [monster, weapon]);
   useEffect(() => (muted || fight.result || !ready ? undefined : startTheme(monster.theme)), [muted, !!fight.result, ready, monster]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = deck[fight.answered % deck.length];
 
@@ -128,8 +140,8 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     if (gained) setFresh(freshNow);
     setBusy(true); setPicked(i); setSeq((s) => s + 1);
     if (ok) {
-      setDoctor("attack"); await wait(220);
-      setShot("bolt"); play("zap"); await wait(330);
+      setDoctor("attack"); await wait(260); // the third attack frame aims at the monster
+      setShot("bolt"); play(rig.sound); await wait(330);
       setShot(null); setFoe("hit"); setFx("hit"); play("hit"); await wait(380);
     } else {
       setFoe("attack"); await wait(220);
@@ -154,7 +166,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
 
   return (
     <section className="battle" aria-label={`Battle with ${monster.name}`}>
-      <div className={`battle-stage ${fx}`}>
+      <div className={`battle-stage ${fx}`} style={{ "--hit": rig.glow } as CSSProperties}>
         <div className="battle-bg" style={{ backgroundImage: `url(./battle/${monster.background}.webp)` }} />
         <div className="battle-sparks" aria-hidden="true">
           {sparks.map((p, i) => <i key={i} style={{ left: `${p.left}%`, width: p.size, height: p.size, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s` }} />)}
@@ -177,9 +189,9 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
         </div>
         <div className="battle-bar progress-bar">Hits {fight.correct}/{setup.questions}</div>
         <Sprite key={`f${seq}${foe}`} who={monster.id as keyof typeof art} anim={foe} loop={foe === "idle"} ms={foe === "idle" ? 800 : 380} className="battle-foe" />
-        <Sprite key={`d${seq}${doctor}`} who="doctor" anim={doctor} loop={doctor === "idle"} ms={doctor === "idle" ? 800 : 320} className="battle-doctor" />
+        {ready && <Sprite key={`d${seq}${doctor}`} who="doctor" anim={doctor} loop={doctor === "idle"} ms={doctor === "idle" ? 800 : doctor === "attack" ? 480 : 320} className="battle-doctor" />}
         {fx && <div className={`battle-flash ${fx}`} aria-hidden="true" />}
-        {shot && <div className={`battle-shot ${shot}`} style={{ backgroundImage: `url(./battle/${shot === "bolt" ? "pen-bolt" : `${monster.id}-projectile`}.webp)` }} />}
+        {shot && <div className={`battle-shot ${shot}`} style={{ backgroundImage: `url(${shot === "bolt" ? shotArt(weapon) : `./battle/${monster.id}-projectile.webp`})` }} />}
         {fight.result && (() => {
           const sc = score(fight), won = fight.result === "won", got = medal(wins), next = nextMedal(wins);
           return (

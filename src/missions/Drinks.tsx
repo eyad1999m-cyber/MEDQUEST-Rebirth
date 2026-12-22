@@ -1,10 +1,10 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { quiet } from "../dailyGift";
 import { CardContext } from "../cloud/card";
-import { CircleAlert, Coffee, CupSoda, Flame, Image as ImageIcon, Leaf, PawPrint, Shield, Shirt, Type, Zap, type LucideIcon } from "lucide-react";
+import { CircleAlert, Coffee, CupSoda, Flame, Image as ImageIcon, Leaf, PawPrint, Shield, Shirt, Swords, Type, Zap, type LucideIcon } from "lucide-react";
 import { buy, drink, drinks, grant, prices, useWallet, type DrinkId } from "../wallet";
 import { playCoins, playDrink, playPills, playReveal } from "../battle/sfx";
-import { href } from "../navigation";
+import { href, INVENTORY_TAB } from "../navigation";
 import { claimPlanDay, drops, planDrops } from "./missions";
 import { countdown } from "./useMissions";
 import { departments, MAX_LEVEL, writeLevels } from "../hospital/departments";
@@ -82,10 +82,11 @@ export function DrinkChip() {
 }
 
 // Inventory page: drinks the student owns, drunk one at a time.
-const invTabs = [["drinks", "Drinks", CupSoda], ["helpers", "Battle helpers", Shield], ["looks", "Frames & backgrounds", ImageIcon], ["pets", "Pets", PawPrint], ["skins", "Student skins", Shirt], ["names", "Names", Type]] as const;
+const invTabs = [["drinks", "Drinks", CupSoda], ["weapons", "Weapons", Swords], ["helpers", "Battle helpers", Shield], ["looks", "Frames & backgrounds", ImageIcon], ["pets", "Pets", PawPrint], ["skins", "Student skins", Shirt], ["names", "Names", Type]] as const;
 export default function Inventory() {
   const w = useWallet(), now = useNow(), running = w.drink && now < w.drink.until ? w.drink : null, testTools = useTestTools();
-  const sip = useDrinking(), [reveal, setReveal] = useState<DrinkId | null>(null), [help, setHelp] = useState(false), [tab, setTab] = useState<(typeof invTabs)[number][0]>("drinks");
+  const sip = useDrinking(), [reveal, setReveal] = useState<DrinkId | null>(null), [help, setHelp] = useState(false), [tab, setTab] = useState<(typeof invTabs)[number][0]>(() => invTabs.find(([k]) => k === sessionStorage.getItem(INVENTORY_TAB))?.[0] ?? "drinks");
+  useEffect(() => sessionStorage.removeItem(INVENTORY_TAB), []);
   const drinkCount = ids.reduce((n, d) => n + (w.drinks[d] ?? 0), 0);
   return (
     <div className="shop-page">

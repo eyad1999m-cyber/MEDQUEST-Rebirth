@@ -25,6 +25,17 @@ export const pets = {
   jellyfish: { name: "Glow jelly", price: 1000 }, orangecat: { name: "Dr. Tabby", price: 1200 },
   dog: { name: "Dr. Pup", price: 1400 }, owl: { name: "Professor owl", price: 1800 },
 } as const;
+// Monster Battle weapons: looks only, every weapon hits as hard. The pen is free and is what you hold when none is equipped.
+export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary";
+export const starterWeapon = { name: "Glow pen", rarity: "Common" as Rarity };
+export const weapons = {
+  hammer: { name: "Reflex hammer", price: 500, rarity: "Common" }, syringe: { name: "Syringe launcher", price: 1200, rarity: "Uncommon" },
+  saline: { name: "Saline bag", price: 2500, rarity: "Rare" }, scalpel: { name: "Scalpel", price: 4000, rarity: "Rare" },
+  blood: { name: "Blood bag", price: 7000, rarity: "Epic" }, defibrillator: { name: "Defibrillator", price: 12000, rarity: "Legendary" },
+} as const satisfies Record<string, { name: string; price: number; rarity: Rarity }>;
+export type Weapon = keyof typeof weapons;
+export type AnyWeapon = "pen" | Weapon;
+export const weaponInfo = (id: AnyWeapon): { name: string; rarity: Rarity } => (id === "pen" ? starterWeapon : weapons[id]);
 export type Pet = keyof typeof pets;
 export type Mood = "idle" | "blink" | "happy" | "sleep";
 export const petArt = (id: Pet, mood: Mood) => `./shop/pets/${id}-${mood}.webp`;
@@ -64,12 +75,12 @@ export const outfitShop: Partial<Record<Outfit, { level: number; price: number }
 };
 export type Frame = keyof typeof frames;
 export type Background = keyof typeof backgrounds;
-type Kind = "frame" | "background" | "pet" | "title" | "color" | "font" | "outfit";
+type Kind = "frame" | "background" | "pet" | "title" | "color" | "font" | "weapon" | "outfit";
 type Worn = Exclude<Kind, "outfit">;
-export type Cosmetics = { owned: string[]; frame: Frame | null; background: Background | null; pet: Pet | null; title: Title | null; color: NameColor | null; font: NameFont | null };
+export type Cosmetics = { owned: string[]; frame: Frame | null; background: Background | null; pet: Pet | null; title: Title | null; color: NameColor | null; font: NameFont | null; weapon: Weapon | null };
 
 const key = "medquest.cosmetics.v1";
-const catalogs: Record<Kind, Record<string, { price: number }>> = { frame: frames, background: backgrounds, pet: pets, title: titles, color: nameColors, font: nameFonts, outfit: outfitShop as Record<string, { price: number }> };
+const catalogs: Record<Kind, Record<string, { price: number }>> = { frame: frames, background: backgrounds, pet: pets, title: titles, color: nameColors, font: nameFonts, weapon: weapons, outfit: outfitShop as Record<string, { price: number }> };
 const catalog = (kind: Kind) => catalogs[kind];
 export const frameArt = (id: Frame) => `./shop/frames/${id}.webp`;
 export const backgroundArt = (id: Background) => `./shop/backgrounds/${id}.webp`;
@@ -87,7 +98,7 @@ export function readCosmetics(s: Pick<Storage, "getItem">): Cosmetics {
   const owned = (Array.isArray(d?.owned) ? d.owned : []).filter((t): t is string => typeof t === "string" && (Object.keys(catalogs) as Kind[]).some((k) => Object.keys(catalogs[k]).some((id) => tag(k, id) === t)));
   const worn = <T extends string>(kind: Kind, id: unknown) => (typeof id === "string" && owned.includes(tag(kind, id)) ? id as T : null);
   return { owned, frame: worn<Frame>("frame", d?.frame), background: worn<Background>("background", d?.background), pet: worn<Pet>("pet", d?.pet),
-    title: worn<Title>("title", d?.title), color: worn<NameColor>("color", d?.color), font: worn<NameFont>("font", d?.font) };
+    title: worn<Title>("title", d?.title), color: worn<NameColor>("color", d?.color), font: worn<NameFont>("font", d?.font), weapon: worn<Weapon>("weapon", d?.weapon) };
 }
 function save(s: Storage, c: Cosmetics) {
   s.setItem(key, JSON.stringify(c));

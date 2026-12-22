@@ -54,3 +54,5 @@ export const pages = [...Object.values(groups).flatMap(Object.entries), ...Objec
 export const href = (page: string) =>
   "#" + page.toLowerCase().replaceAll(" ", "-");
 
+/** Session key: set to a tab name before opening the Inventory to land on that tab. */
+export const INVENTORY_TAB = "medquest:inventorytab";

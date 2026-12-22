@@ -36,6 +36,7 @@
 .cosmetic-grid.wide { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .cosmetic-grid.skins { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .cosmetic-card { display: grid; grid-template-rows: 1fr auto auto; gap: 10px; justify-items: center; padding: 16px; text-align: center; --c: #8aa0c8; }
+.cosmetic-card.weapon { grid-template-rows: auto 1fr auto auto; }
 .cosmetic-card.on { --c: #38dfef; box-shadow: 0 0 22px #38dfef40, 0 10px 26px #0006; }
 .cosmetic-art { display: grid; place-items: center; width: 100%; min-height: 112px; }
 .cosmetic-card.frame img, .cosmetic-card.pet img { width: 112px; height: 112px; image-rendering: pixelated; }

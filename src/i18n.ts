@@ -15,6 +15,27 @@ const read = (): Lang => { try { return localStorage.getItem(key) === "ar" ? "ar
 let lang: Lang = read();
 
 export const ar: Record<string, string> = {
+  "Weapons": "الأسلحة",
+  "Uncommon": "غير شائع",
+  "Common": "شائع",
+  "Rare": "نادر",
+  "Epic": "ملحمي",
+  "Legendary": "أسطوري",
+  "Equip": "استخدم",
+  "Equipped": "مستخدم",
+  "Free": "مجاني",
+  "Your weapon": "سلاحك",
+  "Change weapon": "غيّر السلاح",
+  "Get more in the Shop": "هات أكتر من المتجر",
+  "Pick the weapon your doctor holds in Monster Battle.": "اختار السلاح اللي دكتورك يمسكه في معركة الوحوش.",
+  "Weapons change how your doctor attacks in Monster Battle: the weapon, the shot and the sound. Every weapon hits as hard.": "السلاح بيغيّر شكل هجوم دكتورك في معركة الوحوش: السلاح والضربة والصوت. كل الأسلحة قوتها واحدة.",
+  "Glow pen": "القلم المضيء",
+  "Reflex hammer": "مطرقة الانعكاس",
+  "Syringe launcher": "قاذف السرنجات",
+  "Saline bag": "كيس المحلول",
+  "Scalpel": "المشرط",
+  "Blood bag": "كيس الدم",
+  "Defibrillator": "جهاز الصدمات",
   // sidebar and header
   Dashboard: "الرئيسية", Library: "المكتبة", "Professor AI": "الأستاذ الذكي", Practice: "التدريب", Infographics: "إنفوجرافيك",
   Statistics: "الإحصائيات", Shop: "المتجر", Friends: "الأصدقاء", Missions: "المهام", Settings: "الإعدادات", Profile: "الملف الشخصي",

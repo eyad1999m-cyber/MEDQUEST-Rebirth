@@ -3,8 +3,9 @@ import { Check } from "lucide-react";
 import { CardContext } from "../cloud/card";
 import { loadLook, LOOK_EVENT, outfits, outfitsFor, outfitUnlocked, playerLook, saveLook, type Outfit } from "../avatar/colors";
 import { Portrait } from "../avatar/Portrait";
+import { WeaponArt } from "../battle/WeaponArt";
 import { items, readItems } from "../battle/fight";
-import { backgroundArt, backgrounds, frameArt, frames, nameColors, nameFonts, nameStyle, owns, petArt, pets, titles, useCosmetics, wear, type Background, type Frame, type NameColor, type NameFont, type Pet, type Title } from "./cosmetics";
+import { backgroundArt, backgrounds, frameArt, frames, nameColors, nameFonts, nameStyle, owns, petArt, pets, titles, useCosmetics, weaponInfo, weapons, wear, type Background, type Frame, type NameColor, type NameFont, type Pet, type Title, type Weapon } from "./cosmetics";
 import { href } from "../navigation";
 import "./shop-page.css";
 import { tr } from "../i18n";
@@ -13,7 +14,7 @@ type Kind = "frame" | "background" | "pet" | "title" | "color" | "font";
 const img = (src: string) => <img src={src} alt="" loading="lazy" />;
 
 // Everything bought in the Shop, kept here: wear it, take it off, or switch it. The Shop only sells.
-export default function MyStuff({ tab }: { tab: "helpers" | "looks" | "pets" | "skins" | "names" }) {
+export default function MyStuff({ tab }: { tab: "weapons" | "helpers" | "looks" | "pets" | "skins" | "names" }) {
   const c = useCosmetics(), account = useContext(CardContext), bag = readItems(localStorage), name = account?.card?.full_name ?? "Your name";
   const sample = (style: CSSProperties) => <span className="name-sample" style={style}>{name}</span>;
   const look = playerLook(account?.card);
@@ -48,6 +49,22 @@ export default function MyStuff({ tab }: { tab: "helpers" | "looks" | "pets" | "
   const owned = outfitsFor(look.gender).filter((o) => outfitUnlocked(localStorage, o));
   return (
     <section className="my-stuff drinks-page">
+      {tab === "weapons" && <>
+        <p className="mp-intro">{tr("Pick the weapon your doctor holds in Monster Battle.")} <a href={href("Shop")}>{tr("Get more in the Shop")}</a></p>
+        <div className="cosmetic-grid">
+          {(["pen", ...(Object.keys(weapons) as Weapon[]).filter((w) => owns(c, "weapon", w))] as const).map((w) => {
+            const on = (c.weapon ?? "pen") === w, { name: label, rarity } = weaponInfo(w);
+            return (
+              <article key={w} className={`cosmetic-card weapon r-${rarity.toLowerCase()}${on ? " on" : ""}`}>
+                <span className="drink-rarity">{tr(rarity)}</span>
+                <div className="cosmetic-art"><WeaponArt id={w} /></div>
+                <b>{label}</b>
+                <button className="shop-wear" aria-pressed={on} disabled={on} onClick={() => wear(localStorage, "weapon", w === "pen" ? null : w)}>{on ? <><Check /> {tr("Equipped")}</> : tr("Equip")}</button>
+              </article>
+            );
+          })}
+        </div>
+      </>}
       {tab === "helpers" && <>
         <p className="mp-intro">Battle helpers wait in your bag until you use them in Monster Battle. Get more in the Shop.</p>
         <div className="cosmetic-grid">

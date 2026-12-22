@@ -16,11 +16,11 @@ assert.equal(rankAt(25), "Resident");
 
 // Every Shop item has a gate with the same name, and the owner's easy rules hold.
 import { gates, gateLevel } from "../src/levels.ts";
-import { frames, backgrounds, pets, titles, nameColors, nameFonts, outfitShop } from "../src/shop/cosmetics.ts";
+import { frames, backgrounds, pets, titles, nameColors, nameFonts, outfitShop, weapons } from "../src/shop/cosmetics.ts";
 import { outfits } from "../src/avatar/colors.ts";
 import { items } from "../src/battle/fight.ts";
 import { drinks, buy, unlocked } from "../src/wallet.ts";
-const cats = { frame: frames, background: backgrounds, pet: pets, title: titles, color: nameColors, font: nameFonts };
+const cats = { frame: frames, background: backgrounds, pet: pets, title: titles, color: nameColors, font: nameFonts, weapon: weapons };
 for (const [kind, cat] of Object.entries(cats)) for (const [id, v] of Object.entries(cat)) assert.equal(gates.find((g) => g.kind === kind && g.id === id)?.name, v.name, `${kind}:${id}`);
 for (const [id, o] of Object.entries(outfitShop)) { const g = gates.find((x) => x.kind === "outfit" && x.id === id); assert.equal(g?.level, o.level, id); assert.equal(g?.name, outfits[id].label); }
 for (const it of items) assert.equal(gates.find((g) => g.kind === "helper" && g.id === it.id)?.name, it.name);

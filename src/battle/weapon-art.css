@@ -1,0 +1,13 @@
+.weapon-art{position:relative;display:grid;justify-items:center;width:100%;overflow:hidden;direction:ltr}
+.weapon-art i{background:var(--art) 0 0/400% 100% no-repeat;animation:sprite-play 800ms steps(4,jump-none) infinite}
+.weapon-pic{width:112px;aspect-ratio:1;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--c,#8aa0c8) 50%,transparent))}
+.weapon-shot{width:74px;aspect-ratio:256/176}
+.weapon-art .weapon-shot{animation:sprite-play 400ms steps(4,jump-none) infinite,weapon-fly 1.8s ease-in infinite}
+@keyframes weapon-fly{0%{translate:-70px 0;opacity:0}20%{opacity:1}75%{opacity:1}100%{translate:70px 0;opacity:0}}
+@keyframes sprite-play{from{background-position:0 0}to{background-position:100% 0}}
+/* Rarity colors, shared by the Shop, the Inventory and the battle setup. */
+.r-common{--c:#9fb3c8!important}.r-uncommon{--c:#5fd98a!important}.r-rare{--c:#4aa8ff!important}.r-epic{--c:#c07bff!important}.r-legendary{--c:#ffb938!important}
+.cosmetic-card.r-legendary{box-shadow:0 0 26px #ffb93840,0 10px 26px #0006}
+@media (prefers-reduced-motion:reduce){.weapon-art i,.weapon-art .weapon-shot{animation:none}}
+/* On the level road a weapon is a small picture like the others. */
+.lv-item .weapon-art{flex:none;width:40px;border-radius:9px;background:rgb(var(--s2) / .67)}.lv-item .weapon-pic{width:40px}
