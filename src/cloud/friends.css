@@ -306,9 +306,8 @@ dialog .student-card { margin: 14px 0 0; }
 .sv-note { display: block; margin-top: 8px; text-align: center; color: var(--muted); text-transform: none; letter-spacing: 0; }
 .sv-wide { display: grid; gap: 10px; }
 dialog:has(.sv-wide) { width: min(1100px, 96vw); }
-dialog:has(.sv-books) { width: min(640px, 94vw); }
-.sv-books { display: grid; gap: 10px; max-height: 70vh; overflow: auto; }
-.sv-books .hs-go-out, .sv-wide .hs-go-out { justify-self: start; }
+.sv-books { max-height: 75vh; overflow: auto; }
+.sv-wide .hs-go-out { justify-self: start; }
 .sv-book { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: #0f1b33; }
 .sv-book b { display: flex; align-items: center; gap: 6px; }
 .sv-book small { color: var(--gold); text-transform: none; letter-spacing: 0; }

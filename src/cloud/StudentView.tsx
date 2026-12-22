@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BookOpen, Hospital, ScrollText, Skull } from "lucide-react";
+import { ArrowLeft, BookOpen, Hospital, ScrollText } from "lucide-react";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { type Card } from "./card";
@@ -22,7 +22,7 @@ type Showcase = { hospital: HospitalState | null; books: SharedBook[] | null; ar
 
 export function StudentView({ id, studentNo, name, close }: { id: string; studentNo: number; name: string; close: () => void }) {
   const [student, setStudent] = useState<Found | null>(null), [shared, setShared] = useState<Showcase | null>(null), [failed, setFailed] = useState(false);
-  const [view, setView] = useState<"card" | "hospital" | "books" | "archive" | "trophies">("card"), [door, setDoor] = useState<DepartmentId>();
+  const [view, setView] = useState<"card" | "hospital" | "books" | "archive">("card"), [door, setDoor] = useState<DepartmentId>();
   useEffect(() => {
     supabase?.rpc("friend_lookup", { code: studentNo }).then(({ data, error }) => {
       if (error || !Array.isArray(data) || !data[0]) setFailed(true); else setStudent(data[0] as Found);
@@ -39,16 +39,17 @@ export function StudentView({ id, studentNo, name, close }: { id: string; studen
       {failed ? <Empty>{tr("Could not open this student card. Try again.")}</Empty> : !student ? <Empty>{tr("Loading…")}</Empty> :
         view === "hospital" && storage ? (
           <section className="hs-map-visit sv-wide">{back}{door ? <HospitalMap visiting={storage} door={door} goOutside={() => setDoor(undefined)} /> : <Outside visiting={storage} enter={setDoor} />}</section>
-        ) : view === "books" && shared?.books ? (
-          <section className="sv-books">
+        ) : view === "books" && shared ? (
+          // The pixel books with their progress first, then the titles on the Library shelf.
+          <section className="sv-wide sv-books">
             {back}
-            {shared.books.length ? shared.books.map((b, i) => (
+            {!!shared.trophies && <Bestiary data={bookData(checkTrophies(shared.trophies))} />}
+            {shared.books?.map((b, i) => (
               <article key={i} className="sv-book"><b><BookOpen /> {b.title}</b>{b.subject && <small>{b.subject}</small>}
                 {!!b.topics?.length && <ul>{b.topics.map((t, j) => <li key={j}>{t}</li>)}</ul>}</article>
-            )) : <Empty>{tr("No books on the shelf yet.")}</Empty>}
+            ))}
+            {!shared.trophies && !shared.books?.length && <Empty>{tr("No books on the shelf yet.")}</Empty>}
           </section>
-        ) : view === "trophies" && shared?.trophies ? (
-          <section className="sv-wide">{back}<Bestiary data={bookData(checkTrophies(shared.trophies))} /></section>
         ) : view === "archive" && shared?.archive ? (
           <section className="sv-wide">{back}{history.length ? <Archive visiting={history} /> : <Empty>{tr("No patients in the archive yet.")}</Empty>}</section>
         ) : (
@@ -56,11 +57,10 @@ export function StudentView({ id, studentNo, name, close }: { id: string; studen
             <StudentCard card={{ ...student, created_at: student.member_since, is_admin: false } as Card} look={look} />
             <div className="sv-share">
               <button disabled={!storage} onClick={() => setView("hospital")}><Hospital /> {tr("Hospital")}</button>
-              <button disabled={!shared?.books} onClick={() => setView("books")}><BookOpen /> {tr("Books")}</button>
+              <button disabled={!shared?.books && !shared?.trophies} onClick={() => setView("books")}><BookOpen /> {tr("Books")}</button>
               <button disabled={!shared?.archive} onClick={() => setView("archive")}><ScrollText /> {tr("Patient archive")}</button>
-              <button disabled={!shared?.trophies} onClick={() => setView("trophies")}><Skull /> {tr("Bestiary and Timer book")}</button>
             </div>
-            {shared && !storage && !shared.books && !shared.archive && <small className="sv-note">{tr("This student keeps their hospital, books and archive private.")}</small>}
+            {shared && !storage && !shared.books && !shared.trophies && !shared.archive && <small className="sv-note">{tr("This student keeps their hospital, books and archive private.")}</small>}
           </>
         )}
     </Modal>
