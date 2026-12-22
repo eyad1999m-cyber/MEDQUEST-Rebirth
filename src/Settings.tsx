@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { Confetti } from "./Confetti";
-import { Heart, MessageCircle, Lock, Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
+import { CloudDownload, Heart, MessageCircle, Lock, Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
 import { applyTheme, getMuted, getTheme, type Theme } from "./theme";
 import { FeedbackInbox, whatsapp } from "./feedback";
 import { setVolumes, volumes } from "./sound";
 import { play } from "./battle/sfx";
+import { offlineSupported, turnOff, turnOn, useOffline } from "./offline";
 import { applyLang, t, useLang, tr } from "./i18n";
 
 const donate = "https://ipn.eg/S/mansi1000/instapay/3NLNDc";
@@ -46,13 +47,34 @@ function Appearance() {
   );
 }
 
+function OfflineCard() {
+  const { step, done, total } = useOffline();
+  return (
+    <article className="settings-sound">
+      <h3 className="row"><CloudDownload /> {t("Use without internet")}</h3>
+      <p className="avatar-note">{t("Saves the site on this device, so it opens with no internet. Turn it on once on each phone or computer.")}</p>
+      {!offlineSupported ? <p role="status">{t("This browser can't save the site. Try Chrome or Safari, not a private window.")}</p> : <>
+        <p className="avatar-note">{t("Download about 50 MB. Friends, study rooms, the leaderboard and Professor AI's answers still need the internet.")}</p>
+        {step === "saving" && <progress max={total || 1} value={done} aria-label={t("Use without internet")} />}
+        {step !== "off" && <p role={step === "saving" ? undefined : "status"}>{
+          step === "saving" ? t("Downloading… {n}%. Keep this page open.").replace("{n}", String(total ? Math.floor((done / total) * 100) : 0))
+          : step === "ready" ? t("Ready. The site opens without internet on this device and updates itself when you are online.")
+          : t("The download stopped. Check your internet and free space, then continue.")}</p>}
+        <div className="row">
+          {(step === "off" || step === "stopped") && <button className="action" onClick={turnOn}>{t(step === "off" ? "Turn on" : "Continue download")}</button>}
+          {step !== "off" && <button onClick={turnOff}>{t("Turn off")}</button>}
+        </div>
+      </>}
+    </article>
+  );
+}
+
 export function Settings() {
   const [v, set] = useState(volumes), lang = useLang();
   const change = (part: "effects" | "music", value: number) => { const next = { ...v, [part]: value / 100 }; set(next); setVolumes(next); };
   return (
     <div className="settings-grid">
     <Appearance />
-    {/* The "Use without internet" card goes in this stack, under Language. */}
     <div className="settings-stack">
     <article className="settings-sound">
       <h3 className="row">{t("Language")}</h3>
@@ -62,6 +84,7 @@ export function Settings() {
         ))}
       </div>
     </article>
+    <OfflineCard />
     </div>
     <article className="settings-sound">
       <h3 className="row"><Volume2 /> {t("Sound")}</h3>

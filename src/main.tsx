@@ -53,6 +53,7 @@ import "./style.css";
 import "./premium.css";
 import "./keepImages";
 import { Settings } from "./Settings";
+import { keepOffline, useOnline } from "./offline";
 import Guide, { guideUnseen } from "./guide/Guide";
 import { Tour } from "./guide/TourOverlay";
 import { LegalGate } from "./Legal";
@@ -88,6 +89,12 @@ const focusLab = lazyFeature(
   () => import("./focus/FocusLaboratory"),
   (m) => m.FocusLaboratory,
 );
+
+const needsNet = ["Friends", "Study Room", "Leaderboard"];
+function OfflineNote({ page }: { page: string }) {
+  if (useOnline()) return null;
+  return <p className="offline-note" role="status">{needsNet.includes(page) ? t("This page needs the internet.") : page === "Professor AI" ? t("No internet. Your books still open, but Professor AI's answers need the internet.") : t("No internet. Your progress is saved on this device and goes to your account when the internet is back.")}</p>;
+}
 
 function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
@@ -271,6 +278,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
             </nav>
           </details>
         </header>
+        <OfflineNote page={page} />
         <Tutor active={page === "Professor AI"} entry={entry} />
         {page !== "Professor AI" && (
           <main>
@@ -313,6 +321,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
     </div>
   );
 }
+if (import.meta.env.PROD) void keepOffline();
 const root = createRoot(document.getElementById("root")!);
 if (import.meta.env.DEV && location.pathname === "/character-lab") {
   import("./lab/Lab").then(({ default: Lab }) => root.render(<Lab />));

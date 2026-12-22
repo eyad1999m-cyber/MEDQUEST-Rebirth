@@ -6,6 +6,7 @@ import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { Captcha, captchaKey } from "./captcha";
 import { leaked } from "./leaked";
+import { keptSession } from "./kept";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
 import { roomItems } from "./roomArt";
@@ -49,15 +50,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setReady(true);
-    });
+    // Without internet an old token can't be renewed and supabase-js answers "no session", after up to 30 s of trying.
+    // The session saved here opens the app then; a real sign-out removes it from storage first.
+    const open = (next: Session | null) => { setSession(next); setReady(true); };
+    const wait = setTimeout(() => {
+      const kept = location.search.includes("code=") ? null : keptSession(); // an email link signs in on its own
+      if (kept) open(kept);
+    }, navigator.onLine ? 5000 : 0);
+    supabase.auth.getSession().then(({ data }) => { clearTimeout(wait); open(data.session ?? keptSession()); });
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
-      setSession(next);
+      setSession(event === "SIGNED_OUT" ? null : next ?? keptSession());
       if (event === "PASSWORD_RECOVERY") setMode("new-password");
     });
-    return () => data.subscription.unsubscribe();
+    return () => { clearTimeout(wait); data.subscription.unsubscribe(); };
   }, []);
 
   if (!supabase) return children;
@@ -172,9 +177,10 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     // A progress reset (progress_epoch, migration 0028) clears this device before anything is saved, so old progress is not uploaded again.
     // Asked before every save, because a reset can run while this tab is open. No answer: save nothing, try again next time.
     const ifCurrent = (save: () => void) => {
-      supabase?.rpc("progress_epoch").then(({ data, error }) => {
+      supabase?.rpc("progress_epoch").then(async ({ data, error }) => {
         if (error && error.code !== "PGRST202") return; // PGRST202: the function is not there yet, so there was no reset
-        if (applyReset(localStorage, data)) return location.reload();
+        if (await applyReset(localStorage, data).catch(() => null)) return location.reload();
+        if (localStorage.getItem(resetKey) !== data && data) return; // the clear failed: save nothing, try again next time
         if (live) save();
       });
     };
@@ -209,13 +215,19 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     addEventListener(SESSION_DONE, standing);
     addEventListener("hashchange", moved);
     let sentBooks = "", sentTrophies = "";
-    const tick = () => { refresh(); ifCurrent(save); };
+    // Prizes of the last finished week and month, once per app open (migration 0011); asked again if the app opened without internet.
+    let claimed = false;
+    const claim = () => {
+      if (claimed) return;
+      claimed = true;
+      supabase?.rpc("claim_leaderboard_awards").then(({ data, error }) => {
+        if (error) { claimed = false; return; }
+        const won = (data ?? []) as Award[];
+        if (won.length) { creditAwards(localStorage, won); setWon(won); }
+      });
+    };
+    const tick = () => { refresh(); ifCurrent(save); claim(); };
     tick();
-    // Prizes of the last finished week and month, once per app open (migration 0011).
-    supabase?.rpc("claim_leaderboard_awards").then(({ data }) => {
-      const won = (data ?? []) as Award[];
-      if (won.length) { creditAwards(localStorage, won); setWon(won); }
-    });
     const timer = setInterval(tick, 60_000);
     // Keeps my study room seat while I study on other pages (seats free after 2 minutes unseen).
     const beat = () => {
@@ -236,10 +248,11 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     beat();
     const seat = setInterval(beat, 30_000);
     addEventListener("focus", tick);
+    addEventListener("online", tick);
     // Another tab of this browser applied a reset: this one still holds the old student in memory.
     const resetElsewhere = (e: StorageEvent) => { if (e.key === resetKey) location.reload(); };
     addEventListener("storage", resetElsewhere);
-    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); removeEventListener("storage", resetElsewhere); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); };
+    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); removeEventListener("online", tick); removeEventListener("storage", resetElsewhere); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); };
   }, [refresh, userId]);
   return (
     <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, news, ready, seen, refresh }}>
