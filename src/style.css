@@ -130,8 +130,6 @@ nav {
   height: calc(100% - 68px);
   overflow: auto;
   padding: 0 13px 20px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
 }
 nav small {
   display: block;
@@ -933,3 +931,11 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 /* Arabic / RTL: mirror the sidebar and keep numbers readable */
 :root[dir="rtl"] body { font-family: "Segoe UI", Tahoma, system-ui, sans-serif; }
 :root[dir="rtl"] .gift-rain { direction: ltr; }
+/* Premium scrollbars: slim rounded pill, soft by default, accent on hover. One style for every theme, and it mirrors in RTL. */
+* { --sb: rgb(var(--veil, 255 255 255) / .2); --sb-hot: color-mix(in srgb, var(--cyan, #38dfef) 70%, transparent); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--sb); border: 3px solid transparent; border-radius: 99px; background-clip: padding-box; transition: background-color .2s; }
+::-webkit-scrollbar-thumb:hover { background: var(--sb-hot); background-clip: padding-box; border-width: 2px; }
+::-webkit-scrollbar-thumb:active { background: var(--cyan, #38dfef); background-clip: padding-box; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--sb) transparent; } }
