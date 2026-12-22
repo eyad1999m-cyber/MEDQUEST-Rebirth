@@ -32,7 +32,7 @@
 .tome::before,.tome::after{content:"";position:absolute;inset:0;background:var(--art) 0 0/100% 100%}
 .tome::before{clip-path:inset(0 0 0 50%)}
 .tome::after{clip-path:inset(0 50% 0 0)}
-.tome.opening:not(.rtl)::after,.tome.closing:not(.rtl)::after,.tome.opening.rtl::before,.tome.closing.rtl::before{visibility:hidden}
+:is(.opening,.closing) .tome:not(.rtl)::after,:is(.opening,.closing) .tome.rtl::before{visibility:hidden}
 .tome-half{position:absolute;z-index:1;top:var(--top);bottom:var(--bottom);width:var(--pw)}
 .tome-half.first{left:calc(var(--c) - var(--pw))}
 .tome-half.last{left:var(--c);cursor:pointer}
@@ -78,11 +78,14 @@
 @keyframes tome-shade{0%,100%{opacity:0}50%{opacity:.34}}
 
 /* The cover swings open while the book slides from the middle to its open place. */
-.tome-cover{position:absolute;z-index:4;top:0;bottom:6%;left:var(--c);width:calc(var(--w) - var(--c) - var(--w)*.01);transform-origin:left;transform-style:preserve-3d;animation:tome-swing 1.15s cubic-bezier(.5,.05,.3,1) .12s both}
-.rtl .tome-cover{left:calc(var(--w)*.01);width:calc(var(--c) - var(--w)*.01);transform-origin:right}
-.tome-cover .tome-half{width:var(--pw);top:var(--top);bottom:14.5%}
-.tome-cover .tome-face.back .tome-half{left:auto;right:0}
-.rtl .tome-cover .tome-face.back .tome-half{right:auto;left:0}
+.tome-cover{position:absolute;z-index:4;top:0;bottom:9.3%;left:50%;width:50%;transform-origin:left;transform-style:preserve-3d;animation:tome-swing 1.15s cubic-bezier(.5,.05,.3,1) .12s both}
+.rtl .tome-cover{left:0;transform-origin:right}
+/* inside of the cover: the other half of the same drawing, so nothing jumps when it lands */
+.tome-cover .tome-face.back{background:var(--art) 0 0/200% auto}
+.rtl .tome-cover .tome-face.back{background-position:100% 0}
+.tome-cover .tome-half{width:var(--pw);top:calc(var(--w)*.0244);bottom:auto;height:calc(var(--w)*.5641)}
+.tome-cover .tome-face.back .tome-half{left:auto;right:calc(var(--w)*.0021)}
+.rtl .tome-cover .tome-face.back .tome-half{right:auto;left:calc(var(--w)*-.0021)}
 .opening .tome{animation:tome-slide 1.27s cubic-bezier(.4,0,.3,1) both}
 .closing .tome-cover,.closing .tome{animation-direction:reverse}
 .closing .tome{animation:tome-slide 1.27s cubic-bezier(.4,0,.3,1) reverse both}
@@ -106,12 +109,14 @@
 .single.rtl .tome-half.last{left:auto;right:0}
 .single>.tome-half.first{display:none}
 .single .tome-leaf{left:0}.single.rtl .tome-leaf{left:100%}
-.single .tome-cover{left:0;width:99%}.single.rtl .tome-cover{left:1%}
-.single .tome-cover .tome-face.back .tome-half{left:0;right:auto}
-.single.tome.opening::before,.single.tome.closing::before{visibility:visible}
+.single .tome-cover{left:0;width:100%}
+.single .tome-cover .tome-half{top:3.6%;height:84%}
+:is(.opening,.closing) .tome.single.rtl::before{visibility:visible}
 @media (max-width:640px){@keyframes tome-slide{from{transform:scale(.72)}to{transform:none}}.bestiary-shelf{justify-content:center;gap:24px}.tome-closed{width:150px}}
 .tome-page .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){.tome-solid{transition:none}.tome-dialog::backdrop{animation:none}}
 .single .tome-page{gap:.35em;padding:2em 2.4em}
 .single .tome-no{bottom:1.5em}
 .single .tome-art{width:9em;height:8.4em}.single .tome-art img{width:7.2em;height:7.2em}.single .tome-beast{width:8em}
+/* the small book is the one that opens, so it leaves its place meanwhile */
+.bestiary:has(.tome-dialog[open]) .tome-solid{visibility:hidden}
