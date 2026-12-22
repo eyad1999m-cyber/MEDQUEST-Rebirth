@@ -1,6 +1,11 @@
 -- Every signed-in student may open any student's hospital, patient archive and books, even an empty one,
 -- and like a hospital. A student can still hide a part by choosing 'me' in Privacy.
 -- Apply after 0034. Rollback: supabase/rollback/0035_open_hospitals.sql.
+-- 'me' for books and archive was the 0031 default and can't be told from a choice, so the old values are kept
+-- here and the rollback puts them back. On 2026-12-22 all 12 students were on the defaults (friends, me, me).
+create table public.share_before_0035 as select id, show_hospital, show_books, show_archive from public.profiles;
+alter table public.share_before_0035 enable row level security;
+revoke all on public.share_before_0035 from public, anon, authenticated;
 update public.profiles set show_hospital = 'everyone' where show_hospital = 'friends';
 update public.profiles set show_books = 'everyone', show_archive = 'everyone';
 alter table public.profiles alter column show_hospital set default 'everyone',

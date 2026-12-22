@@ -1,7 +1,10 @@
--- Rollback for 0035: likes go away, sharing defaults back to 0031/0034 (choices made since stay as they are).
+-- Rollback for 0035: likes go away, sharing defaults back to 0031/0034 (sharing choices restored from share_before_0035).
 drop function if exists public.student_showcase(uuid);
 drop function if exists public.like_hospital(uuid, boolean);
 drop table if exists public.hospital_likes;
+update public.profiles p set show_hospital = b.show_hospital, show_books = b.show_books, show_archive = b.show_archive
+  from public.share_before_0035 b where b.id = p.id;
+drop table if exists public.share_before_0035;
 alter table public.profiles alter column show_hospital set default 'friends', alter column show_books set default 'me', alter column show_archive set default 'me';
 create function public.student_showcase(target uuid)
 returns table (hospital jsonb, books jsonb, archive jsonb, trophies jsonb)
