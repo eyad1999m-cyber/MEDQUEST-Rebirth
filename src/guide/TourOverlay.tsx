@@ -5,6 +5,7 @@ import { applyLang, tr, useLang } from "../i18n";
 import { openBook, readShelf } from "../library/shelf";
 import { CARDS_EVENT, readCards } from "../practice/cards";
 import { href } from "../navigation";
+import { warmHospital } from "../hospital/Views";
 import { place, READER_EVENT, readTour, saveTour, steps, TOUR_EVENT, type Box, type Step } from "./tour";
 import "./guide.css";
 
@@ -17,7 +18,8 @@ export function LangPick() {
   );
 }
 
-const shown = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth; };
+/** On screen, and not the view the hospital camera is leaving. */
+const shown = (el: Element) => { if (el.closest(".hs-gone")) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth; };
 function targets(step: Step) {
   for (const s of (innerWidth <= 740 && step.phone) || step.at || []) { const found = [...document.querySelectorAll<HTMLElement>(s)].filter(shown); if (found.length) return found; }
   return [];
@@ -33,7 +35,9 @@ function frame(els: Element[]): Box | null {
 }
 const books = () => Object.entries(readShelf(localStorage));
 
-const GLIDE = 460, WAIT = 900; // ms: the light's move between steps, and how long it holds still for the next page to load
+const hospitalAt = steps.findIndex((s) => s.page === "My Hospital");
+
+const GLIDE = 460, WAIT = 900, FADE = 160, STEP_IN = 850; // ms: the light's move between steps, and how long it holds still for the next page, that page's fade, the pause between two doors
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 type View = { hole: Box | null; x: number; y: number };
 
@@ -56,7 +60,13 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
   if (way.current.at !== at) way.current = { at, back: at < way.current.at };
   useEffect(() => {
     const turned = !!step.page && location.hash !== href(step.page), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (turned) location.hash = href(step.page!);
+    const body = document.querySelector(".body");
+    let there = !turned || still;
+    if (turned && still) location.hash = href(step.page!);
+    // The old page fades out, and the new one fades in once its pictures are in (see `start` below).
+    const turn = there ? 0 : window.setTimeout(() => { there = true; opened = performance.now(); location.hash = href(step.page!); }, FADE);
+    if (!there) body?.classList.add("tour-turn");
+    if (at >= hospitalAt - 4 && at <= hospitalAt) warmHospital(); // its pictures are in before the tour walks in
     card.current?.focus({ preventScroll: true });
     if (!step.at) scrollTo(0, 0);
     const had = new Set(books().map(([id]) => id)), added = () => books().find(([id]) => !had.has(id));
@@ -71,9 +81,10 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
     let glow: Element | null = null;
     const done = () => step.done === "card" || step.done === "tap" ? made : step.done === "editor" ? !!document.querySelector(".profile-editor") : step.done === "library" ? location.hash === "#library" : step.done === "book" && !!added();
     let raf = 0, last = "", scrolled: HTMLElement | null = null, from = now.current, start = 0, aim: number | null = null;
-    const opened = performance.now();
+    let opened = performance.now(), pressed = 0, presses = 0;
     // Pages open, pictures load and the menu slides, so the light follows its target every frame.
     const tick = () => {
+      if (!there) { raf = requestAnimationFrame(tick); return; }
       if (done()) {
         const book = step.done === "book" && added();
         if (book && book[1].shelf === "study") openBook(book[0]); // the next step shows it in Professor AI
@@ -85,16 +96,25 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
       if (!box) return; // the tour has just closed
       const main = els.at(-1); // the last target is the one the student uses
       if (main && main !== scrolled) {
+        const jump = still || !from || (turned && !scrolled);
         if (scrolled) scrolled.style.scrollMarginTop = "";
-        from = now.current; start = 0; // the page loaded, or the target itself changed: glide to it
+        from = now.current; start = 0; opened = performance.now(); // the page loaded, or the target itself changed: glide to it
         scrolled = main;
         main.style.scrollMarginTop = "90px"; // clear the sticky header
-        main.scrollIntoView({ block: main.offsetHeight > innerHeight * 0.6 ? "start" : "center", behavior: turned || still || !from ? "auto" : "smooth" });
+        main.scrollIntoView({ block: main.offsetHeight > innerHeight * 0.6 ? "start" : "center", behavior: jump ? "auto" : "smooth" });
       }
       const t = performance.now();
+      // A camera move in the page: let it finish first, but while the page is still dark only wait for its pictures.
+      const moving = !!document.querySelector(body?.classList.contains("tour-turn") ? ".hs-views.wait" : ".hs-views:not(.still), .uv.moving");
+      if (step.enter && !(moving && start) && presses < 6 && t - pressed > STEP_IN && ![...document.querySelectorAll(step.at![0])].some(shown)) {
+        const door = step.enter.map((s) => document.querySelector(s)).find((d) => d && shown(d));
+        if (door) { door.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); pressed = t; presses++; }
+      }
       if (!start) {
-        if (from && step.at && !hole && t - opened < WAIT) { raf = requestAnimationFrame(tick); return; }
+        const loading = !hole || moving || [...main!.querySelectorAll("img")].some((i) => !i.complete && i.loading !== "lazy");
+        if (from && step.at && loading && t - opened < (moving ? 4 * WAIT : WAIT)) { raf = requestAnimationFrame(tick); return; }
         start = t;
+        body?.classList.remove("tour-turn");
       }
       box.style.height = "auto";
       const tall = box.offsetHeight;
@@ -118,7 +138,7 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) go(null); };
     addEventListener("keydown", esc);
     return () => {
-      cancelAnimationFrame(raf); removeEventListener("keydown", esc); removeEventListener(CARDS_EVENT, saved); removeEventListener("click", tapped, true);
+      cancelAnimationFrame(raf); clearTimeout(turn); body?.classList.remove("tour-turn"); removeEventListener("keydown", esc); removeEventListener(CARDS_EVENT, saved); removeEventListener("click", tapped, true);
       glow?.classList.remove("tour-point");
       if (scrolled) scrolled.style.scrollMarginTop = "";
       if (step.reader) dispatchEvent(new CustomEvent(READER_EVENT, { detail: {} }));

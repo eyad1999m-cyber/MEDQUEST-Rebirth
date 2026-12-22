@@ -11,6 +11,8 @@ export type Step = {
   at?: string[];
   /** Instead of `at` on a phone, where both columns do not fit. */
   phone?: string[];
+  /** Pressed one after another (the first one on screen each time) until `at[0]` shows: the tour walks in by itself. */
+  enter?: string[];
   /** What the book reader opens for this step (Reader listens for READER_EVENT). */
   reader?: { panel?: "topics" | "list"; tool?: "pen" | "cover" };
   /** One button to make glow inside the lit area. */
@@ -22,6 +24,7 @@ export type Step = {
   next?: Say;
 };
 export const READER_EVENT = "medquest:tour-reader";
+const HOSPITAL_TAB = '.hs-tabs [role="tab"]:nth-child(2)';
 const game = (page: string) => [`.battle-card:has([href="#${page}"])`];
 /** A card of tips shown before the tour leaves a page; [section, tip number] picks from the Guide. */
 function tips(page: string, at: string, picks: [section: string, tip: number][]): Step {
@@ -71,9 +74,9 @@ export const steps: Step[] = [
   { page: "Focus Lab", at: [".fl-panel"], title: ["Your book's headings are here too", "عناوين كتابك هنا كمان"],
     body: ["Choose your book, then the lecture you are studying: the headings found in your uploaded book appear here. No headings yet? Add them from the book index in Professor AI.", "اختار كتابك وبعدين المحاضرة اللي بتذاكرها: العناوين اللي في الكتاب اللي رفعته بتظهر هنا. لو لسه مفيش عناوين، ضيفها من فهرس الكتاب في الأستاذ الذكي."] },
   tips("Focus Lab", ".fl-panel", [["Focus Lab", 0], ["Focus Lab", 1]]),
-  { page: "My Studies", at: [".my-studies"], point: ".ms-galaxy-btn", title: ["Your books are galaxies", "كتبك بقت مجرات"],
+  { page: "My Studies", at: [".uv:has(.uv-map)", ".my-studies"], enter: [".uv-back"], point: ".ms-galaxy-btn", title: ["Your books are galaxies", "كتبك بقت مجرات"],
     body: ["Every study book is a galaxy, each chapter a solar system and each lecture a planet (a short one is a star). Press Discover planets on a book to fly in. With two books or more, your whole universe shows on top: tap a galaxy to enter it. No planets yet? Add the lectures from the book index first.", "كل كتاب مذاكرة مجرة، وكل فصل مجموعة شمسية، وكل محاضرة كوكب (والقصيرة نجمة). اضغط اكتشف الكواكب على أي كتاب عشان تدخله. ولو عندك كتابين أو أكتر هتلاقي الكون بتاعك كله فوق: اضغط على أي مجرة تدخلها. لسه مفيش كواكب؟ ضيف المحاضرات من فهرس الكتاب الأول."] },
-  { page: "My Studies", at: [".my-studies"], title: ["Light your planets", "نوّر كواكبك"],
+  { page: "My Studies", at: [".uv:has(.uv-inside), .ms-book > .km", ".uv", ".my-studies"], enter: [".uv-galaxy", ".ms-galaxy-btn:not(.on)"], title: ["Light your planets", "نوّر كواكبك"],
     body: ["A planet changes colour as you go: viewed, studied, then mastered. Tap one to open its page, mark it and earn coins and XP, or link it to a related topic. A planet with cards due asks to be reviewed.", "لون الكوكب بيتغير معاك: شفتها، وبعدين ذاكرتها، وبعدين أتقنتها. اضغط على الكوكب تفتح صفحته أو تعلّم عليه وتاخد كوينز وXP، أو تربطه بموضوع قريب منه. والكوكب اللي عليه بطاقات ميعادها جه بيطلب مراجعة."] },
   tips("My Studies", ".my-studies", [["My Studies", 0], ["My Studies", 2]]),
   { page: "Practice", at: [".pr-modes"], title: ["Practice in peace", "اتدرب براحتك"],
@@ -93,7 +96,13 @@ export const steps: Step[] = [
   tips("Achievements", "main > .heading + *", [["Achievements", 0], ["Achievements", 1]]),
   { page: "Profile", at: [".bestiary-shelf"], title: ["Your books are on show", "كتبك الناس بتشوفها"],
     body: ["The monsters you defeated and the study room timers you finished are kept in two books. Other students can open them from your card, and see your doctor too.", "الوحوش اللي هزمتها والتايمرات اللي خلصتها في غرفة المذاكرة محفوظين في كتابين. أصحابك وباقي الطلاب يقدروا يفتحوهم من الكارنيه بتاعك ويشوفوا شخصيتك."] },
-  { page: "My Hospital", at: [".hs-scene"], point: ".hs-patient-button", done: "tap", title: ["Your patient", "المريض بتاعك"],
+  { page: "My Hospital", at: [".hs-outside", ".hs-stage"], enter: [".hs-go-out", HOSPITAL_TAB], title: ["Your hospital", "المستشفى بتاعتك"],
+    body: ["The coins you earn from studying build this hospital, room by room. Let's go inside.", "الكوينز اللي بتكسبها من المذاكرة بتبني المستشفى دي أوضة أوضة. يلا ندخل جوه."],
+    next: ["Go inside", "ندخل"] },
+  { page: "My Hospital", at: [".hs-stage", ".hs-outside"], enter: [".hs-door", HOSPITAL_TAB], title: ["The departments", "أقسام المستشفى"],
+    body: ["Every room is a department. Tap one to see what it needs, then open or upgrade it with coins. One of these rooms is your patient's.", "كل أوضة قسم. اضغط على أي أوضة تشوف محتاجة إيه، وافتحها أو طوّرها بالكوينز. وواحدة من الأوض دي أوضة المريض بتاعك."],
+    next: ["To my patient", "وديني للمريض"] },
+  { page: "My Hospital", at: [".hospital > .hs-scene", ".hs-stage"], enter: [".hs-visit", ".hs-tile:has(.hs-scene) > button", '.hs-tabs [role="tab"]:first-child'], point: ".hs-patient-button", done: "tap", title: ["Your patient", "المريض بتاعك"],
     body: ["This patient depends on your studying. They go home after 7 care days: days with a finished focus session. Tap the patient to check on them.", "المريض ده معتمد على مذاكرتك. بيروّح بعد ٧ أيام رعاية: يعني أيام خلصت فيها جلسة تركيز. اضغط على المريض عشان تطمن عليه."] },
   { page: "My Hospital", at: [".hs-card"], title: ["Don't leave your patient", "متسيبش المريض"],
     body: ["Miss one day and the patient gets sicker: the blood drops by a quarter. Four days in a row and you lose them. Each focus minute earns a coin: build departments with them, and every 30% of the hospital takes a day off the stay, down to 4 days.", "لو غبت يوم واحد المريض بيتعب: الدم بينزل ربع. ولو أربع أيام ورا بعض بيضيع منك. كل دقيقة تركيز بكوين: طوّر بيها أقسام المستشفى، وكل ٣٠٪ منها بيقلل يوم من مدة المريض، لحد ٤ أيام."] },

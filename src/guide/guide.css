@@ -56,3 +56,7 @@
 .tour-point { outline: 3px solid var(--cyan); outline-offset: 2px; border-radius: 8px; box-shadow: 0 0 18px var(--cyan); }
 .tour-card #tour-body { white-space: pre-line; }
 @media (max-width: 740px) { .tour-skip:has(+ .tour-back) { display: none; } .tour-back { margin-inline-start: 0; } } /* no room for three buttons: the X skips */
+/* Pages cross over in the dark while the tour changes page. */
+:root:has(.tour) .body > :not(header) { transition: opacity .3s ease; }
+.body.tour-turn > :not(header) { opacity: 0; transition-duration: .16s !important; }
+@media (prefers-reduced-motion: reduce) { :root:has(.tour) .body > :not(header) { transition: none; } }
