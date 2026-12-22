@@ -68,14 +68,17 @@ a[href]:not(.action):hover > article, article:is(a, button):hover { border-color
 .donate .action svg, .donate-heart svg { fill: currentColor; }
 .donate-heart { position: relative; flex: none; display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; color: #ff8fab; background: #ffffff14; border: 1px solid #ffffff2e; }
 .donate .donate-heart svg { width: 52px; height: 52px; filter: drop-shadow(0 4px 14px #ff4f7e99); animation: donate-beat 1.6s ease-in-out infinite; }
-.donate .donate-ecg { position: absolute; inset-block: 0; inset-inline-end: 0; width: calc(100% - 650px); height: 100%; opacity: .6; animation: donate-ecg 4.8s linear infinite; }
+.donate .donate-ecg { position: absolute; inset-block: 0; inset-inline-end: 0; width: calc(100% - 650px); height: 100%; opacity: .85; filter: drop-shadow(0 0 6px #ff5f8f); animation: donate-ecg 4.8s linear infinite; }
 [dir="rtl"] .donate { --glow: 88%; }
 [dir="rtl"] .donate .donate-ecg { transform: scaleX(-1); }
 .donate-ecg path { fill: none; stroke: #ff8fab; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 @media (min-width: 701px) and (max-width: 1000px) { .donate .donate-ecg { display: none; } }
-@keyframes donate-beat { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.16); } 24% { transform: scale(1.02); } 32% { transform: scale(1.1); } }
-@keyframes donate-ecg { 0% { clip-path: inset(0 100% 0 0); } 60%, 85% { clip-path: inset(0); opacity: .6; } 100% { clip-path: inset(0); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .donate-heart svg, .donate-ecg { animation: none !important; } }
+.donate-heart::before, .donate-heart::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ff8fab; opacity: 0; animation: donate-ring 1.6s ease-out infinite; }
+.donate-heart::after { animation-delay: .32s; }
+@keyframes donate-ring { 0%, 12% { transform: scale(.9); opacity: .7; } 90%, 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes donate-beat { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.28); } 24% { transform: scale(1.02); } 32% { transform: scale(1.16); } }
+@keyframes donate-ecg { 0% { clip-path: inset(0 100% 0 0); } 60%, 85% { clip-path: inset(0); opacity: .85; } 100% { clip-path: inset(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .donate-heart svg, .donate-heart::before, .donate-heart::after, .donate-ecg { animation: none !important; } }
 @media (max-width: 700px) {
   .settings-grid > .donate { flex-direction: column; gap: 18px; padding: 24px 20px; text-align: center; background: radial-gradient(circle at 50% 16%, #a3265c, transparent 52%), linear-gradient(160deg, #4a1238, #24103a 62%, #1a1036); }
   .donate > div { justify-items: center; }
