@@ -4,6 +4,7 @@ import { IdCard } from "lucide-react";
 import { Empty } from "../ui";
 import { supabase } from "./client";
 import { CardContext, cardColumns, type Card } from "./card";
+import { tr } from "../i18n";
 
 // First sign-in: the student fills the ID card fields (migration 0002) before the app opens.
 export function CardSetup({ userId, email, children }: { userId: string; email: string; children: ReactNode }) {
@@ -81,32 +82,32 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
       <Brand />
       <article className="account">
         {state === "loading" ? (
-          <Empty>Loading your student card…</Empty>
+          <Empty>{tr("Loading your student card…")}</Empty>
         ) : state === "error" ? (
           <>
-            <p role="alert" className="account-error">Your student card could not load.</p>
-            <button className="account-secondary" onClick={load}>Retry</button>
+            <p role="alert" className="account-error">{tr("Your student card could not load.")}</p>
+            <button className="account-secondary" onClick={load}>{tr("Retry")}</button>
           </>
         ) : (
           <>
             <h2>
               <IdCard />
-              Create your student card
+              {tr("Create your student card")}
             </h2>
             <form onSubmit={submit}>
               <label>
-                Full name
+                {tr("Full name")}
                 <input name="full_name" autoComplete="name" maxLength={80} required />
               </label>
               <fieldset className="card-gender">
-                <legend>Doctor</legend>
-                <label><input type="radio" name="gender" value="male" required /> Male</label>
-                <label><input type="radio" name="gender" value="female" /> Female</label>
+                <legend>{tr("Doctor")}</legend>
+                <label><input type="radio" name="gender" value="male" required /> {tr("Male")}</label>
+                <label><input type="radio" name="gender" value="female" /> {tr("Female")}</label>
               </fieldset>
               <label>
-                Academic year
+                {tr("Academic year")}
                 <select name="academic_year" required defaultValue="">
-                  <option value="" disabled>Choose your year</option>
+                  <option value="" disabled>{tr("Choose your year")}</option>
                   {[1, 2, 3, 4, 5, 6, 7].map((y) => <option key={y} value={y}>Year {y}</option>)}
                 </select>
               </label>
@@ -120,7 +121,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
               </label>
               {error && <p role="alert" className="account-error">{error}</p>}
               <button className="account-primary" disabled={busy}>
-                {busy ? "Saving…" : "Create card"}
+                {busy ? "Saving…" : tr("Create card")}
               </button>
             </form>
           </>

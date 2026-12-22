@@ -15,6 +15,7 @@ import { levelOf, MAX_LEVEL, milestones } from "./levels";
 import { LevelJourney } from "./LevelTrack";
 import { readSamples } from "./focus/samples";
 import { logDay, readLog, studyAnalytics, weekdays } from "./stats";
+import { tr } from "./i18n";
 
 // Dashboard card: the first open daily and weekly mission; anywhere on it opens the Missions page.
 export function Missions() {
@@ -26,7 +27,7 @@ export function Missions() {
         <small className="row">
           {period === "daily" ? <Sun /> : <CalendarDays />}
           {period === "daily" ? "Daily" : "Weekly"}
-          {list.some((x) => x.done && !x.claimed) && <span className="ready-tag">Claim</span>}
+          {list.some((x) => x.done && !x.claimed) && <span className="ready-tag">{tr("Claim")}</span>}
           <span className="mission-when">{countdown(all.left(period))}</span>
         </small>
         <div className="split">
@@ -38,15 +39,15 @@ export function Missions() {
     );
   };
   return (
-    <a className="missions" href={href("Missions")} aria-label="Open Missions">
+    <a className="missions" href={href("Missions")} aria-label={tr("Open Missions")}>
       <article>
         <h2>
           <Target />
-          Missions
+          {tr("Missions")}
         </h2>
         {show("daily")}
         {show("weekly")}
-        <span className="see-more">See more <ArrowRight /></span>
+        <span className="see-more">{tr("See more")} <ArrowRight /></span>
       </article>
     </a>
   );
@@ -90,9 +91,9 @@ export function StudyActivity() {
       <div className="split">
         <h2>
           <Activity />
-          Study Activity
+          {tr("Study Activity")}
         </h2>
-        <p>Last 7 days</p>
+        <p>{tr("Last 7 days")}</p>
       </div>
       <div className="stats">
         {[
@@ -108,7 +109,7 @@ export function StudyActivity() {
         ))}
       </div>
       <figure>
-        <figcaption>Focused hours</figcaption>
+        <figcaption>{tr("Focused hours")}</figcaption>
         <div className="week">
           {week.map((d) => (
             <div key={d.date.getTime()}>

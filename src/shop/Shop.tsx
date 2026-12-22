@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Coins, Lock, Store } from "lucide-react";
 import { buy, chairArt, chairs, coins, items, loadDesk, price, themes, themePrices, type Chair, type Item, type Product, type Theme } from "../cloud/roomArt";
 import "./shop.css";
+import { tr } from "../i18n";
 
 // Shop section for study room designs and desk items, paid from the shared coin balance.
 const art = (name: string) => `./study-room/${name}.webp`;
@@ -27,7 +28,7 @@ export function RoomShop() {
   return (
     <div className="shop">
       <section className="shop-hero">
-        <div><small>Shop</small><h2>Make your study room yours</h2><p>Buy room designs for the rooms you host and items for your desk.</p></div>
+        <div><small>{tr("Shop")}</small><h2>Make your study room yours</h2><p>Buy room designs for the rooms you host and items for your desk.</p></div>
         <strong className="shop-wallet"><Coins /> {wallet.toLocaleString()}</strong>
       </section>
       {notice && <p className="shop-notice" role="status">{notice}</p>}

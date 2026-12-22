@@ -19,6 +19,7 @@ import { PetBuddy } from "../shop/Pet";
 import type { Pet } from "../shop/cosmetics";
 import { chairArt, chairs, isChair, isLamp, items, loadDesk, roomItems, themes, toggle, wearChair, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
+import { tr } from "../i18n";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
 // shortcut: polls every 5 s instead of Supabase Realtime; R3 moves chat, reactions and presence to Realtime.
@@ -144,9 +145,9 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
         <div key={i.code} className="team-invite room-invite" role="status">
           <span className="team-invite-icon"><DoorOpen /></span>
           <span className="team-invite-text"><small>Study room invitation · {i.players} / {seats} players</small>
-            <span><b>{i.invited_by}</b> invited you to <b>{i.room_name}</b></span></span>
-          <button className="friends-primary" disabled={busy || i.players >= seats} onClick={() => join(i.code)}>Join</button>
-          <button className="account-secondary" onClick={() => decline(i.code)}>Decline</button>
+            <span><b>{i.invited_by}</b> {tr("invited you to")} <b>{i.room_name}</b></span></span>
+          <button className="friends-primary" disabled={busy || i.players >= seats} onClick={() => join(i.code)}>{tr("Join")}</button>
+          <button className="account-secondary" onClick={() => decline(i.code)}>{tr("Decline")}</button>
         </div>
       ))}
       <div className="room-lobby-cards">
@@ -277,7 +278,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             {code} {copied ? <Check /> : <Copy />}
           </button>
           <span className="room-chip"><i className="room-dot" /> {people.length} / {seats} players</span>
-          <button className="friends-primary" disabled={!empty} onClick={() => setInviting(true)}><UserPlus /> Invite</button>
+          <button className="friends-primary" disabled={!empty} onClick={() => setInviting(true)}><UserPlus /> {tr("Invite")}</button>
           <button className="room-leave" onClick={leave}><LogOut /> Leave room</button>
         </div>
       </header>
@@ -307,9 +308,9 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           {room.i_am_host && (
             <div className="room-controls">
               {p.phase === "idle" || p.phase === "done"
-                ? <button onClick={() => timer("start", pick === "ring" ? ring3 : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) })}><Play /> Start</button>
+                ? <button onClick={() => timer("start", pick === "ring" ? ring3 : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) })}><Play /> {tr("Start")}</button>
                 : <>
-                    <button onClick={() => timer(p.paused ? "resume" : "pause")}>{p.paused ? <><Play /> Resume</> : <><Pause /> Pause</>}</button>
+                    <button onClick={() => timer(p.paused ? "resume" : "pause")}>{p.paused ? <><Play /> {tr("Resume")}</> : <><Pause /> Pause</>}</button>
                     <button onClick={() => timer("stop")}><Square /> Stop</button>
                   </>}
             </div>
@@ -347,7 +348,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
               {Array.from({ length: empty }, (_, i) => (
                 <li key={`w${i}`} className="room-waiting">
                   <span className="room-waiting-icon"><Users /></span><span>Waiting for a friend</span>
-                  <button onClick={() => setInviting(true)}><Plus /> Invite</button>
+                  <button onClick={() => setInviting(true)}><Plus /> {tr("Invite")}</button>
                 </li>
               ))}
             </ul>
@@ -365,7 +366,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             <Fold sub id="chance" title="Drop chance">
             <ul className="room-streak">
               <li><Flame /> Streak <b>{dropToday.streak} {dropToday.streak === 1 ? "day" : "days"}</b><em>+{Math.min(10, dropToday.streak * 2)}%</em></li>
-              <li><Clock /> This week <b>{hm(dropToday.week)}</b><em>+{Math.min(10, Math.floor(dropToday.week / 300))}%</em></li>
+              <li><Clock /> {tr("This week")} <b>{hm(dropToday.week)}</b><em>+{Math.min(10, Math.floor(dropToday.week / 300))}%</em></li>
               <li><Dices /> Drop chance now <b>{Math.round(dropToday.chance * 100)}%</b></li>
             </ul>
             </Fold>
@@ -401,7 +402,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             )}
                         {won && <p className="room-notice" role="status">{won}</p>}
           </Fold>
-          <Fold id="room-sound" title={<>Sound</>}>
+          <Fold id="room-sound" title={<>{tr("Sound")}</>}>
             <small className="room-goal-text">Alpha waves and your YouTube sound now play across the whole app. Control them from the speaker button in the top bar.</small>
             <button type="button" className="snd-test" onClick={() => dispatchEvent(new Event(openSoundEvent))}>Open sound controls</button>
           </Fold>
@@ -422,7 +423,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                   {bookId && (
                     <label>Topic from the book
                       <select value="" onChange={(e) => { const t = books.find((x) => x.fileId === bookId)?.topics.find((x) => x.id === e.target.value); if (t) saveStudying({ ...studying, topic: t.title.slice(0, 60) }); }}>
-                        <option value="">Choose a topic…</option>
+                        <option value="">{tr("Choose a topic…")}</option>
                         {books.find((x) => x.fileId === bookId)?.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
                       </select>
                     </label>
@@ -548,7 +549,7 @@ function TimerCards({ owned, host, players, pick, onPick, active, grown, now }: 
               <li><b>This week:</b> every 5 hours you studied in the last 7 days, with the normal timer or a room, adds +1% (up to +10%).</li>
               <li><b>Tree and Fireplace:</b> your progress is saved, continue them in any room.</li>
               <li><b>Candle, Ice, Potion, Hourglass:</b> breaks are fine, but they vanish if you do not finish within twice their time.</li>
-              <li><b>Prizes</b> are paid to every student who sat in the room from the start.</li>
+              <li><b>{tr("Prizes")}</b> are paid to every student who sat in the room from the start.</li>
             </ul>
           )}
           {more && <div className="tc-grid">{rest.map(card)}</div>}
@@ -634,15 +635,15 @@ function InviteFriends({ people, close }: { people: Person[]; close: () => void 
   const shown = friends?.filter((f) => !people.some((p) => p.id === f.id));
   async function invite(f: Friend) {
     const { data } = (await supabase?.rpc("room_invite", { friend: f.id })) ?? {};
-    setSent({ ...sent, [f.id]: ({ sent: "Invited", already: "In the room", full: "Room is full", not_friend: "Not a friend" } as Record<string, string>)[data as string] ?? "Try again" });
+    setSent({ ...sent, [f.id]: ({ sent: "Invited", already: "In the room", full: "Room is full", not_friend: "Not a friend" } as Record<string, string>)[data as string] ?? tr("Try again") });
   }
   return (
     <Modal title="Invite a friend" close={close}>
-      {!shown ? <p>Loading friends…</p> : !shown.length ? <p>No friends to invite yet. Add friends from the Friends page.</p> : (
+      {!shown ? <p>{tr("Loading friends…")}</p> : !shown.length ? <p>No friends to invite yet. Add friends from the Friends page.</p> : (
         <ul className="room-invite-list">
           {shown.map((f) => (
             <li key={f.id}><span>{f.full_name}</span>
-              <button className="friends-primary" disabled={!!sent[f.id]} onClick={() => invite(f)}>{sent[f.id] ?? <><UserPlus /> Invite</>}</button></li>
+              <button className="friends-primary" disabled={!!sent[f.id]} onClick={() => invite(f)}>{sent[f.id] ?? <><UserPlus /> {tr("Invite")}</>}</button></li>
           ))}
         </ul>
       )}

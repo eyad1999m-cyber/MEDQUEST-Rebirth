@@ -4,7 +4,7 @@ import { applyTheme, getMuted, getTheme, type Theme } from "./theme";
 import { FeedbackInbox, whatsapp } from "./feedback";
 import { setVolumes, volumes } from "./sound";
 import { play } from "./battle/sfx";
-import { applyLang, t, useLang } from "./i18n";
+import { applyLang, t, useLang, tr } from "./i18n";
 
 // Settings: game volume. Effects and background music apply to every game.
 const themes: [Theme, string, typeof Sun][] = [["default", "Default", Palette], ["dark", "Dark", Moon], ["light", "Light", Sun]];
@@ -19,7 +19,7 @@ function Appearance() {
         {themes.map(([t, name, Icon]) => <button key={t} role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => pick(t)}><Icon /> {name}</button>)}
       </div>
       <label className="row theme-muted"><input type="checkbox" checked={muted} onChange={(e) => pick(theme, e.target.checked)} /> Muted colors (calmer accents)</label>
-      <p className="avatar-note">Saved on this device.</p>
+      <p className="avatar-note">{tr("Saved on this device.")}</p>
     </article>
   );
 }
@@ -53,7 +53,7 @@ export function Settings() {
     <article className="settings-sound">
       <h3 className="row"><MessageCircle /> {t("Contact us")}</h3>
       <p className="avatar-note">{t("Questions, ideas or a problem? Message us on WhatsApp.")}</p>
-      <a className="action" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> WhatsApp</a>
+      <a className="action" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {tr("WhatsApp")}</a>
     </article>
     <FeedbackInbox />
     </>

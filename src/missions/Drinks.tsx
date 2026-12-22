@@ -12,6 +12,7 @@ import { gateLevel, level } from "../levels";
 import MyStuff from "../shop/MyStuff";
 import "../levels.css";
 import { bump } from "../achievements/engine.ts";
+import { tr } from "../i18n";
 
 // Boost drinks. Icons stand in if a drink picture fails to load.
 const looks: Record<DrinkId, { icon: LucideIcon; rarity: string }> = {
@@ -97,9 +98,9 @@ export default function Inventory() {
       </div>
       {tab !== "drinks" ? <MyStuff tab={tab} /> : <div className="drinks-page">
       <div className="drink-head">
-        <p className="mp-intro">Drink one when you are ready to study: the boost starts right away.</p>
+        <p className="mp-intro">{tr("Drink one when you are ready to study: the boost starts right away.")}</p>
         <span className="pill-balance"><PillIcon />{w.pills} pills</span>
-        <button className={`drink-help${help ? " on" : ""}`} aria-expanded={help} aria-label="How to get drinks" onClick={() => setHelp(!help)}><CircleAlert /></button>
+        <button className={`drink-help${help ? " on" : ""}`} aria-expanded={help} aria-label={tr("How to get drinks")} onClick={() => setHelp(!help)}><CircleAlert /></button>
       </div>
       {help && <HowToGet />}
       {running && (
@@ -121,7 +122,7 @@ export default function Inventory() {
               <small className="drink-odds">{chance(id)}</small>
               <strong className="drink-count">× {n}</strong>
               <button className="mp-claim" disabled={!n || !!running} onClick={() => sip.start(id)}>
-                Drink
+                {tr("Drink")}
               </button>
             </article>
           );
@@ -131,21 +132,21 @@ export default function Inventory() {
         <section className="drink-test">
           <b>Test tools (preview only)</b>
           <div className="row">
-            <button className="drink-keep" onClick={fillTestAccount}>Fill test account</button>
+            <button className="drink-keep" onClick={fillTestAccount}>{tr("Fill test account")}</button>
             <small>Level 101, 100,000 coins, 5,000 pills, 20 of every drink, 99 battle items, every hospital department at level {MAX_LEVEL}</small>
           </div>
           <div className="row">
-            <button className="drink-keep" onClick={() => ids.forEach((id) => grant(localStorage, { xp: 0, coins: 0, drink: id }))}>+1 of every drink</button>
-            <button className="drink-keep" disabled={!running} onClick={() => { const x = JSON.parse(localStorage.getItem("medquest.rewards.v1") ?? "{}"); x.drink = null; localStorage.setItem("medquest.rewards.v1", JSON.stringify(x)); dispatchEvent(new Event("medquest:wallet")); }}>End the running drink</button>
+            <button className="drink-keep" onClick={() => ids.forEach((id) => grant(localStorage, { xp: 0, coins: 0, drink: id }))}>{tr("+1 of every drink")}</button>
+            <button className="drink-keep" disabled={!running} onClick={() => { const x = JSON.parse(localStorage.getItem("medquest.rewards.v1") ?? "{}"); x.drink = null; localStorage.setItem("medquest.rewards.v1", JSON.stringify(x)); dispatchEvent(new Event("medquest:wallet")); }}>{tr("End the running drink")}</button>
           </div>
           <div className="row">
-            <small>Finish a plan day of:</small>
+            <small>{tr("Finish a plan day of:")}</small>
             {[1, 3, 5, 7].map((h) => <button key={h} className="drink-keep" onClick={() => { const d = claimPlanDay(localStorage, `test-${Date.now()}`, h * 60); if (d) { grant(localStorage, { xp: 0, coins: 0, drink: d }); setReveal(d); } }}>{h} h</button>)}
-            <button className="drink-keep" onClick={() => grant(localStorage, { xp: 0, coins: 0, pills: 50 })}>+50 pills</button>
-            <button className="drink-keep" onClick={() => grant(localStorage, { xp: 0, coins: 100 })}>+100 coins</button>
+            <button className="drink-keep" onClick={() => grant(localStorage, { xp: 0, coins: 0, pills: 50 })}>{tr("+50 pills")}</button>
+            <button className="drink-keep" onClick={() => grant(localStorage, { xp: 0, coins: 100 })}>{tr("+100 coins")}</button>
           </div>
           <div className="row">
-            <small>Win a drink:</small>
+            <small>{tr("Win a drink:")}</small>
             {ids.map((id) => <button key={id} className={`drink-keep ${id}`} onClick={() => { grant(localStorage, { xp: 0, coins: 0, drink: id }); setReveal(id); }}>{drinks[id].name}</button>)}
           </div>
         </section>
@@ -172,8 +173,8 @@ export function DrinkReveal({ id, close }: { id: DrinkId; close: () => void }) {
         <h2>{drinks[id].name}</h2>
         <p>{effect(id)}</p>
         <div className="row drink-actions">
-          <button className="mp-claim" disabled={busy} title={busy ? "Another drink is still running" : undefined} onClick={() => sip.start(id)}>Drink now</button>
-          <button className="drink-keep" onClick={close} autoFocus>Keep in Inventory</button>
+          <button className="mp-claim" disabled={busy} title={busy ? "Another drink is still running" : undefined} onClick={() => sip.start(id)}>{tr("Drink now")}</button>
+          <button className="drink-keep" onClick={close} autoFocus>{tr("Keep in Inventory")}</button>
         </div>
       </div>
     </div>
@@ -186,20 +187,20 @@ function HowToGet() {
   return (
     <section className="drink-how">
       <div>
-        <h3>1 · Missions</h3>
-        <p>Finish all 3 daily missions or all 5 weekly missions, then claim the bonus: it drops a random drink.</p>
+        <h3>{tr("1 · Missions")}</h3>
+        <p>{tr("Finish all 3 daily missions or all 5 weekly missions, then claim the bonus: it drops a random drink.")}</p>
         <small>Daily: {drops.daily.map(([d, n]) => `${drinks[d].name} ${pct(n)}`).join(" · ")}</small>
         <small>Weekly: {drops.weekly.map(([d, n]) => `${drinks[d].name} ${pct(n)}`).join(" · ")}</small>
       </div>
       <div>
-        <h3>2 · Study Plan</h3>
-        <p>Finish every task of a day in your Study Plan for a gift drink. The more hours that day had, the better your luck.</p>
-        <table><thead><tr><th>Day</th>{ids.map((d) => <th key={d}>{drinks[d].name}</th>)}</tr></thead>
+        <h3>{tr("2 · Study Plan")}</h3>
+        <p>{tr("Finish every task of a day in your Study Plan for a gift drink. The more hours that day had, the better your luck.")}</p>
+        <table><thead><tr><th>{tr("Day")}</th>{ids.map((d) => <th key={d}>{drinks[d].name}</th>)}</tr></thead>
           <tbody>{planDrops.map((p, i) => <tr key={p.fromHours}><td>{i < planDrops.length - 1 ? `${p.fromHours}-${planDrops[i + 1].fromHours} h` : `${p.fromHours} h +`}</td>{ids.map((d) => <td key={d}>{pct(p.table.find(([x]) => x === d)?.[1] ?? 0)}</td>)}</tr>)}</tbody>
         </table>
       </div>
       <div>
-        <h3>3 · Shop</h3>
+        <h3>{tr("3 · Shop")}</h3>
         <p>Every achievement star gives pills (2, 5, then 12). Spend them in the Shop on the exact drink you want.</p>
         <small>{ids.map((d) => `${drinks[d].name} ${prices[d]}`).join(" · ")} pills</small>
       </div>
@@ -213,7 +214,7 @@ export function Shop() {
   return (
     <div className="drinks-page">
       <div className="drink-head">
-        <p className="mp-intro">Earn pills from achievement stars and trade them for the drink you want.</p>
+        <p className="mp-intro">{tr("Earn pills from achievement stars and trade them for the drink you want.")}</p>
         <span className="pill-balance"><PillIcon />{w.pills} pills</span>
       </div>
       <div className="drink-grid">

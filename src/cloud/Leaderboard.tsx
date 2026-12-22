@@ -5,6 +5,7 @@ import { playerId } from "./card";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { useTitles } from "./awards";
+import { tr } from "../i18n";
 
 // Friends the student took off their board, kept on this device. New friends show up by default.
 const hiddenKey = "medquest.board.hidden.v1";
@@ -13,7 +14,7 @@ const readHidden = (): string[] => { try { const v = JSON.parse(localStorage.get
 // Friends leaderboard (migration 0008): you and your friends, gains in the chosen period.
 type Row = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; me: boolean;
   xp: number; study_minutes: number; questions: number; bosses: number | null; streak: number };
-const periods = { day: "Today", week: "This week", month: "This month", all: "All time" } as const;
+const periods = { day: "Today", week: tr("This week"), month: tr("This month"), all: tr("All time") } as const;
 const metrics = {
   xp: ["XP", (r: Row) => r.xp, (v: number) => `${v.toLocaleString()} XP`],
   study_minutes: ["Study hours", (r: Row) => r.study_minutes, (v: number) => `${(v / 60).toFixed(1)} h`],
@@ -57,22 +58,22 @@ export function Leaderboard({ team }: { team?: string }) {
         <div className="privacy-choices">
           {Object.entries(metrics).filter(([k]) => !team || k === "xp" || k === "study_minutes").map(([k, [l]]) => <button key={k} aria-pressed={shown === k} onClick={() => setMetric(k as Metric)}>{l}</button>)}
         </div>
-        {!team && <div className="privacy-choices"><button aria-pressed={picking} onClick={() => setPicking(!picking)}>Choose friends</button></div>}
+        {!team && <div className="privacy-choices"><button aria-pressed={picking} onClick={() => setPicking(!picking)}>{tr("Choose friends")}</button></div>}
       </div>
       {picking && !team && rows && (
-        <div className="board-pick" aria-label="Friends on your leaderboard">
+        <div className="board-pick" aria-label={tr("Friends on your leaderboard")}>
           {rows.filter((r) => !r.me).map((r) => (
             <label key={r.id}><input type="checkbox" checked={!hidden.includes(r.id)} onChange={() => toggle(r.id)} /> {r.full_name}</label>
           ))}
-          {rows.length < 2 && <small>No friends to choose yet.</small>}
+          {rows.length < 2 && <small>{tr("No friends to choose yet.")}</small>}
         </div>
       )}
-      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>Loading leaderboard…</Empty> : (
+      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>{tr("Loading leaderboard…")}</Empty> : (
         <>
           <ol className="board-list" aria-label={`${label}, ${periods[period].toLowerCase()}`}>
             {sorted.map((r, i) => <Place key={r.id} row={r} rank={i + 1} value={show(value(r))} title={titles[r.id]} share={Math.max(0, value(r)) / Math.max(1, value(sorted[0]))} />)}
           </ol>
-          {sorted.length < 2 && <Empty>{team ? "Invited friends show here once they join." : "Add friends to race them here. Friends who hide themselves in Privacy are not shown."}</Empty>}
+          {sorted.length < 2 && <Empty>{team ? tr("Invited friends show here once they join.") : tr("Add friends to race them here. Friends who hide themselves in Privacy are not shown.")}</Empty>}
         </>
       )}
     </div>

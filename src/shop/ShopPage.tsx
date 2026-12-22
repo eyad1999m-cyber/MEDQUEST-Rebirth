@@ -16,6 +16,7 @@ import { buyHelper, helperPrices } from "./helpers";
 import { gateLevel } from "../levels";
 import { href } from "../navigation";
 import "../levels.css";
+import { tr } from "../i18n";
 
 // Owner art in public/shop, keyed with scripts/drink-art.py.
 const colors: Record<Item, string> = { hint: "#ffcf5e", fifty: "#e8dcc0", shield: "#38a8ff", heart: "#ff5a7a" };
@@ -36,7 +37,7 @@ function Helpers() {
   return (
     <div className="drinks-page">
       <div className="drink-head">
-        <p className="mp-intro">Spend coins on helpers for Monster Battle. Use them during a fight.</p>
+        <p className="mp-intro">{tr("Spend coins on helpers for Monster Battle. Use them during a fight.")}</p>
         <span className="pill-balance"><Coins />{wallet.toLocaleString("en-US")} coins</span>
       </div>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
@@ -55,7 +56,7 @@ function Helpers() {
           );
         })}
       </div>
-      <a className="avatar-note" href="#monster-battle">Use them in Monster Battle</a>
+      <a className="avatar-note" href="#monster-battle">{tr("Use them in Monster Battle")}</a>
     </div>
   );
 }
@@ -95,7 +96,7 @@ function useShelf() {
         <div className="cosmetic-art">{art}</div>
         <b>{name}</b>
         {mine
-          ? <a className="shop-wear" href={href("Inventory")} title="Wear or take it off in your Inventory">{on ? <><Check /> Wearing</> : "Owned"} · Inventory</a>
+          ? <a className="shop-wear" href={href("Inventory")} title="Wear or take it off in your Inventory">{on ? <><Check /> {tr("Wearing")}</> : "Owned"} · Inventory</a>
           : <button className="mp-claim" disabled={locked || short > 0} onClick={act}>{locked ? <><Lock /> Level {need}</> : <>{short > 0 ? <Lock /> : <Coins />} {price.toLocaleString("en-US")}</>}</button>}
       </article>
     );
@@ -111,12 +112,12 @@ function Looks() {
     <div className="drinks-page cosmetics">
       <div className="cosmetic-preview">
         <FramedHead frame={c.frame} background={c.background} />
-        <p className="mp-intro">Frames go around your avatar at the top of every page. Backgrounds go behind your doctor on your student card.</p>
+        <p className="mp-intro">{tr("Frames go around your avatar at the top of every page. Backgrounds go behind your doctor on your student card.")}</p>
       </div>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
-      <h3>Avatar frames</h3>
+      <h3>{tr("Avatar frames")}</h3>
       <div className="cosmetic-grid">{(Object.keys(frames) as Frame[]).map((f) => card("frame", f, frames[f].name, frames[f].price, img(frameArt(f))))}</div>
-      <h3>Profile backgrounds</h3>
+      <h3>{tr("Profile backgrounds")}</h3>
       <div className="cosmetic-grid wide">{(Object.keys(backgrounds) as Background[]).map((b) => card("background", b, backgrounds[b].name, backgrounds[b].price, img(backgroundArt(b))))}</div>
     </div>
   );
@@ -126,7 +127,7 @@ function Pets() {
   const { card, notice } = useShelf();
   return (
     <div className="drinks-page">
-      <p className="mp-intro">Your pet sits next to the focus timer. It watches while you study, sleeps in your breaks and cheers when you finish a session.</p>
+      <p className="mp-intro">{tr("Your pet sits next to the focus timer. It watches while you study, sleeps in your breaks and cheers when you finish a session.")}</p>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
       <div className="cosmetic-grid">{(Object.keys(pets) as Pet[]).map((p) => card("pet", p, pets[p].name, pets[p].price, img(petArt(p, "idle"))))}</div>
     </div>
@@ -154,7 +155,7 @@ function Names() {
         <article className={`cosmetic-card font${c.font ? "" : " on"}`}>
           <div className="cosmetic-art">{sample({})}</div>
           <b>Original font</b>
-          <button className="shop-wear" aria-pressed={!c.font} onClick={() => wear(localStorage, "font", null)}>{c.font ? "Use" : <><Check /> Wearing</>}</button>
+          <button className="shop-wear" aria-pressed={!c.font} onClick={() => wear(localStorage, "font", null)}>{c.font ? "Use" : <><Check /> {tr("Wearing")}</>}</button>
         </article>{(Object.keys(nameFonts) as NameFont[]).map((k) => card("font", k, nameFonts[k].name, nameFonts[k].price, sample({ fontFamily: nameFonts[k].family })))}</div>
     </div>
   );
@@ -217,7 +218,7 @@ export default function ShopPage({ room }: { room?: ReactNode }) {
         <div><small>MEDQUEST Store</small><h2>Spend what you earn</h2><p>Coins come from studying and games. Pills come from achievement stars.</p></div>
         <div className="shop-balances"><span><Coins />{wallet.toLocaleString("en-US")}<small>coins</small></span><span><PillIcon />{w.pills}<small>pills</small></span></div>
       </section>
-      <div className="shop-tabs" role="tablist" aria-label="Shop">
+      <div className="shop-tabs" role="tablist" aria-label={tr("Shop")}>
         {tabs.map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon />{label}</button>)}
         {room && <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}><Armchair />Study room</button>}
       </div>

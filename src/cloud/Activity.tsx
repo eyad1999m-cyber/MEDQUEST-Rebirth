@@ -4,6 +4,7 @@ import { Empty } from "../ui";
 import { supabase } from "./client";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
+import { tr } from "../i18n";
 
 // Friends' milestones (migration 0014), written by the database when stats or prizes change.
 type Item = { id: number; user_id: string; full_name: string; avatar: Record<string, unknown>; me: boolean;
@@ -32,10 +33,10 @@ export function Activity() {
     });
   }, []);
   if (error) return <p className="account-error" role="alert">{error}</p>;
-  if (!items) return <Empty>Loading activity…</Empty>;
-  if (!items.length) return <Empty>No milestones yet. Level ups, streaks, monster wins, study hours and prizes from you and your friends show here.</Empty>;
+  if (!items) return <Empty>{tr("Loading activity…")}</Empty>;
+  if (!items.length) return <Empty>{tr("No milestones yet. Level ups, streaks, monster wins, study hours and prizes from you and your friends show here.")}</Empty>;
   return (
-    <ol className="feed" role="tabpanel" aria-label="Friends activity">
+    <ol className="feed" role="tabpanel" aria-label={tr("Friends activity")}>
       {items.map((i) => <Entry key={i.id} item={i} />)}
     </ol>
   );
@@ -48,7 +49,7 @@ function Entry({ item: i }: { item: Item }) {
     <li className={`feed-item${i.me ? " me" : ""}`} style={{ "--k": color } as CSSProperties}>
       <canvas className="friend-portrait" ref={useBust(look)} role="img" aria-label="" />
       <span className="feed-text">
-        <span><b>{i.me ? "You" : i.full_name}</b> {text(i)}</span>
+        <span><b>{i.me ? tr("You") : i.full_name}</b> {text(i)}</span>
         <small>{ago(i.created_at)}</small>
       </span>
       <span className="feed-icon"><Icon /></span>

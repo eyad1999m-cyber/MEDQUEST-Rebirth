@@ -9,6 +9,7 @@ import { growth } from "./share";
 import { readSky } from "./sky";
 import { Burst, useUpgrade } from "./Upgrade";
 import { useLeave, useZoom } from "./useZoom";
+import { tr } from "../i18n";
 
 // The 3 × 3 building seen from its front corner, back rows first so nearer rooms cover the ones behind.
 const PLAN: DepartmentId[][] = [["icu", "ot", "lab"], ["er", "room", "ultrasound"], ["garage", "pharmacy", "reception"]];
@@ -50,7 +51,7 @@ export default function HospitalMap({ visiting, door, goOutside: showOutside, co
   const whole = growth(storage, levels);
   const short = next ? next.cost - coins : 0, sky = readSky(storage).on, spot = CELLS.find(c => c.id === picked)!;
   return (
-    <section className="hs-map" aria-label="Hospital departments" ref={view}>
+    <section className="hs-map" aria-label={tr("Hospital departments")} ref={view}>
       <p className="hs-map-intro">
         <button type="button" className="hs-go-out" onClick={goOutside}>← Outside</button>{visiting ? "Tap a room to look inside." : <>Tap a room to go in, then open or upgrade it with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.</>}
         {import.meta.env.DEV && !visiting && <button type="button" className="hs-test-coins" onClick={() => addTestCoins(localStorage, 5000)}>+5,000 test coins (dev only)</button>}
@@ -92,10 +93,10 @@ export default function HospitalMap({ visiting, door, goOutside: showOutside, co
             <small>{level ? `Level ${level}` : "Locked"}</small>
           </p>}
           <p>{d.blurb}{d.id === "room" && !visiting && " Its walls, floor and equipment are upgraded inside the room."}</p>
-          {visiting ? null : d.id === "room" ? <button type="button" className="hs-visit" onClick={openRoom}>Visit your patient</button>
+          {visiting ? null : d.id === "room" ? <button type="button" className="hs-visit" onClick={openRoom}>{tr("Visit your patient")}</button>
             : next ? <>
               <button type="button" disabled={blocked || short > 0 || !!charging} onClick={() => build(d.id)}>
-                {level ? `Upgrade to ${next.level}` : "Open"} · ✦ {next.cost.toLocaleString("en-US")}
+                {level ? `Upgrade to ${next.level}` : tr("Open")} · ✦ {next.cost.toLocaleString("en-US")}
               </button>
               {!blocked && short > 0 && <div className="hs-goal">
                 <progress value={coins} max={next.cost} aria-label="Coins saved for this upgrade" />
