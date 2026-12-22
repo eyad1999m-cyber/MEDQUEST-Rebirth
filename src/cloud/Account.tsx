@@ -4,6 +4,8 @@ import type { Session } from "@supabase/supabase-js";
 import { LogOut, UserRound } from "lucide-react";
 import { Empty } from "../ui";
 import { supabase } from "./client";
+import { Captcha, captchaKey } from "./captcha";
+import { leaked } from "./leaked";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
 import { roomItems } from "./roomArt";
@@ -183,7 +185,8 @@ export function Account() {
   const auth0 = useContext(AuthContext),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    [captcha, setCaptcha] = useState({ token: "", tries: 0 });
 
   if (!supabase || !auth0)
     return (
@@ -204,20 +207,25 @@ export function Account() {
     setNotice("");
     if ((mode === "sign-up" || mode === "new-password") && password !== confirm)
       return setError("Passwords do not match.");
+    const captchaToken = captcha.token || undefined;
+    if (captchaKey && mode !== "new-password" && !captchaToken)
+      return setError("Wait for the security check to finish, then try again.");
     setBusy(true);
     try {
+      if ((mode === "sign-up" || mode === "new-password") && (await leaked(password)))
+        throw new Error("This password appeared in a public data leak. Choose a different one.");
       if (mode === "sign-in") {
-        const { error } = await auth.signInWithPassword({ email, password });
+        const { error } = await auth.signInWithPassword({ email, password, options: { captchaToken } });
         if (error) throw error;
       } else if (mode === "sign-up") {
-        const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: back() } });
+        const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: back(), captchaToken } });
         if (error) throw error;
         if (!data.session) {
           setMode("sign-in");
           setNotice("Account created. Open the confirmation link we emailed you, then sign in here.");
         }
       } else if (mode === "reset") {
-        const { error } = await auth.resetPasswordForEmail(email, { redirectTo: back() });
+        const { error } = await auth.resetPasswordForEmail(email, { redirectTo: back(), captchaToken });
         if (error) throw error;
         setNotice("If an account exists for this email, a reset link is on its way.");
       } else {
@@ -230,6 +238,7 @@ export function Account() {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
     } finally {
       setBusy(false);
+      setCaptcha((c) => ({ token: "", tries: c.tries + 1 })); // a token works once
     }
   }
 
@@ -297,6 +306,13 @@ export function Account() {
             Confirm password
             <input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
           </label>
+        )}
+        {captchaKey && needsEmail && (
+          <Captcha
+            key={captcha.tries}
+            onToken={(token) => setCaptcha((c) => ({ ...c, token }))}
+            onFail={() => setError("The security check could not load. Turn off your ad blocker or check your internet, then reload.")}
+          />
         )}
         {error && <p role="alert" className="account-error">{error}</p>}
         {notice && <p role="status">{notice}</p>}
