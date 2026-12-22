@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
-import { listFiles, loadFile, saveFile } from "../tutor/readerStore";
+import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
 import { parsePages, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
 import { OPEN_CARDS, OPEN_CARDS_KEY, OPEN_DECK_KEY } from "../practice/reminders";
 import { readCards } from "../practice/cards";
@@ -120,6 +120,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
   }
   async function upload(f: File) {
     if (f.type && f.type !== "application/pdf") return setReading("Choose a PDF file.");
+    try { await checkPdf(f); } catch (e) { return setReading((e as Error).message); }
     try {
       const saved = await saveFile(f);
       if (!readShelf(localStorage)[saved.id]) shelve(localStorage, [saved.id], { subject: exam.trim() || "Unsorted", shelf: kind });

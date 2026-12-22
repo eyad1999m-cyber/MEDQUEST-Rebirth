@@ -38,7 +38,7 @@ export function useTitles(ids: string[]) {
 export function usePrizes() {
   const [prizes, setPrizes] = useState<Prize[]>([]);
   useEffect(() => {
-    supabase?.from("leaderboard_prizes").select("*").order("max_rank").then(({ data }) => setPrizes((data ?? []) as Prize[]));
+    supabase?.from("leaderboard_prizes").select("kind, max_rank, coins, pills, title").order("max_rank").then(({ data }) => setPrizes((data ?? []) as Prize[]));
   }, []);
   return prizes;
 }

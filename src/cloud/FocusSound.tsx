@@ -5,12 +5,13 @@ import { playEnd, readSound, startAlpha, writeSound, youtubeId } from "./roomSou
 
 // Focus sound for the whole app (header speaker button): alpha waves and a YouTube sound that keep playing on every page,
 // with volume and on/off controlled by the student. The study room's end-of-round sounds read the same settings.
+const PLAYER = "https://www.youtube-nocookie.com"; // also the only origin our player messages may reach
 export const openSoundEvent = "medquest:sound-open";
 export function FocusSound() {
   const [open, setOpen] = useState(false), [sound, setSound] = useState(readSound), box = useRef<HTMLDivElement>(null), player = useRef<HTMLIFrameElement>(null);
   const change = (next: Partial<typeof sound>) => { const v = { ...sound, ...next }; setSound(v); writeSound(v); };
   const videoId = youtubeId(sound.link);
-  const setVideoVolume = () => player.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "setVolume", args: [Math.round(sound.vol * 100)] }), "*");
+  const setVideoVolume = () => player.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "setVolume", args: [Math.round(sound.vol * 100)] }), PLAYER);
   useEffect(() => { if (sound.alpha) return startAlpha(sound.vol); }, [sound.alpha, sound.vol]);
   useEffect(setVideoVolume, [sound.vol]);
   useEffect(() => {
@@ -37,7 +38,7 @@ export function FocusSound() {
           <label className="snd-link"><span>YouTube link</span>
             <input value={sound.link} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => change({ link: e.target.value })} />
           </label>
-          {videoId && <iframe ref={player} onLoad={() => { player.current?.contentWindow?.postMessage('{"event":"listening"}', "*"); setTimeout(setVideoVolume, 800); }} className="room-video" title="Focus sound" src={`https://www.youtube-nocookie.com/embed/${videoId}?loop=1&playlist=${videoId}&enablejsapi=1`} allow="autoplay; encrypted-media" />}
+          {videoId && <iframe ref={player} onLoad={() => { player.current?.contentWindow?.postMessage('{"event":"listening"}', PLAYER); setTimeout(setVideoVolume, 800); }} className="room-video" title="Focus sound" src={`${PLAYER}/embed/${videoId}?loop=1&playlist=${videoId}&enablejsapi=1`} allow="autoplay; encrypted-media" />}
           {sound.link.trim() && !videoId && <small className="snd-hint">That does not look like a YouTube link.</small>}
           <button type="button" className="snd-test" onClick={() => playEnd(null, false)}>Test end sound</button>
           <small className="snd-hint">Press Play on the video to start it. It keeps playing while you move between pages.</small>
