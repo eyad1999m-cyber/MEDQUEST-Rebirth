@@ -31,7 +31,8 @@ import { Portrait } from "./avatar/Portrait";
 import { playerLook } from "./avatar/colors";
 import { readSamples } from "./focus/samples";
 import { recordAnswer, studyAnalytics } from "./stats";
-import { care, readWard } from "./hospital/care";
+import { portrait } from "./hospital/people";
+import { keepWard } from "./hospital/share";
 import { answer, countRightDay, dailyReward, dayKey, giftDays, GIFT_DAYS, today } from "./dailyQuestion";
 import { marked } from "./practice/bank";
 import { drinks, type DrinkId } from "./wallet";
@@ -255,7 +256,7 @@ function Question() {
   );
 }
 function Patient() {
-  const c = care(readWard(localStorage), readSamples(localStorage).map((s) => s.completedAt), Date.now());
+  const [c] = useState(() => keepWard(localStorage, readSamples(localStorage).map((s) => s.completedAt), Date.now()));
   return (
     <article className="care">
       <div className="split">
@@ -266,7 +267,7 @@ function Patient() {
         <small>{c.condition}</small>
       </div>
       <div className="row patient">
-        <i className="ward-face" role="img" aria-label={c.patient.name} style={{ backgroundImage: `url(/hospital/${c.patient.sex}_stand.webp)` }} />
+        <i className="ward-face" role="img" aria-label={c.patient.name} style={{ backgroundImage: portrait(c.patient, "stand").reverse().map((src) => `url(${src})`).join(", ") }} />
         <div>
           <h3>{c.patient.name}</h3>
           <p>{c.died ? "Lost · a new patient is waiting" : c.complete ? "Recovered · ready to go home" : c.visitedToday ? "Visited today" : "Waiting for your visit today"}</p>

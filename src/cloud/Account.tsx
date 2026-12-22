@@ -14,7 +14,7 @@ import { potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roo
 import { grant } from "../wallet";
 import { RequestsContext, roomStatusKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
-import { mergeHospital, packHospital, switchHospital, type HospitalState } from "../hospital/share";
+import { keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital, type CareState, type HospitalState } from "../hospital/share";
 import { finishCoins, linkedUser, prepareCoins } from "../economy/accountCoins";
 import { WALLET_EVENT } from "../economy/wallet";
 import { readSamples } from "../focus/samples";
@@ -114,6 +114,21 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
         supabase!.from("hospitals").upsert({ state }, { onConflict: "user_id" }).then(({ error }) => { if (!error) sent = text; });
       });
     };
+    // The patient and the archive (migration 0030), saved apart from what friends can see.
+    let sentCare = "";
+    const syncCare = (force = false) => {
+      if (!force && JSON.stringify(packCare(localStorage)) === sentCare) return;
+      supabase?.from("hospitals").select("care").eq("user_id", userId).maybeSingle<{ care: CareState | null }>().then(({ data, error }) => {
+        if (error || !live || !data) return; // not loaded, or the hospital itself is not saved yet
+        const here = JSON.stringify(packCare(localStorage));
+        if (data.care) mergeCare(localStorage, data.care);
+        keepWard(localStorage, readSamples(localStorage).map((s) => s.completedAt), Date.now());
+        const saved = packCare(localStorage), text = JSON.stringify(saved);
+        if (text !== here) window.dispatchEvent(new Event("storage"));
+        if (text === sentCare) return;
+        supabase!.from("hospitals").update({ care: saved }).eq("user_id", userId).then(({ error }) => { if (!error) sentCare = text; });
+      });
+    };
     const syncCoins = () => {
       let mine: ReturnType<typeof prepareCoins>;
       try { mine = prepareCoins(localStorage, readSamples(localStorage), userId); } catch { return; } // storage full or blocked: try again later
@@ -121,13 +136,14 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
         if (!error && live) finishCoins(localStorage, userId, mine, Number(data));
       });
     };
-    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => { syncCoins(); syncHospital(); }, 1500); };
+    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => { syncCoins(); syncHospital(); syncCare(); }, 1500); };
     addEventListener(WALLET_EVENT, spentOrWon);
     const tick = () => {
       refresh();
       if (!supabase) return;
       syncCoins();
       syncHospital(true);
+      syncCare(true);
       supabase.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => {});
       supabase.from("profiles").update({ last_active: new Date().toISOString() }).eq("id", userId).then(() => {});
     };

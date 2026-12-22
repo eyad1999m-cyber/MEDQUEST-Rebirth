@@ -1,17 +1,22 @@
 import assert from "node:assert/strict";
-import { growth, hospitalStorage, mergeHospital, packHospital, switchHospital } from "../src/hospital/share.ts";
+import { existsSync } from "node:fs";
+import { person, portrait } from "../src/hospital/people.ts";
+import { growth, hospitalStorage, keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital } from "../src/hospital/share.ts";
 import { readLevels } from "../src/hospital/departments.ts";
 import { pickSky, readSky } from "../src/hospital/sky.ts";
 import { readRoom, readSpots, roomPrice, upgradeRoom, upgradeSpot } from "../src/hospital/room.ts";
-import { care, DEFAULT_LENGTH, nextPatient, transfusionTubes, visit } from "../src/hospital/care.ts";
+import { care, dayPassed, DEFAULT_LENGTH, givePotion, nextPatient, readHistory, readWard, stayDays, transfusionTubes, visit, writeWard } from "../src/hospital/care.ts";
 
 const start = new Date(2026, 11, 1, 9).getTime();
 const at = (d, h = 10) => { const t = new Date(start); t.setDate(t.getDate() + d); t.setHours(h, 0, 0, 0); return t.getTime(); };
 const midnight = d => { const t = new Date(start); t.setDate(t.getDate() + d); t.setHours(0, 0, 0, 0); return t.getTime(); };
-assert.equal(DEFAULT_LENGTH, 4);
+assert.equal(DEFAULT_LENGTH, 7);
+assert.deepEqual([0, 24, 25, 50, 75, 100].map(stayDays), [7, 7, 6, 5, 4, 3]);
 
-// Arrival: Adam, blood 100%, the arrival counts as today's visit, so the drop is two midnights away.
+// Arrival: blood 100%, the arrival counts as today's visit, so the drop is two midnights away.
 let c = care(null, [], start);
+assert.equal(c.length, 7); assert.ok(Number.isInteger(c.ward.who));
+c = care({ patient: 0, since: start, length: 4 }, [], start); // a record from before patients were random is Adam
 assert.equal(c.patient.first, "Adam"); assert.equal(c.condition, "Healthy"); assert.equal(c.blood, 100);
 assert.equal(c.visitedToday, true); assert.equal(c.declineAt, midnight(2));
 const w = c.ward;
@@ -38,20 +43,33 @@ c = care(w, [at(2)], at(2, 12));
 assert.equal(c.done, 1); assert.equal(c.caredToday, true); assert.equal(c.blood, 100);
 assert.equal(care(w, [at(4)], at(4, 12)).blood, 50); // 25% after three missed days, +25%
 
-// Four care days discharge the patient; Nour arrives the next day.
+// Four care days discharge this patient; the next one arrives the day after.
 const four = [0, 1, 2, 3].map(d => at(d));
 c = care(w, four, at(3, 20));
 assert.equal(c.complete, true); assert.equal(c.condition, "Recovered"); assert.equal(c.declineAt, null);
 c = care(c.ward, four, at(4));
-assert.equal(c.patient.first, "Nour"); assert.equal(c.done, 0); assert.equal(c.previous.first, "Adam"); assert.equal(c.blood, 100);
+assert.equal(c.ward.patient, 1); assert.equal(c.done, 0); assert.equal(c.previous.first, "Adam"); assert.equal(c.blood, 100);
 
 // After a death the player receives the next patient.
 c = care(nextPatient(w, at(6)), [], at(6, 11));
-assert.equal(c.patient.first, "Nour"); assert.equal(c.died, false); assert.equal(c.blood, 100); assert.equal(c.ward.lost, true);
+assert.equal(c.ward.patient, 1); assert.equal(c.previous.first, "Adam"); assert.equal(c.died, false); assert.equal(c.blood, 100); assert.equal(c.ward.lost, true);
 
-// The cycle length is a setting.
+// A longer stay needs more care days; a grown hospital shortens it for the patient already in care.
 c = care({ ...w, length: 6 }, four, at(3, 20));
 assert.equal(c.length, 6); assert.equal(c.complete, false); assert.equal(c.done, 4);
+c = care({ ...w, length: 7 }, [at(0), at(1)], at(3, 9), 5); assert.equal(c.length, 5); assert.equal(c.ward.length, 5);
+c = care({ ...w, length: 7 }, four, at(4, 9), 3); assert.equal(c.length, 5); assert.equal(c.complete, false); // still needs today's care
+c = care({ ...w, length: 7 }, four, at(3, 20), 3); assert.equal(c.complete, true); // cared today: goes home today
+assert.equal(care({ ...w, length: 7 }, [], at(6), 3).died, true); // an upgrade does not bring anyone back
+
+// A potion: only after a missed day, fills the blood and forgives the absence; study on another device counts.
+assert.equal(care(w, [], at(1)).canPotion, false);
+c = care(w, [], at(4)); assert.equal(c.canPotion, true); assert.equal(c.blood, 25); assert.equal(c.absent, 3);
+c = care(givePotion(c.ward, at(4)), [], at(4, 11));
+assert.equal(c.blood, 100); assert.equal(c.canPotion, false); assert.equal(c.canTransfuse, false); assert.equal(c.visitedToday, true);
+assert.equal(care(c.ward, [], at(6)).blood, 75);
+c = care({ ...w, cares: ["2026-12-1", "2026-12-2"] }, [], at(1, 20)); assert.equal(c.done, 2); assert.equal(c.caredToday, true);
+assert.equal(care(dayPassed(dayPassed(w)), [], at(0)).blood, 75); // the test tool: arrived two days ago, missed yesterday
 
 // Blood transfusion: only on a day back after a missed day, once per patient; gives back 25% and
 // forgives the absence, and never counts as a care day.
@@ -67,7 +85,7 @@ assert.equal(c.caredToday, true); assert.equal(c.canTransfuse, true); assert.equ
 assert.equal(care(treated, [at(3, 8)], at(3, 9)).blood, 100);
 // A new patient starts without the previous patient's transfusion.
 c = care(care({ ...w, transfusion: at(1) }, four, at(3, 20)).ward, four, at(4));
-assert.equal(c.patient.first, "Nour"); assert.equal(c.transfused, false); assert.equal(c.ward.transfusion, undefined);
+assert.equal(c.ward.patient, 1); assert.equal(c.transfused, false); assert.equal(c.ward.transfusion, undefined);
 
 // Tubes for a transfusion: today's unused tubes only, oldest first, until they reach 2 hours.
 const tube = (id, minutes, t) => ({ id, minutes, completedAt: t });
@@ -82,10 +100,10 @@ console.log("Hospital care rules passed");
 {
   const { hospitalStats, logOutcome, readHistory } = await import("../src/hospital/care.ts");
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  const dead = care(null, [], start).ward; // no visits: last day alive is day 4, shown dead on day 5
+  const dead = { patient: 0, since: start, length: 4 }; // no visits: last day alive is day 4, shown dead on day 5
   logOutcome(st, dead, [], at(7)); logOutcome(st, dead, [], at(8));
-  assert.deepEqual(readHistory(st), [{ patient: 0, since: start, end: midnight(4), died: true }], "logged once, ends on the last day alive");
-  const next = nextPatient(dead, at(7));
+  assert.deepEqual(readHistory(st), [{ patient: 0, since: start, end: midnight(4), died: true, cares: 0, absent: 4 }], "logged once, ends on the last day alive");
+  const next = nextPatient(dead, at(7), 4);
   const cured = [at(7), at(8), at(9), at(10)]; // 4 care days: discharged on day 10
   assert.equal(care(next, cured, at(10, 20)).complete, true);
   logOutcome(st, next, cured, at(11));
@@ -167,4 +185,24 @@ console.log("Room equipment rules passed");
   assert.equal(readLevels(b).lab, 3); assert.equal(readLevels(b).er, 1);
   switchHospital(b, "ali", "sara"); assert.equal(readLevels(b).er, 2);
   console.log("Shared hospital rules passed");
+
+  // The patient on two devices: visits and care days add up, the newer patient wins, the archive is joined.
+  const pc = store({}), phone = store({});
+  writeWard(pc, { patient: 0, since: start, who: 5, length: 7, visits: ["2026-12-2"] });
+  keepWard(pc, [at(0)], at(1)); assert.deepEqual(readWard(pc).cares, ["2026-12-1"]);
+  keepWard(phone, [], at(1)); mergeCare(phone, packCare(pc)); assert.equal(readWard(phone).who, 5); // the older arrival is the real patient
+  writeWard(phone, visit(readWard(phone), at(2))); mergeCare(pc, packCare(phone));
+  assert.deepEqual(readWard(pc).visits, ["2026-12-2", "2026-12-3"]); assert.equal(care(readWard(pc), [], at(3)).blood, 100);
+  writeWard(phone, nextPatient(readWard(phone), at(9))); mergeCare(pc, packCare(phone)); assert.equal(readWard(pc).patient, 1);
+  mergeCare(phone, packCare(pc)); assert.equal(readWard(phone).patient, 1);
+  const cured = store({}); writeWard(cured, { patient: 0, since: start, who: 9, length: 3 });
+  assert.equal(keepWard(cured, [at(0), at(1), at(2)], at(3)).ward.patient, 1);
+  assert.deepEqual(readHistory(cured), [{ patient: 0, since: start, end: midnight(2), died: false, who: 9, cares: 3, absent: 0 }]);
+  mergeCare(pc, packCare(cured)); mergeCare(pc, packCare(cured)); assert.equal(readHistory(pc).length, 1);
+  mergeCare(pc, { ward: "x", history: [1, null] }); assert.equal(readWard(pc).patient, 1); // damaged copies change nothing
+  const people = Array.from({ length: 200 }, (_, i) => person({ patient: i, who: i * 7919 }));
+  assert.equal(new Set(people.map(p => p.hair)).size, 5); assert.ok(people.filter(p => p.sex === "male").length > 60 && people.filter(p => p.sex === "female").length > 60);
+  assert.ok(new Set(people.map(p => p.name)).size > 150); assert.deepEqual(person({ patient: 3, who: 42 }), person({ patient: 8, who: 42 }));
+  for (const p of people) for (const m of ["asleep", "awake", "happy", "tired", "weak", "critical", "stand"]) for (const f of portrait(p, m)) assert.ok(existsSync("public" + f), f);
+  console.log("Patients and account copy passed");
 }

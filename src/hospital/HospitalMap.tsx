@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Maximize2 } from "lucide-react";
 import { addTestCoins, COINS_PER_MINUTE, spend } from "../economy/wallet";
-import { patients, readWard } from "./care";
+import { readWard } from "./care";
 import { departments, MAX_LEVEL, nameOf, nextLevel, readLevels, writeLevels, type DepartmentId } from "./departments";
+import { person, portrait } from "./people";
 import { readRoom, readSpots } from "./room";
 import RoomArt from "./RoomArt";
 import { growth } from "./share";
@@ -44,7 +45,7 @@ export default function HospitalMap({ visiting, door, goOutside: showOutside, co
     look(id); stage.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     start(id, now[id] ? `${nameOf(id)} upgraded!` : `${nameOf(id)} is open!`, next.level, MAX_LEVEL, () => setLevels(updated));
   };
-  const { sex } = patients[(readWard(storage)?.patient ?? 0) % patients.length];
+  const patient = person(readWard(storage) ?? { patient: 0 });
   const d = departments.find(x => x.id === picked)!, level = levels[d.id];
   const next = d.id !== "room" && !visiting ? nextLevel(levels, d.id) : null, blocked = !!next?.missing.length;
   const whole = growth(storage, levels);
@@ -68,7 +69,7 @@ export default function HospitalMap({ visiting, door, goOutside: showOutside, co
             <li key={id} className={"hs-tile" + (locked ? " locked" : "") + (picked === id ? " picked" : "")} style={{ "--x": x, "--y": y } as CSSProperties}>
               <div className={"hs-tile-art" + (fresh ? " built" : "") + (charging === id ? " charging" : "")} key={fresh?.at}>
                 {id === "room"
-                  ? <div className="hs-scene"><RoomArt room={readRoom(storage)} spots={readSpots(storage)}><img className="hs-patient" src={`/hospital/${sex}_asleep.webp`} alt="" /></RoomArt></div>
+                  ? <div className="hs-scene"><RoomArt room={readRoom(storage)} spots={readSpots(storage)}>{portrait(patient, "asleep").map(src => <img key={src} className="hs-patient" src={src} alt="" />)}</RoomArt></div>
                   : <img src={tileArt(id, levels[id])} alt="" />}
                 {fresh && <><img className={"hs-old" + (from.current === 0 ? " was-locked" : "")} src={tileArt(id, from.current)} alt="" /><i className="hs-shine" /></>}
               </div>
