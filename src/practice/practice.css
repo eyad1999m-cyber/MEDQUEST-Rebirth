@@ -270,7 +270,7 @@
 
 /* Question navigator: sticky under the app header */
 .pr-nav { min-width: 0; position: sticky; top: 76px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: rgb(var(--s2) / .93); backdrop-filter: blur(8px); box-shadow: 0 12px 26px -18px #000; }
-.pr-nav-strip { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
+.pr-nav-strip { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; padding: 2px; }
 .pr-nav-strip button { flex: none; min-width: 34px; height: 30px; padding: 0 6px; border: 1px solid rgb(var(--veil) / .08); border-radius: 8px; background: rgb(var(--s0)); color: var(--muted); font-size: 12px; font-weight: 700; }
 .pr-nav-strip button:hover { border-color: #38dfef88; color: var(--text); }
 .pr-nav-strip button[aria-current] { border-color: var(--cyan); color: #04121f; background: var(--cyan); }

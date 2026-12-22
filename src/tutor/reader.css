@@ -92,7 +92,7 @@
 .ink-swatch[aria-pressed="true"] { border-color: white; }
 
 .reader-body { position: relative; flex: 1; display: flex; min-height: 0; }
-.reader-scroll { flex: 1; overflow: auto; padding: 16px; scrollbar-width: thin; scrollbar-color: #37496a transparent; }
+.reader-scroll { flex: 1; overflow: auto; padding: 16px; }
 .sheet {
   position: relative;
   margin: 0 auto;
@@ -434,7 +434,7 @@ li.cgroup, li.cpage { list-style: none; padding: 0; border: 0; background: none;
 .pen-tabs { display: grid; grid-template-columns: 1fr 1.6fr; gap: 4px; padding: 3px; border-radius: 999px; background: #0007; }
 .pen-tabs button { border-radius: 999px; background: transparent; }
 .pen-tabs button[aria-pressed="true"] { background: #fff; color: #111b33; font-weight: 700; }
-.pen-types { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.pen-types { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
 .pen-type { flex: none; width: 84px; display: grid; justify-items: center; gap: 4px; padding: 6px 4px 0 !important; border-radius: 14px; background: #fff; color: #234; border: 2px solid transparent; overflow: hidden; transition: transform .15s; }
 .pen-type:hover { transform: translateY(-2px); }
 .pen-type svg { width: 100%; height: 34px; overflow: visible; background: #fff; }

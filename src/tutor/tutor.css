@@ -154,8 +154,6 @@
 .feed,
 .side,
 .tutor dialog {
-  scrollbar-width: thin;
-  scrollbar-color: #37496a transparent;
 }
 .feed {
   overflow: auto;
