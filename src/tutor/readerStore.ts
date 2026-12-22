@@ -32,7 +32,15 @@ function run<T>(store: string, mode: IDBTransactionMode, work: (s: IDBObjectStor
 /** Same name, size and modification time means the same file, so reopening restores its state. */
 export const fileId = (f: { name: string; size: number; lastModified: number }) => `${f.name}:${f.size}:${f.lastModified}`;
 
+const MAX_PDF = 300 * 1024 ** 2;
+/** A PDF says so in its first 1024 bytes, whatever its name or the type the browser reports. */
+export async function checkPdf(file: Blob) {
+  if (file.size > MAX_PDF) throw new Error("This file is over 300 MB.");
+  if (!(await file.slice(0, 1024).text()).includes("%PDF-")) throw new Error("This file is not a PDF.");
+}
+
 export async function saveFile(file: File) {
+  await checkPdf(file);
   const record: StoredFile = { id: fileId(file), name: file.name, size: file.size, added: Date.now(), bytes: await file.arrayBuffer() };
   await run("files", "readwrite", s => s.put(record));
   return record;

@@ -53,7 +53,7 @@ const results: Record<string, string> = {
   not_found: tr("No student has that Player ID."),
   self: tr("That is your own Player ID."),
   closed: "This student is not taking friend requests right now.",
-  limit: "You have 20 requests waiting. Wait for answers or cancel some first.",
+  limit: "Too many requests for now. Wait a few minutes, or cancel some that are waiting.",
 };
 const toCard = (s: Student): Card => ({ ...s, created_at: s.member_since, is_admin: false });
 const lookOf = (s: Student) => loadLook({ getItem: () => JSON.stringify(s.avatar ?? {}) });
