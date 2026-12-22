@@ -999,7 +999,7 @@ export default function Reader({
     const pageText = texts[page - 1] ?? "";
     ask({
       fileName: file.name, scope, page: quotes[0]?.page ?? page, quotes, tool, level, lecture: lecture(quotes[0]?.page ?? page),
-      pageText: scope === "page" ? pageText.slice(0, 4000) : quotes[0] && !quotes[0].image ? surrounding(texts[quotes[0].page - 1] ?? "", quotes[0].text) : undefined,
+      pageText: scope === "page" ? pageText.slice(0, 12000) : quotes[0] && !quotes[0].image ? surrounding(texts[quotes[0].page - 1] ?? "", quotes[0].text) : undefined,
     });
     clearSelection();
   }

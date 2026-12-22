@@ -314,7 +314,7 @@ export default function Tutor({
                     <TutorAvatar />
                     <h2>{tr("What would you like to study?")}</h2>
                     <p>
-                      {tr("Explore a scripted lecture or try the composer. No live AI is connected.")}
+                      {tr("Type a word, a question or a whole paragraph, or try the sample lecture.")}
                     </p>
                     <button className="primary" onClick={() => send(question)}>
                       {tr("Try Cardiac Cycle")}
@@ -376,7 +376,7 @@ export default function Tutor({
                   aria-label={tr("Message")}
                   dir="auto"
                   rows={big ? 7 : 1}
-                  placeholder={tr("Write a demo message…")}
+                  placeholder={tr("Ask the professor…")}
                   value={c.draft}
                   onChange={(e) => patch({ draft: e.target.value })}
                   onKeyDown={(e) => {
@@ -444,7 +444,7 @@ export default function Tutor({
                   )}
                 </div>
               </div>
-              <p>{tr("Scripted simulation · For study only · No clinical guidance")}</p>
+              <p>{tr("For study only · No clinical guidance")}</p>
             </div>
           </section>
           </div>
