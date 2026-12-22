@@ -9,6 +9,7 @@ const rules: Rule[] = [
   [/^(.+) question book\.\s*Learning only: no XP or coins\.$/, (_, s) => `كتاب أسئلة ${s}. للتعلّم فقط: من غير XP أو كوينز.`],
   [/^Your own questions, or a question book from the Library\.\s*Learning only: no XP or coins\.$/, () => "أسئلتك أنت، أو كتاب أسئلة من المكتبة. للتعلّم فقط: من غير XP أو كوينز."],
   [/^Upload a question book in the Library \(Question books\) and it shows up here\.$/, () => "ارفع كتاب أسئلة في المكتبة (كتب الأسئلة) وهيظهر هنا."],
+  [/^Daily (\d+)% · Weekly (\d+)%$/, (_, d, w) => `يومي ${d}% · أسبوعي ${w}%`],
   [/^Level (\d+)$/, (_, n) => `المستوى ${n}`],
 ];
 export function install(lookup: (s: string) => string | undefined, active: () => boolean) {
