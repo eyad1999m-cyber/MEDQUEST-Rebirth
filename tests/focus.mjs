@@ -55,7 +55,7 @@ for (let page = 0; page < 4; page++) {
 assert.equal(moveCabinetSample(cabinetStore, "cabinet-0", { page: 3, shelf: 2, slot: 4 }), false);
 assert.equal(moveCabinetSample(cabinetStore, "cabinet-0", { page: 3, shelf: 2, slot: 5 }), true);
 assert.equal(cabinetSamples(cabinetStore).find(sample => sample.id === "cabinet-0")?.page, 3);
-assert.equal(cabinetMap.size, 142);
+assert.equal(cabinetMap.size, 143); // 71 samples, 71 positions, and the wallet with their XP
 
 const legacyMap = new Map();
 const legacyStore = {

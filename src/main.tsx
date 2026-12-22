@@ -32,6 +32,7 @@ import { LevelJourney, LevelUp } from "./LevelTrack";
 import { Prizes } from "./Prize";
 import { RequestsContext } from "./cloud/requests";
 import { FriendNews, Notices } from "./cloud/Notices";
+import { Arrival } from "./notify/Arrival";
 import { Toasts, toast } from "./notify/toast";
 import { useMore, usePlanDue, useReady } from "./notify/useNotify";
 import { useCardReminder } from "./practice/useCardReminder";
@@ -141,6 +142,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       )}
       <LevelUp />
       <Prizes />
+      <Arrival cards={cardsDue.total} decks={cardsDue.groups.length} plans={plans} social={social + rooms.length + decks.length} open={() => show("Notifications")} />
       <Toasts onShow={(m) => { if (m.kind === "rank" && page !== "Leaderboard") setRankNew(true); }} />
       <Tour />
       <aside className={drawer ? "opened" : ""}>

@@ -856,6 +856,18 @@ a.notice:hover, a.notice:focus-visible { border-color: var(--n); }
 .notice-task { display: block; }
 .friend-news { display: grid; gap: 10px; justify-items: start; margin-bottom: 16px; }
 .friend-news .notice-list { width: 100%; }
+/* The card on opening the site with something waiting */
+.arrival { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgb(var(--s0) / .78); backdrop-filter: blur(5px); }
+.arrival section { display: grid; justify-items: center; gap: 14px; width: min(420px, 100%); padding: 30px 26px 20px; border-radius: 24px; text-align: center; border: 1px solid var(--cyan); background: linear-gradient(170deg, rgb(var(--s2)), rgb(var(--s0))); animation: arrival-glow 1.6s ease-in-out infinite; }
+.arrival h2 { margin: 0; }
+.arrival ul { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 8px; text-align: start; }
+.arrival li svg { color: var(--n); flex: none; } .arrival li b { flex: 1; }
+.arrival .action { width: 100%; justify-content: center; font-size: 17px; }
+.arrival-later { color: var(--muted); padding: 6px 14px; }
+.arrival-bell { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; color: #fff; background: #ff5f7a; box-shadow: 0 0 44px #ff5f7a99; }
+.arrival-bell svg { width: 42px; height: 42px; transform-origin: 50% 4px; animation: bell-ring 1.1s ease-in-out infinite; }
+@keyframes arrival-glow { 50% { box-shadow: 0 0 70px color-mix(in srgb, var(--cyan) 55%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .arrival section, .arrival-bell svg { animation: none; } }
 /* Messages at the bottom of the screen */
 .toast-area { position: fixed; inset-inline: 0; bottom: 20px; z-index: 60; display: grid; justify-items: center; padding: 0 12px; pointer-events: none; }
 .toast { width: min(440px, 100%); pointer-events: auto; border-color: var(--n); box-shadow: 0 14px 40px -8px #000a, 0 0 26px color-mix(in srgb, var(--n) 30%, transparent); }
