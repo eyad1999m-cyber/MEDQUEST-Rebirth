@@ -152,7 +152,9 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     }
   }
   const picked = found.filter(t => t.on && t.title.trim());
-  const anchor = useRef<number | null>(null), shift = useRef(false);
+  const anchor = useRef<number | null>(null), shift = useRef(false), brush = useRef<boolean | null>(null), guard = useRef(false);
+  // Press on a row and drag over others: they all take the state the first row changed to (tick, or untick when it started ticked).
+  useEffect(() => { const up = () => { brush.current = null; setTimeout(() => { guard.current = false; }, 50); }; window.addEventListener("pointerup", up); return () => window.removeEventListener("pointerup", up); }, []);
   function addBook() {
     const have = new Set(topics.filter(t => t.fileId === bookId).map(t => t.title.toLowerCase()));
     add(picked.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
@@ -254,8 +256,10 @@ function Setup({ create }: { create: (p: Plan) => void }) {
                 {found.length > 8 && <small>{tr("Shift-click to pick a range.")}</small>}
                 <ol>
                   {shown.map(({ t, i }) => (
-                    <li key={i} className={t.on ? "on" : "off"}>
-                      <input type="checkbox" aria-label={`${tr("Use")} ${t.title}`} checked={t.on} onClick={e => { shift.current = e.shiftKey; }} onChange={e => toggle(i, e.target.checked)} />
+                    <li key={i} className={t.on ? "on" : "off"}
+                      onPointerDown={e => { if (e.button !== 0 || (e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).type !== "checkbox") return; guard.current = true; shift.current = e.shiftKey; brush.current = !t.on; toggle(i, !t.on); }}
+                      onPointerEnter={e => { if (brush.current !== null && e.buttons === 1 && found[i].on !== brush.current) { setMany([i], brush.current); anchor.current = i; } }}>
+                      <input type="checkbox" aria-label={`${tr("Use")} ${t.title}`} checked={t.on} onChange={e => { if (guard.current) return; shift.current = false; toggle(i, e.target.checked); }} />
                       <input aria-label={tr("Topic name")} maxLength={120} value={t.title} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
                       <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${t.from}–${t.to} · ${hours(fromPages(t.from, t.to!))}` : ""}</small>
                     </li>

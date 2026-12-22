@@ -341,3 +341,5 @@
 /* The Content card needs room for the topic list: two columns, the second one wider. */
 @media (min-width: 820px) { .pl-setup { grid-template-columns: minmax(280px, 1fr) minmax(420px, 1.7fr); } }
 .pl-found-head { flex-wrap: wrap; }
+.pl-found li { user-select: none; cursor: pointer; }
+.planner .pl-found li input:not([type="checkbox"]) { cursor: text; user-select: text; }
