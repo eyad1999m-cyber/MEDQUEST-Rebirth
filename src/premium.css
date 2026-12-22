@@ -41,3 +41,15 @@ a[href]:not(.action):hover > article, article:is(a, button):hover { border-color
 .settings-sound ~ article { margin-top: 14px; }
 :where(input[type="file"]) { max-width: 100%; padding: 6px; color: var(--text-2); border: 1px dashed rgb(var(--veil) / .25); border-radius: 10px; background: rgb(var(--s1) / .5); }
 :where(input[type="file"])::file-selector-button { margin-inline-end: 10px; padding: 6px 12px; font: inherit; font-weight: 700; color: var(--on-accent); border: 0; border-radius: 8px; background: linear-gradient(135deg, #38dfef, #418fff); cursor: pointer; }
+/* Pages that kept their own flat field styles: same premium look, one level more specific. */
+:is(.fl-panel, .lib-add, .lab, .label-editor, .card-field, .settings-sound, .side-feedback, .planner) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+  border-color: rgb(var(--veil) / .16);
+  border-radius: 10px;
+  background-color: rgb(var(--s1) / .7);
+  background-image: linear-gradient(180deg, rgb(var(--veil) / .05), rgb(var(--veil) / .02));
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / .18);
+}
+:is(.fl-panel, .lib-add, .lab, .label-editor, .card-field, .settings-sound, .side-feedback, .planner) :is(input, select, textarea):focus-visible {
+  outline: none; border-color: var(--cyan);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 28%, transparent), inset 0 1px 2px rgb(0 0 0 / .12);
+}
