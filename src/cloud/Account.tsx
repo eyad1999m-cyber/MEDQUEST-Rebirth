@@ -14,6 +14,7 @@ import { addDone, potionsKey, prize, roomPrizeEvent, timers, type TimerKind } fr
 import { grant } from "../wallet";
 import { RequestsContext, roomStatusKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
+import { packBooks, SHARE_BOOKS } from "./sharedBooks";
 import { keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital, type CareState, type HospitalState } from "../hospital/share";
 import { finishCoins, linkedUser, prepareCoins } from "../economy/accountCoins";
 import { WALLET_EVENT } from "../economy/wallet";
@@ -146,8 +147,12 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       syncHospital(true);
       syncCare(true);
       supabase.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => {});
-      supabase.from("profiles").update({ last_active: new Date().toISOString() }).eq("id", userId).then(() => {});
+      // Shared book titles follow the Library while sharing is on (migration 0031).
+      const share = localStorage.getItem(SHARE_BOOKS), books = share && share !== "me" ? JSON.stringify(packBooks(localStorage)) : null;
+      const extra = books && books !== sentBooks ? { books: JSON.parse(books) } : {};
+      supabase.from("profiles").update({ last_active: new Date().toISOString(), ...extra }).eq("id", userId).then(({ error }) => { if (!error && books) sentBooks = books; });
     };
+    let sentBooks = "";
     tick();
     // Prizes of the last finished week and month, once per app open (migration 0011).
     supabase?.rpc("claim_leaderboard_awards").then(({ data }) => {

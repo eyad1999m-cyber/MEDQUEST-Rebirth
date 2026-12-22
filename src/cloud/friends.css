@@ -296,3 +296,20 @@ dialog .student-card { margin: 14px 0 0; }
 .duel-bar i { display: block; height: 100%; background: linear-gradient(90deg, #38dfef, #7ee2a8); border-radius: inherit; transition: width .6s; }
 .duel-actions { display: flex; justify-content: center; gap: 8px; }
 .duel-actions:empty { display: none; }
+/* Student card from a leaderboard (0031) */
+.podium-spot[role="button"], .board-row[role="button"] { cursor: pointer; }
+.podium-spot[role="button"]:focus-visible, .board-row[role="button"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.sv-share { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+.sv-share button { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 12px; border: 1px solid rgb(56 223 239 / .4); background: rgb(56 223 239 / .08); color: inherit; font-weight: 700; cursor: pointer; }
+.sv-share button:disabled { opacity: .4; cursor: not-allowed; border-color: var(--line); background: none; }
+.sv-share svg, .sv-book svg { width: 16px; height: 16px; }
+.sv-note { display: block; margin-top: 8px; text-align: center; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.sv-wide { display: grid; gap: 10px; }
+dialog:has(.sv-wide) { width: min(1100px, 96vw); }
+dialog:has(.sv-books) { width: min(640px, 94vw); }
+.sv-books { display: grid; gap: 10px; max-height: 70vh; overflow: auto; }
+.sv-books .hs-go-out, .sv-wide .hs-go-out { justify-self: start; }
+.sv-book { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: #0f1b33; }
+.sv-book b { display: flex; align-items: center; gap: 6px; }
+.sv-book small { color: var(--gold); text-transform: none; letter-spacing: 0; }
+.sv-book ul { margin: 6px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 13px; columns: 2; }

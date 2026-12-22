@@ -9,6 +9,8 @@ import { Portrait } from "../avatar/Portrait";
 import { LOOK_EVENT, original, saveGender, type Gender } from "../avatar/colors";
 
 const looks = { male: original, female: { ...original, gender: "female" as Gender } };
+import { readCosmetics } from "../shop/cosmetics";
+import { WALLET_EVENT } from "../economy/wallet";
 
 // First sign-in: the student fills the ID card fields (migration 0002) before the app opens.
 export function CardSetup({ userId, email, children }: { userId: string; email: string; children: ReactNode }) {
@@ -41,6 +43,20 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     setCard({ ...card, avatar });
     void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
   }, [state, card, userId]);
+  // Wearing another background in the Shop updates the doctor others see.
+  useEffect(() => {
+    if (!card) return;
+    const sync = () => {
+      const bg = readCosmetics(localStorage).background ?? undefined;
+      if ((card.avatar as { bg?: string }).bg === bg) return;
+      const avatar = { ...card.avatar, bg } as Card["avatar"];
+      setCard({ ...card, avatar });
+      void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
+    };
+    sync();
+    addEventListener(WALLET_EVENT, sync);
+    return () => removeEventListener(WALLET_EVENT, sync);
+  }, [card, userId]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -76,7 +92,9 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
           email,
           // Offline, the server sign-out fails; still end the session on this device.
           signOut: () => void supabase!.auth.signOut().then(({ error }) => error && supabase!.auth.signOut({ scope: "local" })),
-          saveAvatar: (avatar) => {
+          saveAvatar: (look) => {
+            // The worn background travels with the doctor so other students see it too.
+            const bg = readCosmetics(localStorage).background, avatar = { ...(look as object), bg: bg ?? undefined };
             setCard({ ...card, avatar: avatar as Card["avatar"] });
             void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
           },

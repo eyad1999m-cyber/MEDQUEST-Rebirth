@@ -73,6 +73,11 @@ const catalogs: Record<Kind, Record<string, { price: number }>> = { frame: frame
 const catalog = (kind: Kind) => catalogs[kind];
 export const frameArt = (id: Frame) => `./shop/frames/${id}.webp`;
 export const backgroundArt = (id: Background) => `./shop/backgrounds/${id}.webp`;
+/** The background another student wears, sent with their doctor as avatar.bg (shown to everyone who sees the doctor). */
+export function sharedBackground(avatar: unknown) {
+  const id = (avatar as { bg?: unknown } | null)?.bg;
+  return typeof id === "string" && Object.hasOwn(backgrounds, id) ? { background: `url(${backgroundArt(id as Background)}) center / cover` } : undefined;
+}
 // Ids are stored as "frame:gold" so a frame and a background can never clash.
 const tag = (kind: Kind, id: string) => `${kind}:${id}`;
 

@@ -4,19 +4,22 @@ import { Empty } from "../ui";
 import { supabase } from "./client";
 import { playerId } from "./card";
 import { tr } from "../i18n";
+import { packBooks, SHARE_BOOKS } from "./sharedBooks";
 
 // Privacy choices on the student's own profile row (migration 0006). The database enforces them;
 // this only edits them.
 type Choice = "me" | "friends" | "everyone";
-type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; show_hospital: Choice; allow_requests: boolean; show_ranking: boolean; show_friend_board: boolean };
+type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; show_hospital: Choice; show_books: Choice; show_archive: Choice; allow_requests: boolean; show_ranking: boolean; show_friend_board: boolean };
 type Blocked = { id: string; student_no: number; full_name: string | null };
-const labels: Record<Choice, string> = { me: tr("Only me"), friends: tr("Friends"), everyone: "Everyone" };
+const labels: Record<Choice, string> = { me: tr("Only me"), friends: tr("Friends"), everyone: tr("Everyone") };
 const sections: [keyof Settings, string, string, Choice[]][] = [
   ["show_stats", "Statistics", "Level, XP, study hours, accuracy and streak", ["me", "friends", "everyone"]],
   ["show_battles", "Battle record", "Monsters defeated and battle results", ["me", "friends", "everyone"]],
   ["show_activity", "Activity", "Your milestones in your friends' feed", ["me", "friends"]],
   ["show_online", "Online status", "Online now and last active", ["me", "friends"]],
-  ["show_hospital", "Hospital", "Visits to your hospital and its upgrades", ["me", "friends"]],
+  ["show_hospital", "Hospital", "Visits to your hospital and its upgrades", ["me", "friends", "everyone"]],
+  ["show_books", "Books", "Titles and topics of your Library books from your student card. Files are never shared", ["me", "friends", "everyone"]],
+  ["show_archive", "Patient archive", "Your past patients from your student card", ["me", "friends", "everyone"]],
 ];
 
 export function Privacy({ changed }: { changed: () => void }) {
@@ -33,7 +36,7 @@ export function Privacy({ changed }: { changed: () => void }) {
       if (!id) return;
       setUserId(id);
       const [own, list] = await Promise.all([
-        db.from("profiles").select("show_stats, show_battles, show_activity, show_online, show_hospital, allow_requests, show_ranking, show_friend_board").eq("id", id).single<Settings>(),
+        db.from("profiles").select("show_stats, show_battles, show_activity, show_online, show_hospital, show_books, show_archive, allow_requests, show_ranking, show_friend_board").eq("id", id).single<Settings>(),
         db.rpc("blocked_students"),
       ]);
       if (own.error) setNote("Could not load your privacy settings. Try again.");
@@ -50,7 +53,10 @@ export function Privacy({ changed }: { changed: () => void }) {
     const before = settings!;
     setSettings({ ...before, ...next });
     setNote("");
-    const { error } = await db.from("profiles").update(next).eq("id", userId);
+    // Book titles go up only while they are shared, and are cleared when hidden again.
+    const books = next.show_books ? { books: next.show_books === "me" ? [] : packBooks(localStorage) } : {};
+    const { error } = await db.from("profiles").update({ ...next, ...books }).eq("id", userId);
+    if (!error && next.show_books) localStorage.setItem(SHARE_BOOKS, next.show_books);
     if (error) { setSettings(before); setNote("Could not save. Try again."); }
     else setNote("Saved.");
   }
@@ -66,7 +72,7 @@ export function Privacy({ changed }: { changed: () => void }) {
       <p className="privacy-lead">Choose who sees each part of your profile. Your student card (name, Player ID, year, university, doctor) stays visible so classmates can find you.</p>
       {sections.map(([key, title, hint, choices]) => (
         <fieldset key={key} className="privacy-row">
-          <legend><b>{title}</b><small>{hint}</small></legend>
+          <legend><b>{tr(title)}</b><small>{tr(hint)}</small></legend>
           <div className="privacy-choices">
             {choices.map((c) => (
               <button key={c} type="button" aria-pressed={settings[key] === c} onClick={() => save({ [key]: c })}>{labels[c]}</button>

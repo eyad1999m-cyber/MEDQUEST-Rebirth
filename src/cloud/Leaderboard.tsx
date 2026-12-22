@@ -5,6 +5,8 @@ import { playerId } from "./card";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { useTitles } from "./awards";
+import { sharedBackground } from "../shop/cosmetics";
+import { StudentView } from "./StudentView";
 import { tr } from "../i18n";
 
 // Friends the student took off their board, kept on this device. New friends show up by default.
@@ -31,7 +33,8 @@ export function Leaderboard({ team }: { team?: string }) {
     [rows, setRows] = useState<Row[] | null>(null),
     [error, setError] = useState(""),
     [hidden, setHidden] = useState(readHidden),
-    [picking, setPicking] = useState(false);
+    [picking, setPicking] = useState(false),
+    [open, setOpen] = useState<Row | null>(null);
   const toggle = (id: string) => {
     const next = hidden.includes(id) ? hidden.filter((h) => h !== id) : [...hidden, id];
     setHidden(next);
@@ -71,21 +74,22 @@ export function Leaderboard({ team }: { team?: string }) {
       {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>{tr("Loading leaderboard…")}</Empty> : (
         <>
           <ol className="board-list" aria-label={`${label}, ${periods[period].toLowerCase()}`}>
-            {sorted.map((r, i) => <Place key={r.id} row={r} rank={i + 1} value={show(value(r))} title={titles[r.id]} share={Math.max(0, value(r)) / Math.max(1, value(sorted[0]))} />)}
+            {sorted.map((r, i) => <Place key={r.id} row={r} rank={i + 1} value={show(value(r))} title={titles[r.id]} open={() => setOpen(r)} share={Math.max(0, value(r)) / Math.max(1, value(sorted[0]))} />)}
           </ol>
           {sorted.length < 2 && <Empty>{team ? tr("Invited friends show here once they join.") : tr("Add friends to race them here. Friends who hide themselves in Privacy are not shown.")}</Empty>}
         </>
       )}
+      {open && <StudentView id={open.id} studentNo={open.student_no} name={open.me ? tr("You") : open.full_name} close={() => setOpen(null)} />}
     </div>
   );
 }
 
-function Place({ row, rank, value, title, share }: { row: Row; rank: number; value: string; title?: string; share: number }) {
+function Place({ row, rank, value, title, share, open }: { row: Row; rank: number; value: string; title?: string; share: number; open: () => void }) {
   const look = useMemo(() => loadLook({ getItem: () => JSON.stringify(row.avatar ?? {}) }), [row.avatar]);
   return (
-    <li className={`board-row${row.me ? " me" : ""}${rank <= 3 ? ` top${rank}` : ""}`}>
+    <li className={`board-row${row.me ? " me" : ""}${rank <= 3 ? ` top${rank}` : ""}`} role="button" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") open(); }}>
       <b className="board-rank">{rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : rank}</b>
-      <canvas className="friend-portrait" ref={useBust(look)} role="img" aria-label="" />
+      <canvas className="friend-portrait" ref={useBust(look)} role="img" aria-label="" style={sharedBackground(row.avatar)} />
       <span className="board-who"><b>{row.me ? "You" : row.full_name}</b>{title && <small className="student-title">🏆 {title}</small>}<small className="friend-id">{playerId(row.student_no)}</small><span className="board-bar" aria-hidden><i style={{ width: `${Math.round(share * 100)}%` }} /></span></span>
       <b className="board-value">{value}</b>
     </li>

@@ -1,8 +1,10 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Activity as Pulse, Swords, Ban, Check, Copy, Hospital, Search, Shield, Trophy, UserPlus, Users, X } from "lucide-react";
+import { Activity as Pulse, Swords, Ban, Check, Copy, Hospital, Search, Shield, Trophy, UserPlus, Users, X, BookOpen } from "lucide-react";
 import { Activity } from "./Activity";
 import { Challenges } from "./Challenges";
 import { useTitles } from "./awards";
+import { sharedBackground } from "../shop/cosmetics";
+import { StudentView } from "./StudentView";
 import { Teams } from "./Teams";
 import { friendsTabKey } from "./requests";
 import { Privacy } from "./Privacy";
@@ -70,6 +72,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
     [list, setList] = useState<Friend[] | null>(null),
     [found, setFound] = useState<Found | null>(null),
     [open, setOpen] = useState<Friend | null>(null),
+    [more, setMore] = useState<Friend | null>(null),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [copied, setCopied] = useState(false),
@@ -256,6 +259,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
         </div>
       )}
 
+      {more && <StudentView id={more.id} studentNo={more.student_no} name={more.full_name} close={() => setMore(null)} />}
       {open && (
         <Modal title={open.full_name} close={() => setOpen(null)}>
           <StudentCard card={toCard(open)} look={lookOf(open)} />
@@ -265,6 +269,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
               <small>Friends since {new Date(open.since).toLocaleDateString()}</small>
               <span className="friend-actions">
                 <button onClick={() => { sessionStorage.setItem(VISIT_KEY, open.id); location.hash = "my-hospital"; }}><Hospital /> Visit hospital</button>
+                <button onClick={() => { setMore(open); setOpen(null); }}><BookOpen /> {tr("Books and archive")}</button>
                 <button disabled={busy} onClick={() => block(open).then(() => setOpen(null))} title={tr("Block: they can no longer find or request you")}><Ban /> {tr("Block")}</button>
                 <button disabled={busy} onClick={() => remove(open).then(() => setOpen(null))}><X /> {tr("Remove friend")}</button>
               </span>
@@ -278,7 +283,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
 
 function Portrait({ student }: { student: Student }) {
   const look = useMemo(() => lookOf(student), [student.avatar]);
-  return <canvas className="friend-portrait" ref={useBust(look)} role="img" aria-label="" />;
+  return <canvas className="friend-portrait" ref={useBust(look)} role="img" aria-label="" style={sharedBackground(student.avatar)} />;
 }
 
 function Row({ student: s, onOpen, children }: { student: Student; onOpen: () => void; children: ReactNode }) {

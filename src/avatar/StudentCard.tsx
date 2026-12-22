@@ -4,7 +4,7 @@ import type { Look } from "./colors";
 import { code39 } from "../focus/samples";
 import { playerId, type Card, type CardDetails as Details } from "../cloud/card";
 import { level, readWallet } from "../wallet";
-import { backgroundArt, nameStyle, titles, useCosmetics } from "../shop/cosmetics";
+import { backgroundArt, sharedBackground, nameStyle, titles, useCosmetics } from "../shop/cosmetics";
 import "../shop/fonts.css";
 import { gateLevel } from "../levels";
 import "./card.css";
@@ -86,7 +86,7 @@ export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier:
       <div className="card-body">
         <figure>
           <figcaption>{tr("Student ID portrait")}</figcaption>
-          <button className="card-portrait" onClick={onEdit} disabled={!own} title={own ? "Customize your doctor" : undefined} style={own && worn ? { background: `url(${backgroundArt(worn)}) center / cover` } : undefined}>
+          <button className="card-portrait" onClick={onEdit} disabled={!own} title={own ? "Customize your doctor" : undefined} style={own ? (worn ? { background: `url(${backgroundArt(worn)}) center / cover` } : undefined) : sharedBackground(card?.avatar)}>
             <canvas ref={portrait} role="img" aria-label={own ? tr("Your doctor. Opens the doctor editor.") : tr("Student portrait")} />
           </button>
           <p>

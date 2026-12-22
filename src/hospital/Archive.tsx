@@ -10,8 +10,10 @@ import { shortDate as day, shown, trf } from "./words";
 const PER_PAGE = 8, MIN_PAGES = 5;
 
 /** The book of every patient the student has had, newest first; the one in the ward now is on top. */
-export default function Archive() {
+export default function Archive({ visiting }: { visiting?: Outcome[] } = {}) {
   const [records] = useState(() => {
+    // Another student's shared archive (migration 0031): their past patients only, read as saved.
+    if (visiting) return visiting.map(o => ({ ...o, state: o.died ? "Died" : "Recovered" })).reverse();
     const c = keepWard(localStorage, readSamples(localStorage).map(s => s.completedAt), Date.now()), w = c.ward;
     const now: Outcome & { state: string } = {
       patient: w.patient, since: w.since, who: w.who, end: c.end ?? Date.now(), died: c.died, cares: c.done, absent: c.absent,
@@ -33,7 +35,7 @@ export default function Archive() {
   return (
     <section className="hs-book" aria-label={tr("Patient archive")}>
       <div className="hs-page-left">
-        <h3>{tr("My patients")}</h3>
+        <h3>{tr(visiting ? "Patients" : "My patients")}</h3>
         <ol start={page * PER_PAGE + 1}>
           {records.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((o, i) => {
             const at = page * PER_PAGE + i;
