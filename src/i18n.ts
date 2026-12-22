@@ -5,6 +5,7 @@ import { ar3 } from "./i18n.ar3.ts";
 import { arHospital } from "./i18n.hospital.ts";
 import { install } from "./i18n.dom.ts";
 
+// Constants outside components stay in plain English: the DOM pass (i18n.dom.ts) translates them, also after a switch.
 // Tiny i18n: t("English text") returns the Arabic text when the language is Arabic, else the English text.
 export type Lang = "en" | "ar";
 const key = "medquest.lang";
@@ -32,6 +33,14 @@ export const ar: Record<string, string> = {
   "Questions, ideas or a problem? Message us on WhatsApp.": "عندك سؤال أو فكرة أو مشكلة؟ ابعتلنا على واتساب.", Send: "إرسال",
   "Saved on this device.": "محفوظ على الجهاز ده.", "Sign in to send your rating.": "سجّل دخول عشان تبعت تقييمك.",
   "Applies to Desk Rush, Monster Battle, Bomb Defusal, Revenge Mode and My Hospital. Saved on this device.": "بتتطبق على Desk Rush وMonster Battle وBomb Defusal وRevenge Mode ومستشفاي. محفوظة على الجهاز ده.",
+  // Game titles are drawn in two parts; in Arabic the noun comes first
+  MONSTER: "معركة", BATTLE: "الوحوش", BOMB: "تفكيك", DEFUSAL: "القنبلة", REVENGE: "وضع", MODE: "الانتقام",
+  "Daily ranking": "ترتيب اليوم", "Weekly ranking": "ترتيب الأسبوع", "Monthly ranking": "ترتيب الشهر", "All-Time ranking": "الترتيب العام",
+  "Add study books": "أضف كتب مذاكرة", "Add question books": "أضف كتب أسئلة", "No study books yet. Add PDFs under a subject name to start this shelf.": "مفيش كتب مذاكرة لسه. أضف ملفات PDF تحت اسم مادة عشان تبدأ الرف ده.",
+  "No question books yet. Add PDFs under a subject name to start this shelf.": "مفيش كتب أسئلة لسه. أضف ملفات PDF تحت اسم مادة عشان تبدأ الرف ده.",
+  "MAX LEVEL": "أعلى مستوى", Elite: "النخبة", Season: "الموسم", Forever: "على طول", pill: "حبة", Monthly: "شهري", "All-Time": "كل الأوقات",
+  "Paid to your account when the week ends": "بتوصل حسابك لما الأسبوع يخلص", "Paid to your account when the month ends": "بتوصل حسابك لما الشهر يخلص",
+  "Hidden from the leaderboard or no points yet. Change it in Friends › Privacy.": "مخفي من الترتيب أو لسه مفيش نقط. غيّرها من الأصدقاء › الخصوصية.",
 };
 
 const all = { ...ar1, ...ar2, ...ar3, ...arHospital, ...ar };

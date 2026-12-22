@@ -32,7 +32,7 @@ export function useStudies() {
 }
 
 const icons: Record<Status, typeof Circle> = { new: Circle, started: CirclePlay, done: CircleCheck };
-const labels: Record<Status, string> = { new: tr("Not started"), started: "Viewed", done: "Studied" };
+const labels: Record<Status, string> = { new: "Not started", started: "Viewed", done: "Studied" };
 
 function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book | null; refresh: () => void; open: boolean; map: boolean }) {
   const [scanning, setScanning] = useState(false), [note, setNote] = useState(""), [galaxy, setGalaxy] = useState(map), [isOpen, setOpen] = useState(open);

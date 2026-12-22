@@ -63,7 +63,7 @@
 .room-timer-text { position: relative; display: grid; justify-items: center; text-align: center; }
 .room-timer-text b { font-size: 4.2cqw; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .room-timer-text small { max-width: 15cqw; color: var(--muted); font-size: 1.35cqw; }
-.room-controls { position: absolute; z-index: 3; top: calc(2% + 19cqw); left: 50%; translate: -50% 0; display: flex; gap: 8px; }
+.room-controls { position: absolute; z-index: 3; top: 10.5cqw; left: 14px; display: flex; gap: 8px; }
 .room-controls button { gap: 6px; padding: 6px 14px; border-radius: 9px; font-weight: 700; font-size: 13px; color: var(--text); background: rgb(var(--s2) / .85); border: 1px solid rgb(56 223 239 / .45); }
 .room-controls svg { width: 14px; height: 14px; }
 
@@ -168,7 +168,7 @@
 .room-foot small { color: var(--muted); font-size: 12px; }
 .room-foot strong { font-size: 24px; }
 
-.room-invite-list { display: grid; gap: 8px; margin: 0; padding: 0; min-width: min(380px, 80vw); list-style: none; }
+.room-invite-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .room-invite-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .room small { text-transform: none; letter-spacing: normal; }
 .room .room-crumb, .room .room-caption small { text-transform: uppercase; letter-spacing: .08em; }
@@ -195,7 +195,7 @@
 .room-timer-picks img { height: 34px; width: auto; image-rendering: pixelated; }
 .ring-icon { width: 30px; height: 30px; border-radius: 50%; border: 4px solid var(--cyan); }
 @media (prefers-reduced-motion: reduce) { .room-timer-art { animation: none !important; } }
-.room-timer.special + .room-controls { top: 4cqw; left: calc(50% + 10.5cqw); translate: 0 0; flex-direction: column; }
+.room-timer.special + .room-controls { top: 4cqw; left: calc(50% + 10.5cqw); flex-direction: column; }
 .room-ring-set { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .room-ring-set label { display: grid; gap: 3px; font-size: 11px; color: var(--muted); }
 .room-ring-set input { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgb(var(--s2)); color: var(--text); font: inherit; }
@@ -271,3 +271,17 @@
 
 /* What the student is doing (reading, solving questions...), under the focus line of the name tag. */
 .room-tag .room-doing { display: block; margin-top: 2px; font-size: .85em; font-weight: 500; color: var(--muted); max-width: 16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Phone: the scene is about 360px wide, so drop the captions (the page header says the same) and keep the name tags readable. */
+@container (max-width: 560px) {
+  .room-caption { display: none; }
+  .room-controls, .room-timer.special + .room-controls { top: 8px; left: 8px; flex-direction: column; }
+  .room-tag { padding: 3px 5px; max-width: 19cqw; }
+  .room-tag b { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .room-tag b, .room-tag small { font-size: 8.5px; }
+  .room-tag small { padding: 1px 2px; }
+  .room-tag svg { display: none; }
+  .room-tag .room-doing { display: none; }
+  .room-empty-invite { gap: 0; font-size: 0; }
+}
+.room-invite-list .friends-primary { flex-shrink: 0; }

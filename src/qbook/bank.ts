@@ -4,7 +4,9 @@ import type { BookTopic } from "../bookTopics";
 
 export type Chapter = { title: string; questions: BookQuestion[] };
 /** file id -> its subject and chapters. shortcut: localStorage (~5 MB, a few thousand questions); move to IndexedDB if books outgrow it. */
-export type Bank = Record<string, { subject: string; chapters: Chapter[] }>;
+export type Bank = Record<string, { subject: string; chapters: Chapter[]; reader?: number }>;
+/** Raise when the parser gets better: the Library then reads older books again. */
+export const READER = 2;
 const KEY = "medquest.qbank.v5";
 /** Fired on window after the bank changes. */
 export const QBANK_EVENT = "medquest:qbank";
@@ -35,7 +37,7 @@ export function chapters(texts: string[], topics: BookTopic[], fallback: string)
 
 export function saveQuestions(fileId: string, subject: string, list: Chapter[], storage: Storage = localStorage) {
   const bank = readBank(storage);
-  bank[fileId] = { subject, chapters: list.map(({ title, questions }) => ({ title, questions })) };
+  bank[fileId] = { subject, chapters: list.map(({ title, questions }) => ({ title, questions })), reader: READER };
   try { storage.setItem(KEY, JSON.stringify(bank)); } catch { return false; }
   window.dispatchEvent(new Event(QBANK_EVENT));
   return true;

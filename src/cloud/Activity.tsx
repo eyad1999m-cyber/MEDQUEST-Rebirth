@@ -3,7 +3,7 @@ import { Award, Clock, Crown, Flame, Skull, Sparkles } from "lucide-react";
 import { Empty } from "../ui";
 import { supabase } from "./client";
 import { useBust } from "../avatar/StudentCard";
-import { loadLook } from "../avatar/colors";
+import { studentLook } from "../avatar/colors";
 import { tr } from "../i18n";
 
 // Friends' milestones (migration 0014), written by the database when stats or prizes change.
@@ -43,7 +43,7 @@ export function Activity() {
 }
 
 function Entry({ item: i }: { item: Item }) {
-  const look = useMemo(() => loadLook({ getItem: () => JSON.stringify(i.avatar ?? {}) }), [i.avatar]);
+  const look = useMemo(() => studentLook(i.avatar), [i.avatar]);
   const [Icon, color, text] = kinds[i.kind];
   return (
     <li className={`feed-item${i.me ? " me" : ""}`} style={{ "--k": color } as CSSProperties}>

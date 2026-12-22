@@ -1,4 +1,4 @@
-.shop-page { display: grid; gap: 18px; }
+.shop-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .shop-page h3 { margin: 10px 0 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 
 /* Hero bar: store name and your balances. */
@@ -7,7 +7,7 @@
 .shop-hero-bar small { color: var(--cyan); font-weight: 800; letter-spacing: .2em; text-transform: uppercase; font-size: 11px; }
 .shop-hero-bar h2 { margin: 4px 0 4px; font-size: clamp(22px, 3.4vw, 32px); background: linear-gradient(90deg, #fff, #ffe49a); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .shop-hero-bar p { margin: 0; color: var(--muted); }
-.shop-balances { display: flex; gap: 12px; }
+.shop-balances { display: flex; flex-wrap: wrap; gap: 12px; }
 .shop-balances span { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 16px; background: rgb(var(--s1) / .80); border: 1px solid #ffe49a55; font: 800 22px var(--font); color: #fff3cf; }
 .shop-balances span:last-child { border-color: #ff9be288; color: #ffd0f3; }
 .shop-balances svg { width: 22px; height: 22px; color: var(--gold); }
@@ -60,11 +60,12 @@ a.shop-wear { text-decoration: none; font-size: 13px; }
 .title-sample { padding: 6px 12px; border-radius: 999px; border: 1px solid #ffe49a88; color: #ffe49a; font: 800 12px var(--font); letter-spacing: .08em; text-transform: uppercase; background: #ffcf5e14; }
 
 /* Head canvas centred in the frame's hole (about 54% of the art). */
-.framed-head { --size: 36px; position: relative; display: inline-grid; place-items: center; width: var(--size); height: var(--size); border-radius: 50%; background: center / cover; }
+.framed-head { --size: 36px; position: relative; flex-shrink: 0; display: inline-grid; place-items: center; width: var(--size); height: var(--size); border-radius: 50%; background: center / cover; }
 .framed-head canvas.avatar { width: 100%; height: 100%; }
 .framed-head .frame-art { position: absolute; width: 186%; height: 186%; max-width: none; left: -43%; top: -43%; pointer-events: none; image-rendering: pixelated; }
 /* Pet beside the header focus timer; it overhangs the bar a little so it reads at this size. */
 .pet-buddy { position: relative; width: 46px; height: 46px; margin: -8px -4px -8px 2px; padding: 0; border: 0; background: none; cursor: pointer; }
+@media (max-width: 740px) { .clock .pet-buddy { width: 30px; height: 30px; margin: 0 -4px 0 -6px; } }
 .pet-buddy:hover, .pet-buddy:focus-visible { background: none; border: 0; }
 .pet-buddy img, .room-pet img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 .pet-buddy.hop img, .room-pet.hop img { animation: pet-hop .25s ease-in-out infinite alternate; }
