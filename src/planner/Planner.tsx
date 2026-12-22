@@ -92,6 +92,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
     [bookId, setBookId] = useState(""),
     [found, setFound] = useState<(FoundTopic & { on: boolean })[]>([]),
     [source, setSource] = useState<Found["source"] | "">(""),
+    [query, setQuery] = useState(""),
     [scan, setScan] = useState({ pages: 0, which: "1-4", busy: false, note: "" }),
     [reading, setReading] = useState(""),
     [pasted, setPasted] = useState(""),
@@ -114,7 +115,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
       const f = await loadFile(id);
       if (!f) throw new Error("missing");
       const r = await readTopics(f, as, books.find(b => b.id === id)?.subject ?? (exam.trim() || "Unsorted"));
-      setFound(r.topics.map(t => ({ ...t, on: true }))); setSource(r.source); setReading("");
+      setFound(r.topics.map(t => ({ ...t, on: r.topics.length <= 8 }))); setQuery(""); setSource(r.source); setReading("");
       setScan({ pages: r.pages ?? 0, which: "1-4", busy: false, note: "" });
     } catch { setReading("This book could not be read as a PDF."); }
   }
@@ -144,13 +145,14 @@ function Setup({ create }: { create: (p: Plan) => void }) {
       const topics = f && await readScanned(f, pages);
       if (topics === null) return setScan({ ...scan, busy: false, note: "The AI is not available here. Sign in on the live site, or paste the contents below." });
       if (!topics?.length) return setScan({ ...scan, busy: false, note: "The AI found no chapters on those pages. Try the contents pages, or add topics by hand." });
-      setFound(topics.map(t => ({ ...t, on: true }))); setSource("ai"); setScan({ ...scan, busy: false, note: "" });
+      setFound(topics.map(t => ({ ...t, on: topics.length <= 8 }))); setQuery(""); setSource("ai"); setScan({ ...scan, busy: false, note: "" });
     } catch (e) {
       const m = e instanceof Error ? e.message : "";
       setScan({ ...scan, busy: false, note: /401|sign/i.test(m) ? tr("Sign in to use the free AI.") : m || "The AI could not read these pages." });
     }
   }
   const picked = found.filter(t => t.on && t.title.trim());
+  const anchor = useRef<number | null>(null), shift = useRef(false);
   function addBook() {
     const have = new Set(topics.filter(t => t.fileId === bookId).map(t => t.title.toLowerCase()));
     add(picked.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
@@ -230,23 +232,39 @@ function Setup({ create }: { create: (p: Plan) => void }) {
               {scan.note && <small role="alert">{scan.note}</small>}
             </div>
           )}
-          {!!found.length && (
-            <div className="pl-found">
-              <div className="pl-found-head">
-                <label><input type="checkbox" checked={found.every(t => t.on)} onChange={e => setFound(found.map(t => ({ ...t, on: e.target.checked })))} />{picked.length} of {found.length} topics</label>
-                <button type="button" className="pl-primary" disabled={!picked.length} onClick={addBook}>Add {picked.length} topics</button>
+          {!!found.length && (() => {
+            const q = query.trim().toLowerCase(), shown = found.map((t, i) => ({ t, i })).filter(({ t }) => !q || t.title.toLowerCase().includes(q));
+            const setMany = (ids: number[], on: boolean) => setFound(found.map((x, j) => (ids.includes(j) ? { ...x, on } : x)));
+            // Shift-click ticks (or unticks) everything between the last click and this one, among the rows shown.
+            const toggle = (i: number, on: boolean) => {
+              const a = shift.current && anchor.current !== null ? Math.min(anchor.current, i) : i, z = shift.current && anchor.current !== null ? Math.max(anchor.current, i) : i;
+              setMany(shown.map(x => x.i).filter(j => j >= a && j <= z), on); anchor.current = i;
+            };
+            return (
+              <div className="pl-found">
+                <div className="pl-found-head">
+                  <b>{picked.length} {tr("selected of")} {found.length}</b>
+                  <button type="button" className="pl-primary" disabled={!picked.length} onClick={addBook}>{tr("Add topics")} ({picked.length})</button>
+                </div>
+                <div className="pl-found-tools">
+                  {found.length > 8 && <input type="search" aria-label={tr("Find a topic")} placeholder={tr("Find a topic")} value={query} onChange={e => setQuery(e.target.value)} />}
+                  <button type="button" onClick={() => setMany(shown.map(x => x.i), true)}>{tr("All")}{q ? ` (${shown.length})` : ""}</button>
+                  <button type="button" onClick={() => setMany(shown.map(x => x.i), false)}>{tr("None")}</button>
+                </div>
+                {found.length > 8 && <small>{tr("Shift-click to pick a range.")}</small>}
+                <ol>
+                  {shown.map(({ t, i }) => (
+                    <li key={i} className={t.on ? "on" : "off"}>
+                      <input type="checkbox" aria-label={`${tr("Use")} ${t.title}`} checked={t.on} onClick={e => { shift.current = e.shiftKey; }} onChange={e => toggle(i, e.target.checked)} />
+                      <input aria-label={tr("Topic name")} maxLength={120} value={t.title} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                      <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${t.from}–${t.to} · ${hours(fromPages(t.from, t.to!))}` : ""}</small>
+                    </li>
+                  ))}
+                  {!shown.length && <li className="off"><small>{tr("No topic matches.")}</small></li>}
+                </ol>
               </div>
-              <ol>
-                {found.map((t, i) => (
-                  <li key={i} className={t.on ? "" : "off"}>
-                    <input type="checkbox" aria-label={`Use ${t.title}`} checked={t.on} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
-                    <input aria-label={tr("Topic name")} maxLength={120} value={t.title} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                    <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${t.from}–${t.to} · ${hours(fromPages(t.from, t.to!))}` : ""}</small>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
+            );
+          })()}
         </details>
         <details>
           <summary>{tr("Paste a table of contents")}</summary>

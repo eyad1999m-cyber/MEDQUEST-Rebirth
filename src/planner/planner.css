@@ -330,3 +330,14 @@
 .planner .pl-pin { width: 12px; height: 12px; margin-left: 6px; color: var(--gold); vertical-align: -1px; }
 .planner .pl-table .pl-min input { width: 58px; padding: 3px 6px; text-align: right; font-size: 13px; }
 .pl-table .pl-min small { font-size: 11px; margin-left: 3px; }
+.pl-found-head b { font-size: 13px; }
+.pl-found-tools { display: flex; gap: 8px; align-items: center; }
+.pl-found-tools input[type="search"] { flex: 1; min-width: 0; padding: 7px 10px; }
+.planner .pl-found-tools button { padding: 6px 12px; white-space: nowrap; }
+.pl-found > small { color: var(--muted); }
+.pl-found ol { max-height: 420px; }
+.pl-found li.on { background: #38dfef12; }
+.pl-found li.off input:not([type="checkbox"]) { text-decoration: none; opacity: .75; }
+/* The Content card needs room for the topic list: two columns, the second one wider. */
+@media (min-width: 820px) { .pl-setup { grid-template-columns: minmax(280px, 1fr) minmax(420px, 1.7fr); } }
+.pl-found-head { flex-wrap: wrap; }
