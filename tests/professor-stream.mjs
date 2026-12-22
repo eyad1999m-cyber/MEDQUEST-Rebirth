@@ -13,12 +13,12 @@ test("streaming returns the answer's words as plain text and deep turns thinking
   assert.match(calls[0].url, /streamGenerateContent\?alt=sse/);
   assert.equal(calls[0].body.generationConfig.thinkingConfig.thinkingBudget, -1);
 });
-test("without deep the thinking stays off", async () => {
+test("the light model is never sent thinkingConfig, which it refuses", async () => {
   calls.length = 0;
   globalThis.fetch = async (url, init) => { calls.push(JSON.parse(init.body)); return Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }); };
   const r = await professor(JSON.stringify({ system: "s", prompt: "p" }), "key");
   assert.deepEqual(r.body, { text: "ok" });
-  assert.equal(calls[0].generationConfig.thinkingConfig.thinkingBudget, 0);
+  assert.equal(calls[0].generationConfig.thinkingConfig, undefined);
 });
 
 test("a stream that says nothing is dropped after a few seconds and the normal request answers", async () => {
@@ -27,4 +27,25 @@ test("a stream that says nothing is dropped after a few seconds and the normal r
     : Response.json({ candidates: [{ content: { parts: [{ text: "plain" }] } }] });
   const r = await professor(JSON.stringify({ system: "s", prompt: "p", stream: true }), "key");
   assert.deepEqual(r.body, { text: "plain" });
+});
+
+// Like the real light model: a request with thinkingConfig is a 400.
+const light = (busy = 0) => async (url, init) => {
+  calls.push(String(url));
+  if (JSON.parse(init.body).generationConfig.thinkingConfig) return new Response("{}", { status: 400 });
+  if (busy-- > 0) return new Response("{}", { status: 503 });
+  return String(url).includes("streamGenerateContent") ? new Response(sse) : Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] });
+};
+test("Fast really streams from the light model, in one request", async () => {
+  calls.length = 0; globalThis.fetch = light();
+  const r = await professor(JSON.stringify({ system: "s", prompt: "p", stream: true }), "key");
+  assert.equal(await new Response(r.body).text(), "Hello");
+  assert.equal(calls.length, 1);
+});
+test("a busy moment is retried and never shown as a bad key", async () => {
+  // Every model here refuses thinkingConfig; the light one is busy twice, so the main one answers after its own 400.
+  calls.length = 0; globalThis.fetch = light(2);
+  const r = await professor(JSON.stringify({ system: "s", prompt: "p" }), "key");
+  assert.deepEqual(r.body, { text: "ok" });
+  assert.equal(calls.length, 4);
 });

@@ -43,6 +43,8 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   const deep = body.deep === true;
   // Fast answers come from the light model (about 4 s when the main one needs 15 s or hangs); Deep uses the main model and thinks. Each is the other's spare when busy.
   const primary = deep ? model : FALLBACK, spare = deep ? FALLBACK : model;
+  // The light model refuses thinkingConfig with a 400, so it is never sent there.
+  const thinks = (m: string) => m !== FALLBACK;
   const config = (thinking: boolean) => ({ maxOutputTokens: deep ? 9000 : 5000, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingBudget: deep ? -1 : 0 } } : {}) });
   const request = (thinking: boolean) => JSON.stringify({
     systemInstruction: { parts: [{ text: body.system }] },
@@ -53,7 +55,7 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
     // Streaming: send the answer as it is written. Anything that goes wrong (busy, quota) falls through to the normal path below, which retries.
     // A busy Gemini can accept the stream and then say nothing: wait only a few seconds for the first piece, then use the normal path (which has the lighter model).
     try {
-      const up = await fetch(streamEndpoint(primary), { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: request(true), signal: AbortSignal.timeout(90_000) });
+      const up = await fetch(streamEndpoint(primary), { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: request(thinks(primary)), signal: AbortSignal.timeout(90_000) });
       if (up.ok && up.body) {
         const rd = up.body.getReader();
         const first = await Promise.race([rd.read(), new Promise<null>((ok) => setTimeout(() => ok(null), deep ? 40_000 : 7_000))]);
@@ -69,24 +71,26 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
       }
     } catch { /* use the normal path */ }
   }
-  const call = (m: string, thinking = true) =>
+  const send = (m: string, thinking: boolean) =>
     fetch(endpoint(m), {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: request(thinking),
       signal: AbortSignal.timeout(45_000), // never leave the student waiting forever
     });
+  const call = async (m: string) => {
+    const r = await send(m, thinks(m));
+    return r.status === 400 && thinks(m) ? send(m, false) : r; // a model that cannot switch thinking off
+  };
   try {
     // Gemini's free tier often answers 503 (busy) or 429 (this model's quota): wait and retry,
     // then try the lighter Flash model, which has its own quota.
     let r = await call(primary);
-    if (r.status === 400) r = await call(primary, false); // a model that cannot switch thinking off
     // Busy (503) or out of quota (429): go straight to the lighter model, which answers in about a second when the main one is overloaded.
     // In Fast the spare is the slow main model, so a busy light model gets one more try first.
     if (r.status === 503 && !deep) { await new Promise((ok) => setTimeout(ok, 700)); r = await call(primary); }
     if (r.status === 503 || r.status === 429) {
       r = await call(spare);
-      if (r.status === 400) r = await call(spare, false);
       if (r.status === 503) { await new Promise((ok) => setTimeout(ok, 1000)); r = await call(spare); }
     }
     const data = (await r.json().catch(() => ({}))) as {
