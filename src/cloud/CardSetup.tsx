@@ -33,14 +33,13 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
       .then(({ data, error }) => {
         if (error) return setState("error");
         setCard(data);
-        setState(data.full_name ? "done" : "missing");
+        setState(data.full_name && !localStorage.getItem(tourAgain) ? "done" : "missing"); // after a progress reset the student picks their doctor again
       });
   }
   useEffect(load, [userId]);
   // The card's choice decides the doctor: this browser's copy (the games) and the saved avatar (what friends see).
   useEffect(() => {
     if (state !== "done" || !card) return;
-    if (localStorage.getItem(tourAgain)) { localStorage.removeItem(tourAgain); saveTour(localStorage, card.student_no, 0); }
     saveGender(localStorage, card.gender);
     dispatchEvent(new Event(LOOK_EVENT));
     if ((card.avatar.gender ?? "male") === card.gender) return;
@@ -72,6 +71,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     e.preventDefault();
     const form = new FormData(e.currentTarget),
       text = (name: string) => String(form.get(name) ?? "").trim() || null;
+    const again = !!localStorage.getItem(tourAgain);
     setBusy(true);
     setError("");
     const { data, error } = await supabase!
@@ -82,6 +82,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
         academic_year: Number(form.get("academic_year")),
         university: text("university"),
         specialization: text("specialization"),
+        ...(again ? { avatar: { gender: text("gender") } } : {}), // fresh doctor: no outfit or look left from before the reset
       })
       .eq("id", userId)
       .select(cardColumns)
@@ -89,6 +90,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     setBusy(false);
     if (error) return setError("Could not save your card. Check your connection and try again.");
     setCard(data);
+    localStorage.removeItem(tourAgain);
     location.hash = "#profile";
     saveTour(localStorage, data.student_no, 0); // new student: show them around
     setState("done");
@@ -145,7 +147,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
             <form onSubmit={submit}>
               <label>
                 {tr("Full name")}
-                <input name="full_name" autoComplete="name" maxLength={80} required />
+                <input name="full_name" autoComplete="name" maxLength={80} required defaultValue={card?.full_name ?? ""} />
               </label>
               <fieldset className="card-gender">
                 <legend>{tr("Doctor")}</legend>
@@ -154,18 +156,18 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
               </fieldset>
               <label>
                 {tr("Academic year")}
-                <select name="academic_year" required defaultValue="">
+                <select name="academic_year" required defaultValue={card?.academic_year ?? ""}>
                   <option value="" disabled>{tr("Choose your year")}</option>
                   {[1, 2, 3, 4, 5, 6, 7].map((y) => <option key={y} value={y}>Year {y}</option>)}
                 </select>
               </label>
               <label>
                 University (optional)
-                <input name="university" maxLength={120} />
+                <input name="university" maxLength={120} defaultValue={card?.university ?? ""} />
               </label>
               <label>
                 Specialization (optional)
-                <input name="specialization" maxLength={80} />
+                <input name="specialization" maxLength={80} defaultValue={card?.specialization ?? ""} />
               </label>
               {error && <p role="alert" className="account-error">{error}</p>}
               <button className="account-primary" disabled={busy}>

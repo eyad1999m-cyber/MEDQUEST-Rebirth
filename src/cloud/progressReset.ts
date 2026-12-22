@@ -8,7 +8,7 @@ const keys = [
   "bestiary.v1", "battle.record.v1", "revenge.v1", "daily.v1", "daily.days.v1", "missions.v1", "levelseen.v1",
   "studyrewards.v1", "studytotals.v1", "topicmarks.v1", "gift.v1", "gift.campus.v1", "gift.campus.seen.v1",
   "hospital.v1", "hospital.history.v1", "hospital.departments.v1", "hospital.look.v1", "hospital.room.v1", "hospital.devices.v1", "hospital.sky.v1", "coins.account.v1",
-  "focus.used.v1", "lab.run.v1", "room.held.v1", "social.v1", "room.potions", "room.done", "theme.unlocked", "tour.v1",
+  "focus.used.v1", "lab.run.v1", "room.held.v1", "social.v1", "room.potions", "room.done", "theme.unlocked", "tour.v1", "avatar.v1",
 ].map((k) => "medquest." + k);
 // Focus samples also give the coins (src/economy/wallet.ts), so they go too.
 const prefixes = ["medquest.focus.sample.v1.", "medquest.focus.position.v1."];
