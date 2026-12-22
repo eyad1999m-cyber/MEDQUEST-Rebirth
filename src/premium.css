@@ -56,6 +56,8 @@ a[href]:not(.action):hover > article, article:is(a, button):hover { border-color
 }
 /* Settings: a two-column board instead of one narrow strip. */
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
+.settings-stack { display: grid; gap: 16px; align-content: start; }
+.settings-stack > article { max-width: none; margin: 0; }
 .settings-grid > article { max-width: none; margin: 0; }
 .settings-grid > .set-theme { grid-column: 1 / -1; }
 .theme-tile { position: relative; display: grid; gap: 8px; justify-items: start; min-width: 140px; flex: 1 1 140px; padding: 12px; border-radius: 14px; border: 1px solid rgb(var(--veil) / .16); background: rgb(var(--veil) / .04); transition: transform .18s, border-color .18s; }

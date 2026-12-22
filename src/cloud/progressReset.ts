@@ -4,9 +4,9 @@
 // friends and blocks live on the server and stay; the sign-in key (sb-*) is not a medquest.* key.
 // v2: a tab still running the version before books were included saves v1 without clearing them.
 export const resetKey = "medquest.reset.v2";
-/** Kept: the language, and the rate-limit marks (feedback, free AI questions) so a reset can't be used to get round them.
+/** Kept: the language, the offline switch (its files are the site, not the student's), and the rate-limit marks (feedback, free AI questions) so a reset can't be used to get round them.
  *  Settings such as theme, sound and mute go on purpose: a new account starts with the defaults. */
-const kept = [resetKey, ...["lang", "feedback.sent", "feedback.min", "ai.free-usage.v1", "piper.ready"].map((k) => "medquest." + k)];
+const kept = [resetKey, ...["lang", "offline.v1", "feedback.sent", "feedback.min", "ai.free-usage.v1", "piper.ready"].map((k) => "medquest." + k)];
 
 // Book files and notes (src/tutor/readerStore.ts), the OCR cache and saved infographics: emptied, not deleted, so an open page can't block it.
 const stores: [db: string, names: string[]][] = [["medquest-reader", ["files", "annotations"]], ["medquest-ocr", ["pages"]], ["medquest-infographics", ["images"]]];

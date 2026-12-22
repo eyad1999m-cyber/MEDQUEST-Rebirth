@@ -88,6 +88,7 @@ export const sections: Section[] = [
     ["Add your university and specialization from Edit under the card.", "ضيف جامعتك وتخصصك من زرار التعديل تحت الكارنيه."] ] },
   { page: "Settings", what: ["Language, colors and sound.", "اللغة والألوان والصوت."], tips: [
     ["Switch between Arabic and English, and dark or light, any time.", "بدّل بين العربي والإنجليزي، والغامق والفاتح، في أي وقت."],
+    ["Turn on “Use without internet” to open the site with no connection.", "شغّل «استخدام الموقع بدون نت» عشان الموقع يفتح من غير نت."],
     ["Stuck? Message us on WhatsApp from here.", "وقفت في حاجة؟ ابعتلنا على واتساب من هنا."] ] },
 ];
 export const words: Say[] = [

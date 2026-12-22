@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { IdCard } from "lucide-react";
 import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
+import { resetKey } from "./progressReset";
+import { avatarSent, holdAvatar, keepCard, keptCard, unsentAvatar, forgetCard } from "./kept";
 import { CardContext, cardColumns, type Card } from "./card";
 import { tr, useLang } from "../i18n";
 import { LangPick } from "../guide/TourOverlay";
@@ -22,20 +24,42 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
 
+  // Held on this device until the account has it, so a doctor changed without internet is not lost.
+  const sendAvatar = (avatar: object) => {
+    holdAvatar(userId, avatar);
+    void supabase!.from("profiles").update({ avatar }).eq("id", userId).then(({ error }) => { if (!error) avatarSent(userId, avatar); });
+  };
+  // Whether this device already applied the latest progress reset; if not (or no answer), what it holds is old and must not be sent.
+  const afterReset = async () => {
+    const { data, error } = await supabase!.rpc("progress_epoch");
+    return error ? error.code === "PGRST202" : !data || localStorage.getItem(resetKey) === data;
+  };
+  // The card kept on this device opens the app when the account can't be reached; the account's copy replaces it when it arrives.
   function load() {
-    setState("loading");
+    const kept = keptCard(userId), show = () => { if (kept) { setCard((c) => c ?? kept); setState("done"); } };
+    setState((s) => (s === "done" ? s : "loading"));
+    const wait = setTimeout(show, navigator.onLine ? 5000 : 0);
     supabase!
       .from("profiles")
       .select(cardColumns)
       .eq("id", userId)
       .single<Card>()
       .then(({ data, error }) => {
-        if (error) return setState("error");
-        setCard(data);
+        clearTimeout(wait);
+        if (error) return kept ? show() : setState("error");
+        if (data.avatar.again) forgetCard(userId); // the reset: a doctor from before it must not come back
+        const unsent = unsentAvatar(userId);
+        if (unsent) void afterReset().then((ok) => { if (ok && unsentAvatar(userId)) sendAvatar(unsent); });
+        setCard(unsent ? { ...data, avatar: unsent } : data);
         setState(data.full_name && !data.avatar.again ? "done" : "missing"); // "again" is set on the account by the progress reset: the student picks their doctor once more
       });
   }
-  useEffect(load, [userId]);
+  useEffect(() => {
+    load();
+    addEventListener("online", load);
+    return () => removeEventListener("online", load);
+  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (card?.full_name && !card.avatar.again) keepCard(userId, card); }, [card, userId]);
   // The card's choice decides the doctor: this browser's copy (the games) and the saved avatar (what friends see).
   useEffect(() => {
     if (state !== "done" || !card) return;
@@ -44,7 +68,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     if ((card.avatar.gender ?? "male") === card.gender) return;
     const avatar = { ...card.avatar, gender: card.gender, bg: (card.avatar as { bg?: string }).bg };
     setCard((c) => c && { ...c, avatar: { ...c.avatar, gender: card.gender } });
-    void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
+    sendAvatar(avatar);
   }, [state, card, userId]);
   // Wearing another background in the Shop updates the doctor others see.
   // Items live on each device, so a device that never wore one leaves the account's background alone; taking it off here still counts.
@@ -59,7 +83,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
       const avatar = { ...card.avatar, gender: card.gender, bg } as Card["avatar"];
       // Functional update: another effect may change the avatar in the same render (only bg is touched here).
       setCard((c) => c && { ...c, avatar: { ...c.avatar, bg } as Card["avatar"] });
-      void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
+      sendAvatar(avatar);
     };
     sync();
     addEventListener(WALLET_EVENT, sync);
@@ -106,7 +130,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
             // The worn background travels with the doctor so other students see it too.
             const bg = readCosmetics(localStorage).background ?? (card.avatar as { bg?: string }).bg, avatar = { ...(look as object), bg };
             setCard({ ...card, avatar: avatar as Card["avatar"] });
-            void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
+            sendAvatar(avatar);
           },
           saveDetails: async (details) => {
             const { data, error } = await supabase!.from("profiles").update(details).eq("id", userId).select(cardColumns).single<Card>();

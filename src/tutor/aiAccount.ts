@@ -70,6 +70,7 @@ async function askOnce(system: string, prompt: string, signal: AbortSignal, imag
     res = await fetch("/api/professor", { method: "POST", headers, body: JSON.stringify({ system, prompt, ...(images.length ? { images } : {}), ...(onText ? { stream: true } : {}), ...(deepOn() ? { deep: true } : {}) }), signal });
   } catch {
     if (signal.aborted) throw new Error("Stopped");
+    if (navigator.onLine === false) throw new Error("No internet connection."); // not the demo answer
     return null;
   }
   // No live route here (production build, static host, or no GEMINI_API_KEY): use the demo.

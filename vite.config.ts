@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { professorApi } from "./dev/professorApi";
+import { offlineList } from "./dev/offlineList";
 
 // Lazy features (Desk Rush, Focus Laboratory) must only depend on chunks that
 // the page has already loaded. A small chunk shared only by lazy features would
@@ -9,7 +10,7 @@ import { professorApi } from "./dev/professorApi";
 // into one chunk that index.html loads up front. The small demo question bank,
 // shared by Desk Rush, Monster Battle and Bomb Defusal, and the battle sounds ride in the same chunk.
 export default defineConfig({
-  plugins: [professorApi()],
+  plugins: [professorApi(), offlineList()],
   build: {
     rolldownOptions: {
       output: {
