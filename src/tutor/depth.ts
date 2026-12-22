@@ -43,7 +43,7 @@ export function sizeOfRequest(c: ReaderContext): Size {
 
 /** The one depth rule sent with a request: only the matching rule, to keep the prompt small. */
 export const depthRules: Record<Size, string> = {
-  word: "The input is a SINGLE WORD. Give a one-line definition and its simple meaning in Egyptian Arabic, plus one short example only if it helps. 2 to 4 lines, no headings, no table, no summary, no questions.",
+  word: "The input is a SINGLE WORD. Give a one-line definition and its simple meaning in Egyptian Arabic, plus one short example only if it helps. Do not add causes or mechanisms. 2 to 4 lines, no headings, no table, no summary, no questions.",
   term: "The input is a SHORT TERM. Say what it means, why it matters, and one brief clinical context. About 60 to 120 words, no headings. If it is really a command or a small question, just answer it in the same length.",
   sentence: "The input is ONE SENTENCE (or a short line). Explain what it actually means in simple Egyptian Arabic, with the reason behind it only if the sentence is not clear without it. About 80 to 180 words, no headings, no lecture sections.",
   paragraph: "The input is a PARAGRAPH. Explain it as one connected, structured explanation: the main idea first, then each point in order, clarifying the difficult concepts. Do not expand into topics it does not mention. About 200 to 450 words; a few short headings or one table only if they make it clearer.",

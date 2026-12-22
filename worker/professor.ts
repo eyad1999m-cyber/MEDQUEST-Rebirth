@@ -12,18 +12,25 @@ const FALLBACK = "gemini-flash-lite-latest";
 /** Gemini's server-sent events -> a plain text stream of the answer's words. */
 function textStream(src: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
   const dec = new TextDecoder(), enc = new TextEncoder();
-  let buf = "";
+  let buf = "", ended = "";
+  const read = (l: string, out: TransformStreamDefaultController<Uint8Array>) => {
+    if (!l.startsWith("data:")) return;
+    try {
+      const c = (JSON.parse(l.slice(5)) as { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[] }).candidates?.[0];
+      ended = c?.finishReason ?? ended;
+      const t = c?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
+      if (t) out.enqueue(enc.encode(t));
+    } catch { /* not a whole event */ }
+  };
   return src.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, out) {
       buf += dec.decode(chunk, { stream: true });
       const lines = buf.split("\n"); buf = lines.pop() ?? "";
-      for (const l of lines) {
-        if (!l.startsWith("data:")) continue;
-        try {
-          const t = (JSON.parse(l.slice(5)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] }).candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
-          if (t) out.enqueue(enc.encode(t));
-        } catch { /* a partial line */ }
-      }
+      for (const l of lines) read(l, out);
+    },
+    flush(out) {
+      read(buf + dec.decode(), out); // the last event may come without a newline
+      if (ended !== "STOP") out.enqueue(enc.encode("\n\n**الرد اتقطع قبل ما يكمل. اسأل تاني.**"));
     },
   }));
 }

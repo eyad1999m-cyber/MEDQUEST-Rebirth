@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 const { professor } = await import("../worker/professor.ts");
 
-const sse = ['data: {"candidates":[{"content":{"parts":[{"text":"Hel"}]}}]}', 'data: {"candidates":[{"content":{"parts":[{"text":"lo"}]}}]}', ""].join("\n\n");
+const sse = ['data: {"candidates":[{"content":{"parts":[{"text":"Hel"}]}}]}', 'data: {"candidates":[{"content":{"parts":[{"text":"lo"}]},"finishReason":"STOP"}]}', ""].join("\n\n");
 const calls = [];
 test("streaming returns the answer's words as plain text and deep turns thinking on", async () => {
   globalThis.fetch = async (url, init) => { calls.push({ url: String(url), body: JSON.parse(init.body) }); return new Response(sse); };
@@ -48,4 +48,9 @@ test("a busy moment is retried and never shown as a bad key", async () => {
   const r = await professor(JSON.stringify({ system: "s", prompt: "p" }), "key");
   assert.deepEqual(r.body, { text: "ok" });
   assert.equal(calls.length, 4);
+});
+test("the last words survive a missing final newline, and a cut answer says so", async () => {
+  const run = async (body) => { globalThis.fetch = async () => new Response(body); return new Response((await professor(JSON.stringify({ system: "s", prompt: "p", stream: true }), "key")).body).text(); };
+  assert.equal(await run(sse.trimEnd()), "Hello");
+  assert.match(await run(sse.split("\n\n")[0] + "\n\n"), /^Hel\n\n.*اتقطع/s);
 });
