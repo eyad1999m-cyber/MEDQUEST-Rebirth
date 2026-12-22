@@ -4,10 +4,11 @@ import { ar2 } from "./i18n.ar2.ts";
 import { ar3 } from "./i18n.ar3.ts";
 import { ar4 } from "./i18n.ar4.ts";
 import { arHospital } from "./i18n.hospital.ts";
-import { arPlanner } from "./i18n.planner.ts";
 import { arShowcase } from "./i18n.showcase.ts";
+import { arPlanner } from "./i18n.planner.ts";
 import { install } from "./i18n.dom.ts";
 
+// Constants outside components stay in plain English: the DOM pass (i18n.dom.ts) translates them, also after a switch.
 // Tiny i18n: t("English text") returns the Arabic text when the language is Arabic, else the English text.
 export type Lang = "en" | "ar";
 const key = "medquest.lang";
@@ -60,6 +61,14 @@ export const ar: Record<string, string> = {
   // Bestiary and timer books
   Normal: "عادي",
   "Open book": "افتح الكتاب", "achievements": "إنجازات", "Timer book": "كتاب التايمرات", "More pages coming.": "صفحات تانية جاية.", "win": "فوز", "wins": "انتصارات", "Defeat it": "اهزمه", "Win without taking damage": "اكسب من غير ما تتضرب", "Win without a helper": "اكسب من غير مساعدة", "Finish it once": "خلّصه مرة", "Finish it 5 times": "خلّصه ٥ مرات", "Finish it 15 times": "خلّصه ١٥ مرة", "The last two need a fight of 5 questions or more. Counted on this device.": "آخر اتنين محتاجين معركة ٥ أسئلة أو أكتر. محسوبة على الجهاز ده.", "Finishes are counted on this device, from now on.": "مرات الإنهاء بتتحسب على الجهاز ده من دلوقتي.", "Bronze": "برونزي", "Silver": "فضي", "Gold": "ذهبي", "Mini boss": "ميني بوس", "Boss": "بوس", "Monster": "وحش", "Tree": "الشجرة", "Candle": "الشمعة", "Hourglass": "الساعة الرملية", "Ice": "التلج", "Fireplace": "الدفاية", "4 students": "٤ طلاب", "2+ students": "طالبين أو أكتر", "3+ students": "٣ طلاب أو أكتر", "anyone": "أي حد", "900 coins each": "٩٠٠ كوين لكل واحد", "1.5x XP": "XP ×1.5", "2x XP": "XP ×2", "1.5x coins": "كوينز ×1.5", "a potion for a patient": "بوشن لمريض", "2x XP and 2x coins": "XP وكوينز ×2",
+  // Game titles are drawn in two parts; in Arabic the noun comes first
+  MONSTER: "معركة", BATTLE: "الوحوش", BOMB: "تفكيك", DEFUSAL: "القنبلة", REVENGE: "وضع", MODE: "الانتقام",
+  "Daily ranking": "ترتيب اليوم", "Weekly ranking": "ترتيب الأسبوع", "Monthly ranking": "ترتيب الشهر", "All-Time ranking": "الترتيب العام",
+  "Add study books": "أضف كتب مذاكرة", "Add question books": "أضف كتب أسئلة", "No study books yet. Add PDFs under a subject name to start this shelf.": "مفيش كتب مذاكرة لسه. أضف ملفات PDF تحت اسم مادة عشان تبدأ الرف ده.",
+  "No question books yet. Add PDFs under a subject name to start this shelf.": "مفيش كتب أسئلة لسه. أضف ملفات PDF تحت اسم مادة عشان تبدأ الرف ده.",
+  "MAX LEVEL": "أعلى مستوى", Elite: "النخبة", Season: "الموسم", Forever: "على طول", pill: "حبة", Monthly: "شهري", "All-Time": "كل الأوقات",
+  "Paid to your account when the week ends": "بتوصل حسابك لما الأسبوع يخلص", "Paid to your account when the month ends": "بتوصل حسابك لما الشهر يخلص",
+  "Hidden from the leaderboard or no points yet. Change it in Friends › Privacy.": "مخفي من الترتيب أو لسه مفيش نقط. غيّرها من الأصدقاء › الخصوصية.",
   // Female doctor
   "Women's skins": "سكنات البنات", "Men's skins": "سكنات الولاد", "Look only: these are for women students.": "للفرجة بس: دي للطالبات.", "Look only: these are for men students.": "للفرجة بس: دي للطلاب الولاد.",
   "Women only": "للبنات بس", "Men only": "للولاد بس", "Burgundy scrubs": "سكراب نبيتي", "Only the front view is drawn for the female doctor so far.": "الدكتورة مرسومة من قدام بس لحد دلوقتي.",
@@ -74,7 +83,7 @@ export const ar: Record<string, string> = {
   "No time limit. Questions repeat if the lectures have fewer.": "من غير وقت محدد. الأسئلة بتتكرر لو المحاضرات فيها أقل.",
 };
 
-const all = { ...ar1, ...ar2, ...ar3, ...ar4, ...arHospital, ...arPlanner, ...arShowcase, ...ar };
+const all = { ...ar1, ...ar2, ...ar3, ...ar4, ...arHospital, ...arShowcase, ...arPlanner, ...ar };
 export const t = (en: string) => (lang === "ar" && all[en]) || en;
 // Same as t; used by generated code because many components have a local variable called t.
 export const tr = t;

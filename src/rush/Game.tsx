@@ -245,7 +245,7 @@ function Game({ exit }: { exit: () => void }) {
             {setup ? (
               <div className="rush-logo">
                 <small>MEDQUEST ARCADE</small>
-                <h1>
+                <h1 dir="ltr">
                   DESK <em>{tr("RUSH")}</em>
                 </h1>
               </div>
@@ -651,7 +651,7 @@ export default function Arena() {
     <>
       <article className="arena">
         <small className="cyan">{tr("Medical arcade · Playable demo")}</small>
-        <h2>
+        <h2 dir="ltr">
           DESK <em>{tr("RUSH")}</em>
         </h2>
         <p>

@@ -13,6 +13,9 @@ const OPTION = /^\s*\(?([a-e])\s*[.)\-]\s*(.+)$/i;
 const INLINE_OPTION = /\s\(?([b-e])\s*[.)\-]\s+/gi;
 const ANSWER = /^\s*(?:ans(?:wer)?|key|correct(?:\s+answer)?)\s*[.:\-]?\s*\(?([a-e])\b\)?[.:\-]?\s*(.*)$/i;
 const KEY_PAIR = /(\d{1,4})\s*[.):\-]?\s*\(?([a-e])\)?(?=[\s,;]|$)/gi;
+/** "Answers", "Answer key", "Model answers of chapter 2": the title of an answer key, never a chapter. */
+const KEY_TITLE = /^(?:(?:correct|model)\s+)?(?:answers?(?:\s+(?:keys?|sheet|of|to|for)\b.*)?|key)\s*:?$/i;
+const HEADING = /^(?:[A-Za-z][A-Za-z &/,'()-]{2,}|(?:chapter|unit|lecture|section|part|module|test|exam)\b[\w &/,'().:-]*)$/i;
 const letter = (l: string) => l.toLowerCase().charCodeAt(0) - 97;
 
 /** True when the whole line is answer-key pairs such as "1. b  2. d  3-a". */
@@ -33,7 +36,7 @@ export function splitChapters(text: string): { heading: string; text: string }[]
   let body: string[] = [];
   lines.forEach((l, i) => {
     const next = lines[i + 1]?.match(START);
-    if (next && +next[1] === 1 && l.length <= 60 && /^[A-Za-z][A-Za-z &/,'()-]{2,}$/.test(l) && !OPTION.test(l)) {
+    if (next && +next[1] === 1 && l.length <= 60 && HEADING.test(l) && !KEY_TITLE.test(l) && !OPTION.test(l)) {
       if (out.length) out[out.length - 1].text = body.join("\n");
       out.push({ heading: l, text: "" });
       body = [];
@@ -55,6 +58,7 @@ export function parseQuestions(text: string): BookQuestion[] {
   for (const raw of text.split(/\r?\n/)) {
     const line = cleanLine(raw);
     if (!line) continue;
+    if (KEY_TITLE.test(line)) { if (q) part = "after"; continue; }
     const pairs = keyPairs(line);
     if (pairs && (!q || part !== "stem")) {
       pairs.forEach(([n, a]) => key.set(n, a));

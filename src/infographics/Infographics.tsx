@@ -172,7 +172,7 @@ export default function Infographics() {
 
       <section className="ig-step">
         <h3><span>3</span> {tr("Copy the prompt and make it in your AI")}</h3>
-        <textarea aria-label={tr("Prompt")} value={prompt} rows={9} readOnly />
+        <textarea dir="ltr" aria-label={tr("Prompt")} value={prompt} rows={9} readOnly />
         <div className="ig-actions">
           <button className="ig-copy" onClick={copy}>{notice.startsWith("Prompt copied") ? <Check /> : <Copy />} Copy prompt</button>
           {sites.map(s => <button key={s} onClick={() => open(s)}><ExternalLink /> {s}</button>)}

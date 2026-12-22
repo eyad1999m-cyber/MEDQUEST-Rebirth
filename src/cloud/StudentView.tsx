@@ -4,7 +4,7 @@ import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { type Card } from "./card";
 import { StudentCard } from "../avatar/StudentCard";
-import { loadLook } from "../avatar/colors";
+import { studentLook } from "../avatar/colors";
 import HospitalMap from "../hospital/HospitalMap";
 import { Outside } from "../hospital/Hospital";
 import Archive from "../hospital/Archive";
@@ -29,7 +29,7 @@ export function StudentView({ id, studentNo, name, close }: { id: string; studen
     });
     supabase?.rpc("student_showcase", { target: id }).then(({ data }) => setShared((Array.isArray(data) && data[0]) || { hospital: null, books: null, archive: null }));
   }, [id, studentNo]);
-  const look = useMemo(() => loadLook({ getItem: () => JSON.stringify(student?.avatar ?? {}) }), [student?.avatar]);
+  const look = useMemo(() => studentLook(student?.avatar, student?.gender), [student?.avatar]);
   const storage = useMemo(() => (shared?.hospital ? hospitalStorage(shared.hospital) : undefined), [shared?.hospital]);
   const history = useMemo(() => checkHistory(shared?.archive ?? []), [shared?.archive]);
   const back = <button type="button" className="hs-go-out" onClick={() => { setView("card"); setDoor(undefined); }}><ArrowLeft /> {tr("Student card")}</button>;

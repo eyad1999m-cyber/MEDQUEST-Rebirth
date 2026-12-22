@@ -3,7 +3,7 @@ import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { playerId } from "./card";
 import { useBust } from "../avatar/StudentCard";
-import { loadLook } from "../avatar/colors";
+import { studentLook } from "../avatar/colors";
 import { usePrizes, useTitles } from "./awards";
 import "./friends.css";
 import { tr } from "../i18n";
@@ -13,7 +13,7 @@ import { StudentView } from "./StudentView";
 // Global leaderboard (migration 0009): top 50 students by XP or study time, plus your own place.
 type Row = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; level: number; value: number; study_minutes: number; rank: number; me: boolean };
 const periods = { day: "Daily", week: "Weekly", month: "Monthly", all: "All-Time" } as const;
-const resets = { day: tr("Resets every day"), week: tr("Resets every Saturday"), month: "Resets on the 1st of each month", all: tr("All time, never resets") } as const;
+const resets = { day: "Resets every day", week: "Resets every Saturday", month: "Resets on the 1st of each month", all: "All time, never resets" } as const;
 const xp = (v: number) => `${v.toLocaleString()} XP`;
 const study = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 // Time left until the period restarts (Saturday 00:00 / the 1st / midnight), in the student's own clock.
@@ -121,7 +121,7 @@ export function GlobalLeaderboard() {
 }
 
 function useLook(row: Row) {
-  return useMemo(() => loadLook({ getItem: () => JSON.stringify(row.avatar ?? {}) }), [row.avatar]);
+  return useMemo(() => studentLook(row.avatar), [row.avatar]);
 }
 // Clicking a student opens their card (and what they share).
 const clickable = (open: () => void) => ({ role: "button", tabIndex: 0, onClick: open, onKeyDown: (e: { key: string }) => { if (e.key === "Enter" || e.key === " ") open(); }, title: tr("Open student card") });

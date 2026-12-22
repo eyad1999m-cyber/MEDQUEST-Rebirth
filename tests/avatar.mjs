@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {gradientMap,loadLook,saveLook,saveGender,outfitsFor,original} from '../src/avatar/colors.ts'
+import {gradientMap,loadLook,saveLook,saveGender,outfitsFor,original,playerLook,studentLook} from '../src/avatar/colors.ts'
 // dark, mid, light opaque pixels plus one transparent pixel
 const px=new Uint8ClampedArray([0,0,0,255, 128,128,128,255, 255,255,255,255, 9,9,9,0])
 gradientMap(px,['#000010','#808090','#ffffff'])
@@ -31,3 +31,8 @@ for(const [b,f] of Object.entries(facialArt))if(f.shaved)art(`beard-${b}-shaved`
 for(const b in {...beards,...mustaches})if(b!=='none')assert.ok(existsSync(new URL(`../public/avatar/beard-${b}.webp`,import.meta.url)),`${b} art`)
 for(const s in styles)for(const v in views)if(v==='front'||!frontOnly.includes(s))assert.ok(existsSync(new URL(`../public/avatar/${s}-${v}.webp`,import.meta.url)),`${s}-${v} art`)
 console.log('avatar art ok')
+// Another student's bought outfit shows as saved, though it is not bought on this device; and a new student's card decides the doctor.
+assert.equal(studentLook({outfit:'legendary'}).outfit,'legendary')
+assert.deepEqual([studentLook({outfit:'burgundy'},'female').outfit,studentLook({outfit:'burgundy'},'male').outfit],['burgundy','student'])
+globalThis.localStorage??={getItem:()=>null}
+assert.equal(playerLook({avatar:{},gender:'female'}).gender,'female')

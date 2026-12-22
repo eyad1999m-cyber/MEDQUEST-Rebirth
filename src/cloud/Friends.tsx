@@ -14,7 +14,7 @@ import { CardContext, playerId, type Card } from "./card";
 import { RequestsContext } from "./requests";
 import { snapshot } from "./statsSync";
 import { StudentCard, useBust } from "../avatar/StudentCard";
-import { loadLook } from "../avatar/colors";
+import { studentLook } from "../avatar/colors";
 import { VISIT_KEY } from "../hospital/Hospital";
 import "./friends.css";
 import { bumpMax } from "../achievements/engine.ts";
@@ -49,16 +49,16 @@ const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleStrin
 type Found = Student & { state: "self" | "friend" | "incoming" | "outgoing" | "none" };
 
 const results: Record<string, string> = {
-  sent: tr("Request sent."),
+  sent: "Request sent.",
   accepted: "They had already asked you, so you are now friends.",
   exists: "You are already friends or a request is waiting.",
-  not_found: tr("No student has that Player ID."),
-  self: tr("That is your own Player ID."),
+  not_found: "No student has that Player ID.",
+  self: "That is your own Player ID.",
   closed: "This student is not taking friend requests right now.",
   limit: "Too many requests for now. Wait a few minutes, or cancel some that are waiting.",
 };
 const toCard = (s: Student): Card => ({ ...s, created_at: s.member_since, is_admin: false });
-const lookOf = (s: Student) => loadLook({ getItem: () => JSON.stringify({ ...s.avatar, gender: s.gender }) });
+const lookOf = (s: Student) => studentLook(s.avatar, s.gender);
 const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter(Boolean).join(" · ");
 
 export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }) {
@@ -262,7 +262,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
       {more && <StudentView id={more.id} studentNo={more.student_no} name={more.full_name} close={() => setMore(null)} />}
       {open && (
         <Modal title={open.full_name} close={() => setOpen(null)}>
-          <StudentCard card={toCard(open)} look={lookOf(open)} />
+          <StudentCard card={toCard(open)} look={lookOf(open)} level={stats.get(open.id)?.level ?? undefined} />
           {open.state === "friend" && open.since && <Compare name={open.full_name} them={stats.get(open.id)} />}
           {open.state === "friend" && open.since && (
             <div className="split friends-card-foot">

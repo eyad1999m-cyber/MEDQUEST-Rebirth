@@ -3,7 +3,7 @@ import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { playerId } from "./card";
 import { useBust } from "../avatar/StudentCard";
-import { loadLook } from "../avatar/colors";
+import { studentLook } from "../avatar/colors";
 import { useTitles } from "./awards";
 import { sharedBackground } from "../shop/cosmetics";
 import { StudentView } from "./StudentView";
@@ -16,7 +16,7 @@ const readHidden = (): string[] => { try { const v = JSON.parse(localStorage.get
 // Friends leaderboard (migration 0008): you and your friends, gains in the chosen period.
 type Row = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; me: boolean;
   xp: number; study_minutes: number; questions: number; bosses: number | null; streak: number };
-const periods = { day: "Today", week: tr("This week"), month: tr("This month"), all: tr("All time") } as const;
+const periods = { day: "Today", week: "This week", month: "This month", all: "All time" } as const;
 const metrics = {
   xp: ["XP", (r: Row) => r.xp, (v: number) => `${v.toLocaleString()} XP`],
   study_minutes: ["Study hours", (r: Row) => r.study_minutes, (v: number) => `${(v / 60).toFixed(1)} h`],
@@ -85,7 +85,7 @@ export function Leaderboard({ team }: { team?: string }) {
 }
 
 function Place({ row, rank, value, title, share, open }: { row: Row; rank: number; value: string; title?: string; share: number; open: () => void }) {
-  const look = useMemo(() => loadLook({ getItem: () => JSON.stringify(row.avatar ?? {}) }), [row.avatar]);
+  const look = useMemo(() => studentLook(row.avatar), [row.avatar]);
   return (
     <li className={`board-row${row.me ? " me" : ""}${rank <= 3 ? ` top${rank}` : ""}`} role="button" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") open(); }}>
       <b className="board-rank">{rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : rank}</b>

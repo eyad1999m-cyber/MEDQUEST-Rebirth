@@ -1,5 +1,5 @@
 import { Brand } from "./Brand";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { IdCard } from "lucide-react";
 import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
@@ -39,16 +39,19 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     saveGender(localStorage, card.gender);
     dispatchEvent(new Event(LOOK_EVENT));
     if ((card.avatar.gender ?? "male") === card.gender) return;
-    // Functional update, and the saved copy carries both fields: the background effect below writes the same column.
-    const avatar = { ...card.avatar, gender: card.gender, bg: readCosmetics(localStorage).background ?? undefined } as Card["avatar"];
-    setCard((c) => c && { ...c, avatar: { ...c.avatar, gender: card.gender } as Card["avatar"] });
+    const avatar = { ...card.avatar, gender: card.gender, bg: (card.avatar as { bg?: string }).bg };
+    setCard((c) => c && { ...c, avatar: { ...c.avatar, gender: card.gender } });
     void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
   }, [state, card, userId]);
   // Wearing another background in the Shop updates the doctor others see.
+  // Items live on each device, so a device that never wore one leaves the account's background alone; taking it off here still counts.
+  const wornHere = useRef(readCosmetics(localStorage).background);
   useEffect(() => {
     if (!card) return;
     const sync = () => {
       const bg = readCosmetics(localStorage).background ?? undefined;
+      if (!bg && !wornHere.current) return;
+      wornHere.current = bg ?? null;
       if ((card.avatar as { bg?: string }).bg === bg) return;
       const avatar = { ...card.avatar, gender: card.gender, bg } as Card["avatar"];
       // Functional update: another effect may change the avatar in the same render (only bg is touched here).
@@ -96,7 +99,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
           signOut: () => void supabase!.auth.signOut().then(({ error }) => error && supabase!.auth.signOut({ scope: "local" })),
           saveAvatar: (look) => {
             // The worn background travels with the doctor so other students see it too.
-            const bg = readCosmetics(localStorage).background, avatar = { ...(look as object), bg: bg ?? undefined };
+            const bg = readCosmetics(localStorage).background ?? (card.avatar as { bg?: string }).bg, avatar = { ...(look as object), bg };
             setCard({ ...card, avatar: avatar as Card["avatar"] });
             void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
           },

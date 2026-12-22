@@ -87,7 +87,8 @@ export function gradientMap(data: Uint8ClampedArray, ramp: Ramp) {
 }
 const key = "medquest.avatar.v1";
 // owned is where Shop purchases live; it differs from storage when the look comes from the account instead of this device.
-export function loadLook(storage: Pick<Storage, "getItem">, owned: Pick<Storage, "getItem"> = storage): Look {
+// owned null: another student's doctor, whose purchases are not on this device, so the saved outfit is shown as it is.
+export function loadLook(storage: Pick<Storage, "getItem">, owned: Pick<Storage, "getItem"> | null = storage): Look {
   try {
     const saved = JSON.parse(storage.getItem(key) ?? "{}");
     const look = { ...original };
@@ -99,7 +100,7 @@ export function loadLook(storage: Pick<Storage, "getItem">, owned: Pick<Storage,
     if (!(typeof saved.facial === "string" && saved.facial in hairRamps)) look.facial = look.hair; // saved when beards followed the hair
     if (typeof saved.mustache === "string" && saved.mustache in mustaches) look.mustache = saved.mustache;
     else if (typeof saved.beard === "string" && saved.beard in mustaches) look.mustache = saved.beard; // saved before the split
-    if (outfitUnlocked(owned, saved.outfit) && outfitsFor(look.gender).includes(saved.outfit)) look.outfit = saved.outfit;
+    if ((!owned || outfitUnlocked(owned, saved.outfit)) && outfitsFor(look.gender).includes(saved.outfit)) look.outfit = saved.outfit;
     return look;
   } catch {
     return { ...original };
@@ -110,9 +111,12 @@ export function saveLook(storage: Pick<Storage, "setItem">, look: Look) {
 }
 // Fired by the Profile editor after each change, so the header doctor redraws.
 export const LOOK_EVENT = "medquest:look";
-/** The player's doctor: the account's saved one wins over this browser's copy. */
+/** The player's doctor: the account's saved one wins over this browser's copy; the card's gender always counts, also before a first save. */
 export const playerLook = (card: { avatar: Record<string, unknown>; gender?: Gender } | null | undefined): Look =>
-  card && Object.keys(card.avatar).length ? loadLook({ getItem: () => JSON.stringify({ ...card.avatar, gender: card.gender ?? card.avatar.gender }) }, localStorage) : loadLook(localStorage);
+  card ? loadLook({ getItem: () => JSON.stringify({ ...(Object.keys(card.avatar).length ? card.avatar : loadLook(localStorage)), ...(card.gender ? { gender: card.gender } : {}) }) }, localStorage) : loadLook(localStorage);
+/** Another student's doctor, from the avatar saved on their account. */
+export const studentLook = (avatar: Record<string, unknown> | null | undefined, gender?: Gender): Look =>
+  loadLook({ getItem: () => JSON.stringify({ ...avatar, ...(gender ? { gender } : {}) }) }, null);
 /** Puts the student card's doctor (male or female) in this browser's look, which the games read. */
 export function saveGender(storage: Pick<Storage, "getItem" | "setItem">, gender: Gender) {
   let saved = {};

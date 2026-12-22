@@ -43,8 +43,9 @@ export const rigs: Record<AnyWeapon, Rig> = {
   stethoscope: { size: 160, grip: [0.36, 0.2], hangs: [40, -30, -62, -15], sound: "beep", glow: "90,230,255" },
   defibrillator: { size: 165, grip: [0.14, 0.42], hangs: [14, -14, -20, -6], sound: "shock", glow: "255,225,90" },
 };
-export const weaponArt = (id: AnyWeapon) => `./battle/weapon-${id}.webp`;
-export const shotArt = (id: AnyWeapon) => `./battle/shot-${id}.webp`;
+// Root paths: these go into CSS variables, which a built stylesheet resolves from /assets/.
+export const weaponArt = (id: AnyWeapon) => `/battle/weapon-${id}.webp`;
+export const shotArt = (id: AnyWeapon) => `/battle/shot-${id}.webp`;
 
 const load = async (src: string) => { const im = new Image(); im.src = src; await im.decode(); return im; };
 /** The strip with the weapon drawn in, as a blob URL; every frame is a cell × cell square with the feet on the bottom line. */
