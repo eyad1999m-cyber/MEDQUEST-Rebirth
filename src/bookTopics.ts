@@ -55,11 +55,11 @@ const timeKey = "medquest.pagetime.v1.";
 export function readPageTimes(fileId: string, storage: Pick<Storage, "getItem"> = localStorage): Record<number, number> {
   try { const o = JSON.parse(storage.getItem(timeKey + fileId) ?? "{}"); return o && typeof o === "object" ? o : {}; } catch { return {}; }
 }
-/** Adds a visit to a page. A visit counts at most 5 minutes (a page left open while away is not study time); under 3 seconds is a skim. */
+/** Adds a visit to a page. A visit counts at most 30 minutes (a page left open and forgotten is not study time); under 3 seconds is a skim. */
 export function addPageTime(fileId: string, n: number, seconds: number, storage: Storage = localStorage) {
   if (!page(n) || !(seconds >= 3)) return;
   const t = readPageTimes(fileId, storage);
-  t[n] = Math.round((t[n] ?? 0) + Math.min(300, seconds));
+  t[n] = Math.round((t[n] ?? 0) + Math.min(1800, seconds));
   try { storage.setItem(timeKey + fileId, JSON.stringify(t)); } catch { /* storage full or blocked */ }
 }
 
