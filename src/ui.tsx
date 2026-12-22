@@ -60,7 +60,8 @@ export function Modal({
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} aria-label={title} onClose={close}>
+    // React bubbles a nested dialog's close (a book opened inside this one) up to here.
+    <dialog ref={ref} aria-label={title} onClose={(e) => e.target === e.currentTarget && close()}>
       <div className="split">
         <h2>{title}</h2>
         <button aria-label={tr("Close")} onClick={close}>

@@ -84,7 +84,8 @@ export function Tome({ id, title, cover, note, summary, count, page: drawPage }:
       </button>
       <h2 id={id}>{tr(title)}</h2>
       <p>{summary}</p>
-      <dialog ref={ref} className={`tome-dialog ${phase}`} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => e.target === e.currentTarget && close()}
+      <dialog ref={ref} className={`tome-dialog ${phase}`} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); close(); }}
+        onClose={() => setPhase("closed")}
         onKeyDown={(e) => { if (e.key === "ArrowRight") flip(rtl ? -1 : 1); if (e.key === "ArrowLeft") flip(rtl ? 1 : -1); }}>
         {phase !== "closed" && <>
           <button type="button" className="tome-x" aria-label={tr("Close")} onClick={close}><X /></button>
