@@ -305,6 +305,7 @@ export const ar5: Record<string, string> = {
   "Your session": "جلستك",
   "Your text": "نصك",
   "Zoom": "تكبير",
+  "Tap to unlock": "اضغط للفتح",
   "Paid to your account when the week ends": "بتتدفع لحسابك لما الأسبوع يخلص",
   "STUDIED": "ذاكر",
   "PLACE": "المركز",
