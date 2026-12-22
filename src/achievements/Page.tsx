@@ -5,6 +5,7 @@ import { monsters } from "../battle/fight";
 import { achievements as battleRows, claim as claimBattle, readRecord } from "../battle/achievements";
 import { addTitle, claimStar, readRec, rewards, rows, sections, type Section } from "./engine";
 import "./page.css";
+import { tr } from "../i18n";
 
 type Item = { id: string; section: Section; name: string; about: string; tiers: readonly number[]; title?: string; progress: number; stars: number; claimed: number; battle?: boolean };
 const battleTitle: Record<string, string> = { flawless: "Untouchable" }; // third star of Untouchable pays this title
@@ -36,7 +37,7 @@ export default function AchievementsPage() {
       <div className="ap-hero">
         <Trophy className="ap-trophy" aria-hidden="true" />
         <div className="ap-hero-main">
-          <h3>Achievements</h3>
+          <h3>{tr("Achievements")}</h3>
           <div className="ap-meter" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={stars}><i style={{ width: `${(100 * stars) / total}%` }} /></div>
           <small>{stars} / {total} stars claimed</small>
         </div>
@@ -65,7 +66,7 @@ export default function AchievementsPage() {
               <p>{a.about}</p>
               {next ? (
                 <div className="ap-bar"><span><i style={{ width: `${Math.min(100, (100 * a.progress) / next)}%` }} /></span><small>{a.progress.toLocaleString()} / {next.toLocaleString()}</small></div>
-              ) : <small className="ap-all">All stars earned</small>}
+              ) : <small className="ap-all">{tr("All stars earned")}</small>}
               {waiting
                 ? <button className="action" onClick={() => take(a)}>Claim star {a.claimed + 1}</button>
                 : a.claimed < 3 && <small className="ap-reward">Next: {r.xp} XP · {r.coins} coins · {r.pills} pills{a.claimed === 2 ? " · Double XP" : ""}</small>}

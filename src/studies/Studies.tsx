@@ -9,6 +9,7 @@ import { cleanTitle, lectures, percent, readMarks, resume, type Status } from ".
 import { readPlans } from "../planner/plan";
 import KnowledgeMap from "./KnowledgeMap";
 import "./studies.css";
+import { tr } from "../i18n";
 
 const title = (name: string) => name.replace(/\.pdf$/i, "");
 /** Set by the Library's Map button: the book whose Knowledge Map to show. */
@@ -31,7 +32,7 @@ export function useStudies() {
 }
 
 const icons: Record<Status, typeof Circle> = { new: Circle, started: CirclePlay, done: CircleCheck };
-const labels: Record<Status, string> = { new: "Not started", started: "Viewed", done: "Studied" };
+const labels: Record<Status, string> = { new: tr("Not started"), started: "Viewed", done: "Studied" };
 
 function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book | null; refresh: () => void; open: boolean; map: boolean }) {
   const [scanning, setScanning] = useState(false), [note, setNote] = useState(""), [galaxy, setGalaxy] = useState(map), [isOpen, setOpen] = useState(open);
@@ -63,7 +64,7 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
       {galaxy && list.length && book ? <KnowledgeMap book={book} list={list} plans={readPlans()} changed={refresh} /> : null}
       {list.length ? (
         <details className="ms-lectures">
-        <summary><ChevronRight className="ms-chev" /> Lectures <small>{list.length}</small></summary>
+        <summary><ChevronRight className="ms-chev" /> {tr("Lectures")} <small>{list.length}</small></summary>
         <ol>
           {list.map(l => {
             const Icon = l.mastered ? Star : icons[l.status];
@@ -84,7 +85,7 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
       ) : (
         <p className="ms-empty-book">
           No lectures for this book yet.{" "}
-          <button onClick={scan} disabled={scanning}><ScanSearch /> {scanning ? "Reading the contents…" : "Read the contents"}</button>
+          <button onClick={scan} disabled={scanning}><ScanSearch /> {scanning ? "Reading the contents…" : tr("Read the contents")}</button>
           {note && <small role="status">{note}</small>}
         </p>
       )}
@@ -96,7 +97,7 @@ export default function Studies() {
   const { loading, subjects, stop, refresh } = useStudies();
   const [showMap] = useState(() => { const id = sessionStorage.getItem(SHOW_MAP); sessionStorage.removeItem(SHOW_MAP); return id; });
   useEffect(() => { if (!loading && showMap) document.getElementById("km-" + showMap)?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [loading]);
-  if (loading) return <p className="ms-empty">Loading your books…</p>;
+  if (loading) return <p className="ms-empty">{tr("Loading your books…")}</p>;
   return (
     <article className="my-studies">
       {stop && (
@@ -104,12 +105,12 @@ export default function Studies() {
           <small>Continue where you stopped{stop.subject ? ` · ${stop.subject}` : ""}</small>
           <h3>{stop.lecture ? cleanTitle(stop.lecture.title) : title(stop.file.name)}</h3>
           <p>{stop.lecture ? `${title(stop.file.name)} · Lecture ${stop.number} of ${stop.total} · ` : ""}Page {stop.page}</p>
-          {stop.lecture && <progress value={stop.lecture.read} max={stop.lecture.pages} aria-label="Lecture pages read" />}
-          <button onClick={() => openBook(stop.file.id, stop.page)}><CirclePlay /> Continue</button>
+          {stop.lecture && <progress value={stop.lecture.read} max={stop.lecture.pages} aria-label={tr("Lecture pages read")} />}
+          <button onClick={() => openBook(stop.file.id, stop.page)}><CirclePlay /> {tr("Continue")}</button>
         </section>
       )}
       {!subjects.length && (
-        <p className="ms-empty">No study books yet. Add your books under a subject in the <a href={href("Library")}>Library</a>, and their lectures show up here.</p>
+        <p className="ms-empty">{tr("No study books yet. Add your books under a subject in the")} <a href={href("Library")}>{tr("Library")}</a>, and their lectures show up here.</p>
       )}
       {subjects.map(s => (
         <details key={s.subject} className="ms-subject" open>

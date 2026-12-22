@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { MessageCircle, Star } from "lucide-react";
 import { CardContext, playerId } from "./cloud/card";
 import { supabase } from "./cloud/client";
+import { tr } from "./i18n";
 
 export const whatsapp = "https://wa.me/201558260043";
 const sentKey = "medquest.feedback.sent";
@@ -21,18 +22,18 @@ export function SidebarFeedback() {
   }
   return (
     <div className="side-feedback">
-      {state === "sent" ? <p className="fb-thanks">Thank you! We read every message.</p> : <>
-        <b>Rate MEDQUEST</b>
-        <div className="fb-stars" role="radiogroup" aria-label="Your rating">
+      {state === "sent" ? <p className="fb-thanks">{tr("Thank you! We read every message.")}</p> : <>
+        <b>{tr("Rate MEDQUEST")}</b>
+        <div className="fb-stars" role="radiogroup" aria-label={tr("Your rating")}>
           {[1, 2, 3, 4, 5].map((n) => <button key={n} role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? "s" : ""}`} className={n <= stars ? "on" : ""} onClick={() => setStars(n)}><Star /></button>)}
         </div>
         {stars > 0 && (account ? <>
-          <textarea value={note} maxLength={1000} rows={2} placeholder="Tell us more (optional)" onChange={(e) => setNote(e.target.value)} />
+          <textarea value={note} maxLength={1000} rows={2} placeholder={tr("Tell us more (optional)")} onChange={(e) => setNote(e.target.value)} />
           <button className="fb-send" disabled={state === "sending"} onClick={send}>{state === "sending" ? "Sending…" : "Send"}</button>
-          {state === "error" && <small role="alert">Could not send. Try again later.</small>}
-        </> : <small>Sign in to send your rating.</small>)}
+          {state === "error" && <small role="alert">{tr("Could not send. Try again later.")}</small>}
+        </> : <small>{tr("Sign in to send your rating.")}</small>)}
       </>}
-      <a className="fb-contact" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> Contact us on WhatsApp</a>
+      <a className="fb-contact" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {tr("Contact us on WhatsApp")}</a>
     </div>
   );
 }
@@ -53,7 +54,7 @@ export function FeedbackInbox() {
     <article className="settings-sound feedback-inbox">
       <h3 className="row"><Star /> Feedback {rows && <small>{rows.length} latest · average {avg} / 5</small>}</h3>
       {failed && <p className="avatar-note">Could not load feedback (is migration 0024 applied?).</p>}
-      {rows?.length === 0 && <p className="avatar-note">No feedback yet.</p>}
+      {rows?.length === 0 && <p className="avatar-note">{tr("No feedback yet.")}</p>}
       {rows?.map((r) => (
         <div key={r.id} className="fb-row">
           <b aria-label={`${r.stars} of 5 stars`}>{"★".repeat(r.stars)}{"☆".repeat(5 - r.stars)}</b>

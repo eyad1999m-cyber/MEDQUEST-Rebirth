@@ -10,6 +10,7 @@ import { Modal } from "./ui";
 import { useWallet } from "./wallet";
 import { play } from "./battle/sfx";
 import "./levels.css";
+import { tr } from "./i18n";
 
 const marks = milestones;
 type Gate = (typeof gates)[number];
@@ -117,7 +118,7 @@ export function LevelUp() {
         <strong>{shown.to}</strong>
         <p>{rankAt(shown.to)}</p>
         {opened.length > 0 && <p className="lv-open"><Trophy /> Unlocked: {opened.join(", ")}</p>}
-        <button className="action" onClick={() => setShown(null)}>Keep going</button>
+        <button className="action" onClick={() => setShown(null)}>{tr("Keep going")}</button>
       </div>
     </div>
   );

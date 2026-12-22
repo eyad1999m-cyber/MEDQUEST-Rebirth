@@ -1,13 +1,14 @@
 import { Lock } from "lucide-react";
 import { medal, medals, monsters, nextMedal, readDefeats } from "./fight";
 import "./bestiary.css";
+import { tr } from "../i18n";
 
 // Profile section: every monster, its wins on this device and the medal earned.
 export function Bestiary() {
   const wins = readDefeats(localStorage);
   return (
     <section className="bestiary" aria-labelledby="bestiary-title">
-      <h2 id="bestiary-title">Bestiary</h2>
+      <h2 id="bestiary-title">{tr("Bestiary")}</h2>
       <div className="bestiary-grid">
         {monsters.map((m) => {
           const n = wins[m.id] ?? 0, got = medal(n), next = nextMedal(n);
@@ -22,7 +23,7 @@ export function Bestiary() {
                   <i style={{ width: `${(100 * n) / next[1]}%` }} />
                 </span>
               )}
-              <small>{next ? `${next[1] - n} more for ${next[0]}` : "All medals earned"}</small>
+              <small>{next ? `${next[1] - n} more for ${next[0]}` : tr("All medals earned")}</small>
             </div>
           );
         })}

@@ -7,6 +7,7 @@ import { COLORS, paint, paintWith, removes, type Color } from "./cardHl";
 import { OPEN_DECK_KEY } from "./reminders";
 import { bump } from "../achievements/engine";
 import { LazyBoundary, lazyFeature } from "../LazyBoundary";
+import { tr } from "../i18n";
 
 // Sending decks needs the account (Supabase) chunk, which loads only when cloud accounts are on.
 const cloudOn = !!import.meta.env.VITE_SUPABASE_URL;
@@ -100,8 +101,8 @@ export default function Flashcards() {
       <section className="pr-hero">
         <span className="pr-emblem"><Layers /></span>
         <div>
-          <h2>Flashcards</h2>
-          <p>Make cards from your books: select text in Professor AI, then Flashcard › Front / Back.</p>
+          <h2>{tr("Flashcards")}</h2>
+          <p>{tr("Make cards from your books: select text in Professor AI, then Flashcard › Front / Back.")}</p>
         </div>
         <dl className="pr-stats">
           {([[(shown ? total : all).new, "New"], [(shown ? total : all).learn, "Learn"], [(shown ? total : all).due, "Due"]] as const).map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
@@ -111,23 +112,23 @@ export default function Flashcards() {
       {!shown ? (
         <section className="pr-card fc-table-wrap">
           <table className="fc-table">
-            <thead><tr><th scope="col">Deck</th><th scope="col">New</th><th scope="col">Learn</th><th scope="col">Due</th></tr></thead>
+            <thead><tr><th scope="col">{tr("Deck")}</th><th scope="col">{tr("New")}</th><th scope="col">{tr("Learn")}</th><th scope="col">{tr("Due")}</th></tr></thead>
             <tbody>
               <DeckRows nodes={tree} depth={0} collapsed={collapsed} toggle={p => setCollapsed(c => { const n = new Set(c); n.has(p) ? n.delete(p) : n.add(p); return n; })} open={open} />
-              {!tree.length && <tr><td colSpan={4} className="fc-none">No decks yet. Make cards from a book, or create a deck.</td></tr>}
+              {!tree.length && <tr><td colSpan={4} className="fc-none">{tr("No decks yet. Make cards from a book, or create a deck.")}</td></tr>}
             </tbody>
           </table>
           <div className="fc-table-foot">
             {naming === "new" ? (
               <form className="fc-name" onSubmit={name}>
-                <input autoFocus aria-label="Deck name" value={draft} onChange={e => setDraft(e.target.value)} placeholder={`Deck name (use ${SEP} for a subdeck, like endocrine${SEP}ADH)`} maxLength={200} />
-                <button className="pr-main" type="submit">Create deck</button>
-                <button className="pr-ghost" type="button" onClick={() => setNaming("")}>Cancel</button>
+                <input autoFocus aria-label={tr("Deck name")} value={draft} onChange={e => setDraft(e.target.value)} placeholder={`Deck name (use ${SEP} for a subdeck, like endocrine${SEP}ADH)`} maxLength={200} />
+                <button className="pr-main" type="submit">{tr("Create deck")}</button>
+                <button className="pr-ghost" type="button" onClick={() => setNaming("")}>{tr("Cancel")}</button>
               </form>
             ) : (
               <>
-                <button className="pr-ghost" onClick={() => { setNaming("new"); setDraft(""); }}><Plus /> New deck</button>
-                {cards.length > 0 && <button className="pr-ghost" onClick={() => open("")}><Layers /> Study every deck</button>}
+                <button className="pr-ghost" onClick={() => { setNaming("new"); setDraft(""); }}><Plus /> {tr("New deck")}</button>
+                {cards.length > 0 && <button className="pr-ghost" onClick={() => open("")}><Layers /> {tr("Study every deck")}</button>}
               </>
             )}
           </div>
@@ -135,23 +136,23 @@ export default function Flashcards() {
       ) : (
         <>
           <div className="fc-deckbar">
-            <button className="pr-ghost" onClick={() => { setOpened(false); setEditing(null); setNaming(""); }}><ArrowLeft /> Decks</button>
+            <button className="pr-ghost" onClick={() => { setOpened(false); setEditing(null); setNaming(""); }}><ArrowLeft /> {tr("Decks")}</button>
             <span className="fc-deck-title"><b>{deck ? deck.split(SEP).join(" › ") : "Every deck"}</b></span>
             {deck && !naming && (
               <>
                 {cloudOn && chosen.length > 0 && <button className="pr-ghost" onClick={() => setSending(s => !s)}><Send /> Send to friend</button>}
-                <button className="pr-ghost" onClick={() => { setNaming("rename"); setDraft(deck); }}><Pencil /> Rename</button>
-                <button className="pr-ghost" onClick={() => { setNaming("sub"); setDraft(deck + SEP); }}><Plus /> Subdeck</button>
-                <button className="pr-ghost" onClick={() => { if (confirm(`Delete "${deck}", its subdecks and their ${total.total} cards?`)) { deleteDeck(localStorage, deck); setOpened(false); } }}><Trash2 /> Delete</button>
+                <button className="pr-ghost" onClick={() => { setNaming("rename"); setDraft(deck); }}><Pencil /> {tr("Rename")}</button>
+                <button className="pr-ghost" onClick={() => { setNaming("sub"); setDraft(deck + SEP); }}><Plus /> {tr("Subdeck")}</button>
+                <button className="pr-ghost" onClick={() => { if (confirm(`Delete "${deck}", its subdecks and their ${total.total} cards?`)) { deleteDeck(localStorage, deck); setOpened(false); } }}><Trash2 /> {tr("Delete")}</button>
               </>
             )}
           </div>
           {sending && deck && <LazyBoundary label="Send deck" feature={sendDeck} render={() => <sendDeck.current deck={deck} close={() => setSending(false)} />} failure={() => null} />}
           {naming && (
             <form className="fc-name" onSubmit={name}>
-              <input autoFocus aria-label="Deck name" value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} />
+              <input autoFocus aria-label={tr("Deck name")} value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} />
               <button className="pr-main" type="submit">{naming === "rename" ? "Rename" : "Create subdeck"}</button>
-              <button className="pr-ghost" type="button" onClick={() => setNaming("")}>Cancel</button>
+              <button className="pr-ghost" type="button" onClick={() => setNaming("")}>{tr("Cancel")}</button>
             </form>
           )}
           <div className="pr-tabs" role="tablist">
@@ -161,9 +162,9 @@ export default function Flashcards() {
           </div>
           {lectures.filter(Boolean).length > 0 && tab !== "add" && !editing && (
             <div className="pr-pick">
-              <label>Lecture
+              <label>{tr("Lecture")}
                 <select value={lecture} onChange={e => setLecture(e.target.value)}>
-                  <option value="">All lectures</option>
+                  <option value="">{tr("All lectures")}</option>
                   {lectures.map(l => <option key={l} value={l || "-"}>{l || "No lecture"}</option>)}
                 </select>
               </label>
@@ -178,17 +179,17 @@ export default function Flashcards() {
                   return (
                     <li key={c.id} className="pr-card">
                       <div className="row"><span className="pr-tag">{c.subject}{c.lecture ? " · " + c.lecture : ""}</span><small>{k === "new" ? "New" : k === "later" ? "Due in " + intervalLabel(Math.ceil((c.due - Date.now()) / 60_000)) : k === "learn" ? "Learning" : "Due now"}</small></div>
-                      <div className="fc-text"><b>Front</b><Face text={c.front} image={c.frontImage} highlights={c.highlights} /></div>
-                      <div className="fc-text"><b>Back</b><Face text={c.back} image={c.backImage} highlights={c.highlights} /></div>
+                      <div className="fc-text"><b>{tr("Front")}</b><Face text={c.front} image={c.frontImage} highlights={c.highlights} /></div>
+                      <div className="fc-text"><b>{tr("Back")}</b><Face text={c.back} image={c.backImage} highlights={c.highlights} /></div>
                       <div className="row">
-                        <button className="pr-ghost" onClick={() => setEditing(c)}><Pencil /> Edit</button>
-                        <button className="pr-ghost" onClick={() => { if (confirm("Delete this card?")) removeCard(localStorage, c.id); }}><Trash2 /> Delete</button>
+                        <button className="pr-ghost" onClick={() => setEditing(c)}><Pencil /> {tr("Edit")}</button>
+                        <button className="pr-ghost" onClick={() => { if (confirm("Delete this card?")) removeCard(localStorage, c.id); }}><Trash2 /> {tr("Delete")}</button>
                       </div>
                     </li>
                   );
                 })}
               </ul>
-            ) : <p className="pr-empty">No cards here yet.</p>
+            ) : <p className="pr-empty">{tr("No cards here yet.")}</p>
           )}
           <Reminders />
           {(tab === "add" || editing) && (
@@ -207,12 +208,12 @@ function Reminders() {
   return (
     <details className="pr-card fc-remind">
       <summary><Bell /> Reminders {r.on ? (r.time ? `· every day at ${r.time}` : "· when cards are due") : "· off"}</summary>
-      <label className="fc-check"><input type="checkbox" checked={r.on} onChange={e => set({ on: e.target.checked })} /> Tell me in the bell when cards are due</label>
+      <label className="fc-check"><input type="checkbox" checked={r.on} onChange={e => set({ on: e.target.checked })} /> {tr("Tell me in the bell when cards are due")}</label>
       <label>Review time (optional)
         <input type="time" value={r.time} disabled={!r.on} onChange={e => set({ time: e.target.value })} />
         <small>{r.time ? "You are reminded once a day, from this time, if cards are due." : "Empty: you are reminded as soon as cards are due."}</small>
       </label>
-      <label className="fc-check"><input type="checkbox" checked={r.sound} disabled={!r.on} onChange={e => set({ sound: e.target.checked })} /> Play a sound</label>
+      <label className="fc-check"><input type="checkbox" checked={r.sound} disabled={!r.on} onChange={e => set({ sound: e.target.checked })} /> {tr("Play a sound")}</label>
     </details>
   );
 }
@@ -224,7 +225,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
     [pickd, setPickd] = useState<{ text: string; x: number; y: number } | null>(null),
     box = useRef<HTMLDivElement>(null);
   const card = queue[0];
-  if (!total) return <p className="pr-empty">No cards yet. Select text in a book and press Flashcard › Front / Back, or add one by hand.</p>;
+  if (!total) return <p className="pr-empty">{tr("No cards yet. Select text in a book and press Flashcard › Front / Back, or add one by hand.")}</p>;
   if (!card) return <p className="pr-empty">{done ? `Done: ${done} answer${done > 1 ? "s" : ""}.` : "Nothing is due right now."} Come back when more cards are due.</p>;
   function answer(g: Grade) {
     bump(localStorage, "flash.reviews");
@@ -258,15 +259,15 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
       <div className="fc-meta">
         <span className="pr-tag">{card.subject.split(SEP).join(" › ")}{card.lecture ? " · " + card.lecture : ""}</span>
         <small>{queue.length} left · <span className={"fc-kind " + k}>{k === "new" ? "New" : k === "learn" ? "Learn" : "Due"}</span>{card.file ? ` · ${card.file}${card.page ? " p. " + card.page : ""}` : ""}</small>
-        <button className="fc-edit" onClick={() => edit(card)}><Pencil /> Edit</button>
+        <button className="fc-edit" onClick={() => edit(card)}><Pencil /> {tr("Edit")}</button>
       </div>
       <div ref={box} className={"fc-card" + (shown ? " flipped" : "")} onMouseUp={check} onKeyUp={check}>
-        <small className="fc-side">Question</small>
+        <small className="fc-side">{tr("Question")}</small>
         <Face text={card.front} image={card.frontImage} highlights={card.highlights} />
         {shown && (
           <>
             <hr />
-            <small className="fc-side">Answer</small>
+            <small className="fc-side">{tr("Answer")}</small>
             <div className="fc-back"><Face text={card.back} image={card.backImage} highlights={card.highlights} /></div>
           </>
         )}
@@ -284,7 +285,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
             <button key={g} className={"fc-" + g} onClick={() => answer(g)}><small>{intervalLabel(nextInterval(card, g))}</small>{gradeName[g]}</button>
           ))}
         </div>
-      ) : <button className="pr-main fc-show" onClick={() => setShown(true)}>Show answer</button>}
+      ) : <button className="pr-main fc-show" onClick={() => setShown(true)}>{tr("Show answer")}</button>}
     </section>
   );
 }
@@ -294,7 +295,7 @@ function ImagePick({ label, value, set }: { label: string; value?: string; set: 
   return (
     <div className="fc-imgpick">
       {value ? (
-        <div className="fc-imgprev"><img src={value} alt="" /><button type="button" className="pr-ghost" onClick={() => set(undefined)}><X /> Remove picture</button></div>
+        <div className="fc-imgprev"><img src={value} alt="" /><button type="button" className="pr-ghost" onClick={() => set(undefined)}><X /> {tr("Remove picture")}</button></div>
       ) : (
         <label className="pr-ghost fc-addimg"><ImagePlus /> {label}
           <input type="file" accept="image/*" hidden onChange={async e => {
@@ -327,8 +328,8 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
   return (
     <form className="pr-card fc-form" onSubmit={submit}>
       <div className="pr-pick">
-        <label>Deck<input list="fc-subjects" value={f.subject} onChange={set("subject")} placeholder={`Pick a deck or type a new one (${SEP} makes a subdeck)`} required /></label>
-        <label>Lecture<input list="fc-lectures" value={f.lecture} onChange={set("lecture")} placeholder="Which lecture is this card for?" /></label>
+        <label>{tr("Deck")}<input list="fc-subjects" value={f.subject} onChange={set("subject")} placeholder={`Pick a deck or type a new one (${SEP} makes a subdeck)`} required /></label>
+        <label>{tr("Lecture")}<input list="fc-lectures" value={f.lecture} onChange={set("lecture")} placeholder={tr("Which lecture is this card for?")} /></label>
       </div>
       <datalist id="fc-subjects">{subjects.map(s => <option key={s} value={s} />)}</datalist>
       <datalist id="fc-lectures">{lectures.map(s => <option key={s} value={s} />)}</datalist>
@@ -337,9 +338,9 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
       <label>Back (answer)<textarea rows={4} value={f.back} onChange={set("back")} onSelect={pickSel} /></label>
       <ImagePick label="Add a picture to the back" value={img.back} set={v => setImg({ ...img, back: v })} />
       {hl.length > 0 && (f.front || f.back) && (
-        <div className="fc-preview" aria-label="Highlight preview">
+        <div className="fc-preview" aria-label={tr("Highlight preview")}>
           {[f.front, f.back].filter(Boolean).map((t, i) => <p key={i} dir="auto">{paint(t, hl).map((x, j) => (x.color ? <mark key={j} className={"pr-cue hl-" + x.color}>{x.text}</mark> : x.text))}</p>)}
-          <button type="button" className="pr-ghost" onClick={() => setHl([])}>Clear highlights</button>
+          <button type="button" className="pr-ghost" onClick={() => setHl([])}>{tr("Clear highlights")}</button>
         </div>
       )}
       <div className="fc-hlbar">
@@ -351,7 +352,7 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
       {error && <p role="alert" className="pr-error">{error}</p>}
       <div className="row">
         <button className="pr-main" type="submit"><Plus /> {card ? "Save card" : "Add card"}</button>
-        {card && <button className="pr-ghost" type="button" onClick={done}>Cancel</button>}
+        {card && <button className="pr-ghost" type="button" onClick={done}>{tr("Cancel")}</button>}
       </div>
     </form>
   );

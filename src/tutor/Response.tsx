@@ -3,6 +3,7 @@ import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import { Copy, RefreshCw, FileText, ChevronDown } from "lucide-react";
 import { actions, type Reply, type Source } from "./model";
+import { tr } from "../i18n";
 export function TutorAvatar({ children }: { children?: ReactNode }) {
   return (
     <span className="tutor-avatar">
@@ -54,7 +55,7 @@ export function Response({
     <div className="response">
       <div className="row">
         <TutorAvatar />
-        <b>Professor AI</b>
+        <b>{tr("Professor AI")}</b>
         <span className="sample">{r.live ? "AI answer · check against your notes" : "Scripted demo"}</span>
       </div>
       <Markdown
@@ -81,10 +82,9 @@ export function Response({
       </div>
       {r.quiz && (
         <section className="checkpoint">
-          <small>Knowledge check · Sample [1]</small>
+          <small>{tr("Knowledge check · Sample [1]")}</small>
           <h4>
-            Both left ventricular valves are closed and pressure is rising.
-            Which phase is this?
+            {tr("Both left ventricular valves are closed and pressure is rising. Which phase is this?")}
           </h4>
           <div className="answers">
             {options.map((s, i) => (
@@ -121,7 +121,7 @@ export function Response({
         </button>
         <button disabled={busy} onClick={retry}>
           <RefreshCw />
-          Regenerate
+          {tr("Regenerate")}
         </button>
       </div>
       <div className="chips">
@@ -137,7 +137,7 @@ export function Response({
         ))}
         {r.quiz && (
           <button onClick={() => expand(!more)} aria-expanded={more}>
-            {more ? "Fewer" : "More"} tools
+            {more ? "Fewer" : tr("More")} tools
             <ChevronDown />
           </button>
         )}

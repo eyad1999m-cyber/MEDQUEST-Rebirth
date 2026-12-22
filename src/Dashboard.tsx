@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
-import { t } from "./i18n";
+import { t, tr } from "./i18n";
 import { useContext, useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Gift as GiftIcon } from "lucide-react";
@@ -85,7 +85,7 @@ function Player({ xp }: { xp: number }) {
   const account = useContext(CardContext), card = account?.card;
   const { current } = studyAnalytics(readSamples(localStorage)), worn = useCosmetics().background, campus = useCampusGift(), [seen, setSeen] = useState(giftSeen);
   // Plain blue by default; the campus picture is a gift (src/gift.ts); a background worn from the Shop wins.
-  const name = card ? `Dr. ${card.full_name.split(/\s+/).slice(0, 2).join(" ")}` : "Doctor";
+  const name = card ? `Dr. ${card.full_name.split(/\s+/).slice(0, 2).join(" ")}` : tr("Doctor");
   return (
     <article className={"hero row" + (worn || campus ? "" : " plain")} style={worn ? { "--scene": `url("${new URL(backgroundArt(worn), location.href)}")`, "--scene-position": "center", "--scene-mobile": "center" } as CSSProperties : bannerStyle("campus")}>
       <a className="portrait-link" href={href("Profile")} title="Open your profile">
@@ -96,7 +96,7 @@ function Player({ xp }: { xp: number }) {
       <div className="player">
         <h2>{name}</h2>
         <div className="row cyan">
-          <ShieldPlus /> {card ? `Year ${card.academic_year} · ${card.specialization || card.university || "Medical student"}` : "Medical student"}
+          <ShieldPlus /> {card ? `Year ${card.academic_year} · ${card.specialization || card.university || "Medical student"}` : tr("Medical student")}
         </div>
         <LevelJourney xp={xp} className="level-link">
           <div className="row level">
@@ -126,7 +126,7 @@ function Learning({ show }: { show: (s: string) => void }) {
       <article className="study art">
         <h2>
           <BookOpen />
-          Continue Studying
+          {tr("Continue Studying")}
         </h2>
         {stop ? (
           <>
@@ -137,28 +137,28 @@ function Learning({ show }: { show: (s: string) => void }) {
               <Bar value={percent(stop.lecture.read, stop.lecture.pages)} label="Lecture progress" />
               {percent(stop.lecture.read, stop.lecture.pages)}%
             </div>}
-            <button className="action row" onClick={() => openBook(stop.file.id, stop.page)}>Continue Study</button>
+            <button className="action row" onClick={() => openBook(stop.file.id, stop.page)}>{tr("Continue Study")}</button>
           </>
         ) : (
           <>
-            <p>Add your books in the Library, then pick up from the last page you read.</p>
-            <Action to="My Studies">My Studies</Action>
+            <p>{tr("Add your books in the Library, then pick up from the last page you read.")}</p>
+            <Action to="My Studies">{tr("My Studies")}</Action>
           </>
         )}
       </article>
       <article className="ai art">
         <h2>
           <Sparkles />
-          Professor AI
+          {tr("Professor AI")}
         </h2>
-        <p>Your personal medical tutor</p>
+        <p>{tr("Your personal medical tutor")}</p>
         <div className="prompts">
           <button
             className="action"
             onClick={() => show("Start study session")}
           >
             <Sparkles />
-            Start study session
+            {tr("Start study session")}
           </button>
           {[
             "Explain a medical topic",
@@ -190,9 +190,9 @@ function Question() {
   const renews = countdown(nextReset("daily", new Date(now)) - now);
   if (!t) return (
     <article className="question">
-      <h2><CircleHelp />Daily Question</h2>
+      <h2><CircleHelp />{tr("Daily Question")}</h2>
       <p>Your daily question comes from the questions you solve. Add questions in Practice or a question book in the Library.</p>
-      <Action to="Practice">Practice</Action>
+      <Action to="Practice">{tr("Practice")}</Action>
     </article>
   );
   const { q, choice } = t, done = choice !== undefined, right = choice === q.correct;
@@ -213,7 +213,7 @@ function Question() {
       <div className="split">
         <h2>
           <CircleHelp />
-          Daily Question
+          {tr("Daily Question")}
         </h2>
         <span className="row">
           <b className="badge">+{dailyReward.coins} coins · +{dailyReward.xp} XP</b>
@@ -262,7 +262,7 @@ function Patient() {
       <div className="split">
         <h2>
           <HeartPulse />
-          Patient Care
+          {tr("Patient Care")}
         </h2>
         <small>{c.condition}</small>
       </div>
@@ -270,15 +270,15 @@ function Patient() {
         <i className="ward-face" role="img" aria-label={c.patient.name} style={{ backgroundImage: `url(/hospital/${c.patient.sex}_stand.webp)` }} />
         <div>
           <h3>{c.patient.name}</h3>
-          <p>{c.died ? "Lost · a new patient is waiting" : c.complete ? "Recovered · ready to go home" : c.visitedToday ? "Visited today" : "Waiting for your visit today"}</p>
+          <p>{c.died ? "Lost · a new patient is waiting" : c.complete ? "Recovered · ready to go home" : c.visitedToday ? tr("Visited today") : tr("Waiting for your visit today")}</p>
         </div>
       </div>
       <div className="split">
-        Blood <b>{c.blood}%</b>
+        {tr("Blood")} <b>{c.blood}%</b>
       </div>
       <Bar value={c.blood} label="Blood level" />
       <p>{c.done} of {c.length} care days done</p>
-      <Action to="My Hospital">Visit Hospital</Action>
+      <Action to="My Hospital">{tr("Visit Hospital")}</Action>
     </article>
   );
 }

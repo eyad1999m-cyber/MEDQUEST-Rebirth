@@ -16,6 +16,7 @@ import { loadLook } from "../avatar/colors";
 import { VISIT_KEY } from "../hospital/Hospital";
 import "./friends.css";
 import { bumpMax } from "../achievements/engine.ts";
+import { tr } from "../i18n";
 
 // A student card as public.friends() / friend_lookup() return it (migrations 0004-0005).
 type Student = {
@@ -46,11 +47,11 @@ const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleStrin
 type Found = Student & { state: "self" | "friend" | "incoming" | "outgoing" | "none" };
 
 const results: Record<string, string> = {
-  sent: "Request sent.",
+  sent: tr("Request sent."),
   accepted: "They had already asked you, so you are now friends.",
   exists: "You are already friends or a request is waiting.",
-  not_found: "No student has that Player ID.",
-  self: "That is your own Player ID.",
+  not_found: tr("No student has that Player ID."),
+  self: tr("That is your own Player ID."),
   closed: "This student is not taking friend requests right now.",
   limit: "You have 20 requests waiting. Wait for answers or cancel some first.",
 };
@@ -88,7 +89,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
   const duels = useContext(RequestsContext).duels.length;
   const titles = useTitles((list ?? []).filter((f) => f.state === "friend").map((f) => f.id));
   if (!supabase || !account)
-    return <Empty>Friends need a student account. Sign in to add friends by Player ID.</Empty>;
+    return <Empty>{tr("Friends need a student account. Sign in to add friends by Player ID.")}</Empty>;
   const db = supabase, myId = playerId(account.card.student_no);
 
   async function act(run: () => PromiseLike<{ data: unknown; error: unknown }>, done?: (data: unknown) => string) {
@@ -136,37 +137,37 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
     <div className="friends">
       <div className="friends-hero">
         <div>
-          <small>Your Player ID</small>
-          <button className="friends-id" title="Copy your Player ID"
+          <small>{tr("Your Player ID")}</small>
+          <button className="friends-id" title={tr("Copy your Player ID")}
             onClick={() => navigator.clipboard?.writeText(myId).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {})}>
             {myId} {copied ? <Check /> : <Copy />}
           </button>
-          <p>Share it so classmates can add you.</p>
+          <p>{tr("Share it so classmates can add you.")}</p>
         </div>
         <dl>
-          <div><dt>Friends</dt><dd>{friends.length}</dd></div>
-          <div><dt>Requests</dt><dd>{incoming.length}</dd></div>
+          <div><dt>{tr("Friends")}</dt><dd>{friends.length}</dd></div>
+          <div><dt>{tr("Requests")}</dt><dd>{incoming.length}</dd></div>
         </dl>
       </div>
 
       <div className="friends-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "friends"} onClick={() => setTab("friends")}>
-          <Users /> Friends <b>{friends.length}</b>
+          <Users /> {tr("Friends")} <b>{friends.length}</b>
         </button>
         <button role="tab" aria-selected={tab === "add"} onClick={() => setTab("add")}>
           <UserPlus /> Add friend {incoming.length > 0 && <b className="friends-alert">{incoming.length}</b>}
         </button>
         <button role="tab" aria-selected={tab === "feed"} onClick={() => setTab("feed")}>
-          <Pulse /> Activity
+          <Pulse /> {tr("Activity")}
         </button>
         <button role="tab" aria-selected={tab === "duels"} onClick={() => setTab("duels")}>
           <Swords /> Challenges {duels > 0 && <b className="friends-alert">{duels}</b>}
         </button>
         <button role="tab" aria-selected={tab === "ranking"} onClick={() => setTab("ranking")}>
-          <Trophy /> Leaderboard
+          <Trophy /> {tr("Leaderboard")}
         </button>
         <button role="tab" aria-selected={tab === "privacy"} onClick={() => setTab("privacy")}>
-          <Shield /> Privacy
+          <Shield /> {tr("Privacy")}
         </button>
       </div>
 
@@ -182,7 +183,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
       ) : tab === "privacy" ? (
         <Privacy changed={load} />
       ) : !list ? (
-        !error && <Empty>Loading friends…</Empty>
+        !error && <Empty>{tr("Loading friends…")}</Empty>
       ) : tab === "friends" ? (
         friends.length ? (
           <div className="friends-grid" role="tabpanel">
@@ -191,7 +192,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
                 <span className="friend-tile-art">
                   <Portrait student={f} />
                   {stats.get(f.id)?.level != null && <b className="friend-level">LV {stats.get(f.id)!.level}</b>}
-                  {online(stats.get(f.id)) && <i className="friend-online" aria-label="Online" />}
+                  {online(stats.get(f.id)) && <i className="friend-online" aria-label={tr("Online")} />}
                 </span>
                 <b>{f.full_name}</b>
                 {titles[f.id] && <small className="student-title">🏆 {titles[f.id]}</small>}
@@ -208,46 +209,46 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
         ) : (
           <div className="friends-empty" role="tabpanel">
             <Users />
-            <p>No friends yet.</p>
-            <button className="friends-primary" onClick={() => setTab("add")}><UserPlus /> Add your first friend</button>
+            <p>{tr("No friends yet.")}</p>
+            <button className="friends-primary" onClick={() => setTab("add")}><UserPlus /> {tr("Add your first friend")}</button>
           </div>
         )
       ) : (
         <div className="friends-add" role="tabpanel">
           <form className="friends-search" onSubmit={find}>
             <Search />
-            <input name="code" placeholder="Friend's Player ID, e.g. MQ-000123" aria-label="Friend's Player ID" autoComplete="off" required
+            <input name="code" placeholder={tr("Friend's Player ID, e.g. MQ-000123")} aria-label={tr("Friend's Player ID")} autoComplete="off" required
               onChange={() => { setFound(null); setError(""); }} />
-            <button className="friends-primary" disabled={busy}>Find</button>
+            <button className="friends-primary" disabled={busy}>{tr("Find")}</button>
           </form>
           {found && (
             <Row student={found} onOpen={() => setOpen({ ...found, state: "friend", since: "" })}>
-              {found.state === "none" && <button className="friends-primary" disabled={busy} onClick={() => send(found)}><UserPlus /> Send request</button>}
-              {found.state === "incoming" && <button className="friends-primary" disabled={busy} onClick={() => accept(found).then(() => setFound({ ...found, state: "friend" }))}><Check /> Accept their request</button>}
-              {found.state === "outgoing" && <span className="friend-state">Request sent</span>}
-              {found.state === "friend" && <span className="friend-state">Already friends</span>}
-              {found.state === "self" && <span className="friend-state">This is you</span>}
+              {found.state === "none" && <button className="friends-primary" disabled={busy} onClick={() => send(found)}><UserPlus /> {tr("Send request")}</button>}
+              {found.state === "incoming" && <button className="friends-primary" disabled={busy} onClick={() => accept(found).then(() => setFound({ ...found, state: "friend" }))}><Check /> {tr("Accept their request")}</button>}
+              {found.state === "outgoing" && <span className="friend-state">{tr("Request sent")}</span>}
+              {found.state === "friend" && <span className="friend-state">{tr("Already friends")}</span>}
+              {found.state === "self" && <span className="friend-state">{tr("This is you")}</span>}
             </Row>
           )}
           {incoming.length > 0 && (
             <section>
-              <h3>Requests for you</h3>
+              <h3>{tr("Requests for you")}</h3>
               {incoming.map((f) => (
                 <Row key={f.id} student={f} onOpen={() => setOpen(f)}>
-                  <button className="friends-primary" disabled={busy} onClick={() => accept(f)}><Check /> Accept</button>
-                  <button disabled={busy} onClick={() => remove(f)}><X /> Decline</button>
-                  <button disabled={busy} onClick={() => block(f)} title="Block: they can no longer find or request you"><Ban /> Block</button>
+                  <button className="friends-primary" disabled={busy} onClick={() => accept(f)}><Check /> {tr("Accept")}</button>
+                  <button disabled={busy} onClick={() => remove(f)}><X /> {tr("Decline")}</button>
+                  <button disabled={busy} onClick={() => block(f)} title={tr("Block: they can no longer find or request you")}><Ban /> {tr("Block")}</button>
                 </Row>
               ))}
             </section>
           )}
           {outgoing.length > 0 && (
             <section>
-              <h3>Sent requests</h3>
+              <h3>{tr("Sent requests")}</h3>
               {outgoing.map((f) => (
                 <Row key={f.id} student={f} onOpen={() => setOpen(f)}>
-                  <span className="friend-state">Waiting</span>
-                  <button disabled={busy} onClick={() => remove(f)}><X /> Cancel</button>
+                  <span className="friend-state">{tr("Waiting")}</span>
+                  <button disabled={busy} onClick={() => remove(f)}><X /> {tr("Cancel")}</button>
                 </Row>
               ))}
             </section>
@@ -264,8 +265,8 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
               <small>Friends since {new Date(open.since).toLocaleDateString()}</small>
               <span className="friend-actions">
                 <button onClick={() => { sessionStorage.setItem(VISIT_KEY, open.id); location.hash = "my-hospital"; }}><Hospital /> Visit hospital</button>
-                <button disabled={busy} onClick={() => block(open).then(() => setOpen(null))} title="Block: they can no longer find or request you"><Ban /> Block</button>
-                <button disabled={busy} onClick={() => remove(open).then(() => setOpen(null))}><X /> Remove friend</button>
+                <button disabled={busy} onClick={() => block(open).then(() => setOpen(null))} title={tr("Block: they can no longer find or request you")}><Ban /> {tr("Block")}</button>
+                <button disabled={busy} onClick={() => remove(open).then(() => setOpen(null))}><X /> {tr("Remove friend")}</button>
               </span>
             </div>
           )}
@@ -310,9 +311,9 @@ function Compare({ name, them }: { name: string; them?: Stats }) {
   ];
   return (
     <section className="friend-compare">
-      <h3>Compare stats</h3>
+      <h3>{tr("Compare stats")}</h3>
       <table>
-        <thead><tr><th /><th>{name}</th><th>You</th></tr></thead>
+        <thead><tr><th /><th>{name}</th><th>{tr("You")}</th></tr></thead>
         <tbody>{rows.map(([k, a, b]) => <tr key={k}><th>{k}</th><td>{a}</td><td>{b}</td></tr>)}</tbody>
       </table>
       {them?.xp == null && <small>{name} keeps statistics private.</small>}

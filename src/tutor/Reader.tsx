@@ -25,6 +25,7 @@ import {
   findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
   writeBook, indexGroups, indexName, type Book, type BookIndex, type BookTopic,
 } from "../bookTopics";
+import { tr as i18n } from "../i18n";
 
 const SAMPLE = { id: "sample:cardiac-cycle", name: "Cardiac Cycle (sample).pdf", url: "/tutor/cardiac-cycle-sample.pdf" };
 const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
@@ -44,7 +45,7 @@ function strokeEl(key: string, d: string, color: string, sw: number, style = "ba
   return <path key={key} {...common} style={extra} className={live ? "live" : undefined} />;
 }
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
-const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: "auto", rate: 1 };
+const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
 const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
 const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1 };
 const penKey = "medquest.reader.pen.v1";
@@ -201,7 +202,7 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
   }, [near, doc, n, zoom, ocrKey]);
-  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={startSelect} />{reading && <small className="ocr-badge">Reading the text…</small>}</div>;
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={startSelect} />{reading && <small className="ocr-badge">{i18n("Reading the text…")}</small>}</div>;
 }
 
 export default function Reader({
@@ -511,7 +512,7 @@ export default function Reader({
   const topics = book?.topics ?? [];
   const lecture = (n: number) => topicAt(topics, n)?.title;
   /** Where in the book a page is, from the contents: "Chapter › Topic", or "Front pages" before the first topic. */
-  const whereIs = (n: number) => { const t = topicAt(topics, n); return t ? (t.chapter ? `${t.chapter} › ${t.title}` : t.title) : topics.length && n < Math.min(...topics.map(x => x.from)) ? "Front pages" : ""; };
+  const whereIs = (n: number) => { const t = topicAt(topics, n); return t ? (t.chapter ? `${t.chapter} › ${t.title}` : t.title) : topics.length && n < Math.min(...topics.map(x => x.from)) ? i18n("Front pages") : ""; };
   useEffect(() => { try { localStorage.setItem(penKey, JSON.stringify(pen)); } catch { /* storage blocked */ } }, [pen]);
   const indexes = book?.indexes ?? [];
   /** Saves the book's indexes and rebuilds their topics; topics added by hand stay. */
@@ -652,7 +653,7 @@ export default function Reader({
   }
   function addBookmark() {
     if (!file) return;
-    const a = { ...base(), kind: "bookmark" as const, title: "Start studying from here" };
+    const a = { ...base(), kind: "bookmark" as const, title: i18n("Start studying from here") };
     save(a);
     setEditing({ id: a.id, value: a.title });
     setPanel("list");
@@ -980,7 +981,7 @@ export default function Reader({
     const subject = cardMeta.subject.trim() || "Unsorted";
     const ok = putCard(localStorage, { id: newCardId(), subject, lecture: cardMeta.lecture, front: front.text, back: back.text, file: file.name, page: front.page });
     if (ok) localStorage.setItem("medquest.flashcards.lastdeck", subject); // the next card starts in the same deck
-    setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${cardMeta.lecture ? " · " + cardMeta.lecture : ""}).` : "Could not save the card in this browser.");
+    setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${cardMeta.lecture ? " · " + cardMeta.lecture : ""}).` : i18n("Could not save the card in this browser."));
     setPending(null);
     clearSelection();
   }
@@ -1005,27 +1006,27 @@ export default function Reader({
             <span className="reader-spacer" />
             {a.kind === "highlight" && (
               <>
-                <select aria-label="Category" value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
+                <select aria-label={i18n("Category")} value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
                   {Object.keys(categories).map(c => <option key={c}>{c}</option>)}
                 </select>
                 <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
-                <button title="Explain this highlight" onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
+                <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
               </>
             )}
-            <button title="Delete" onClick={() => remove(a.id)}><Trash2 /></button>
+            <button title={i18n("Delete")} onClick={() => remove(a.id)}><Trash2 /></button>
           </div>
           {whereIs(a.page) && <small className="ann-where" dir="auto"><ListTree /> {whereIs(a.page)}</small>}
           {a.kind === "note" && a.quote && <blockquote>{a.quote}</blockquote>}
           {editing?.id === a.id ? (
             <form onSubmit={e => { e.preventDefault(); commitEdit(); }}>
               {a.kind === "note"
-                ? <textarea autoFocus rows={3} aria-label="Note" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />
-                : <input autoFocus aria-label="Bookmark title" value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />}
-              <div className="row"><button className="primary">Save</button><button type="button" onClick={() => setEditing(null)}>Cancel</button></div>
+                ? <textarea autoFocus rows={3} aria-label={i18n("Note")} value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />
+                : <input autoFocus aria-label={i18n("Bookmark title")} value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />}
+              <div className="row"><button className="primary">{i18n("Save")}</button><button type="button" onClick={() => setEditing(null)}>{i18n("Cancel")}</button></div>
             </form>
           ) : (
             <p dir="auto" onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
-              {label(a) || <em>Empty note. Click to write.</em>}
+              {label(a) || <em>{i18n("Empty note. Click to write.")}</em>}
             </p>
           )}
         </li>
@@ -1034,7 +1035,7 @@ export default function Reader({
   function groupedList() {
     const groups = new Map<string, { name: string; range: string; pages: Map<number, Annotation[]>; all: Annotation[] }>();
     for (const a of listed) {
-      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? "Front pages" : "Other pages"), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), all: [] as Annotation[] };
+      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? i18n("Front pages") : i18n("Other pages")), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), all: [] as Annotation[] };
       g.pages.set(a.page, [...(g.pages.get(a.page) ?? []), a]); g.all.push(a); groups.set(key, g);
     }
     const flip = (k: string) => setOpenGroups(o => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; });
@@ -1062,62 +1063,62 @@ export default function Reader({
   }
 
   return (
-    <section ref={section} className={"reader " + side + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label="Book reader">
-      {full && barOff && <button className="bar-peek" title="Show the top bar" onClick={() => setBarOff(false)}><ChevronDown /></button>}
+    <section ref={section} className={"reader " + side + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
+      {full && barOff && <button className="bar-peek" title={i18n("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
       <div className="reader-bar">
-        <button title="Files" aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
+        <button title={i18n("Files")} aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
         <b className="reader-name" title={file?.name}>{file?.name ?? "No file"}</b>
         <span className="reader-spacer" />
         <div className="bar-group">
-          <button title="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
+          <button title={i18n("Previous page")} disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
           <label className="page-box">
-            <input aria-label="Page" inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
+            <input aria-label={i18n("Page")} inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
             <span>/ {pages || "–"}</span>
           </label>
-          <button title="Next page" disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
+          <button title={i18n("Next page")} disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
         </div>
         <div className="bar-group">
-          <button title="Zoom out" onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
-          <button className="zoom-label" title="Fit width" onClick={fit}>{Math.round(zoom * 100)}%</button>
-          <button title="Zoom in" onClick={() => zoomBy(1.2)}><ZoomIn /></button>
+          <button title={i18n("Zoom out")} onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
+          <button className="zoom-label" title={i18n("Fit width")} onClick={fit}>{Math.round(zoom * 100)}%</button>
+          <button title={i18n("Zoom in")} onClick={() => zoomBy(1.2)}><ZoomIn /></button>
         </div>
         <div className="bar-group">
-          <button title="Search in file" aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
+          <button title={i18n("Search in file")} aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
           <span className="bar-menu">
-            <button title="Page tools" aria-haspopup="menu" aria-expanded={menu === "tools"} aria-pressed={draw} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><PencilRuler /><ChevronDown className="caret" /></button>
+            <button title={i18n("Page tools")} aria-haspopup="menu" aria-expanded={menu === "tools"} aria-pressed={draw} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><PencilRuler /><ChevronDown className="caret" /></button>
             {menu === "tools" && (
               <div className="menu-pop" role="menu">
-                <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> Bookmark this page</button>
-                <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> Add a page note</button>
-                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); setAreaTr(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? "Stop drawing" : "Draw on the page"}</button>
-                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setAreaTr(false); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? "Stop selecting areas" : "Select an area (scanned books)"}</button>
+                <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> {i18n("Bookmark this page")}</button>
+                <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> {i18n("Add a page note")}</button>
+                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); setAreaTr(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? i18n("Stop drawing") : i18n("Draw on the page")}</button>
+                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setAreaTr(false); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? i18n("Stop selecting areas") : i18n("Select an area (scanned books)")}</button>
               </div>
             )}
           </span>
-          <button title="Book topics" aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
-          <button title="Annotations" aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
+          <button title={i18n("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
+          <button title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
         </div>
         <div className="bar-group">
-          <button className="ai-btn" title="Ask Professor AI about this page" onClick={() => send("Explain", "page", [])}><Sparkles /></button>
+          <button className="ai-btn" title={i18n("Ask Professor AI about this page")} onClick={() => send("Explain", "page", [])}><Sparkles /></button>
           {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
-          <button title={chat ? "Hide chat" : "Show chat beside the book"} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
-          <button title={full ? "Exit full screen (Esc)" : "Full screen"} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
-          {full && <button title="Hide this bar" onClick={() => setBarOff(true)}><ChevronUp /></button>}
+          <button title={chat ? i18n("Hide chat") : i18n("Show chat beside the book")} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
+          <button title={full ? i18n("Exit full screen (Esc)") : i18n("Full screen")} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
+          {full && <button title={i18n("Hide this bar")} onClick={() => setBarOff(true)}><ChevronUp /></button>}
         </div>
       </div>
 
       {draw && (
         <div className="reader-strip pen-strip">
-          <button aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> Pen</button>
-          <button aria-pressed={tool === "cover"} title="A solid bar that hides text; click it later to peek" onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> Cover</button>
+          <button aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> {i18n("Pen")}</button>
+          <button aria-pressed={tool === "cover"} title={i18n("A solid bar that hides text; click it later to peek")} onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> {i18n("Cover")}</button>
           <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> Eraser</button>
           {tool === "cover" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
-          {tool === "cover" && <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />}
+          {tool === "cover" && <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />}
           <button title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> Translate</button>
           <label className="upload-pic" title="Add a picture from your device to this page"><ImagePlus /> Picture<input type="file" accept="image/*" aria-label="Add a picture to the page" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
           <button aria-pressed={tool === "image"} title="Move, resize or delete pictures" onClick={() => { setTool("image"); setSheet(""); }}><Move /> Select</button>
-          <button onClick={undoStroke}><Undo2 /> Undo</button>
-          <button onClick={() => setDraw(false)}><X /> Done</button>
+          <button onClick={undoStroke}><Undo2 /> {i18n("Undo")}</button>
+          <button onClick={() => setDraw(false)}><X /> {i18n("Done")}</button>
           {sheet && (
             <div className="pen-sheet" role="dialog" aria-label={sheet === "pen" ? "Pen settings" : "Eraser settings"}>
               {sheet === "erase" && (
@@ -1142,7 +1143,7 @@ export default function Reader({
                   </button>))}</div>
                 <div className="pen-colors">
                   {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
-                  <input type="color" className="ink-custom" aria-label="Pick another colour" value={ink} onChange={e => setInk(e.target.value)} />
+                  <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />
                 </div>
                 <label className="pen-row"><span>Width</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
                 <label className="pen-row"><span>Opacity</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
@@ -1153,7 +1154,7 @@ export default function Reader({
                 <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
               <label className="pen-row"><span>Scribble out to erase<small>Scribble over your writing with the pen to erase it</small></span>
                 <input type="checkbox" className="switch" checked={pen.scribble} onChange={() => setPen({ ...pen, scribble: !pen.scribble })} /></label></>}
-              <button className="pen-done" onClick={() => setSheet("")}>Done</button>
+              <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
             </div>
           )}
         </div>
@@ -1162,9 +1163,9 @@ export default function Reader({
         <div className="reader-strip pen-strip">
           {areaTr
             ? <button aria-pressed={sheet === "tr"} title="Translate settings" onClick={() => setSheet(sheet === "tr" ? "" : "tr")}><Languages /> Translate · {languages.find(l => l[0] === tr.to)?.[2]}</button>
-            : <span><Scan /> Drag a box around the part you want</span>}
+            : <span><Scan /> {i18n("Drag a box around the part you want")}</span>}
           {areaTr && <span>{tr.free ? "Draw around the text" : "Drag a box around the text"}</span>}
-          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); setSheet(""); setResult(null); }}><X /> Done</button>
+          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); setSheet(""); setResult(null); }}><X /> {i18n("Done")}</button>
           {areaTr && sheet === "tr" && (
             <div className="pen-sheet" role="dialog" aria-label="Translate settings">
               <div className="pen-modes">
@@ -1206,7 +1207,7 @@ export default function Reader({
                 }}><Volume2 /> Try</button></div></div>
               <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
                 <input type="range" min={0} max={30} step={1} value={tr.secs} aria-label="Seconds on screen (0 = stays)" onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>
-              <button className="pen-done" onClick={() => setSheet("")}>Done</button>
+              <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
             </div>
           )}
         </div>
@@ -1215,30 +1216,30 @@ export default function Reader({
         <div className="reader-strip">
           <span><SquareStack /> Card {pending.side}: “{pending.text.length > 40 ? pending.text.slice(0, 37) + "…" : pending.text}”. Now select the {pending.side === "front" ? "back" : "front"}.</span>
           {newDeck ? (
-            <input aria-label="New deck name" autoFocus className="card-meta" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder="Name the new deck" />
+            <input aria-label={i18n("New deck name")} autoFocus className="card-meta" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder={i18n("Name the new deck")} />
           ) : (
-            <select aria-label="Card deck" className="card-meta" value={cardMeta.subject}
+            <select aria-label={i18n("Card deck")} className="card-meta" value={cardMeta.subject}
               onChange={e => { if (e.target.value === "\u0000new") { setNewDeck(true); setCardMeta({ ...cardMeta, subject: "" }); } else setCardMeta({ ...cardMeta, subject: e.target.value }); }}>
               {[...new Set([cardMeta.subject, ...cardDecks(readCards(localStorage), Date.now(), readDeckNames(localStorage)).map(d => d.subject)].filter(Boolean))].map(d => <option key={d}>{d}</option>)}
-              <option value={"\u0000new"}>+ New deck…</option>
+              <option value={"\u0000new"}>{i18n("+ New deck…")}</option>
             </select>
           )}
-          <select aria-label="Card lecture" className="card-meta" value={cardMeta.lecture} onChange={e => setCardMeta({ ...cardMeta, lecture: e.target.value })}>
-            <option value="">No lecture</option>
+          <select aria-label={i18n("Card lecture")} className="card-meta" value={cardMeta.lecture} onChange={e => setCardMeta({ ...cardMeta, lecture: e.target.value })}>
+            <option value="">{i18n("No lecture")}</option>
             {[...new Set([...(cardMeta.lecture ? [cardMeta.lecture] : []), ...topics.map(t => t.title)])].map(t => <option key={t}>{t}</option>)}
           </select>
-          <button onClick={() => setPending(null)}><X /> Cancel</button>
+          <button onClick={() => setPending(null)}><X /> {i18n("Cancel")}</button>
         </div>
       )}
       {queue.length > 0 && (
         <div className="reader-strip queue">
           <span>{queue.length} selected</span>
-          <button className="primary" onClick={() => { send("Explain", "selection", queue); setQueue([]); }}><Sparkles /> Explain together</button>
-          <select aria-label="Tool for selected passages" value="" onChange={e => { send(e.target.value as Tool, "selection", queue); setQueue([]); }}>
-            <option value="" disabled>Other tool…</option>
+          <button className="primary" onClick={() => { send("Explain", "selection", queue); setQueue([]); }}><Sparkles /> {i18n("Explain together")}</button>
+          <select aria-label={i18n("Tool for selected passages")} value="" onChange={e => { send(e.target.value as Tool, "selection", queue); setQueue([]); }}>
+            <option value="" disabled>{i18n("Other tool…")}</option>
             {tools.slice(1).map(t => <option key={t}>{t}</option>)}
           </select>
-          <button onClick={() => setQueue([])}><X /> Clear</button>
+          <button onClick={() => setQueue([])}><X /> {i18n("Clear")}</button>
         </div>
       )}
 
@@ -1292,7 +1293,7 @@ export default function Reader({
                   const [p0, p1] = picLive?.id === a.id ? picLive.points : a.points;
                   return (
                     <div key={a.id} className="pic-bar" style={{ left: Math.max(0, Math.min(p0[0], 0.55)) * 100 + "%", top: `calc(${Math.max(0, p0[1]) * 100}% - 40px)` }}>
-                      <button title="Remove this picture" onClick={() => { remove(a.id); setPic(null); }}><Trash2 /> Delete</button>
+                      <button title="Remove this picture" onClick={() => { remove(a.id); setPic(null); }}><Trash2 /> {i18n("Delete")}</button>
                       <button onClick={() => dupPicture(a)}><SquareStack /> Duplicate</button>
                       <button title="Read the words in this picture" onClick={() => readPicture2(a, n)}><Scan /> Read text</button>
                     </div>
@@ -1317,27 +1318,27 @@ export default function Reader({
                   </button>
                 ) : null)}
             {mark?.n === n && (
-              <div className="sel-pop mark-pop" style={{ left: mark.x, top: mark.y }} role="dialog" aria-label="Marked text">
-                <small className="sel-lecture">Marked text</small>
+              <div className="sel-pop mark-pop" style={{ left: mark.x, top: mark.y }} role="dialog" aria-label={i18n("Marked text")}>
+                <small className="sel-lecture">{i18n("Marked text")}</small>
                 <p dir="auto">{mark.text || "No text under this marker (a scanned page?)."}</p>
                 <div className="row">
-                  <button className="primary" onClick={() => { remove(mark.id); setMark(null); }}><Trash2 /> Delete marker</button>
-                  <button onClick={() => setMark(null)}><X /> Close</button>
+                  <button className="primary" onClick={() => { remove(mark.id); setMark(null); }}><Trash2 /> {i18n("Delete marker")}</button>
+                  <button onClick={() => setMark(null)}><X /> {i18n("Close")}</button>
                 </div>
               </div>
             )}
             {selection?.page === n && (
-              <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label="Selected text">
+              <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label={i18n("Selected text")}>
                 {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
                 <div className="row">
-                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> Explain</button>
+                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {i18n("Explain")}</button>
                   <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate here, over the page"} disabled={!!selection.image}
                     onClick={() => { const r = selection.rects.at(-1)!; translateBox(selection.page, r, undefined, selection.text.slice(0, 3000)); clearSelection(); }}><Languages /> Translate</button>
                   <button title={selection.image ? "An area has no text to read" : "Read the selected text aloud"} disabled={!!selection.image} onClick={() => speak(selection.text, tr.from)}><Volume2 /> Listen</button>
                   <button title="Open Google Translate in a small window" disabled={!!selection.image}
                     onClick={() => window.open(`https://translate.google.com/?sl=auto&tl=ar&op=translate&text=${encodeURIComponent(selection.text.slice(0, 1500))}`, "medquest-translate", "popup,width=460,height=640")}>Google</button>
-                  <select aria-label="Other AI tool" value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
-                    <option value="" disabled>Tools…</option>
+                  <select aria-label={i18n("Other AI tool")} value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
+                    <option value="" disabled>{i18n("Tools…")}</option>
                     {tools.slice(1).map(t => <option key={t}>{t}</option>)}
                   </select>
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
@@ -1346,18 +1347,18 @@ export default function Reader({
                   {(Object.keys(categories) as Category[]).map(c => (
                     <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{c}</button>
                   ))}
-                  <button className="cat" onClick={() => addNote(selection)}><StickyNote /> Note</button>
+                  <button className="cat" onClick={() => addNote(selection)}><StickyNote /> {i18n("Note")}</button>
                   {!selection.image && (pending ? (
                     <button className="cat card-go" onClick={() => cardSide(pending.side === "front" ? "back" : "front")}><SquareStack /> Save as card {pending.side === "front" ? "back" : "front"}</button>
                   ) : cardPick ? (
                     <>
-                      <button className="cat card-go" onClick={() => cardSide("front")}><SquareStack /> Front</button>
-                      <button className="cat card-go" onClick={() => cardSide("back")}><SquareStack /> Back</button>
+                      <button className="cat card-go" onClick={() => cardSide("front")}><SquareStack /> {i18n("Front")}</button>
+                      <button className="cat card-go" onClick={() => cardSide("back")}><SquareStack /> {i18n("Back")}</button>
                     </>
                   ) : (
-                    <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> Flashcard</button>
+                    <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> {i18n("Flashcard")}</button>
                   ))}
-                  <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> Topic</button>
+                  <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> {i18n("Topic")}</button>
                 </div>
               </div>
             )}
@@ -1368,17 +1369,17 @@ export default function Reader({
 
         {panel === "files" && (
           <aside className="reader-panel files-panel">
-            <div className="split"><h3>Library files</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <div className="split"><h3>{i18n("Library files")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
             <label className={"drop-zone" + (dragging ? " over" : "")}
               onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
               onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) upload(f); }}>
               <span className="drop-icon"><Upload /></span>
-              <b>Open a PDF</b>
-              <small>Click or drop a file here</small>
+              <b>{i18n("Open a PDF")}</b>
+              <small>{i18n("Click or drop a file here")}</small>
               <input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
             </label>
-            <small className="private-note">Files stay in this browser. Nothing is uploaded.</small>
-            {files.length > 0 && <h4>Your books</h4>}
+            <small className="private-note">{i18n("Files stay in this browser. Nothing is uploaded.")}</small>
+            {files.length > 0 && <h4>{i18n("Your books")}</h4>}
             {files.map(f => {
               const read = readBook(f.id)?.read.length ?? 0;
               return (
@@ -1394,25 +1395,25 @@ export default function Reader({
                 </div>
               );
             })}
-            <h4>Sample</h4>
+            <h4>{i18n("Sample")}</h4>
             <div className={"file-card sample" + (file?.id === SAMPLE.id ? " chosen" : "")}>
               <button className="file-open" onClick={openSample}>
                 <span className="file-icon"><FileText /></span>
-                <span className="file-info"><b>{SAMPLE.name.replace(/\.pdf$/i, "")}</b><small>Try the reader</small></span>
+                <span className="file-info"><b>{SAMPLE.name.replace(/\.pdf$/i, "")}</b><small>{i18n("Try the reader")}</small></span>
               </button>
             </div>
           </aside>
         )}
         {panel === "search" && (
           <aside className="reader-panel">
-            <div className="split"><h3>Search</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
-            <input type="search" autoFocus placeholder="Search this file" aria-label="Search this file" value={query}
+            <div className="split"><h3>{i18n("Search")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
+            <input type="search" autoFocus placeholder={i18n("Search this file")} aria-label={i18n("Search this file")} value={query}
               onChange={e => { setQuery(e.target.value); setHit(0); }} onKeyDown={e => e.key === "Enter" && step(e.shiftKey ? -1 : 1)} />
             <div className="row">
               <small>{query.trim().length < 2 ? "Type 2+ letters" : `${matches.length} result${matches.length === 1 ? "" : "s"}`}</small>
               <span className="reader-spacer" />
-              <button title="Previous result" disabled={!matches.length} onClick={() => step(-1)}><ChevronLeft /></button>
-              <button title="Next result" disabled={!matches.length} onClick={() => step(1)}><ChevronRight /></button>
+              <button title={i18n("Previous result")} disabled={!matches.length} onClick={() => step(-1)}><ChevronLeft /></button>
+              <button title={i18n("Next result")} disabled={!matches.length} onClick={() => step(1)}><ChevronRight /></button>
             </div>
             <ol className="results">
               {matches.map((m, i) => (
@@ -1423,7 +1424,7 @@ export default function Reader({
         )}
         {panel === "topics" && (
           <aside className="reader-panel">
-            <div className="split"><h3>Book topics</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <div className="split"><h3>{i18n("Book topics")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
             <div className="row" title="Choose which pages hold a contents list">
               <label>Index pages from p.<input inputMode="numeric" value={range.from} placeholder={String(page)} onChange={e => /^\d*$/.test(e.target.value) && setRange({ ...range, from: e.target.value })} /></label>
               <label>to p.<input inputMode="numeric" value={range.to} placeholder="same" onChange={e => /^\d*$/.test(e.target.value) && setRange({ ...range, to: e.target.value })} /></label>
@@ -1434,14 +1435,14 @@ export default function Reader({
             ))}
             {indexes.length > 0 && (
               <div className="row index-pick">
-                <select aria-label="Index" value={shownIndex} onChange={e => setShownIndex(+e.target.value)}>
+                <select aria-label={i18n("Index")} value={shownIndex} onChange={e => setShownIndex(+e.target.value)}>
                   <option value={0}>All indexes ({topics.length})</option>
                   {indexes.map(i => <option key={i.page} value={i.page}>{i.name} ({topics.filter(t => t.index === i.page).length})</option>)}
                 </select>
                 {chosenIndex && <>
-                  <input aria-label="Index name" maxLength={40} value={chosenIndex.name}
+                  <input aria-label={i18n("Index name")} maxLength={40} value={chosenIndex.name}
                     onChange={e => book && saveBook({ ...book, indexes: indexes.map(i => i.page === chosenIndex.page ? { ...i, name: e.target.value } : i) })} />
-                  <button title="Go to this index page" onClick={() => go(chosenIndex.page)}><ListTree /></button>
+                  <button title={i18n("Go to this index page")} onClick={() => go(chosenIndex.page)}><ListTree /></button>
                   <button title={"Remove " + chosenIndex.name} onClick={() => { saveIndexes(indexes.filter(i => i.page !== chosenIndex.page)); setShownIndex(0); }}><Trash2 /></button>
                 </>}
               </div>
@@ -1452,12 +1453,12 @@ export default function Reader({
               </button>
             )}
             <form className="topic-form" onSubmit={addTopic}>
-              <input aria-label="Topic name" placeholder="Topic name (or select it on the page)" maxLength={120} value={topicDraft.title}
+              <input aria-label={i18n("Topic name")} placeholder={i18n("Topic name (or select it on the page)")} maxLength={120} value={topicDraft.title}
                 onChange={e => setTopicDraft({ ...topicDraft, title: e.target.value })} />
               <div className="row">
-                <label>From p.<input inputMode="numeric" required value={topicDraft.from} placeholder={String(page)} onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, from: e.target.value })} /></label>
-                <label>To p.<input inputMode="numeric" value={topicDraft.to} placeholder="auto" onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, to: e.target.value })} /></label>
-                <button className="primary" disabled={!topicDraft.title.trim() || !topicDraft.from}>Add</button>
+                <label>{i18n("From p.")}<input inputMode="numeric" required value={topicDraft.from} placeholder={String(page)} onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, from: e.target.value })} /></label>
+                <label>{i18n("To p.")}<input inputMode="numeric" value={topicDraft.to} placeholder={i18n("auto")} onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, to: e.target.value })} /></label>
+                <button className="primary" disabled={!topicDraft.title.trim() || !topicDraft.from}>{i18n("Add")}</button>
               </div>
             </form>
             <small>{topics.length ? `Pages count as read after ${READ_AFTER_MS / 1000} seconds open.` : "No topics yet. On the contents page, select a topic name and press Topic, then type its first page."}</small>
@@ -1519,9 +1520,9 @@ export default function Reader({
         )}
         {panel === "list" && (
           <aside className="reader-panel">
-            <div className="split"><h3>Annotations</h3><button title="Close" onClick={() => setPanel("")}><X /></button></div>
+            <div className="split"><h3>{i18n("Annotations")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
             <div className="chips">
-              <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
+              <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>{i18n("All")}</button>
               {kinds.map(([k, name]) => (
                 <span key={k} className="kind-chip bar-menu">
                   <button aria-pressed={filter === k} onClick={() => setFilter(k)}>
@@ -1529,7 +1530,7 @@ export default function Reader({
                     {k === "highlight" && [...colors].map(c => <i key={c} className="dot" style={{ background: categories[c] }} />)}
                   </button>
                   {k === "highlight" && (
-                    <button title="Filter by colour" aria-haspopup="menu" aria-expanded={menu === "colors"} onClick={() => setMenu(menu === "colors" ? "" : "colors")}><ChevronDown /></button>
+                    <button title={i18n("Filter by colour")} aria-haspopup="menu" aria-expanded={menu === "colors"} onClick={() => setMenu(menu === "colors" ? "" : "colors")}><ChevronDown /></button>
                   )}
                   {k === "highlight" && menu === "colors" && (
                     <div className="menu-pop" role="menu">
@@ -1539,7 +1540,7 @@ export default function Reader({
                           <i className="dot" style={{ background: categories[c] }} /> {c}<span className="reader-spacer" /><small>{countOf(c)}</small>
                         </button>
                       ))}
-                      {colors.size > 0 && <button className="menu-clear" onClick={() => { setColors(new Set()); setMenu(""); }}>Show every colour</button>}
+                      {colors.size > 0 && <button className="menu-clear" onClick={() => { setColors(new Set()); setMenu(""); }}>{i18n("Show every colour")}</button>}
                     </div>
                   )}
                   <button title={(shown.has(k) ? "Hide " : "Show ") + name.toLowerCase()} aria-pressed={!shown.has(k)}
@@ -1549,7 +1550,7 @@ export default function Reader({
                 </span>
               ))}
             </div>
-            {!listed.length && <small>Nothing yet. Select text on the page to highlight it or add a note.</small>}
+            {!listed.length && <small>{i18n("Nothing yet. Select text on the page to highlight it or add a note.")}</small>}
             <ul className="notes">
               {groupedList()}
             </ul>

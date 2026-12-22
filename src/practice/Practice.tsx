@@ -6,6 +6,7 @@ import { QBANK_EVENT, readBank as readBooks } from "../qbook/bank";
 import { listFiles } from "../tutor/readerStore";
 import { OPEN_CARDS, OPEN_CARDS_KEY } from "./reminders";
 import "./practice.css";
+import { tr } from "../i18n";
 
 type Tab = "solve" | "solved" | "add";
 const tabs: [Tab, string, typeof Target][] = [["solve", "Solve questions", Target], ["solved", "Solved questions", BookCheck], ["add", "Add question", PenLine]];
@@ -49,22 +50,22 @@ export default function Practice() {
   return (
     <article className="practice">
       <div className="pr-modes">
-        <button aria-pressed={mode === "questions"} onClick={() => setMode("questions")}><Target /> Questions</button>
-        <button aria-pressed={mode === "cards"} onClick={() => setMode("cards")}><Layers /> Flashcards</button>
+        <button aria-pressed={mode === "questions"} onClick={() => setMode("questions")}><Target /> {tr("Questions")}</button>
+        <button aria-pressed={mode === "cards"} onClick={() => setMode("cards")}><Layers /> {tr("Flashcards")}</button>
       </div>
       {mode === "cards" ? <Flashcards /> : <>
       <section className="pr-hero">
         <span className="pr-emblem"><Target /></span>
         <div>
-          <h2>{book ? names[source] ?? book.subject : "Question practice"}</h2>
+          <h2>{book ? names[source] ?? book.subject : tr("Question practice")}</h2>
           <p>{book ? `${book.subject} question book. ` : "Your own questions, or a question book from the Library. "}Learning only: no XP or coins.</p>
         </div>
         <dl className="pr-stats">
           {stats.map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
         </dl>
       </section>
-      <div className="pr-sources" role="radiogroup" aria-label="Questions from">
-        <button role="radio" aria-checked={!source} onClick={() => pickSource("")}><PenLine /><span><b>My questions</b><small>{mine.length} added by you</small></span></button>
+      <div className="pr-sources" role="radiogroup" aria-label={tr("Questions from")}>
+        <button role="radio" aria-checked={!source} onClick={() => pickSource("")}><PenLine /><span><b>{tr("My questions")}</b><small>{mine.length} added by you</small></span></button>
         {shelf.map(([id, b]) => (
           <button key={id} role="radio" aria-checked={source === id} onClick={() => pickSource(id)}>
             <BookOpen /><span><b title={names[id]}>{names[id] ?? b.subject}</b><small>{b.subject} · {b.chapters.reduce((n, c) => n + c.questions.length, 0)} questions</small></span>
@@ -79,7 +80,7 @@ export default function Practice() {
       </div>
       {book && (
         <div className="pr-pick one">
-          <label>Chapter
+          <label>{tr("Chapter")}
             <select value={chapter} onChange={e => setChapter(+e.target.value)}>
               <option value={-1}>All chapters ({bookChapters.flat().length})</option>
               {book.chapters.map((c, i) => <option key={i} value={i}>{c.title} ({c.questions.length})</option>)}
@@ -89,12 +90,12 @@ export default function Practice() {
       )}
       {!book && tab !== "add" && (current ? (
         <div className="pr-pick">
-          <label>Subject
+          <label>{tr("Subject")}
             <select value={current.subject} onChange={e => { setSubject(e.target.value); setTopic(""); }}>
               {subjects.map(s => <option key={s.subject}>{s.subject}</option>)}
             </select>
           </label>
-          <label>Topic
+          <label>{tr("Topic")}
             <select value={topic} onChange={e => setTopic(e.target.value)}>
               <option value="">All topics ({select(bank, current.subject).length})</option>
               {current.topics.map(t => <option key={t.topic} value={t.topic}>{t.topic} ({t.count})</option>)}
@@ -104,8 +105,8 @@ export default function Practice() {
       ) : (
         <div className="pr-empty">
           <span className="pr-emblem"><BookCheck /></span>
-          <p>No questions yet. Add your first question to start practising.</p>
-          <button className="pr-main" onClick={() => setTab("add")}><Plus /> Add question</button>
+          <p>{tr("No questions yet. Add your first question to start practising.")}</p>
+          <button className="pr-main" onClick={() => setTab("add")}><Plus /> {tr("Add question")}</button>
         </div>
       ))}
       {tab === "solve" && chosen.length > 0 && <Solve key={book ? source + "|" + chapter : current!.subject + "|" + topic} questions={chosen} changed={refresh} />}
@@ -127,15 +128,15 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
   const bar = (
     <QuestionNav count={deck.length} current={at} go={i => { setAt(i); setDone(false); }}
       state={i => { const x = deck[i], a = answers[x.id]; return a === undefined ? "" : x.correct < 0 ? "seen" : a === x.correct ? "right" : "wrong"; }}
-      extra={<button className="pr-ghost small" onClick={() => restart(shuffle(questions))}><Shuffle /> Shuffle</button>} />
+      extra={<button className="pr-ghost small" onClick={() => restart(shuffle(questions))}><Shuffle /> {tr("Shuffle")}</button>} />
   );
   if (done)
     return (<>{bar}{graded === 0 ? (
       <section className="pr-card pr-done">
         <div>
-          <h3>Done</h3>
-          <p>None of these questions has an answer key yet. Set keys with Edit in Solved questions.</p>
-          <button className="pr-main" onClick={() => restart()}><RotateCcw /> Try again</button>
+          <h3>{tr("Done")}</h3>
+          <p>{tr("None of these questions has an answer key yet. Set keys with Edit in Solved questions.")}</p>
+          <button className="pr-main" onClick={() => restart()}><RotateCcw /> {tr("Try again")}</button>
         </div>
       </section>
     ) : (
@@ -144,7 +145,7 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
         <div>
           <h3>{score === graded ? "Perfect round!" : score / graded >= 0.7 ? "Great work" : "Keep going"}</h3>
           <p>{score} of {graded} correct · {Object.keys(answers).length} of {deck.length} answered</p>
-          <button className="pr-main" onClick={() => restart()}><RotateCcw /> Try again</button>
+          <button className="pr-main" onClick={() => restart()}><RotateCcw /> {tr("Try again")}</button>
         </div>
       </section>
     )}</>);
@@ -156,7 +157,7 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
     <Highlightable as="section" q={q} changed={changed} off={picked === null}>
       <div className="pr-head row">
         <span className="pr-tag">{q.topic}</span>
-        <small>Question <b>{at + 1}</b> / {deck.length} · <b className="pr-ok">{score}</b> correct</small>
+        <small>{tr("Question")} <b>{at + 1}</b> / {deck.length} · <b className="pr-ok">{score}</b> {tr("correct")}</small>
       </div>
       <div className="pr-bar"><i style={{ width: `${(answered / deck.length) * 100}%` }} /></div>
       <h3 className="pr-stem">{picked === null ? q.stem : <Marked text={q.stem} q={q} />}</h3>
@@ -179,11 +180,11 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
         </div>
       )}
       <div className="row pr-actions">
-        <button className="pr-ghost" disabled={at === 0} onClick={() => setAt(at - 1)}><ChevronLeft /> Previous</button>
+        <button className="pr-ghost" disabled={at === 0} onClick={() => setAt(at - 1)}><ChevronLeft /> {tr("Previous")}</button>
         {at + 1 < deck.length
           ? <button className="pr-main" autoFocus={picked !== null} onClick={() => setAt(at + 1)}>{picked === null ? "Skip" : "Next question"} <ChevronRight /></button>
-          : <button className="pr-main" onClick={() => setDone(true)}>See result</button>}
-        {at + 1 < deck.length && answered > 0 && <button className="pr-link" onClick={() => setDone(true)}>Finish now</button>}
+          : <button className="pr-main" onClick={() => setDone(true)}>{tr("See result")}</button>}
+        {at + 1 < deck.length && answered > 0 && <button className="pr-link" onClick={() => setDone(true)}>{tr("Finish now")}</button>}
       </div>
     </Highlightable>
   </>);
@@ -203,16 +204,16 @@ function QuestionNav({ count, current, go, state, extra }: { count: number; curr
     if (i >= 0 && i < count) { go(i); setN(""); }
   }
   return (
-    <div className="pr-nav" role="navigation" aria-label="Questions">
+    <div className="pr-nav" role="navigation" aria-label={tr("Questions")}>
       <div className="pr-nav-strip" ref={strip}>
         {Array.from({ length: count }, (_, i) => (
           <button key={i} className={state?.(i) ?? ""} aria-current={i === current || undefined} onClick={() => go(i)}>{i + 1}</button>
         ))}
       </div>
       <form className="row" onSubmit={jump}>
-        <input type="number" min={1} max={count} value={n} placeholder="Go to #" aria-label="Go to question number" onChange={e => setN(e.target.value)} />
-        <button className="pr-icon" title="Top of page" type="button" onClick={() => scrollTo({ top: 0, behavior: "smooth" })}><ArrowUp /></button>
-        <button className="pr-icon" title="Bottom of page" type="button" onClick={() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })}><ArrowDown /></button>
+        <input type="number" min={1} max={count} value={n} placeholder={tr("Go to #")} aria-label={tr("Go to question number")} onChange={e => setN(e.target.value)} />
+        <button className="pr-icon" title={tr("Top of page")} type="button" onClick={() => scrollTo({ top: 0, behavior: "smooth" })}><ArrowUp /></button>
+        <button className="pr-icon" title={tr("Bottom of page")} type="button" onClick={() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })}><ArrowDown /></button>
         {extra}
       </form>
     </div>
@@ -230,16 +231,16 @@ function Solved({ bank, questions, changed }: { bank: Question[]; questions: Que
       ) : (
         <Highlightable key={q.id} id={"pr-q-" + n} as="li" q={q} changed={changed}>
           <div className="pr-head row">
-            <span className="row pr-tags"><span className="pr-tag">{n + 1} · {q.topic}</span>{q.correct < 0 && <span className="pr-tag nokey">No key yet</span>}</span>
+            <span className="row pr-tags"><span className="pr-tag">{n + 1} · {q.topic}</span>{q.correct < 0 && <span className="pr-tag nokey">{tr("No key yet")}</span>}</span>
             <span className="row">
-              <button className="fc-edit" title="Edit question, choices, answer key and explanation" onClick={() => setEditing(q.id)}><PenLine /> Edit</button>
-              {!isBook(q.id) && <button className="pr-icon danger" title="Delete question" onClick={() => { if (confirmDelete(q)) { removeQuestion(localStorage, q.id); changed(); } }}><Trash2 /></button>}
+              <button className="fc-edit" title={tr("Edit question, choices, answer key and explanation")} onClick={() => setEditing(q.id)}><PenLine /> {tr("Edit")}</button>
+              {!isBook(q.id) && <button className="pr-icon danger" title={tr("Delete question")} onClick={() => { if (confirmDelete(q)) { removeQuestion(localStorage, q.id); changed(); } }}><Trash2 /></button>}
             </span>
           </div>
           <h3 className="pr-stem"><Marked text={q.stem} q={q} /></h3>
           <ol className="pr-choices">
             {q.choices.map((c, i) => (
-              <li key={i}><div className={i === q.correct ? "right" : "dim"}><b>{letter(i)}</b><span>{c}</span>{i === q.correct && <em>Key</em>}</div></li>
+              <li key={i}><div className={i === q.correct ? "right" : "dim"}><b>{letter(i)}</b><span>{c}</span>{i === q.correct && <em>{tr("Key")}</em>}</div></li>
             ))}
           </ol>
           {q.explanation && <div className="pr-why"><p><Marked text={q.explanation} q={q} /></p></div>}
@@ -275,7 +276,7 @@ function Highlightable({ as: Tag, id, q, changed, off, children }: { as: "li" | 
       {children}
       {pick && (
         <button className="pr-hl-pop" style={{ left: pick.x, top: pick.y }} onMouseDown={e => e.preventDefault()} onClick={apply}>
-          <Highlighter /> {removing ? "Remove highlight" : "Highlight"}
+          <Highlighter /> {removing ? tr("Remove highlight") : "Highlight"}
         </button>
       )}
     </Tag>
@@ -315,36 +316,36 @@ function QuestionForm({ bank, initial, saved, cancel }: FormProps) {
     <form className="pr-card pr-add" onSubmit={submit}>
       <h3 className="pr-form-title">{initial ? "Edit question" : "New question"}</h3>
       <div className="row" hidden={!!initial && isBook(initial.id)}>
-        <label>Subject
+        <label>{tr("Subject")}
           <input list="pr-subjects" required maxLength={60} value={subject} placeholder="e.g. Cardiology" onChange={e => setSubject(e.target.value)} />
         </label>
-        <label>Topic
+        <label>{tr("Topic")}
           <input list="pr-topics" required maxLength={80} value={topic} placeholder="e.g. Heart Sounds" onChange={e => setTopic(e.target.value)} />
         </label>
         <datalist id="pr-subjects">{subjects.map(s => <option key={s.subject} value={s.subject} />)}</datalist>
         <datalist id="pr-topics">{topics.map(t => <option key={t.topic} value={t.topic} />)}</datalist>
       </div>
-      <label>Question
+      <label>{tr("Question")}
         <textarea required rows={3} maxLength={2000} value={stem} onChange={e => setStem(e.target.value)} />
       </label>
       <fieldset>
-        <legend>Choices: select the answer key</legend>
+        <legend>{tr("Choices: select the answer key")}</legend>
         {choices.map((c, i) => (
           <div key={i} className="pr-choice-edit row">
             <input type="radio" required name={"pr-correct-" + (initial?.id ?? "new")} aria-label={`Choice ${letter(i)} is correct`} checked={correct === i} onChange={() => setCorrect(i)} />
             <b>{letter(i)}</b>
             <input required maxLength={300} value={c} aria-label={`Choice ${letter(i)}`} onChange={e => setChoice(i, e.target.value)} />
-            {choices.length > MIN_CHOICES && <button type="button" className="pr-remove" title="Remove choice" onClick={() => drop(i)}><X /></button>}
+            {choices.length > MIN_CHOICES && <button type="button" className="pr-remove" title={tr("Remove choice")} onClick={() => drop(i)}><X /></button>}
           </div>
         ))}
-        {choices.length < MAX_CHOICES && <button type="button" className="pr-link" onClick={() => setChoices([...choices, ""])}><Plus /> Add choice</button>}
+        {choices.length < MAX_CHOICES && <button type="button" className="pr-link" onClick={() => setChoices([...choices, ""])}><Plus /> {tr("Add choice")}</button>}
       </fieldset>
       <label>Explanation / correction (optional, shown after answering)
         <textarea rows={2} maxLength={3000} value={explanation} onChange={e => setExplanation(e.target.value)} />
       </label>
       <div className="row pr-actions">
         <button className="pr-main">{initial ? "Save changes" : "Save question"}</button>
-        {cancel && <button type="button" className="pr-ghost" onClick={cancel}>Cancel</button>}
+        {cancel && <button type="button" className="pr-ghost" onClick={cancel}>{tr("Cancel")}</button>}
       </div>
       <p role="status">{notice}</p>
     </form>
