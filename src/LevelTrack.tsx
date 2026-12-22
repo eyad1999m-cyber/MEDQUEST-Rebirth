@@ -66,7 +66,7 @@ function Track({ xp, close }: { xp: number; close: () => void }) {
               <div key={n} className={`lv-row ${cls}` + (m ? " mark" : "") + (n === MAX_LEVEL ? " top" : "")} style={n === level ? { "--p": `${50 + fraction * 50}%` } as CSSProperties : undefined}>
                 <span className="lv-dot" />
                 <span className="lv-num">Level {n}</span>
-                {n === level && <span className="lv-here">You are here</span>}
+                {n === level && <span className="lv-here">{tr("You are here")}</span>}
                 {m && <span className="lv-items">{m.map((x) => {
                   const g = gatesAt.get(n)?.find((y) => x.endsWith(y.name));
                   const to = g && where(g);
@@ -89,8 +89,8 @@ export function LevelJourney({ xp, className, children }: { xp: number; classNam
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className={className} onClick={() => setOpen(true)} title="Your level journey">{children}</button>
-      {open && <Modal title="Level journey" close={() => setOpen(false)}><Track xp={xp} close={() => setOpen(false)} /></Modal>}
+      <button className={className} onClick={() => setOpen(true)} title={tr("Your level journey")}>{children}</button>
+      {open && <Modal title={tr("Level journey")} close={() => setOpen(false)}><Track xp={xp} close={() => setOpen(false)} /></Modal>}
     </>
   );
 }
@@ -116,7 +116,7 @@ export function LevelUp() {
       </div>
       <div className="lv-card" onClick={(e) => e.stopPropagation()}>
         <Sparkles />
-        <small>LEVEL UP</small>
+        <small>{tr("LEVEL UP")}</small>
         <strong>{shown.to}</strong>
         <p>{rankAt(shown.to)}</p>
         {opened.length > 0 && <p className="lv-open"><Trophy /> Unlocked: {opened.join(", ")}</p>}

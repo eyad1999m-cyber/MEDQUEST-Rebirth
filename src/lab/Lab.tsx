@@ -144,7 +144,7 @@ function Preview({ clip: c, save }: { clip: Clip; save: (c: Clip) => void }) {
           </button>
           <button
             className="action"
-            title={playing ? "Pause" : "Play"}
+            title={playing ? tr("Pause") : tr("Play")}
             onClick={() =>
               !playing && !c.loop && i === n - 1
                 ? seek(0, true)
@@ -275,7 +275,7 @@ export default function Lab() {
       <div className="split">
         <strong className="row">
           <ShieldPlus />
-          MEDQUEST <span className="badge">{tr("DEV ONLY")}</span>
+          {tr("MEDQUEST")} <span className="badge">{tr("DEV ONLY")}</span>
         </strong>
         <a href="/#dashboard" target="_blank" rel="noreferrer">
           {tr("Dashboard ↗")}

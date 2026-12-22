@@ -13,7 +13,7 @@ export function StudyStats({ since = 0, children }: { since?: number; children?:
     ["Longest session", s.longest ? hours(s.longest) : "—", "Your longest single sample"],
     ["Average daily study", s.days ? hours(s.dailyAverage) : "—", "On the days you studied"],
     ["Total lectures", "—", "Counts book lectures once Book topics is merged"],
-    ["Total questions", String(s.questions), since ? tr("All time, Desk Rush and Monster Battle") : "Desk Rush and Monster Battle"],
+    ["Total questions", String(s.questions), since ? tr("All time, Desk Rush and Monster Battle") : tr("Desk Rush and Monster Battle")],
     ["Correct answers", String(s.correct), "Answered correctly"],
     ["Accuracy", s.accuracy === null ? "—" : `${Math.round(s.accuracy * 100)}%`, "Correct out of answered"],
   ];

@@ -16,7 +16,7 @@ import "./planner.css";
 import { tr } from "../i18n";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const kinds = { study: "Study", review: "Review", revision: "Revision" };
+const kinds = { study: tr("Study"), review: tr("Review"), revision: tr("Revision") };
 const sourceNote: Record<Found["source"], string> = {
   contents: "Topics read from the book's contents or index page. Untick or rename any before adding.",
   headings: "No contents page, so topics were read from the chapter headings on the pages. Check them before adding.",
@@ -105,7 +105,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
   // Every book saved in this browser (Library, Professor AI or here), with its Library subject.
   const refreshBooks = () => listFiles().then(fs => {
     const shelf = readShelf(localStorage);
-    setBooks(fs.map(f => ({ id: f.id, name: f.name.replace(/\.pdf$/i, ""), subject: shelf[f.id]?.subject ?? "Unsorted", shelf: shelf[f.id]?.shelf ?? "study" })));
+    setBooks(fs.map(f => ({ id: f.id, name: f.name.replace(/\.pdf$/i, ""), subject: shelf[f.id]?.subject ?? tr("Unsorted"), shelf: shelf[f.id]?.shelf ?? tr("study") })));
   }, () => setBooks([]));
   useEffect(() => { refreshBooks(); }, []);
   /** Picks a book and reads its topics: contents or index, then chapter headings; question books by their chapters' questions. */
@@ -198,9 +198,9 @@ function Setup({ create }: { create: (p: Plan) => void }) {
           <small>{tr("The plan learns your real speed from the time you spend on each page in the reader, and offers to adjust.")}</small>
         </label>
         <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
-          <label>Revision before exam (%)<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
+          <label>{tr("Revision before exam (%)")}<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
         </div>
-        <label>Review each lecture after (days)
+        <label>{tr("Review each lecture after (days)")}
           <input value={reviewDays} placeholder="e.g. 3, or 1, 3, 7" onChange={e => setReviewDays(e.target.value)} />
           <small>{reviewLabel(parseReviewDays(reviewDays))}. A review is only planned when that day has time left.</small>
         </label>

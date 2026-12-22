@@ -158,7 +158,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
               </label>
               {error && <p role="alert" className="account-error">{error}</p>}
               <button className="account-primary" disabled={busy}>
-                {busy ? "Saving…" : tr("Create card")}
+                {busy ? tr("Saving…") : tr("Create card")}
               </button>
             </form>
           </>

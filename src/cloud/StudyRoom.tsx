@@ -50,8 +50,8 @@ function deskSpots(placed: Item[]): [Item, number][] {
   return [...(study ? [[study, 0]] : []), ...(lamp ? [[lamp, 6.5]] : [])] as [Item, number][];
 }
 const joinText: Record<string, string> = {
-  not_found: "No open room has that code.", full: "That room is full (4 / 4 players).",
-  friends_only: "That room is for the host's friends. Ask for an invitation.", already: "You are already in that room.",
+  not_found: tr("No open room has that code."), full: "That room is full (4 / 4 players).",
+  friends_only: "That room is for the host's friends. Ask for an invitation.", already: tr("You are already in that room."),
 };
 // Polling returns a new avatar object every 5 s; key the look by its text so the doctor is drawn once.
 const useLook = (avatar: Record<string, unknown>) => {
@@ -90,7 +90,7 @@ export function StudyRoom() {
     return () => { clearInterval(poll); clearInterval(second); };
   }, [load]);
 
-  if (!supabase || !account) return <Empty>Study rooms need a student account. Sign in to study with friends.</Empty>;
+  if (!supabase || !account) return <Empty>{tr("Study rooms need a student account. Sign in to study with friends.")}</Empty>;
   if (room === undefined) return error ? <Empty>{error}</Empty> : <Skeleton label={"Loading study rooms…"} />;
   if (!room) return <Lobby onEnter={() => { load(); badges.refresh(); }} />;
   return <InRoom room={room} people={people} now={Date.now() + skew} reload={load} owned={owned} today={today} />;
@@ -107,7 +107,7 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
     setBusy(false);
     if (error) return setNotice("Could not join. Try again.");
     if (data === "joined" || data === "already") return onEnter();
-    setNotice(joinText[data as string] ?? "Could not join. Try again.");
+    setNotice(joinText[data as string] ?? tr("Could not join. Try again."));
   }
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -134,9 +134,9 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
     <div className="room-lobby">
       <section className="room-lobby-hero">
         <div>
-          <small>Study Rooms</small>
-          <h2>Study together, up to 4 players</h2>
-          <p>Sit at one desk with your friends, each as your own doctor, and focus on one shared timer.</p>
+          <small>{tr("Study Rooms")}</small>
+          <h2>{tr("Study together, up to 4 players")}</h2>
+          <p>{tr("Sit at one desk with your friends, each as your own doctor, and focus on one shared timer.")}</p>
         </div>
         <Users className="room-lobby-art" aria-hidden />
       </section>
@@ -151,19 +151,19 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
       ))}
       <div className="room-lobby-cards">
         <form className="room-card" onSubmit={create}>
-          <h3><Plus /> Open a room</h3>
-          <input name="name" maxLength={40} placeholder="Room name, e.g. Night owls" aria-label="Room name" required />
-          <div className="room-switch" role="radiogroup" aria-label="Who can join">
-            <button type="button" role="radio" aria-checked={!open} onClick={() => setOpen(false)}><Lock /> Friends only</button>
-            <button type="button" role="radio" aria-checked={open} onClick={() => setOpen(true)}><LockOpen /> Anyone with the code</button>
+          <h3><Plus /> {tr("Open a room")}</h3>
+          <input name="name" maxLength={40} placeholder={tr("Room name, e.g. Night owls")} aria-label={tr("Room name")} required />
+          <div className="room-switch" role="radiogroup" aria-label={tr("Who can join")}>
+            <button type="button" role="radio" aria-checked={!open} onClick={() => setOpen(false)}><Lock /> {tr("Friends only")}</button>
+            <button type="button" role="radio" aria-checked={open} onClick={() => setOpen(true)}><LockOpen /> {tr("Anyone with the code")}</button>
           </div>
-          <button className="friends-primary" disabled={busy}>Open room</button>
+          <button className="friends-primary" disabled={busy}>{tr("Open room")}</button>
         </form>
         <form className="room-card" onSubmit={byCode}>
-          <h3><DoorOpen /> Join with a code</h3>
-          <input name="code" inputMode="numeric" maxLength={9} placeholder="ROOM 4821" aria-label="Room code" required />
-          <p>Ask the host for the room code on the top of their room.</p>
-          <button className="friends-primary" disabled={busy}>Join room</button>
+          <h3><DoorOpen /> {tr("Join with a code")}</h3>
+          <input name="code" inputMode="numeric" maxLength={9} placeholder="ROOM 4821" aria-label={tr("Room code")} required />
+          <p>{tr("Ask the host for the room code on the top of their room.")}</p>
+          <button className="friends-primary" disabled={busy}>{tr("Join room")}</button>
         </form>
       </div>
       {notice && <p className="room-notice" role="alert">{notice}</p>}
@@ -256,7 +256,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   }
   const theme = (t: Theme) => supabase?.rpc("room_theme", { new_theme: t }).then(reload);
   async function leave() {
-    if (!confirm(people.length > 1 && room.i_am_host ? "Leave the room? The next student becomes host." : "Leave the room?")) return;
+    if (!confirm(people.length > 1 && room.i_am_host ? tr("Leave the room? The next student becomes host.") : tr("Leave the room?"))) return;
     await supabase?.rpc("room_leave");
     localStorage.removeItem(roomStatusKey);
     reload(); badges.refresh();
@@ -268,17 +268,17 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     <div className="room" data-study-room>
       <div className="room-head">
         <div>
-          <small className="room-crumb">Study rooms <ChevronRight /> {room.name}</small>
-          <h2>{room.name} <span className="room-lock">{room.friends_only ? <><Lock /> Friends only</> : <><LockOpen /> Open with code</>}</span></h2>
+          <small className="room-crumb">{tr("Study rooms")} <ChevronRight /> {room.name}</small>
+          <h2>{room.name} <span className="room-lock">{room.friends_only ? <><Lock /> {tr("Friends only")}</> : <><LockOpen /> Open with code</>}</span></h2>
         </div>
         <div className="room-head-actions">
-          <button className="room-chip" title="Copy room code"
+          <button className="room-chip" title={tr("Copy room code")}
             onClick={() => navigator.clipboard?.writeText(String(room.code)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {})}>
             {code} {copied ? <Check /> : <Copy />}
           </button>
           <span className="room-chip"><i className="room-dot" /> {people.length} / {seats} players</span>
           <button className="friends-primary" disabled={!empty} onClick={() => setInviting(true)}><UserPlus /> {tr("Invite")}</button>
-          <button className="room-leave" onClick={leave}><LogOut /> Leave room</button>
+          <button className="room-leave" onClick={leave}><LogOut /> {tr("Leave room")}</button>
         </div>
       </div>
 
@@ -288,7 +288,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           <Weather theme={room.theme} />
           {seatX.map((x, i) => <img key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art(seatChair(people[i], room.theme))} alt="" style={{ left: `${x}%` }} />)}
           <div className="room-caption"><b>{room.name}</b><small>Max {seats} players · one desk</small></div>
-          <div className="room-caption right"><b>Everyone focuses together</b>{room.i_am_host && <small className="room-host-chip"><Crown /> Host control</small>}</div>
+          <div className="room-caption right"><b>{tr("Everyone focuses together")}</b>{room.i_am_host && <small className="room-host-chip"><Crown /> {tr("Host control")}</small>}</div>
           <div className={`room-timer ${p.phase}${p.paused ? " paused" : ""}${kind ? ` special ${kind}` : ""}${Date.now() - alertAt < 8000 ? " alert" : ""}`}>
             {Date.now() - alertAt < 8000 && <div className="room-alert" role="alert">{p.phase === "done" ? "Timer finished!" : "Round finished — take a break"}</div>}
             {kind
@@ -309,8 +309,8 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
               {p.phase === "idle" || p.phase === "done"
                 ? <button onClick={() => timer("start", pick === "ring" ? ring3 : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) })}><Play /> {tr("Start")}</button>
                 : <>
-                    <button onClick={() => timer(p.paused ? "resume" : "pause")}>{p.paused ? <><Play /> {tr("Resume")}</> : <><Pause /> Pause</>}</button>
-                    <button onClick={() => timer("stop")}><Square /> Stop</button>
+                    <button onClick={() => timer(p.paused ? "resume" : "pause")}>{p.paused ? <><Play /> {tr("Resume")}</> : <><Pause /> {tr("Pause")}</>}</button>
+                    <button onClick={() => timer("stop")}><Square /> {tr("Stop")}</button>
                   </>}
             </div>
           )}
@@ -329,50 +329,50 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             );
           })}
           {seatX.slice(people.length).map((x) => (
-            <button key={x} className="room-empty-invite" style={{ left: `${x}%` }} onClick={() => setInviting(true)}><Plus /> Invite friend</button>
+            <button key={x} className="room-empty-invite" style={{ left: `${x}%` }} onClick={() => setInviting(true)}><Plus /> {tr("Invite friend")}</button>
           ))}
         </section>
 
         <div className="room-side">
-          <Fold id="in-the-room" title={<>In the room</>}>
+          <Fold id="in-the-room" title={<>{tr("In the room")}</>}>
             <ul className="room-people">
               {people.map((x) => (
                 <li key={x.id}>
                   <MiniBust avatar={x.avatar} online={x.online} />
                   <span><b>{x.full_name}{x.host && <> (Host) <Crown className="room-crown" /></>}</b>
                     <small className={x.online ? "on" : ""}>{x.online ? (x.status === "break" ? "On break" : "Online") : "Away"}</small></span>
-                  <em title="Study time today">{hm(x.today_minutes)}</em>
+                  <em title={tr("Study time today")}>{hm(x.today_minutes)}</em>
                 </li>
               ))}
               {Array.from({ length: empty }, (_, i) => (
                 <li key={`w${i}`} className="room-waiting">
-                  <span className="room-waiting-icon"><Users /></span><span>Waiting for a friend</span>
+                  <span className="room-waiting-icon"><Users /></span><span>{tr("Waiting for a friend")}</span>
                   <button onClick={() => setInviting(true)}><Plus /> {tr("Invite")}</button>
                 </li>
               ))}
             </ul>
           </Fold>
-          <Fold id="room-goal" title={<>Room goal</>}>
+          <Fold id="room-goal" title={<>{tr("Room goal")}</>}>
             <p className="room-goal-text">Study {goal / 60} hours together today, {hm(together)} done</p>
             <div className="room-goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(together, goal)}>
               <i style={{ width: `${Math.min(100, (together / goal) * 100)}%` }} />
             </div>
             <small className="room-goal-pct">{Math.min(100, Math.round((together / goal) * 100))}%</small>
           </Fold>
-          <Fold id="timers" title={<>Timers</>} className="room-timers">
+          <Fold id="timers" title={<>{tr("Timers")}</>} className="room-timers">
             <p className="room-goal-text">{dropToday.rolled ? (dropToday.drop ? `Today's drop: ${timers[dropToday.drop].name}!` : "No drop today. Try again tomorrow.")
               : `Study 60 min in a room for today's drop: ${Math.min(60, Math.floor(dropToday.minutes))} / 60`}</p>
-            <Fold sub id="chance" title="Drop chance">
+            <Fold sub id="chance" title={tr("Drop chance")}>
             <ul className="room-streak">
-              <li><Flame /> Streak <b>{dropToday.streak} {dropToday.streak === 1 ? "day" : "days"}</b><em>+{Math.min(10, dropToday.streak * 2)}%</em></li>
+              <li><Flame /> {tr("Streak")} <b>{dropToday.streak} {dropToday.streak === 1 ? "day" : "days"}</b><em>+{Math.min(10, dropToday.streak * 2)}%</em></li>
               <li><Clock /> {tr("This week")} <b>{hm(dropToday.week)}</b><em>+{Math.min(10, Math.floor(dropToday.week / 300))}%</em></li>
-              <li><Dices /> Drop chance now <b>{Math.round(dropToday.chance * 100)}%</b></li>
+              <li><Dices /> {tr("Drop chance now")} <b>{Math.round(dropToday.chance * 100)}%</b></li>
             </ul>
             </Fold>
-            <Fold sub id="my-timers" title="My timers">
+            <Fold sub id="my-timers" title={tr("My timers")}>
             <TimerCards owned={owned} host={room.i_am_host} players={people.length} pick={pick} onPick={setPick} active={kind} grown={grown} now={now} />
             </Fold>
-            {room.i_am_host && pick === "ring" && (<Fold sub id="timer-length" title="Timer length">
+            {room.i_am_host && pick === "ring" && (<Fold sub id="timer-length" title={tr("Timer length")}>
               <div className="room-ring-set">
                 {([["focus", "Focus min", 5, 120], ["rest", "Break min", 1, 60], ["total", "Rounds", 1, 12]] as const).map(([k, label, lo, hi]) => (
                   <label key={k}>{label}
@@ -393,7 +393,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
               <>
                 <p className="room-goal-text">{timers[pick].goal} min · {timers[pick].players} · {timers[pick].reward}</p>
                 {timers[pick].sessions && (
-                  <div className="room-switch" role="radiogroup" aria-label="Session length">
+                  <div className="room-switch" role="radiogroup" aria-label={tr("Session length")}>
                     {[30, 60, 90].map((m) => <button key={m} role="radio" aria-checked={len === m} onClick={() => setLen(m)}>{m} min</button>)}
                   </div>
                 )}
@@ -403,10 +403,10 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           </Fold>
           <Fold id="room-sound" title={<>{tr("Sound")}</>}>
             <small className="room-goal-text">Alpha waves and your YouTube sound now play across the whole app. Control them from the speaker button in the top bar.</small>
-            <button type="button" className="snd-test" onClick={() => dispatchEvent(new Event(openSoundEvent))}>Open sound controls</button>
+            <button type="button" className="snd-test" onClick={() => dispatchEvent(new Event(openSoundEvent))}>{tr("Open sound controls")}</button>
           </Fold>
           {me && (
-            <Fold id="my-status" title={<>My status</>}>
+            <Fold id="my-status" title={<>{tr("My status")}</>}>
               {books.length > 0 && (
                 <div className="room-ring-set studying">
                   <label>Book (from your library)
@@ -442,19 +442,19 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                 <div className="room-held">
                   {held.map((s) => (
                     <div key={s.id}><span><b>{s.subject}</b> · {s.topic} · {s.minutes} min<small>with {s.friends} friend{s.friends! > 1 ? "s" : ""}</small></span>
-                      <button onClick={() => store([s.id])}>Put in storage</button></div>
+                      <button onClick={() => store([s.id])}>{tr("Put in storage")}</button></div>
                   ))}
-                  {held.length > 1 && <button onClick={() => store(held.map((s) => s.id))}>Put all in storage</button>}
+                  {held.length > 1 && <button onClick={() => store(held.map((s) => s.id))}>{tr("Put all in storage")}</button>}
                 </div>
               )}
-              <div className="room-switch" role="radiogroup" aria-label="My status">
-                <button role="radio" aria-checked={me.status === "focus"} onClick={() => setStatus("focus")}>Focusing</button>
-                <button role="radio" aria-checked={me.status === "break"} onClick={() => setStatus("break")}>On break</button>
+              <div className="room-switch" role="radiogroup" aria-label={tr("My status")}>
+                <button role="radio" aria-checked={me.status === "focus"} onClick={() => setStatus("focus")}>{tr("Focusing")}</button>
+                <button role="radio" aria-checked={me.status === "break"} onClick={() => setStatus("break")}>{tr("On break")}</button>
               </div>
             </Fold>
           )}
           {room.i_am_host && (
-            <Fold id="room-design" title={<>Room design <Crown className="room-crown" /></>}>
+            <Fold id="room-design" title={<>{tr("Room design")} <Crown className="room-crown" /></>}>
               <div className="room-themes">
                 {(Object.keys(themes) as Theme[]).map((t) => {
                   const owned = loadDesk(localStorage).themes.includes(t);
@@ -473,7 +473,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
       </div>
 
       <footer className="room-foot">
-        <div><b>Your session</b><small>Today's study time</small></div>
+        <div><b>{tr("Your session")}</b><small>{tr("Today's study time")}</small></div>
         <strong>{hm(today)}</strong>
       </footer>
       {inviting && <InviteFriends people={people} close={() => setInviting(false)} />}
@@ -507,7 +507,7 @@ function Fold({ id, title, className = "", sub, keep, children }: { id: string; 
 // One card per special timer: its picture inside a progress ring (minutes kept so far), ready ones first, then the ones that cannot be used now and why.
 const need: Partial<Record<TimerKind, number>> = { tree: 4, fireplace: 3, candle: 2, hourglass: 2 };
 function TimerCards({ owned, host, players, pick, onPick, active, grown, now }: { owned: Owned; host: boolean; players: number; pick: TimerKind | "ring"; onPick: (k: TimerKind | "ring") => void; active: TimerKind | null; grown: number; now: number }) {
-  const why = (k: TimerKind) => !owned[k] ? "You don't have one yet" : !host ? "Only the host starts it" : players < (need[k] ?? 0) ? `Needs ${need[k]} students (${players} here)` : "";
+  const why = (k: TimerKind) => !owned[k] ? tr("You don't have one yet") : !host ? tr("Only the host starts it") : players < (need[k] ?? 0) ? `Needs ${need[k]} students (${players} here)` : "";
   const card = (k: TimerKind) => {
     const o = owned[k], t = timers[k], f = active === k ? grown : (o?.saved ?? 0) / t.goal, reason = why(k), r = 30, c = 2 * Math.PI * r;
     return (
@@ -529,7 +529,7 @@ function TimerCards({ owned, host, players, pick, onPick, active, grown, now }: 
     <div className="room-timer-cards">
       <div className="tc-grid">
         <button className="ready" aria-pressed={pick === "ring"} disabled={!host} onClick={() => onPick("ring")}>
-          <span className="tc-ring"><span className="ring-icon" /></span><b>Ring</b><small>{host ? "Your own minutes" : "Only the host starts it"}</small>
+          <span className="tc-ring"><span className="ring-icon" /></span><b>{tr("Ring")}</b><small>{host ? "Your own minutes" : "Only the host starts it"}</small>
         </button>
         {shown.map(card)}
       </div>
@@ -544,7 +544,7 @@ function TimerCards({ owned, host, players, pick, onPick, active, grown, now }: 
           {help && (
             <ul className="tc-help-text">
               <li><b>Where they come from:</b> study 60 minutes inside a room and the server rolls one drop a day. More students, a longer streak and more study hours this week raise your chance.</li>
-              <li><b>Streak:</b> every day in a row you reach 60 room minutes adds +2% (up to +10%).</li>
+              <li><b>{tr("Streak:")}</b> every day in a row you reach 60 room minutes adds +2% (up to +10%).</li>
               <li><b>This week:</b> every 5 hours you studied in the last 7 days, with the normal timer or a room, adds +1% (up to +10%).</li>
               <li><b>Tree and Fireplace:</b> your progress is saved, continue them in any room.</li>
               <li><b>Candle, Ice, Potion, Hourglass:</b> breaks are fine, but they vanish if you do not finish within twice their time.</li>
@@ -573,7 +573,7 @@ function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
     onChange(next.placed);
   }
   return (
-    <Fold id="my-desk" title={<>My desk</>}>
+    <Fold id="my-desk" title={<>{tr("My desk")}</>}>
       {desk.owned.length ? (
         <div className="room-shop">
           {desk.owned.map((it) => {
@@ -582,12 +582,12 @@ function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
               <button key={it} aria-pressed={on} className="owned" onClick={() => pick(it)} title={items[it].name}>
                 <img src={art(it)} alt="" />
                 <span>{items[it].name}</span>
-                <small>{on ? "On desk" : "Place"}</small>
+                <small>{on ? tr("On desk") : tr("Place")}</small>
               </button>
             );
           })}
         </div>
-      ) : <p className="room-goal-text">Your desk is empty. Get a laptop, iPad, books or a lamp in the Shop.</p>}
+      ) : <p className="room-goal-text">{tr("Your desk is empty. Get a laptop, iPad, books or a lamp in the Shop.")}</p>}
       {desk.chairs.length > 0 && (
         <div className="room-shop">
           {(["", ...desk.chairs] as const).map((c) => (
@@ -634,10 +634,10 @@ function InviteFriends({ people, close }: { people: Person[]; close: () => void 
   const shown = friends?.filter((f) => !people.some((p) => p.id === f.id));
   async function invite(f: Friend) {
     const { data } = (await supabase?.rpc("room_invite", { friend: f.id })) ?? {};
-    setSent({ ...sent, [f.id]: ({ sent: "Invited", already: "In the room", full: "Room is full", not_friend: "Not a friend" } as Record<string, string>)[data as string] ?? tr("Try again") });
+    setSent({ ...sent, [f.id]: ({ sent: tr("Invited"), already: tr("In the room"), full: tr("Room is full"), not_friend: tr("Not a friend") } as Record<string, string>)[data as string] ?? tr("Try again") });
   }
   return (
-    <Modal title="Invite a friend" close={close}>
+    <Modal title={tr("Invite a friend")} close={close}>
       {!shown ? <p>{tr("Loading friends…")}</p> : !shown.length ? <p>No friends to invite yet. Add friends from the Friends page.</p> : (
         <ul className="room-invite-list">
           {shown.map((f) => (

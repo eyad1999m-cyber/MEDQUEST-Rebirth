@@ -14,11 +14,11 @@ function Appearance() {
   const pick = (t: Theme, m = muted) => { setTheme(t); setMuted(m); applyTheme(t, m); };
   return (
     <article className="settings-sound">
-      <h3 className="row"><Palette /> Appearance</h3>
-      <div className="theme-pick" role="radiogroup" aria-label="Theme">
+      <h3 className="row"><Palette /> {tr("Appearance")}</h3>
+      <div className="theme-pick" role="radiogroup" aria-label={tr("Theme")}>
         {themes.map(([t, name, Icon]) => <button key={t} role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => pick(t)}><Icon /> {name}</button>)}
       </div>
-      <label className="row theme-muted"><input type="checkbox" checked={muted} onChange={(e) => pick(theme, e.target.checked)} /> Muted colors (calmer accents)</label>
+      <label className="row theme-muted"><input type="checkbox" checked={muted} onChange={(e) => pick(theme, e.target.checked)} /> {tr("Muted colors (calmer accents)")}</label>
       <p className="avatar-note">{tr("Saved on this device.")}</p>
     </article>
   );

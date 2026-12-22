@@ -69,10 +69,10 @@ export function HistoryPanel({
         />
       </label>
       <div className="split">
-        <small>{archived ? "Archived" : "Recent"}</small>
+        <small>{archived ? tr("Archived") : tr("Recent")}</small>
         <button aria-pressed={archived} onClick={() => archive(!archived)}>
           <Archive />
-          {archived ? "Recent" : "Archive"}
+          {archived ? tr("Recent") : tr("Archive")}
         </button>
       </div>
       {visible.map((c) => (

@@ -525,7 +525,7 @@ export default function Reader({
   }, [file, page]);
   const topics = book?.topics ?? [];
   const lecture = (n: number) => topicAt(topics, n)?.title;
-  /** Where in the book a page is, from the contents: "Chapter › Topic", or "Front pages" before the first topic. */
+  /** Where in the book a page is, from the contents: i18n("Chapter › Topic"), or "Front pages" before the first topic. */
   const whereIs = (n: number) => { const t = topicAt(topics, n); return t ? (t.chapter ? `${t.chapter} › ${t.title}` : t.title) : topics.length && n < Math.min(...topics.map(x => x.from)) ? i18n("Front pages") : ""; };
   useEffect(() => { try { localStorage.setItem(penKey, JSON.stringify(pen)); } catch { /* storage blocked */ } }, [pen]);
   const indexes = book?.indexes ?? [];
@@ -799,10 +799,10 @@ export default function Reader({
     try {
       const out = await translateArea(image, tr.from, tr.to, ctl.signal, text);
       if (ctl.signal.aborted) return;
-      if (!out) { setResult({ n, r, error: "The translator is not available right now." }); return; }
+      if (!out) { setResult({ n, r, error: i18n("The translator is not available right now.") }); return; }
       setResult({ n, r, ...out });
       if (tr.read !== "off") tr.read === "to" ? speak(out.text, tr.to) : speak(out.source || out.text, tr.from);
-    } catch { if (!ctl.signal.aborted) setResult({ n, r, error: "The translation did not finish. Try again." }); }
+    } catch { if (!ctl.signal.aborted) setResult({ n, r, error: i18n("The translation did not finish. Try again.") }); }
   }
   useEffect(() => {
     if (!result?.text || !tr.secs) return;
@@ -988,7 +988,7 @@ export default function Reader({
     const half = { side, text: selection.text, page: selection.page };
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
-      if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || (readShelf(localStorage)[file.id]?.subject ?? "Unsorted"), lecture: lecture(half.page) ?? "" });
+      if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || (readShelf(localStorage)[file.id]?.subject ?? i18n("Unsorted")), lecture: lecture(half.page) ?? "" });
       setPending(half); clearSelection(); return;
     }
     const [front, back] = side === "back" ? [pending, half] : [half, pending];
@@ -1125,12 +1125,12 @@ export default function Reader({
         <div className="reader-strip pen-strip">
           <button aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> {i18n("Pen")}</button>
           <button aria-pressed={tool === "cover"} title={i18n("A solid bar that hides text; click it later to peek")} onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> {i18n("Cover")}</button>
-          <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> Eraser</button>
+          <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> {i18n("Eraser")}</button>
           {tool === "cover" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
           {tool === "cover" && <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />}
-          <button title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> Translate</button>
-          <label className="upload-pic" title="Add a picture from your device to this page"><ImagePlus /> Picture<input type="file" accept="image/*" aria-label="Add a picture to the page" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
-          <button aria-pressed={tool === "image"} title="Move, resize or delete pictures" onClick={() => { setTool("image"); setSheet(""); }}><Move /> Select</button>
+          <button title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
+          <label className="upload-pic" title="Add a picture from your device to this page"><ImagePlus /> {i18n("Picture")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
+          <button aria-pressed={tool === "image"} title="Move, resize or delete pictures" onClick={() => { setTool("image"); setSheet(""); }}><Move /> {i18n("Select")}</button>
           <button onClick={undoStroke}><Undo2 /> {i18n("Undo")}</button>
           <button onClick={() => setDraw(false)}><X /> {i18n("Done")}</button>
           {sheet && (
@@ -1148,8 +1148,8 @@ export default function Reader({
                   ))}
                 </div>
               )}
-              {sheet === "erase" && <label className="pen-row"><span>Size</span><input type="range" min={0.004} max={0.04} step={0.002} value={pen.size} onChange={e => setPen({ ...pen, size: +e.target.value })} /><output>{Math.round(pen.size * 1000)}</output></label>}
-              {sheet === "pen" && <div className="pen-tabs"><button aria-pressed={penTab === "basic"} onClick={() => setPenTab("basic")}>Basic</button><button aria-pressed={penTab === "adv"} onClick={() => setPenTab("adv")}>Advanced settings</button></div>}
+              {sheet === "erase" && <label className="pen-row"><span>{i18n("Size")}</span><input type="range" min={0.004} max={0.04} step={0.002} value={pen.size} onChange={e => setPen({ ...pen, size: +e.target.value })} /><output>{Math.round(pen.size * 1000)}</output></label>}
+              {sheet === "pen" && <div className="pen-tabs"><button aria-pressed={penTab === "basic"} onClick={() => setPenTab("basic")}>{i18n("Basic")}</button><button aria-pressed={penTab === "adv"} onClick={() => setPenTab("adv")}>{i18n("Advanced settings")}</button></div>}
               {sheet === "pen" && penTab === "basic" && <>
                 <div className="pen-types">{penStyles.map(([k, l]) => (
                   <button key={k} className="pen-type" aria-pressed={pen.style === k} onClick={() => setPen({ ...pen, style: k })}>
@@ -1159,12 +1159,12 @@ export default function Reader({
                   {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
                   <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />
                 </div>
-                <label className="pen-row"><span>Width</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
-                <label className="pen-row"><span>Opacity</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
+                <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
               </>}
               {sheet === "pen" && penTab === "adv" && <div className="pen-row col"><span>Smooth my writing<small>Steadies a shaky hand or a finger</small></span>
                 <div className="seg">{smoothing.map(([l], i) => <button key={l} aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{l}</button>)}</div></div>}
-              {(sheet === "erase" || penTab === "adv") && <><label className="pen-row"><span>Auto switch back<small>When the eraser lifts, the pen comes back by itself</small></span>
+              {(sheet === "erase" || penTab === "adv") && <><label className="pen-row"><span>{i18n("Auto switch back")}<small>When the eraser lifts, the pen comes back by itself</small></span>
                 <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
               <label className="pen-row"><span>Scribble out to erase<small>Scribble over your writing with the pen to erase it</small></span>
                 <input type="checkbox" className="switch" checked={pen.scribble} onChange={() => setPen({ ...pen, scribble: !pen.scribble })} /></label></>}
@@ -1176,12 +1176,12 @@ export default function Reader({
       {area && (
         <div className="reader-strip pen-strip">
           {areaTr
-            ? <button aria-pressed={sheet === "tr"} title="Translate settings" onClick={() => setSheet(sheet === "tr" ? "" : "tr")}><Languages /> Translate · {languages.find(l => l[0] === tr.to)?.[2]}</button>
+            ? <button aria-pressed={sheet === "tr"} title={i18n("Translate settings")} onClick={() => setSheet(sheet === "tr" ? "" : "tr")}><Languages /> Translate · {languages.find(l => l[0] === tr.to)?.[2]}</button>
             : <span><Scan /> {i18n("Drag a box around the part you want")}</span>}
           {areaTr && <span>{tr.free ? "Draw around the text" : "Drag a box around the text"}</span>}
           <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); setSheet(""); setResult(null); }}><X /> {i18n("Done")}</button>
           {areaTr && sheet === "tr" && (
-            <div className="pen-sheet" role="dialog" aria-label="Translate settings">
+            <div className="pen-sheet" role="dialog" aria-label={i18n("Translate settings")}>
               <div className="pen-modes">
                 {([["Rectangle", false], ["Freehand", true]] as const).map(([l, free]) => (
                   <button key={l} className="pen-mode" aria-pressed={tr.free === free} onClick={() => setTr({ ...tr, free })}>
@@ -1194,31 +1194,31 @@ export default function Reader({
                 ))}
               </div>
               <div className="tr-langs">
-                <label><small>From</small>
-                  <select aria-label="Translate from" value={tr.from} onChange={e => setTr({ ...tr, from: e.target.value })}>
+                <label><small>{i18n("From")}</small>
+                  <select aria-label={i18n("Translate from")} value={tr.from} onChange={e => setTr({ ...tr, from: e.target.value })}>
                     <option value="auto">🌐 Detect</option>{languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
                   </select></label>
-                <button className="tr-swap" title="Swap languages" disabled={tr.from === "auto"} onClick={() => setTr({ ...tr, from: tr.to, to: tr.from })}><ArrowLeftRight /></button>
+                <button className="tr-swap" title={i18n("Swap languages")} disabled={tr.from === "auto"} onClick={() => setTr({ ...tr, from: tr.to, to: tr.from })}><ArrowLeftRight /></button>
                 <label><small>To</small>
-                  <select aria-label="Translate to" value={tr.to} onChange={e => setTr({ ...tr, to: e.target.value })}>
+                  <select aria-label={i18n("Translate to")} value={tr.to} onChange={e => setTr({ ...tr, to: e.target.value })}>
                     {languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
                   </select></label>
               </div>
-              <div className="pen-row col"><span>Read aloud<small>{tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud."}</small></span>
+              <div className="pen-row col"><span>{i18n("Read aloud")}<small>{tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud."}</small></span>
                 <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{l}</button>)}</div></div>
-              <div className="pen-row col"><span>Voice<small>{voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used."}</small></span>
-                <select aria-label="Voice" value={tr.voice} onChange={e => setTr({ ...tr, voice: e.target.value })}>
-                  <option value="auto">Best available</option><option value="piper">Natural English (fast)</option><option value="google">Google voice</option>
+              <div className="pen-row col"><span>{i18n("Voice")}<small>{voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used."}</small></span>
+                <select aria-label={i18n("Voice")} value={tr.voice} onChange={e => setTr({ ...tr, voice: e.target.value })}>
+                  <option value="auto">{i18n("Best available")}</option><option value="piper">Natural English (fast)</option><option value="google">{i18n("Google voice")}</option>
                   {[...new Set([...voicesFor(tr.from), ...voicesFor(tr.to)])].map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
                 </select>
                 {!piperReady() && <button className="primary" disabled={voicePct !== null} onClick={() => { setVoicePct(0); loadPiper(setVoicePct).then(() => { setVoicePct(null); setTr(t => ({ ...t, voice: "piper" })); }).catch(() => { setVoicePct(null); setNotice("The natural voice could not be downloaded. Check the internet and try again."); }); }}>
                   {voicePct === null ? "Download natural English voice (about 60 MB, once)" : voicePct >= 99 ? "Starting the voice…" : `Downloading… ${voicePct}%`}</button>}
-                <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label="Speaking speed" onChange={e => setTr({ ...tr, rate: +e.target.value })} />
+                <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label={i18n("Speaking speed")} onChange={e => setTr({ ...tr, rate: +e.target.value })} />
                 <div className="row"><small>Speed {tr.rate.toFixed(1)}×</small><button onClick={() => {
                   // the sample is in the language of the chosen voice (the natural voice is English only)
                   const lang = tr.voice === "piper" ? "en" : voices.find(v => v.name === tr.voice)?.lang ?? tr.to;
                   speak(lang.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice. At a resting heart rate of seventy five beats per minute.", lang);
-                }}><Volume2 /> Try</button></div></div>
+                }}><Volume2 /> {i18n("Try")}</button></div></div>
               <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
                 <input type="range" min={0} max={30} step={1} value={tr.secs} aria-label="Seconds on screen (0 = stays)" onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>
               <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
@@ -1307,21 +1307,21 @@ export default function Reader({
                   const [p0, p1] = picLive?.id === a.id ? picLive.points : a.points;
                   return (
                     <div key={a.id} className="pic-bar" style={{ left: Math.max(0, Math.min(p0[0], 0.55)) * 100 + "%", top: `calc(${Math.max(0, p0[1]) * 100}% - 40px)` }}>
-                      <button title="Remove this picture" onClick={() => { remove(a.id); setPic(null); }}><Trash2 /> {i18n("Delete")}</button>
-                      <button onClick={() => dupPicture(a)}><SquareStack /> Duplicate</button>
-                      <button title="Read the words in this picture" onClick={() => readPicture2(a, n)}><Scan /> Read text</button>
+                      <button title={i18n("Remove this picture")} onClick={() => { remove(a.id); setPic(null); }}><Trash2 /> {i18n("Delete")}</button>
+                      <button onClick={() => dupPicture(a)}><SquareStack /> {i18n("Duplicate")}</button>
+                      <button title="Read the words in this picture" onClick={() => readPicture2(a, n)}><Scan /> {i18n("Read text")}</button>
                     </div>
                   );
                 })}
                 {result?.n === n && (
                   <div className="tr-result" style={{ left: Math.max(0, Math.min(result.r.x, 0.5)) * 100 + "%", top: (result.r.y + result.r.h) * 100 + "%", maxWidth: "92%" }} dir="auto" role="status">
-                    <button className="tr-x" aria-label="Close translation" onClick={() => { trAbort.current?.abort(); speechSynthesis?.cancel?.(); setResult(null); }}><X /></button>
+                    <button className="tr-x" aria-label={i18n("Close translation")} onClick={() => { trAbort.current?.abort(); speechSynthesis?.cancel?.(); setResult(null); }}><X /></button>
                     {result.text ? <>
                       <p>{result.showSource ? result.source : result.text}</p>
-                      <button className="tr-src" onClick={() => speak(result.showSource ? result.source ?? "" : result.text!, result.showSource ? tr.from : tr.to)}><Volume2 /> Listen</button>
+                      <button className="tr-src" onClick={() => speak(result.showSource ? result.source ?? "" : result.text!, result.showSource ? tr.from : tr.to)}><Volume2 /> {i18n("Listen")}</button>
                       {result.source && <button className="tr-src" onClick={() => setResult({ ...result, showSource: !result.showSource })}>{result.showSource ? "Show translation" : "Show original"}</button>}
                       {tr.secs > 0 && <i className="tr-timer" style={{ animationDuration: tr.secs + "s" }} key={result.text} />}
-                    </> : result.error ? <p>{result.error}</p> : <p className="tr-wait">Translating…</p>}
+                    </> : result.error ? <p>{result.error}</p> : <p className="tr-wait">{i18n("Translating…")}</p>}
                   </div>
                 )}
                 {here.map((a, i) => a.kind === "note" || a.kind === "bookmark" ? (
@@ -1347,8 +1347,8 @@ export default function Reader({
                 <div className="row">
                   <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {i18n("Explain")}</button>
                   <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate here, over the page"} disabled={!!selection.image}
-                    onClick={() => { const r = selection.rects.at(-1)!; translateBox(selection.page, r, undefined, selection.text.slice(0, 3000)); clearSelection(); }}><Languages /> Translate</button>
-                  <button title={selection.image ? "An area has no text to read" : "Read the selected text aloud"} disabled={!!selection.image} onClick={() => speak(selection.text, tr.from)}><Volume2 /> Listen</button>
+                    onClick={() => { const r = selection.rects.at(-1)!; translateBox(selection.page, r, undefined, selection.text.slice(0, 3000)); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
+                  <button title={selection.image ? "An area has no text to read" : "Read the selected text aloud"} disabled={!!selection.image} onClick={() => speak(selection.text, tr.from)}><Volume2 /> {i18n("Listen")}</button>
                   <button title="Open Google Translate in a small window" disabled={!!selection.image}
                     onClick={() => window.open(`https://translate.google.com/?sl=auto&tl=ar&op=translate&text=${encodeURIComponent(selection.text.slice(0, 1500))}`, "medquest-translate", "popup,width=460,height=640")}>Google</button>
                   <select aria-label={i18n("Other AI tool")} value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
@@ -1476,7 +1476,7 @@ export default function Reader({
               </div>
             </form>
             <small>{topics.length ? `Pages count as read after ${READ_AFTER_MS / 1000} seconds open.` : "No topics yet. On the contents page, select a topic name and press Topic, then type its first page."}</small>
-            {topics.length > 0 && <input className="topic-search" type="search" aria-label="Search topics" placeholder="Search topics…" value={topicQuery} onChange={e => setTopicQuery(e.target.value)} />}
+            {topics.length > 0 && <input className="topic-search" type="search" aria-label={i18n("Search topics")} placeholder={i18n("Search topics…")} value={topicQuery} onChange={e => setTopicQuery(e.target.value)} />}
             {q && !shownTopics.length && <small>No topic matches "{topicQuery}".</small>}
             <ul className="topics">
               {(() => {

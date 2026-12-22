@@ -9,7 +9,7 @@ export function Brand() {
         <path className="auth-ecg" pathLength={100} fill="none" stroke="#29dfec" strokeWidth="3" d="M4 21h10l4-9 5 16 4-7h9" />
       </svg>
       <h1>
-        MED<em>{tr("QUEST")}</em>
+        {tr("MED")}<em>{tr("QUEST")}</em>
       </h1>
       <p>{tr("Study smarter. Level up as a doctor.")}</p>
     </div>

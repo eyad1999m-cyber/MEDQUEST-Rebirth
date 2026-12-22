@@ -8,7 +8,7 @@ import "./page.css";
 import { tr } from "../i18n";
 
 type Item = { id: string; section: Section; name: string; about: string; tiers: readonly number[]; title?: string; progress: number; stars: number; claimed: number; battle?: boolean };
-const battleTitle: Record<string, string> = { flawless: "Untouchable" }; // third star of Untouchable pays this title
+const battleTitle: Record<string, string> = { flawless: tr("Untouchable") }; // third star of Untouchable pays this title
 
 // Every achievement in one place: tabs per section, three stars each, the hardest of a section also pays a title.
 export default function AchievementsPage() {
@@ -42,8 +42,8 @@ export default function AchievementsPage() {
           <small>{stars} / {total} stars claimed</small>
         </div>
         <div className="ap-titles">
-          <small>Titles</small>
-          {titles.length ? titles.map((t) => <span key={t}><Crown aria-hidden="true" /> {t}</span>) : <em>Finish the hardest achievement of a section to earn one</em>}
+          <small>{tr("Titles")}</small>
+          {titles.length ? titles.map((t) => <span key={t}><Crown aria-hidden="true" /> {t}</span>) : <em>{tr("Finish the hardest achievement of a section to earn one")}</em>}
         </div>
       </div>
       {note && <p className="ap-note" role="status">{note}</p>}
@@ -74,7 +74,7 @@ export default function AchievementsPage() {
           );
         })}
       </div>
-      <p className="ap-foot">Battle wins count from 5 questions up. Progress is kept on this device.</p>
+      <p className="ap-foot">{tr("Battle wins count from 5 questions up. Progress is kept on this device.")}</p>
     </article>
   );
 }

@@ -22,31 +22,31 @@ export function RoomShop() {
     setDesk(loadDesk(localStorage)); setWallet(coins(localStorage));
   }
   const tag = (p: Product, name: string) => mine.includes(p)
-    ? <span className="shop-owned"><Check /> Owned</span>
+    ? <span className="shop-owned"><Check /> {tr("Owned")}</span>
     : <button className="shop-buy" disabled={wallet < price(p)} onClick={() => get(p, name)}>{wallet < price(p) && <Lock />}<Coins /> {price(p).toLocaleString()}</button>;
 
   return (
     <div className="shop">
       <section className="shop-hero">
-        <div><small>{tr("Shop")}</small><h2>Make your study room yours</h2><p>Buy room designs for the rooms you host and items for your desk.</p></div>
+        <div><small>{tr("Shop")}</small><h2>{tr("Make your study room yours")}</h2><p>{tr("Buy room designs for the rooms you host and items for your desk.")}</p></div>
         <strong className="shop-wallet"><Coins /> {wallet.toLocaleString()}</strong>
       </section>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
       <section>
-        <h3>Study room designs</h3>
-        <p className="shop-hint">As host, pick any design you own for everyone in your room.</p>
+        <h3>{tr("Study room designs")}</h3>
+        <p className="shop-hint">{tr("As host, pick any design you own for everyone in your room.")}</p>
         <div className="shop-themes">
           {(Object.keys(themes) as Theme[]).map((t) => (
             <article key={t} className="shop-card">
               <img src={art(t)} alt="" />
-              <div><b>{themes[t]}</b>{themePrices[t] === 0 ? <span className="shop-owned"><Check /> Free</span> : tag(t, themes[t])}</div>
+              <div><b>{themes[t]}</b>{themePrices[t] === 0 ? <span className="shop-owned"><Check /> {tr("Free")}</span> : tag(t, themes[t])}</div>
             </article>
           ))}
         </div>
       </section>
       <section>
-        <h3>Desk items</h3>
-        <p className="shop-hint">One laptop, iPad or books in front of you and a lamp beside it. Place them from My desk in your study room.</p>
+        <h3>{tr("Desk items")}</h3>
+        <p className="shop-hint">{tr("One laptop, iPad or books in front of you and a lamp beside it. Place them from My desk in your study room.")}</p>
         <div className="shop-items">
           {(Object.keys(items) as Item[]).map((it) => (
             <article key={it} className={`shop-card${it.endsWith("premium") ? " premium" : ""}`}>
@@ -57,20 +57,20 @@ export function RoomShop() {
         </div>
       </section>
       <section>
-        <h3>Chairs</h3>
-        <p className="shop-hint">Every room has its own chair. A chair you buy can be worn in any room, from My desk.</p>
+        <h3>{tr("Chairs")}</h3>
+        <p className="shop-hint">{tr("Every room has its own chair. A chair you buy can be worn in any room, from My desk.")}</p>
         <div className="shop-items">
           {(Object.keys(chairs) as Chair[]).map((c) => (
             <article key={c} className="shop-card">
               <img src={art(chairArt(c))} alt="" />
               <div><b>{chairs[c].name}</b>{desk.chairs.includes(c)
-                ? <span className="shop-owned"><Check /> Owned</span>
+                ? <span className="shop-owned"><Check /> {tr("Owned")}</span>
                 : <button className="shop-buy" disabled={wallet < chairs[c].price} onClick={() => get(`chair-${c}`, chairs[c].name)}>{wallet < chairs[c].price && <Lock />}<Coins /> {chairs[c].price.toLocaleString()}</button>}</div>
             </article>
           ))}
         </div>
       </section>
-      <a className="shop-go" href="#study-room"><Store /> Go to your study room</a>
+      <a className="shop-go" href="#study-room"><Store /> {tr("Go to your study room")}</a>
     </div>
   );
 }

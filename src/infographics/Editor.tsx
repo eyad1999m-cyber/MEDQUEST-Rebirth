@@ -178,7 +178,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
     try {
       const words = cleanWords((await readPicture(() => pictureOf(it.url), () => true, 60)) ?? []);
       patch(it.id, { words });
-      setNotice(words.length ? "Done. Drag a rectangle over the words you want (or click one), then pick a colour." : "No text found in this picture.");
+      setNotice(words.length ? "Done. Drag a rectangle over the words you want (or click one), then pick a colour." : tr("No text found in this picture."));
       if (words.length) setPicking(true);
       return words;
     } catch { setNotice("Could not read the text here."); return []; }
@@ -250,44 +250,44 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
     } catch { setNotice("Could not make the image."); }
   }
   const swatches = (colors: string[], now: string, pick = (c: string) => patch(sel!, { color: c })) => (
-    <span className="ig-colors" role="radiogroup" aria-label="Colour">
+    <span className="ig-colors" role="radiogroup" aria-label={tr("Colour")}>
       {colors.map(c => <button key={c} type="button" role="radio" aria-checked={c === now} aria-label={c} style={{ background: c }} onMouseDown={e => e.preventDefault()} onClick={() => pick(c)} />)}
     </span>
   );
 
   return (
     <section ref={stage} className={"ig-step ig-editor" + (full ? " full" : "")}>
-      <h3>{replace ? "Edit infographic" : <><span>4</span> Or make your own: pictures, highlights and text</>}</h3>
+      <h3>{replace ? tr("Edit infographic") : <><span>4</span> {tr("Or make your own: pictures, highlights and text")}</>}</h3>
       <div className="ig-actions">
         {!replace && <label className="ig-pick"><ImagePlus /> {items.some(i => i.kind === "image") ? "Change picture" : "Add picture"}
           <input type="file" accept="image/*" onChange={e => { add([...e.target.files ?? []]); e.target.value = ""; }} />
         </label>}
-        <button onClick={() => put({ kind: "mark", color: markColors[0], x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><Highlighter /> Highlight</button>
-        <button onClick={() => put({ kind: "text", text: "Your text", color: textColors[0], size: 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> Text</button>
+        <button onClick={() => put({ kind: "mark", color: markColors[0], x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><Highlighter /> {tr("Highlight")}</button>
+        <button onClick={() => put({ kind: "text", text: tr("Your text"), color: textColors[0], size: 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> {tr("Text")}</button>
         <button onClick={() => put({ kind: "cover", x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><EyeOff /> {tr("Cover")}</button>
         <button disabled={sel === null} onClick={() => sel !== null && remove(sel)}><Trash2 /> {tr("Delete")}</button>
-        <span className="ig-zoom" role="group" aria-label="Zoom">
+        <span className="ig-zoom" role="group" aria-label={tr("Zoom")}>
           <button aria-label={tr("Zoom out")} disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}><ZoomOut /></button>
           <b>{Math.round(ZOOMS[zoom] * 100)}%</b>
           <button aria-label={tr("Zoom in")} disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}><ZoomIn /></button>
         </span>
         <button aria-pressed={hand} onClick={() => setHand(!hand)}><Hand /> {tr("Move")}</button>
-        <button onClick={fullscreen}>{full ? <Minimize /> : <Maximize />} {full ? "Exit full screen" : tr("Full screen")}</button>
+        <button onClick={fullscreen}>{full ? <Minimize /> : <Maximize />} {full ? tr("Exit full screen") : tr("Full screen")}</button>
         <button className="ig-copy" disabled={!items.length} onClick={use}>{replace ? "Save changes" : "Use this infographic"}</button>
         {replace && <button onClick={replace.cancel}>{tr("Cancel")}</button>}
       </div>
       {picked?.kind === "text" && (
         <div className="ig-tools">
-          <textarea ref={typing} aria-label="Text" rows={2} value={picked.text} onChange={e => patch(picked.id, { text: e.target.value })} />
+          <textarea ref={typing} aria-label={tr("Text")} rows={2} value={picked.text} onChange={e => patch(picked.id, { text: e.target.value })} />
           {swatches(textColors, picked.color)}
-          <label>Size <input type="range" min={0.02} max={0.12} step={0.005} value={picked.size} onChange={e => patch(picked.id, { size: +e.target.value })} /></label>
+          <label>{tr("Size")} <input type="range" min={0.02} max={0.12} step={0.005} value={picked.size} onChange={e => patch(picked.id, { size: +e.target.value })} /></label>
         </div>
       )}
       {picked?.kind === "image" && (
         <div className="ig-tools">
           <button disabled={reading !== null} onClick={() => readText(picked)}><ScanText /> {reading === picked.id ? "Reading…" : picked.words ? "Read text again" : "Read text"}</button>
-          <button aria-pressed={speaking} onMouseDown={e => e.preventDefault()} onClick={() => listen(picked)}>{speaking ? <VolumeX /> : <Volume2 />} {speaking ? "Stop" : "Listen"}</button>
-          {!!picked.words?.length && <button aria-pressed={picking} onClick={() => setPicking(!picking)}><TextCursorInput /> Choose words</button>}
+          <button aria-pressed={speaking} onMouseDown={e => e.preventDefault()} onClick={() => listen(picked)}>{speaking ? <VolumeX /> : <Volume2 />} {speaking ? tr("Stop") : tr("Listen")}</button>
+          {!!picked.words?.length && <button aria-pressed={picking} onClick={() => setPicking(!picking)}><TextCursorInput /> {tr("Choose words")}</button>}
           {picking && swatches(markColors, "", c => mark(picked, c))}
           {!!picked.hl?.length && <button onClick={() => patch(picked.id, { hl: [] })}>{tr("Clear highlights")}</button>}
         </div>
@@ -296,7 +296,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
       <div ref={scroller} className="ig-scroll" style={{ "--r": page, "--z": ZOOMS[zoom] } as React.CSSProperties}>
       <div ref={board} className="ig-board" tabIndex={0} aria-label="Infographic board"
         onPointerDown={() => setSel(null)} onKeyDown={e => { if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) remove(sel); }}>
-        {!items.length && <p>Add your infographic: it fills the page. Zoom in to read small print, then use Highlight, Text and Cover to mark it up.</p>}
+        {!items.length && <p>{tr("Add your infographic: it fills the page. Zoom in to read small print, then use Highlight, Text and Cover to mark it up.")}</p>}
         {hand && <div className="ig-hand" onPointerDown={pan(scroller.current)} />}
         {items.map(it => (
           <div key={it.id} className={"ig-item ig-" + it.kind + (it.id === sel ? " sel" : "")} onPointerDown={e => (it.kind === "image" ? (e.stopPropagation(), setSel(it.id)) : drag(e, it, false))}

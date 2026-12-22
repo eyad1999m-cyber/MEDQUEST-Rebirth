@@ -61,11 +61,11 @@ export function Unlocks({ xp }: { xp: number }) {
       <div className="split">
         <h2>
           <Lock />
-          Level Journey
+          {tr("Level Journey")}
         </h2>
-        <LevelJourney xp={xp} className="action">See all levels</LevelJourney>
+        <LevelJourney xp={xp} className="action">{tr("See all levels")}</LevelJourney>
       </div>
-      <p>{now < MAX_LEVEL ? <>Reach Level {next} · {left.toLocaleString("en-US")} XP to go</> : "Max level. You are a Professor."}</p>
+      <p>{now < MAX_LEVEL ? <>Reach Level {next} · {left.toLocaleString("en-US")} XP to go</> : tr("Max level. You are a Professor.")}</p>
       <Bar value={now < MAX_LEVEL ? fraction * 100 : 100} label="Level progress" />
       <div className="rewards">
         {ahead.map(([l, name]) => (
