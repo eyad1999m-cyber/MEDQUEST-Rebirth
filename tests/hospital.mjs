@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { person, portrait } from "../src/hospital/people.ts";
 import { growth, hospitalStorage, keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital } from "../src/hospital/share.ts";
+import { ADDED, addPatient, MAX_ADDED, mergeAdded, readAdded, removePatient } from "../src/hospital/added.ts";
 import { readLevels } from "../src/hospital/departments.ts";
 import { pickSky, readSky } from "../src/hospital/sky.ts";
 import { readRoom, readSpots, roomPrice, upgradeRoom, upgradeSpot } from "../src/hospital/room.ts";
@@ -200,6 +201,16 @@ console.log("Room equipment rules passed");
   assert.deepEqual(readHistory(cured), [{ patient: 0, since: start, end: midnight(2), died: false, who: 9, cares: 3, absent: 0 }]);
   mergeCare(pc, packCare(cured)); mergeCare(pc, packCare(cured)); assert.equal(readHistory(pc).length, 1);
   mergeCare(pc, { ward: "x", history: [1, null] }); assert.equal(readWard(pc).patient, 1); // damaged copies change nothing
+  // Patients written by hand: checked, joined across devices, and a deleted one stays deleted.
+  const own = (id, more) => ({ id, name: " منى ", illness: "Asthma", sex: "female", hair: "ginger", blood: "A-", state: "Recovered", age: 30, ...more });
+  const desk = store({}), tab = store({});
+  assert.ok(addPatient(desk, own(1))); assert.equal(readAdded(desk)[0].name, "منى");
+  for (const bad of [{ name: "  " }, { age: 121 }, { age: NaN }, { blood: "C" }, { sex: "x" }, { state: "" }]) assert.ok(!addPatient(desk, own(2, bad)));
+  addPatient(tab, own(3)); mergeCare(tab, packCare(desk)); assert.deepEqual(readAdded(tab).map(a => a.id), [1, 3]);
+  removePatient(tab, 1); mergeCare(desk, packCare(tab)); mergeCare(tab, packCare(desk));
+  assert.deepEqual([readAdded(desk).map(a => a.id), readAdded(tab).map(a => a.id)], [[3], [3]]);
+  mergeAdded(desk, "x"); assert.equal(readAdded(desk).length, 1); assert.equal(readHistory(desk).length, 0);
+  const full = store({}); for (let i = 1; i <= MAX_ADDED; i++) assert.ok(addPatient(full, own(i))); assert.ok(!addPatient(full, own(999))); assert.ok(full.getItem(ADDED));
   const people = Array.from({ length: 200 }, (_, i) => person({ patient: i, who: i * 7919 }));
   assert.equal(new Set(people.map(p => p.hair)).size, 5); assert.ok(people.filter(p => p.sex === "male").length > 60 && people.filter(p => p.sex === "female").length > 60);
   assert.ok(new Set(people.map(p => p.name)).size > 150); assert.deepEqual(person({ patient: 3, who: 42 }), person({ patient: 8, who: 42 }));
