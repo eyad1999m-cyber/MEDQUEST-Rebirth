@@ -1,6 +1,6 @@
 import { LecturePicker } from "../rush/LecturePicker";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Heart, Lightbulb, Lock, Scissors, Shield, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Check, Lock, Shield, Volume2, VolumeX, X } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { logActivity, recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
@@ -13,6 +13,7 @@ import { withHair } from "../avatar/girlHair";
 import { Portrait } from "../avatar/Portrait";
 import "./battle.css";
 import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 import { href, INVENTORY_TAB } from "../navigation";
 import { readCosmetics, useCosmetics, weaponInfo, type AnyWeapon } from "../shop/cosmetics";
 import { arm, bodyOf, rigs, shotArt } from "./weapons";
@@ -57,11 +58,18 @@ const preload = (names: string[], weapon: AnyWeapon) => {
   }));
 };
 const sparks = Array.from({ length: 16 }, (_, i) => ({ left: (i * 37) % 100, delay: -((i * 1.7) % 9), size: 4 + ((i * 7) % 9), dur: 7 + ((i * 3) % 6) }));
+// What the monster says when the answer is wrong.
+const roasts = [
+  "Even I knew that one, and I'm a germ.",
+  "Did you study, or just highlight?",
+  "Your patient just asked for another doctor.",
+  "Bold answer. Wrong, but bold.",
+  "Go back to the book, doctor.",
+];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Setup = { questions: number; lectures: string[] };
 const allLectures = Object.values(subjects).flat();
-const itemIcons = { hint: Lightbulb, fifty: Scissors, shield: Shield, heart: Heart };
 
 export default function Battle() {
   const [setup, choose] = useState<Setup | null>(null), [round, next] = useState(0);
@@ -84,10 +92,11 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
       </label>
       <div className="setup-monsters" role="list">
         {monsters.map((m, i) => (
-          <div key={m.id} role="listitem" className={`setup-monster${m === monster ? " on" : ""}${m.art ? "" : " locked"}`}>
+          <div key={m.id} role="listitem" data-rank={m.rank} className={`setup-monster${m === monster ? " on" : ""}${m.art ? "" : " locked"}`}>
             {m.art ? <div className="setup-art" style={{ backgroundImage: `url(./battle/${m.id}-idle.webp)` }} /> : <div className="setup-art"><Lock /></div>}
             <b>{m.art ? m.name : "???"}</b>
-            <small>{i ? monsters[i - 1].upTo + 1 : 1}–{m.upTo} questions · {m.rank}</small>
+            <em className="setup-rank">{tr(m.rank)}</em>
+            <small>{trf("{a}–{b} questions", { a: i ? monsters[i - 1].upTo + 1 : 1, b: m.upTo })}</small>
           </div>
         ))}
       </div>
@@ -98,8 +107,8 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
         <a href={href("Inventory")} onClick={() => sessionStorage.setItem(INVENTORY_TAB, "weapons")}>{tr("Change weapon")}</a>
       </div>
       <LecturePicker picked={picked} pick={pick} />
-      <p className="setup-note">Answer {questions} {questions === 1 ? "question" : "questions"} right before you lose {hearts} hearts. Files from your library come later.</p>
-      <button className="action" disabled={!ok} onClick={() => start({ questions, lectures: picked })}>Fight {monster.art ? monster.name : ""}</button>
+      <p className="setup-note">{trf("Answer {n} questions right before you lose {h} hearts. Files from your library come later.", { n: questions, h: hearts })}</p>
+      <button className="action" disabled={!ok} onClick={() => start({ questions, lectures: picked })}>{tr("Fight")} <bdi>{monster.art ? monster.name : ""}</bdi></button>
     </section>
   );
 }
@@ -119,6 +128,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     [shot, setShot] = useState<"bolt" | "blob" | null>(null),
     [busy, setBusy] = useState(false),
     [picked, setPicked] = useState<number | null>(null),
+    [missed, setMissed] = useState<(() => void) | null>(null), // a wrong answer waits here, showing the right one, until Next
     [wins, setWins] = useState(0),
     [ready, setReady] = useState(false),
     [fx, setFx] = useState(""),
@@ -147,6 +157,10 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
       setFoe("attack"); await wait(220);
       setShot("blob"); play("throw"); await wait(330);
       setShot(null); setDoctor("hurt"); setFx("hurt"); play("hurt"); await wait(380);
+      if (!live.current) return;
+      setFx(""); setFoe("idle"); setDoctor("idle");
+      await new Promise<void>((done) => setMissed(() => done));
+      setMissed(null);
     }
     if (!live.current) return;
     setFx(""); setFight(next); setPicked(null); setRemoved(0); setSource(false); setSeq((s) => s + 1);
@@ -164,8 +178,10 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
   }
   const hidden = hiddenChoices(q.correct, removed), cite = q.citations[0];
 
+  const leave = () => { if (!fight.answered && !missed || confirm(tr("Leave this battle? Your progress in it is lost."))) change(); };
   return (
     <section className="battle" aria-label={`Battle with ${monster.name}`}>
+      {!fight.result && <button className="battle-leave" onClick={leave}><ArrowLeft /> {tr("Back")}</button>}
       <div className={`battle-stage ${fx}`} style={{ "--hit": rig.glow } as CSSProperties}>
         <div className="battle-bg" style={{ backgroundImage: `url(./battle/${monster.background}.webp)` }} />
         <div className="battle-sparks" aria-hidden="true">
@@ -187,7 +203,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
             : <><span className="heart">♥</span><b>{fight.hearts}/{fight.maxHearts}</b></>}
           {fight.shield && <Shield className="shield-on" />}
         </div>
-        <div className="battle-bar progress-bar">Hits {fight.correct}/{setup.questions}</div>
+        <div className="battle-bar progress-bar">{tr("Hits")} {fight.correct}/{setup.questions}</div>
         <Sprite key={`f${seq}${foe}`} who={monster.id as keyof typeof art} anim={foe} loop={foe === "idle"} ms={foe === "idle" ? 800 : 380} className="battle-foe" />
         {ready && <Sprite key={`d${seq}${doctor}`} who="doctor" anim={doctor} loop={doctor === "idle"} ms={doctor === "idle" ? 800 : doctor === "attack" ? 480 : 320} className="battle-doctor" />}
         {fx && <div className={`battle-flash ${fx}`} aria-hidden="true" />}
@@ -228,22 +244,30 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
         })()}
       </div>
       {!fight.result && (
-        <div className="battle-question">
-          <p>{q.stem}</p>
+        <div className={`battle-question${missed ? " missed" : ""}`}>
+          <p dir="auto">{q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => hidden.includes(i) ? <button key={i} className="gone" disabled aria-label={tr("Removed answer")} /> : (
-              <button key={i} disabled={busy || !ready} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>
-                {c}
+              <button key={i} disabled={busy || !ready} className={picked === i ? (i === q.correct ? "right" : "wrong") : missed && i === q.correct ? "right" : ""} onClick={() => choose(i)}>
+                <i aria-hidden="true">{(missed || picked === i) && i === q.correct ? <Check /> : picked === i ? <X /> : "ABCD"[i]}</i><span dir="auto">{c}</span>
               </button>
             ))}
           </div>
-          {source && <p className="battle-hint">Hint: see {cite.lectureId}, page {cite.page}.</p>}
+          {source && !missed && <p className="battle-hint">{trf("Hint: see {lecture}, page {page}.", { lecture: cite.lectureId, page: cite.page ?? "" })}</p>}
+          {missed && (
+            <div className="battle-missed" role="status">
+              <p className="battle-roast">{monster.name}: {tr(roasts[fight.answered % roasts.length])}</p>
+              <b>{tr("Correct answer:")} <bdi>{q.choices[q.correct]}</bdi></b>
+              <span dir="auto">{q.explanation}</span>
+              <button className="action" autoFocus onClick={missed}>{tr("Next")}</button>
+            </div>
+          )}
           <div className="battle-items" aria-label={tr("Helpers")}>
             {items.map((it) => {
-              const Icon = itemIcons[it.id], n = owned[it.id];
+              const n = owned[it.id];
               return (
                 <button key={it.id} disabled={!n || busy || !ready} title={n ? it.about : `${it.about}. Buy it in the Shop.`} onClick={() => use(it.id)}>
-                  <Icon /> <span>{it.name}</span> <b>{n}</b>
+                  <img src={`./shop/${it.id}.webp`} alt="" /> <span>{it.name}</span> <b>{n}</b>
                 </button>
               );
             })}

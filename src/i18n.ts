@@ -76,6 +76,10 @@ export const ar: Record<string, string> = {
   Ponytail: "ديل حصان", "Long straight": "طويل ناعم", "Long wavy": "طويل مموج", Bob: "كاريه", Curly: "كيرلي", Hair: "الشعر", "Two braids": "ضفيرتين", "High bun": "كحكة عالية", Hijab: "حجاب",
   "Face style": "ستايل الوش", "Women's face style": "ستايل وش للبنات", Glasses: "نضارة", Makeup: "ميكب", "Round glasses": "نضارة مدورة", "Square glasses": "نضارة مربعة", Eyeliner: "آيلاينر", Lipstick: "روج",
   "Preview only: it opens at that level, with no coins.": "معاينة بس: بيتفتح لما توصل للمستوى ده، من غير كوينز.", "Face styles open by level, with no coins.": "ستايل الوش بيتفتح بالمستوى، من غير كوينز.",
+  "Even I knew that one, and I'm a germ.": "حتى أنا عارفها، وأنا ميكروب أصلاً.", "Did you study, or just highlight?": "انت ذاكرت ولا لونت بالهايلايتر بس؟", "Your patient just asked for another doctor.": "العيان بتاعك طلب دكتور تاني.", "Bold answer. Wrong, but bold.": "إجابة جريئة. غلط، بس جريئة.", "Go back to the book, doctor.": "ارجع للكتاب يا دكتور.", 
+  "{a}–{b} questions": "{a}–{b} سؤال", Fight: "حارب", Hits: "ضربات",
+  "Answer {n} questions right before you lose {h} hearts. Files from your library come later.": "جاوب {n} سؤال صح قبل ما تخسر {h} قلوب. ملفات مكتبتك جاية بعدين.",
+  "Hint: see {lecture}, page {page}.": "تلميح: شوف {lecture}، صفحة {page}.", "Correct answer:": "الإجابة الصح:", "Leave this battle? Your progress in it is lost.": "تخرج من المعركة؟ تقدمك فيها هيضيع.",
   Soon: "قريبًا", "For next update": "في التحديث الجاي",
   "Women only": "للبنات بس", "Men only": "للولاد بس", "Burgundy scrubs": "سكراب نبيتي", "Only the front view is drawn for the female doctor so far.": "الدكتورة مرسومة من قدام بس لحد دلوقتي.",
   // Desk Rush setup
