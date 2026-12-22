@@ -52,6 +52,8 @@ export function Settings() {
   return (
     <div className="settings-grid">
     <Appearance />
+    {/* The "Use without internet" card goes in this stack, under Language. */}
+    <div className="settings-stack">
     <article className="settings-sound">
       <h3 className="row">{t("Language")}</h3>
       <div className="row" role="radiogroup" aria-label={t("Language")}>
@@ -60,6 +62,7 @@ export function Settings() {
         ))}
       </div>
     </article>
+    </div>
     <article className="settings-sound">
       <h3 className="row"><Volume2 /> {t("Sound")}</h3>
       <label>
