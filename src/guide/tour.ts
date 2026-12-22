@@ -39,6 +39,8 @@ export const steps: Step[] = [
   { at: [".avatar-stage, .avatar-options", ".student-card"], phone: [".avatar-options", ".student-card"], title: ["Build your doctor", "اعمل شخصيتك"],
     body: ["Pick the outfit, hair, skin and eyes. Every change saves by itself. This is who plays in the games and who your friends see. More outfits open as you level up.", "اختار اللبس والشعر ولون البشرة والعين، وكل حاجة بتتحفظ لوحدها. دي الشخصية اللي هتلعب بيها واللي أصحابك هيشوفوها. ولبس أكتر بيفتح مع المستوى."],
     next: ["My doctor is ready", "شخصيتي جاهزة"] },
+  { page: "Profile", at: [".level-badge"], title: ["Your level", "مستواك"],
+    body: ["Press your level to see the whole road up to 100, then close it. Studying and playing earn XP, and new levels open new things: ranks, pets, frames, outfits and more.", "اضغط على المستوى عشان تشوف الطريق كله لحد ١٠٠، وبعدين اقفله. المذاكرة واللعب بيدوك XP، ومع المستويات بتفتح حاجات جديدة: ألقاب، وحيوانات، وإطارات، ولبس وغيرهم."] },
   { page: "Profile", at: ['aside a[href="#library"]', ".body > header > button:first-child"], press: true, done: "library", title: ["Now go to the Library", "دلوقتي روح على المكتبة"],
     body: ["Everything in MEDQUEST starts from your own books. Open the Library from the menu.", "كل حاجة في MEDQUEST بتبدأ من كتبك أنت. افتح المكتبة من القايمة."],
     next: ["Take me there", "وديني هناك"] },
