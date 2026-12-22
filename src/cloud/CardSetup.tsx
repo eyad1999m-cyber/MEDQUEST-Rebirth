@@ -5,7 +5,7 @@ import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { CardContext, cardColumns, type Card } from "./card";
 import { tr, useLang } from "../i18n";
-import { LangPick } from "../guide/Tour";
+import { LangPick } from "../guide/TourOverlay";
 import { cardNote, saveTour } from "../guide/tour";
 import { Portrait } from "../avatar/Portrait";
 import { LOOK_EVENT, original, saveGender, type Gender } from "../avatar/colors";

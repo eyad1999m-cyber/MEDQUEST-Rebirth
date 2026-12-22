@@ -49,7 +49,7 @@ import "./style.css";
 import "./keepImages";
 import { Settings } from "./Settings";
 import Guide, { guideUnseen } from "./guide/Guide";
-import { Tour } from "./guide/Tour";
+import { Tour } from "./guide/TourOverlay";
 import { LegalGate } from "./Legal";
 import { t, useLang, tr } from "./i18n";
 import { SidebarFeedback } from "./feedback";
