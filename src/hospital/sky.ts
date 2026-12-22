@@ -3,7 +3,7 @@ import { spend } from "../economy/wallet.ts";
 
 /** Prices are provisional, to be tuned by the owner. */
 export const SKIES = [
-  { id: "day", name: "Day", price: 0 },
+  { id: "day", name: "Daytime", price: 0 },
   { id: "sunset", name: "Sunset", price: 300 },
   { id: "rain", name: "Rain", price: 400 },
   { id: "night", name: "Night", price: 600 },

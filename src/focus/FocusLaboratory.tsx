@@ -25,6 +25,7 @@ import { playChime, roomStatusKey } from "../cloud/requests";
 import { readSound, startAlarm } from "../cloud/roomSound";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import "./focus.css";
+import { tr } from "../i18n";
 
 const art = (name: string) => "/focus/" + name + ".webp";
 // Where a sample was studied: in the lab (teal cap), alone in a study room (gold cap) or with friends in one (purple cap).
@@ -273,9 +274,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const status = active
     ? timer.running
       ? "Separating"
-      : "Paused"
+      : tr("Paused")
     : last
-      ? "Sample complete"
+      ? tr("Sample complete")
       : "Ready";
   const valid =
     subject.trim() &&
@@ -599,27 +600,27 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   return (
     <>
       <div className={"clock row" + (rang ? " rang" : "")}>
-        <a href="#focus-lab" title="Focus Lab">
+        <a href="#focus-lab" title={tr("Focus Lab")}>
           <FlaskConical />
         </a>
         <select
-          aria-label="Timer mode"
+          aria-label={tr("Timer mode")}
           disabled={locked || active}
           value={timer.phase}
           onChange={(e) => timer.reset(+e.target.value)}
         >
-          <option value={0}>Focus</option>
-          <option value={1}>Break</option>
+          <option value={0}>{tr("Focus")}</option>
+          <option value={1}>{tr("Break")}</option>
         </select>
         <b role="timer">{time}</b>
         <button
-          aria-label={timer.running ? "Pause timer" : "Start or resume timer"}
+          aria-label={timer.running ? tr("Pause timer") : "Start or resume timer"}
           onClick={toggle}
         >
           {timer.running ? <Pause /> : <Play />}
         </button>
         <button
-          aria-label="Reset timer"
+          aria-label={tr("Reset timer")}
           disabled={stage === "transfer" || stage === "braking"}
           onClick={stop}
         >
@@ -632,14 +633,14 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           <section className="benchlab">
             <div className="bl-title">
               <FlaskConical />
-              <h2>Focus Laboratory</h2>
-              <small>Study simulation</small>
+              <h2>{tr("Focus Laboratory")}</h2>
+              <small>{tr("Study simulation")}</small>
             </div>
             <div className="bl-grid">
               <section className="fl-panel">
-                <h3>Study session</h3>
+                <h3>{tr("Study session")}</h3>
                 <label>
-                  Book
+                  {tr("Book")}
                   <select disabled={active} value={bookId} onChange={(e) => {
                     const b = books.find(x => x.fileId === e.target.value);
                     setBookId(e.target.value);
@@ -652,7 +653,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 </label>
                 {!book && <>
                   <label>
-                    Subject
+                    {tr("Subject")}
                     <input list="focus-subjects" maxLength={80} disabled={active} value={subject} onChange={(e) => subjectSet(e.target.value)} />
                   </label>
                   <datalist id="focus-subjects">
@@ -679,12 +680,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       ))}
                     </select>
                   )}
-                  {!chosenTopic && <input maxLength={120} disabled={active} value={topic} placeholder={book ? "Topic name" : undefined}
-                    aria-label={book ? "Topic name" : undefined} onChange={(e) => topicSet(e.target.value)} />}
+                  {!chosenTopic && <input maxLength={120} disabled={active} value={topic} placeholder={book ? tr("Topic name") : undefined}
+                    aria-label={book ? tr("Topic name") : undefined} onChange={(e) => topicSet(e.target.value)} />}
                 </label>
                 <details className="fl-note">
                   <summary>Note{note.trim() ? " ✓" : ""}</summary>
-                  <textarea aria-label="Session note" maxLength={500} rows={3} disabled={active} value={note}
+                  <textarea aria-label={tr("Session note")} maxLength={500} rows={3} disabled={active} value={note}
                     placeholder="e.g. First time studying this topic, or a quick review" onChange={(e) => setNote(e.target.value)} />
                 </details>
                 <label>
@@ -725,15 +726,15 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     } catch { notify("Could not save pages. Try again."); }
                   }}>
                     <label>
-                      Pages studied this session
+                      {tr("Pages studied this session")}
                       <input type="number" min="0" max="2000" step="1" value={pagesDraft} onChange={(e) => setPagesDraft(e.target.value)} />
                     </label>
-                    <button type="submit" disabled={pagesDraft === String(last.pages)}>Save</button>
+                    <button type="submit" disabled={pagesDraft === String(last.pages)}>{tr("Save")}</button>
                   </form>
                 )}
                 <label className="fl-check">
                   <input type="checkbox" checked={autoBreak} onChange={(e) => { autoBreakSet(e.target.checked); localStorage.setItem("medquest.lab.autobreak", e.target.checked ? "1" : "0"); }} />
-                  Start break automatically
+                  {tr("Start break automatically")}
                 </label>
                 <label className="fl-check">
                   <input type="checkbox" checked={autoNext} onChange={(e) => { autoNextSet(e.target.checked); localStorage.setItem("medquest.lab.autonext", e.target.checked ? "1" : "0"); }} />
@@ -744,7 +745,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 className={"bl-machine " + stage + (active ? " occupied" : "")}
               >
                 <div ref={chamber} className="bl-body" data-spinning={active && timer.running}>
-                  <img className="base" src={art("body")} alt="Centrifuge" />
+                  <img className="base" src={art("body")} alt={tr("Centrifuge")} />
                   <div className="bl-ellipse" style={machineLayers.rotor}>
                     <div ref={rotor} className="bl-wheel">
                       <img src={art("rotor")} alt="" />
@@ -762,7 +763,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
                   <div className="screen" style={machineLayers.clock} title={status}><b>{time}</b></div>
                   <span className="lcd-mode" style={machineLayers.mode}>{timer.phase ? "BREAK TIME" : "FOCUS TIME"}</span>
-                  <output ref={rpm} aria-label="Simulated RPM" aria-live="off" className="machine-rpm" style={machineLayers.rpm}>0</output>
+                  <output ref={rpm} aria-label={tr("Simulated RPM")} aria-live="off" className="machine-rpm" style={machineLayers.rpm}>0</output>
                   <div className="keys" style={machineLayers.controls}>
                     {["Start", "Pause / Resume", "Stop"].map((n, i) => (
                       <button
@@ -797,14 +798,14 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   {active || last ? (
                     tube
                   ) : (
-                    <img src={art("tube")} alt="Empty sample tube" />
+                    <img src={art("tube")} alt={tr("Empty sample tube")} />
                   )}
                   <div>
-                    <b>Plasma</b>
+                    <b>{tr("Plasma")}</b>
                     <p>≈ 55%</p>
-                    <b>Buffy coat</b>
+                    <b>{tr("Buffy coat")}</b>
                     <p>&lt; 1%</p>
-                    <b>Red blood cells</b>
+                    <b>{tr("Red blood cells")}</b>
                     <p>≈ 45%</p>
                   </div>
                 </div>
@@ -815,17 +816,17 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 <div className="cab-head">
                   <h3>Sample cabinet · {count}</h3>
                   <details className="cab-stats">
-                    <summary aria-label="Cabinet stats"><CircleHelp /></summary>
+                    <summary aria-label={tr("Cabinet stats")}><CircleHelp /></summary>
                     <dl>
-                      <dt>Samples stored</dt><dd>{count}</dd>
-                      <dt>Full racks</dt><dd>{fullRacks}</dd>
-                      <dt>Used for transfusion</dt><dd>{transfused.length}</dd>
-                      <dt>Total study time</dt><dd>{studyHours.toFixed(1)} h</dd>
+                      <dt>{tr("Samples stored")}</dt><dd>{count}</dd>
+                      <dt>{tr("Full racks")}</dt><dd>{fullRacks}</dd>
+                      <dt>{tr("Used for transfusion")}</dt><dd>{transfused.length}</dd>
+                      <dt>{tr("Total study time")}</dt><dd>{studyHours.toFixed(1)} h</dd>
                     </dl>
                   </details>
                 </div>
                 <div className={`cab ${door ? "opened" : ""} shelf-${activeShelf}`}>
-                  <div className="background-shelves" aria-label="Storage shelves">
+                  <div className="background-shelves" aria-label={tr("Storage shelves")}>
                     {[1, 2, 3].map(ahead => rack + ahead).map(next => (
                       <button key={next} type="button" aria-label={`Page ${next + 1}`}
                         disabled={!door || !!arriving || !!pageMotion} onClick={() => goToPage(next)}>
@@ -850,17 +851,17 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <div key={side} className={"cab-leaf " + side}>
                         <img src={art("door")} alt="" />
                         <button type="button" className={"cab-handle " + side}
-                          aria-label={`${door ? "Close" : "Open"} cabinet (${side} handle)`}
+                          aria-label={`${door ? tr("Close") : tr("Open")} cabinet (${side} handle)`}
                           aria-expanded={door} onClick={event => { event.stopPropagation(); toggleDoor(); }} />
                       </div>
                     ))}
                   </div>
                 </div>
                 <button type="button" className="cab-door-toggle" onClick={toggleDoor} aria-expanded={door}>
-                  {door ? <DoorClosed /> : <DoorOpen />} {door ? "Close cabinet" : "Open cabinet"}
+                  {door ? <DoorClosed /> : <DoorOpen />} {door ? tr("Close cabinet") : tr("Open cabinet")}
                 </button>
-                <nav className="cab-pagination" aria-label="Cabinet pages">
-                  <button type="button" className="cab-arrow" aria-label="Previous page"
+                <nav className="cab-pagination" aria-label={tr("Cabinet pages")}>
+                  <button type="button" className="cab-arrow" aria-label={tr("Previous page")}
                     disabled={!!arriving || !!pageMotion || !rack} onClick={() => goToPage(rack - 1)}><ChevronLeft /></button>
                   {pageNumbers.map(number => (
                     <button key={number} type="button" className={rack === number ? "active" : ""}
@@ -871,16 +872,16 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <i style={{ "--fill": samples.filter(s => s.page * 3 + s.shelf === number).length / 6 } as React.CSSProperties} />
                     </button>
                   ))}
-                  <button type="button" className="cab-arrow" aria-label="Next page"
+                  <button type="button" className="cab-arrow" aria-label={tr("Next page")}
                     disabled={!!arriving || !!pageMotion} onClick={() => goToPage(rack + 1)}><ChevronRight /></button>
                 </nav>
                 <small className="cab-page-caption">Page {rack + 1}</small>
-                <button type="button" onClick={addSample} disabled={!door || !!arriving || !!held || !!moving || !!pageMotion || !valid}>Add Sample</button>
+                <button type="button" onClick={addSample} disabled={!door || !!arriving || !!held || !!moving || !!pageMotion || !valid}>{tr("Add Sample")}</button>
                 <details className="cab-options">
-                  <summary>Options <ChevronDown /></summary>
+                  <summary>{tr("Options")} <ChevronDown /></summary>
                   <label className="fl-check">
                     <input type="checkbox" checked={autoTransfer} onChange={(e) => autoTransferSet(e.target.checked)} />
-                    Move finished samples automatically
+                    {tr("Move finished samples automatically")}
                   </label>
                 </details>
                 {transfused.length > 0 && (
@@ -897,35 +898,35 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     </ul>
                   </details>
                 )}
-                {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
+                {moving && <div>{tr("Choose an empty slot.")} <button onClick={() => move(null)}>{tr("Cancel move")}</button></div>}
                 <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title" onClose={() => setDraft(null)}>
-                  <h2 id="sample-detail-title">Sample details</h2>
+                  <h2 id="sample-detail-title">{tr("Sample details")}</h2>
                   {selected && <PaperLabel sample={selected} inTransfer={selected.id === arriving} />}
                   {selected && draft && <form className="label-editor" onSubmit={saveLabel}>
-                    <label>Sample name / type<input value={draft.name} maxLength={60} placeholder="Unnamed Sample" onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-                    <label>Subject<input value={draft.subject} maxLength={60} required onChange={e => setDraft({ ...draft, subject: e.target.value })} /></label>
-                    <label>Topic<input value={draft.topic} maxLength={80} required onChange={e => setDraft({ ...draft, topic: e.target.value })} /></label>
-                    <div><button type="submit" disabled={!draft.subject.trim() || !draft.topic.trim()}>Save label</button>
-                      <button type="button" onClick={() => setDraft(null)}>Cancel</button></div>
+                    <label>{tr("Sample name / type")}<input value={draft.name} maxLength={60} placeholder={tr("Unnamed Sample")} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
+                    <label>{tr("Subject")}<input value={draft.subject} maxLength={60} required onChange={e => setDraft({ ...draft, subject: e.target.value })} /></label>
+                    <label>{tr("Topic")}<input value={draft.topic} maxLength={80} required onChange={e => setDraft({ ...draft, topic: e.target.value })} /></label>
+                    <div><button type="submit" disabled={!draft.subject.trim() || !draft.topic.trim()}>{tr("Save label")}</button>
+                      <button type="button" onClick={() => setDraft(null)}>{tr("Cancel")}</button></div>
                   </form>}
                   {selected && <div className="sample-record">
-                    <img src={origin(selected) ? `/focus/tube-${origin(selected)}.webp` : "/focus/tube_whole_blood_v2.png"} alt="Blood sample tube" />
+                    <img src={origin(selected) ? `/focus/tube-${origin(selected)}.webp` : "/focus/tube_whole_blood_v2.png"} alt={tr("Blood sample tube")} />
                     <div>
                     <p className="sample-origin">{{ "": "Studied in the Focus Lab", room: "Studied in a study room", friends: `Studied with ${selected.friends} friend${selected.friends! > 1 ? "s" : ""} in a study room` }[origin(selected)]} · {selected.minutes} min</p>
                     <details className="sample-more"><summary>More details <ChevronDown /></summary>
                     <dl>
-                      <dt>Sample ID</dt><dd>{selected.id}</dd>
-                      <dt>Sample name / type</dt><dd>{selected.name?.trim() || "Unnamed Sample"}</dd>
-                      <dt>Subject</dt><dd>{selected.subject}</dd>
-                      <dt>Topic</dt><dd>{selected.topic}</dd>
-                      <dt>Completed focus duration</dt><dd>{selected.minutes} min</dd>
-                      {selected.pages !== undefined && <><dt>Pages studied</dt><dd>{selected.pages}</dd></>}
-                      {selected.note && <><dt>Note</dt><dd>{selected.note}</dd></>}
-                      <dt>Completed on</dt><dd>{selected.completedAt != null && Number.isFinite(new Date(selected.completedAt).getTime())
-                        ? new Date(selected.completedAt).toLocaleString() : "Not recorded"}</dd>
-                      <dt>Status</dt><dd>Completed · {sampleLabel(selected, selected.id === arriving).status}</dd>
-                      <dt>Storage location</dt><dd>{sampleLabel(selected).location}</dd>
-                      <dt>Separation progress</dt><dd>100%</dd>
+                      <dt>{tr("Sample ID")}</dt><dd>{selected.id}</dd>
+                      <dt>{tr("Sample name / type")}</dt><dd>{selected.name?.trim() || "Unnamed Sample"}</dd>
+                      <dt>{tr("Subject")}</dt><dd>{selected.subject}</dd>
+                      <dt>{tr("Topic")}</dt><dd>{selected.topic}</dd>
+                      <dt>{tr("Completed focus duration")}</dt><dd>{selected.minutes} min</dd>
+                      {selected.pages !== undefined && <><dt>{tr("Pages studied")}</dt><dd>{selected.pages}</dd></>}
+                      {selected.note && <><dt>{tr("Note")}</dt><dd>{selected.note}</dd></>}
+                      <dt>{tr("Completed on")}</dt><dd>{selected.completedAt != null && Number.isFinite(new Date(selected.completedAt).getTime())
+                        ? new Date(selected.completedAt).toLocaleString() : tr("Not recorded")}</dd>
+                      <dt>{tr("Status")}</dt><dd>Completed · {sampleLabel(selected, selected.id === arriving).status}</dd>
+                      <dt>{tr("Storage location")}</dt><dd>{sampleLabel(selected).location}</dd>
+                      <dt>{tr("Separation progress")}</dt><dd>100%</dd>
                     </dl>
                     </details>
                     </div>
@@ -933,18 +934,18 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   <button type="button" disabled={!selected || !!arriving} onClick={() => {
                     if (selected) move(selected.id);
                     detailDialog.current?.close();
-                  }}>Move Sample</button>
+                  }}>{tr("Move Sample")}</button>
                   <button type="button" disabled={!selected || !!draft || selected.id === arriving} onClick={() => {
                     if (selected) setDraft({ name: selected.name ?? "", subject: selected.subject, topic: selected.topic });
-                  }}>Edit label</button>
-                  <button type="button" onClick={() => detailDialog.current?.close()}>Close details</button>
+                  }}>{tr("Edit label")}</button>
+                  <button type="button" onClick={() => detailDialog.current?.close()}>{tr("Close details")}</button>
                 </dialog>
               </section>
             </div>
             <div className="bl-foot">
               <p role="status">{notice}</p>
               {pending && (
-                <button onClick={() => save(pending)}>Retry save</button>
+                <button onClick={() => save(pending)}>{tr("Retry save")}</button>
               )}
             </div>
           </section>,
@@ -984,15 +985,15 @@ function PaperLabel({ sample, inTransfer = false, compact = false }: { sample: S
       </span>
     );
   return (
-    <figure className="paper-label" aria-label="Sample label">
+    <figure className="paper-label" aria-label={tr("Sample label")}>
       <div className="label-head"><b>MEDQUEST FOCUS LAB</b><span>{label.status}</span></div>
       <strong className="label-name">{label.name}</strong>
       <dl>
-        <dt>ID</dt><dd>{label.id}</dd>
-        <dt>Subject</dt><dd>{label.subject}</dd>
-        <dt>Topic</dt><dd>{label.topic} · {label.minutes}</dd>
-        <dt>Created</dt><dd>{label.dateTime}</dd>
-        <dt>Location</dt><dd>{label.location}</dd>
+        <dt>{tr("ID")}</dt><dd>{label.id}</dd>
+        <dt>{tr("Subject")}</dt><dd>{label.subject}</dd>
+        <dt>{tr("Topic")}</dt><dd>{label.topic} · {label.minutes}</dd>
+        <dt>{tr("Created")}</dt><dd>{label.dateTime}</dd>
+        <dt>{tr("Location")}</dt><dd>{label.location}</dd>
       </dl>
       <Barcode id={label.id} />
     </figure>

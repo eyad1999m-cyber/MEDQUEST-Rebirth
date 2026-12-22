@@ -48,6 +48,7 @@ import "./tokens.css";
 import "./style.css";
 import "./keepImages";
 import { Settings } from "./Settings";
+import { t, useLang, tr } from "./i18n";
 import { SidebarFeedback } from "./feedback";
 
 // Desk Rush and Focus Lab load as separate chunks so the dashboard paints first.
@@ -80,7 +81,7 @@ const focusLab = lazyFeature(
   (m) => m.FocusLaboratory,
 );
 
-function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
+function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
   const { count: friendRequests, invites, duels, rooms, decks } = useContext(RequestsContext), social = friendRequests + invites.length + duels.length, requests = social + rooms.length + decks.length;
   // Chime and ring the bell when a new request or invitation arrives (not for ones already waiting at sign-in).
@@ -128,7 +129,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
       {drawer && (
         <button
           className="shade"
-          aria-label="Close menu"
+          aria-label={tr("Close menu")}
           onClick={() => open(false)}
         />
       )}
@@ -146,12 +147,12 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             />
           </svg>
           <span>
-            MED<em>QUEST</em>
+            MED<em>{tr("QUEST")}</em>
           </span>
           {drawer && (
             <button
               autoFocus
-              aria-label="Close navigation"
+              aria-label={tr("Close navigation")}
               onClick={() => open(false)}
             >
               <X />
@@ -161,18 +162,18 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
         <nav>
           {Object.entries(groups).map(([group, items]) => (
             <section key={group}>
-              <small>{group}</small>
+              <small>{t(group)}</small>
               {Object.entries(items).map(([name, Glyph]) => (
                 <a
                   key={name}
                   className="row"
                   href={href(name)}
-                  title={name}
+                  title={t(name)}
                   aria-current={name === page ? "page" : undefined}
                   onClick={() => open(false)}
                 >
                   <Glyph />
-                  <span>{name}</span>
+                  <span>{t(name)}</span>
                   {name === "Friends" && social > 0 && <b className="nav-badge" aria-label={`${social} friend requests, invitations and challenges`}>{social}</b>}
                   {name === "Study Room" && rooms.length > 0 && <b className="nav-badge" aria-label={`${rooms.length} study room invitations`}>{rooms.length}</b>}
                 </a>
@@ -185,7 +186,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
       <div className="body" inert={drawer}>
         <header className="row">
           <button
-            title="Toggle navigation"
+            title={tr("Toggle navigation")}
             onClick={() =>
               innerWidth <= 900 ? open(true) : collapse(!compact)
             }
@@ -199,7 +200,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             <PillChip />
             <CoinGain />
             {demo.boostLeft > 0 && (
-              <button className="boost" title="Double XP is active" onClick={() => show("XP booster")}>
+              <button className="boost" title={tr("Double XP is active")} onClick={() => show("XP booster")}>
                 <Zap />
                 2× XP · {demo.boostLeft}m
               </button>
@@ -212,8 +213,8 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             render={() => <focusLab.current target={labTarget} />}
             failure={(retry) => (
               <span className="row lazy-error" role="alert">
-                Timer unavailable
-                <button onClick={retry}>Retry</button>
+                {tr("Timer unavailable")}
+                <button onClick={retry}>{tr("Retry")}</button>
                 {labTarget &&
                   createPortal(
                     <LoadFailure label="Focus Laboratory" retry={retry} />,
@@ -225,14 +226,14 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
           <FocusSound />
           <button
             className={`bell${ring ? " ring" : ""}`}
-            title="Notifications"
+            title={tr("Notifications")}
             onClick={() => show("Notifications")}
           >
             <Bell />
             {bell > 0 && <i className="bell-dot">{bell}</i>}
           </button>
           <details className="user-menu" ref={userMenu}>
-            <summary className="row" aria-label="Your menu">
+            <summary className="row" aria-label={tr("Your menu")}>
               <WornFrame><HeaderAvatar /></WornFrame>
               <ChevronDown />
             </summary>
@@ -240,7 +241,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
               {Object.entries(menu).map(([name, Item]) => (
                 <a key={name} className="row" href={href(name)} aria-current={name === page ? "page" : undefined} onClick={() => userMenu.current!.removeAttribute("open")}>
                   <Item />
-                  {name}
+                  {t(name)}
                 </a>
               ))}
               {signedIn && (
@@ -249,7 +250,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                   <small title={signedIn.email}>{signedIn.email}</small>
                   <button className="row" onClick={signedIn.signOut}>
                     <LogOut />
-                    Sign out
+                    {t("Sign out")}
                   </button>
                 </>
               )}
@@ -260,7 +261,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
         {page !== "Professor AI" && (
           <main>
             <div className="split heading">
-              <h1>{page}</h1>
+              <h1>{t(page)}</h1>
               {!signedIn && <button className="demo" onClick={() => show("About this demo")}>
                 ● &nbsp; Demo data
               </button>}
@@ -274,11 +275,11 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>Loading the battle…</Empty>} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Empty>Loading your memories…</Empty>} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Empty>Loading the bomb…</Empty>} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<ShopPage room={<RoomShop />} />:page==="My Studies"?<Studies />:page==="Friends"?<LazyBoundary label="Friends" feature={friends} fallback={<Empty>Loading friends…</Empty>} render={() => <friends.current />} />:page==="Study Room"?<LazyBoundary label="Study Room" feature={studyRoom} fallback={<Empty>Loading study rooms…</Empty>} render={() => <studyRoom.current />} />:page==="Leaderboard"?<LazyBoundary label="Leaderboard" feature={leaderboard} fallback={<Empty>Loading leaderboard…</Empty>} render={() => <leaderboard.current />} />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">Question battle · New</small><h2>MONSTER <em>BATTLE</em></h2><p>Answer right to strike with your pen. Answer wrong and the monster strikes back.</p><a className="action" href="#monster-battle"><Skull />Fight Staph Slime</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">Timed quiz · New</small><h2>BOMB <em className="red">DEFUSAL</em></h2><p>Every question has a 45 second fuse. Answer fast and right before the bomb blows.</p><a className="action" href="#bomb-defusal"><Bomb />Defuse the bomb</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">Your wrong answers · New</small><h2>REVENGE <em className="glass">MODE</em></h2><p>Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.</p><a className="action" href="#revenge-mode"><Gem />Take revenge</a></article></>:page==="Statistics"?<Statistics/>:page==="Profile"?<Profile/>:<article className="placeholder">
+              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Empty>{tr("Loading the battle…")}</Empty>} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Empty>{tr("Loading your memories…")}</Empty>} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Empty>{tr("Loading the bomb…")}</Empty>} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<ShopPage room={<RoomShop />} />:page==="My Studies"?<Studies />:page==="Friends"?<LazyBoundary label="Friends" feature={friends} fallback={<Empty>{tr("Loading friends…")}</Empty>} render={() => <friends.current />} />:page==="Study Room"?<LazyBoundary label="Study Room" feature={studyRoom} fallback={<Empty>Loading study rooms…</Empty>} render={() => <studyRoom.current />} />:page==="Leaderboard"?<LazyBoundary label="Leaderboard" feature={leaderboard} fallback={<Empty>{tr("Loading leaderboard…")}</Empty>} render={() => <leaderboard.current />} />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>{tr("Loading Desk Rush…")}</Empty>} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">{tr("Question battle · New")}</small><h2>{tr("MONSTER")} <em>{tr("BATTLE")}</em></h2><p>{tr("Answer right to strike with your pen. Answer wrong and the monster strikes back.")}</p><a className="action" href="#monster-battle"><Skull />{tr("Fight Staph Slime")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">{tr("Timed quiz · New")}</small><h2>{tr("BOMB")} <em className="red">DEFUSAL</em></h2><p>{tr("Every question has a 45 second fuse. Answer fast and right before the bomb blows.")}</p><a className="action" href="#bomb-defusal"><Bomb />{tr("Defuse the bomb")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">{tr("Your wrong answers · New")}</small><h2>{tr("REVENGE")} <em className="glass">{tr("MODE")}</em></h2><p>{tr("Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.")}</p><a className="action" href="#revenge-mode"><Gem />{tr("Take revenge")}</a></article></>:page==="Statistics"?<Statistics/>:page==="Profile"?<Profile/>:<article className="placeholder">
                 <Icon />
-                <h2>In development</h2>
+                <h2>{tr("In development")}</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
-                <Action to="Dashboard">Back to Dashboard</Action>
+                <Action to="Dashboard">{t("Back to Dashboard")}</Action>
               </article>
             )}
           </main>
@@ -291,7 +292,7 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 ? `Questions answered right for the first time pay double XP for ${demo.boostLeft} more minutes. Earned from a third achievement star.`
                 : modal === "About this demo"
                   ? "All statistics, rewards and unlocks are illustrative. Both portraits are temporary. Completed focus samples and the daily answer are saved in this browser."
-                  : "Local demo"}
+                  : tr("Local demo")}
           </Empty>}
         </Modal>
       )}

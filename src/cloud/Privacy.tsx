@@ -3,13 +3,14 @@ import { Ban } from "lucide-react";
 import { Empty } from "../ui";
 import { supabase } from "./client";
 import { playerId } from "./card";
+import { tr } from "../i18n";
 
 // Privacy choices on the student's own profile row (migration 0006). The database enforces them;
 // this only edits them.
 type Choice = "me" | "friends" | "everyone";
 type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; show_hospital: Choice; allow_requests: boolean; show_ranking: boolean; show_friend_board: boolean };
 type Blocked = { id: string; student_no: number; full_name: string | null };
-const labels: Record<Choice, string> = { me: "Only me", friends: "Friends", everyone: "Everyone" };
+const labels: Record<Choice, string> = { me: tr("Only me"), friends: tr("Friends"), everyone: "Everyone" };
 const sections: [keyof Settings, string, string, Choice[]][] = [
   ["show_stats", "Statistics", "Level, XP, study hours, accuracy and streak", ["me", "friends", "everyone"]],
   ["show_battles", "Battle record", "Monsters defeated and battle results", ["me", "friends", "everyone"]],
@@ -43,7 +44,7 @@ export function Privacy({ changed }: { changed: () => void }) {
 
   if (!supabase) return null;
   const db = supabase;
-  if (!settings) return note ? <p className="account-error" role="alert">{note}</p> : <Empty>Loading privacy…</Empty>;
+  if (!settings) return note ? <p className="account-error" role="alert">{note}</p> : <Empty>{tr("Loading privacy…")}</Empty>;
 
   async function save(next: Partial<Settings>) {
     const before = settings!;
@@ -74,35 +75,35 @@ export function Privacy({ changed }: { changed: () => void }) {
         </fieldset>
       ))}
       <fieldset className="privacy-row">
-        <legend><b>Friend requests</b><small>Let students send you requests by Player ID</small></legend>
+        <legend><b>{tr("Friend requests")}</b><small>{tr("Let students send you requests by Player ID")}</small></legend>
         <div className="privacy-choices">
-          <button type="button" aria-pressed={settings.allow_requests} onClick={() => save({ allow_requests: true })}>On</button>
-          <button type="button" aria-pressed={!settings.allow_requests} onClick={() => save({ allow_requests: false })}>Off</button>
+          <button type="button" aria-pressed={settings.allow_requests} onClick={() => save({ allow_requests: true })}>{tr("On")}</button>
+          <button type="button" aria-pressed={!settings.allow_requests} onClick={() => save({ allow_requests: false })}>{tr("Off")}</button>
         </div>
       </fieldset>
       <fieldset className="privacy-row">
-        <legend><b>Global leaderboard</b><small>Show your name, doctor, level and XP or study time to every student</small></legend>
+        <legend><b>{tr("Global leaderboard")}</b><small>{tr("Show your name, doctor, level and XP or study time to every student")}</small></legend>
         <div className="privacy-choices">
-          <button type="button" aria-pressed={settings.show_ranking} onClick={() => save({ show_ranking: true })}>Show me</button>
-          <button type="button" aria-pressed={!settings.show_ranking} onClick={() => save({ show_ranking: false })}>Hide me</button>
+          <button type="button" aria-pressed={settings.show_ranking} onClick={() => save({ show_ranking: true })}>{tr("Show me")}</button>
+          <button type="button" aria-pressed={!settings.show_ranking} onClick={() => save({ show_ranking: false })}>{tr("Hide me")}</button>
         </div>
       </fieldset>
       <fieldset className="privacy-row">
-        <legend><b>Friends leaderboard</b><small>Let your friends see your XP and study time on their friends board</small></legend>
+        <legend><b>{tr("Friends leaderboard")}</b><small>{tr("Let your friends see your XP and study time on their friends board")}</small></legend>
         <div className="privacy-choices">
-          <button type="button" aria-pressed={settings.show_friend_board} onClick={() => save({ show_friend_board: true })}>Show me</button>
-          <button type="button" aria-pressed={!settings.show_friend_board} onClick={() => save({ show_friend_board: false })}>Hide me</button>
+          <button type="button" aria-pressed={settings.show_friend_board} onClick={() => save({ show_friend_board: true })}>{tr("Show me")}</button>
+          <button type="button" aria-pressed={!settings.show_friend_board} onClick={() => save({ show_friend_board: false })}>{tr("Hide me")}</button>
         </div>
       </fieldset>
       {note && <p className={note === "Saved." ? "friends-notice" : "account-error"} role="status">{note}</p>}
       <section>
-        <h3>Blocked students</h3>
+        <h3>{tr("Blocked students")}</h3>
         {blocked.length ? blocked.map((b) => (
           <article key={b.id} className="friend">
             <span className="friend-who"><Ban /> <span><b>{b.full_name ?? "Student"}</b><small className="friend-id">{playerId(b.student_no)}</small></span></span>
-            <div className="friend-actions"><button onClick={() => unblock(b)}>Unblock</button></div>
+            <div className="friend-actions"><button onClick={() => unblock(b)}>{tr("Unblock")}</button></div>
           </article>
-        )) : <Empty>Nobody is blocked.</Empty>}
+        )) : <Empty>{tr("Nobody is blocked.")}</Empty>}
       </section>
     </div>
   );

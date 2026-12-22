@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { paint, type Clip } from "../sprites/engine";
+import { tr } from "../i18n";
 export function Stage({
   clip: c,
   index,
@@ -74,7 +75,7 @@ export function Stage({
           move((p) => ({ x: p.x + e.movementX, y: p.y + e.movementY }));
       }}
       ref={ref}
-      aria-label="Character preview"
+      aria-label={tr("Character preview")}
     />
   );
 }

@@ -10,6 +10,7 @@ import { answer, arm, clock, goalFor, modes, penaltySeconds, questionSeconds, ti
 import { Portrait } from "../avatar/Portrait";
 import "../battle/battle.css";
 import "./defuse.css";
+import { tr } from "../i18n";
 
 const allLectures = Object.values(subjects).flat();
 type Setup = { minutes: number; lectures: string[] };
@@ -30,8 +31,8 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
   const [minutes, setMinutes] = useState<number>(2), [picked, pick] = useState<string[]>(allLectures);
   return (
     <section className="defuse defuse-setup" aria-labelledby="defuse-title">
-      <h2 id="defuse-title">Arm the bomb</h2>
-      <div className="defuse-modes" role="radiogroup" aria-label="Bomb timer">
+      <h2 id="defuse-title">{tr("Arm the bomb")}</h2>
+      <div className="defuse-modes" role="radiogroup" aria-label={tr("Bomb timer")}>
         {modes.map((m) => (
           <button key={m} role="radio" aria-checked={minutes === m} className={minutes === m ? "on" : ""} onClick={() => setMinutes(m)}>
             <b>{clock(m * 60000)}</b><small>{goalFor(m)} right answers to defuse</small>
@@ -40,7 +41,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
       </div>
       <LecturePicker picked={picked} pick={pick} />
       <p className="setup-note">Every question has a {questionSeconds} s fuse: run out and it blows. A wrong answer burns {penaltySeconds} s off the bomb. Questions come in random order.</p>
-      <button className="action" disabled={!picked.length} onClick={() => start({ minutes, lectures: picked })}><BombIcon /> Start the timer</button>
+      <button className="action" disabled={!picked.length} onClick={() => start({ minutes, lectures: picked })}><BombIcon /> {tr("Start the timer")}</button>
     </section>
   );
 }
@@ -84,7 +85,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
 
   const boom = bomb.result === "boom", defused = bomb.result === "defused";
   return (
-    <section className="defuse" aria-label="Bomb Defusal">
+    <section className="defuse" aria-label={tr("Bomb Defusal")}>
       <div className={`defuse-stage${boom ? " exploded" : ""}${!bomb.result && fuseLeft < 10000 ? " urgent" : ""}`} style={{ backgroundImage: "url(./defuse/bomb.webp)" }}>
         {boom && (
           <div className="blast" aria-hidden="true">
@@ -98,31 +99,31 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
             <div className="blast-flash" />
           </div>
         )}
-        {!bomb.result && <div className="lcd" role="timer" aria-label="Bomb timer">{clock(bombLeft)}</div>}
+        {!bomb.result && <div className="lcd" role="timer" aria-label={tr("Bomb timer")}>{clock(bombLeft)}</div>}
         <div className="defuse-bar">Defused wires {bomb.right}/{bomb.goal}</div>
         <button className="defuse-bar defuse-sound" aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>
         {bomb.result && (
           <div className={`defuse-result ${defused ? "won" : "lost"}`} role="status">
             <Portrait />
-            {defused ? <h2>Bomb defused!</h2> : <h2 className="sr-only">Boom! {bomb.cause === "fuse" ? "The question fuse ran out" : "The bomb timer ran out"}</h2>}
+            {defused ? <h2>{tr("Bomb defused!")}</h2> : <h2 className="sr-only">Boom! {bomb.cause === "fuse" ? "The question fuse ran out" : "The bomb timer ran out"}</h2>}
             {boom && <p>{bomb.cause === "fuse" ? `You took longer than ${questionSeconds} s on one question.` : "The bomb timer hit zero."}</p>}
             <dl className="result-stats">
-              <div><dt>Right</dt><dd>{bomb.right}/{bomb.goal}</dd></div>
-              <div><dt>Wrong</dt><dd>{bomb.wrong}</dd></div>
-              <div><dt>Time left</dt><dd>{defused ? clock(bombLeft) : "00:00"}</dd></div>
+              <div><dt>{tr("Right")}</dt><dd>{bomb.right}/{bomb.goal}</dd></div>
+              <div><dt>{tr("Wrong")}</dt><dd>{bomb.wrong}</dd></div>
+              <div><dt>{tr("Time left")}</dt><dd>{defused ? clock(bombLeft) : "00:00"}</dd></div>
             </dl>
             {bomb.right > 0 && <p className="result-reward">{fresh ? <>+{fresh * xpPerQuestion} XP{defused && <> · <span className="gold">+{fresh * coinsPerFreshWin} coins</span></>}</> : "No XP: you solved all these questions before"}</p>}
             <div className="result-actions">
               <button className="action" onClick={again}>{defused ? "Play again" : "Try again"}</button>
-              <button className="result-back" onClick={change}>Change timer</button>
-              <a className="result-back" href="#game-arena">Back to Game Arena</a>
+              <button className="result-back" onClick={change}>{tr("Change timer")}</button>
+              <a className="result-back" href="#game-arena">{tr("Back to Game Arena")}</a>
             </div>
           </div>
         )}
       </div>
       {!bomb.result && (
         <div className="battle-question">
-          <div className="fuse" role="meter" aria-label="Question fuse" aria-valuemin={0} aria-valuemax={questionSeconds} aria-valuenow={Math.ceil(fuseLeft / 1000)}>
+          <div className="fuse" role="meter" aria-label={tr("Question fuse")} aria-valuemin={0} aria-valuemax={questionSeconds} aria-valuenow={Math.ceil(fuseLeft / 1000)}>
             <i style={{ width: `${(100 * fuseLeft) / (questionSeconds * 1000)}%` }} /><span>{Math.ceil(fuseLeft / 1000)} s</span>
           </div>
           <p>{q.stem}</p>

@@ -13,9 +13,10 @@ import {
   PLAN_FOCUS, focused, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import "./planner.css";
+import { tr } from "../i18n";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const kinds = { study: "Study", review: "Review", revision: "Revision" };
+const kinds = { study: "Study", review: tr("Review"), revision: "Revision" };
 const sourceNote: Record<Found["source"], string> = {
   contents: "Topics read from the book's contents or index page. Untick or rename any before adding.",
   headings: "No contents page, so topics were read from the chapter headings on the pages. Check them before adding.",
@@ -58,11 +59,11 @@ export default function Planner() {
 
   return (
     <article className="planner">
-      <div className="pl-tabs" role="group" aria-label="Exams">
+      <div className="pl-tabs" role="group" aria-label={tr("Exams")}>
         {plans.map(p => (
           <button key={p.id} aria-current={p.id === openId} onClick={() => setOpenId(p.id)}>{p.exam}</button>
         ))}
-        <button aria-current={!plan} onClick={() => setOpenId("")}><Plus /> New exam plan</button>
+        <button aria-current={!plan} onClick={() => setOpenId("")}><Plus /> {tr("New exam plan")}</button>
       </div>
       <p role="status" className="pl-notice">{notice}</p>
       {plan ? (
@@ -146,7 +147,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
       setFound(topics.map(t => ({ ...t, on: true }))); setSource("ai"); setScan({ ...scan, busy: false, note: "" });
     } catch (e) {
       const m = e instanceof Error ? e.message : "";
-      setScan({ ...scan, busy: false, note: /401|sign/i.test(m) ? "Sign in to use the free AI." : m || "The AI could not read these pages." });
+      setScan({ ...scan, busy: false, note: /401|sign/i.test(m) ? tr("Sign in to use the free AI.") : m || "The AI could not read these pages." });
     }
   }
   const picked = found.filter(t => t.on && t.title.trim());
@@ -176,14 +177,14 @@ function Setup({ create }: { create: (p: Plan) => void }) {
   return (
     <form className="pl-setup" onSubmit={e => { e.preventDefault(); submit("auto"); }}>
       <section className="pl-card">
-        <h2><CalendarDays /> Exam</h2>
-        <label>Exam name<input required maxLength={80} value={exam} placeholder="e.g. Obstetrics final" onChange={e => setExam(e.target.value)} /></label>
+        <h2><CalendarDays /> {tr("Exam")}</h2>
+        <label>{tr("Exam name")}<input required maxLength={80} value={exam} placeholder="e.g. Obstetrics final" onChange={e => setExam(e.target.value)} /></label>
         <div className="pl-row">
-          <label>Start<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
-          <label>Exam date<input type="date" required min={start} value={examDate} onChange={e => setExamDate(e.target.value)} /></label>
+          <label>{tr("Start")}<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+          <label>{tr("Exam date")}<input type="date" required min={start} value={examDate} onChange={e => setExamDate(e.target.value)} /></label>
         </div>
         <div className="pl-row">
-          <label>Hours per day<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
+          <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
           <label>Revision before exam (%)<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
         </div>
         <label>Review each lecture after (days)
@@ -191,7 +192,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
           <small>{reviewLabel(parseReviewDays(reviewDays))}. A review is only planned when that day has time left.</small>
         </label>
         <fieldset className="pl-days">
-          <legend>Days off</legend>
+          <legend>{tr("Days off")}</legend>
           {weekdays.map((d, i) => (
             <label key={d}><input type="checkbox" checked={offDays.includes(i)} onChange={e => setOffDays(e.target.checked ? [...offDays, i] : offDays.filter(x => x !== i))} />{d}</label>
           ))}
@@ -199,32 +200,32 @@ function Setup({ create }: { create: (p: Plan) => void }) {
       </section>
 
       <section className="pl-card">
-        <h2>Content</h2>
-        <div className="pl-kinds" role="radiogroup" aria-label="Kind of book">
+        <h2>{tr("Content")}</h2>
+        <div className="pl-kinds" role="radiogroup" aria-label={tr("Kind of book")}>
           {(["study", "questions"] as const).map(k => (
             <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); choose("", k); }}>{k === "study" ? "Study book" : "Question book"}</button>
           ))}
         </div>
         {kind === "study"
-          ? <label>Minutes per page<input type="number" min="0.5" max="30" step="0.5" value={perPage} onChange={e => setPerPage(e.target.value)} /></label>
-          : <label>Minutes per question<input type="number" min="0.25" max="30" step="0.25" value={perQuestion} onChange={e => setPerQuestion(e.target.value)} /></label>}
+          ? <label>{tr("Minutes per page")}<input type="number" min="0.5" max="30" step="0.5" value={perPage} onChange={e => setPerPage(e.target.value)} /></label>
+          : <label>{tr("Minutes per question")}<input type="number" min="0.25" max="30" step="0.25" value={perQuestion} onChange={e => setPerQuestion(e.target.value)} /></label>}
         <details open>
           <summary>From a {kind === "study" ? "study" : "question"} book in your Library</summary>
           <div className="pl-row">
-            <select aria-label="Book" value={bookId} onChange={e => choose(e.target.value)}>
+            <select aria-label={tr("Book")} value={bookId} onChange={e => choose(e.target.value)}>
               <option value="">{shelfBooks.length ? "Choose a book" : `No ${kind === "study" ? "study" : "question"} books yet`}</option>
               {shelfBooks.map(b => <option key={b.id} value={b.id}>{b.subject} · {b.name}</option>)}
             </select>
           </div>
           <label className="pl-upload">Or add a new {kind === "study" ? "study" : "question"} book (PDF)<input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} /></label>
-          <small role="status">{reading || (bookId && source ? sourceNote[source] : "Books added here also show in the Library and Professor AI.")}</small>
+          <small role="status">{reading || (bookId && source ? sourceNote[source] : tr("Books added here also show in the Library and Professor AI."))}</small>
           {source === "scanned" && (
             <div className="pl-scan">
-              <b>Read this scanned book with AI</b>
+              <b>{tr("Read this scanned book with AI")}</b>
               <small>Pictures of up to 4 pages go to the free AI, which reads the contents page or the chapter titles on them. It uses 1 of your {FREE_DAILY} free AI requests today ({Math.max(0, FREE_DAILY - freeUsed())} left).</small>
               <div className="pl-row">
                 <label>Pages to read (of {scan.pages})<input value={scan.which} placeholder="e.g. 1-4" onChange={e => setScan({ ...scan, which: e.target.value })} /></label>
-                <button type="button" className="pl-primary" disabled={scan.busy} onClick={readWithAi}><Sparkles /> Read with AI</button>
+                <button type="button" className="pl-primary" disabled={scan.busy} onClick={readWithAi}><Sparkles /> {tr("Read with AI")}</button>
               </div>
               {scan.note && <small role="alert">{scan.note}</small>}
             </div>
@@ -239,7 +240,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
                 {found.map((t, i) => (
                   <li key={i} className={t.on ? "" : "off"}>
                     <input type="checkbox" aria-label={`Use ${t.title}`} checked={t.on} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
-                    <input aria-label="Topic name" maxLength={120} value={t.title} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                    <input aria-label={tr("Topic name")} maxLength={120} value={t.title} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
                     <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${t.from}–${t.to} · ${hours(fromPages(t.from, t.to!))}` : ""}</small>
                   </li>
                 ))}
@@ -248,19 +249,19 @@ function Setup({ create }: { create: (p: Plan) => void }) {
           )}
         </details>
         <details>
-          <summary>Paste a table of contents</summary>
+          <summary>{tr("Paste a table of contents")}</summary>
           <textarea rows={5} value={pasted} placeholder={"One line per topic, e.g.\nEctopic pregnancy ........ 9\nPreeclampsia ........ 21"} onChange={e => setPasted(e.target.value)} />
           <div className="pl-row">
-            <label>Last page of the book<input type="number" min="1" value={lastPage} onChange={e => setLastPage(e.target.value)} /></label>
-            <button type="button" disabled={!entries.length} onClick={addPasted}>{entries.length ? `Add ${entries.length} topics` : "Add topics"}</button>
+            <label>{tr("Last page of the book")}<input type="number" min="1" value={lastPage} onChange={e => setLastPage(e.target.value)} /></label>
+            <button type="button" disabled={!entries.length} onClick={addPasted}>{entries.length ? `Add ${entries.length} topics` : tr("Add topics")}</button>
           </div>
         </details>
         <details>
-          <summary>Add a topic by hand</summary>
+          <summary>{tr("Add a topic by hand")}</summary>
           <div className="pl-row">
-            <input aria-label="Topic" maxLength={120} value={title} placeholder="Topic or lecture" onChange={e => setTitle(e.target.value)} />
-            <input aria-label="Minutes" type="number" min="5" max="6000" value={minutes} onChange={e => setMinutes(e.target.value)} />
-            <button type="button" disabled={!title.trim() || !(+minutes >= 5)} onClick={() => { add([{ id: newId("P-"), title: title.trim(), minutes: Math.round(+minutes) }]); setTitle(""); }}>Add</button>
+            <input aria-label={tr("Topic")} maxLength={120} value={title} placeholder={tr("Topic or lecture")} onChange={e => setTitle(e.target.value)} />
+            <input aria-label={tr("Minutes")} type="number" min="5" max="6000" value={minutes} onChange={e => setMinutes(e.target.value)} />
+            <button type="button" disabled={!title.trim() || !(+minutes >= 5)} onClick={() => { add([{ id: newId("P-"), title: title.trim(), minutes: Math.round(+minutes) }]); setTitle(""); }}>{tr("Add")}</button>
           </div>
         </details>
         <ol className="pl-topics">
@@ -269,7 +270,7 @@ function Setup({ create }: { create: (p: Plan) => void }) {
               <span>{t.title}{t.from ? <small> · p. {t.from}–{t.to}</small> : null}</span>
               <input aria-label={`Minutes for ${t.title}`} type="number" min="1" value={t.minutes}
                 onChange={e => setTopics(topics.map(x => (x.id === t.id ? { ...x, minutes: Math.max(1, Math.round(+e.target.value || 1)) } : x)))} />
-              <small>min</small>
+              <small>{tr("min")}</small>
               <button type="button" aria-label={`Remove ${t.title}`} onClick={() => setTopics(topics.filter(x => x.id !== t.id))}><X /></button>
             </li>
           ))}
@@ -279,8 +280,8 @@ function Setup({ create }: { create: (p: Plan) => void }) {
 
       <div className="pl-actions">
         <p role="alert">{error}</p>
-        <button type="submit" className="pl-primary">Make the best plan for me</button>
-        <button type="button" onClick={() => submit("manual")}>I'll build it myself</button>
+        <button type="submit" className="pl-primary">{tr("Make the best plan for me")}</button>
+        <button type="button" onClick={() => submit("manual")}>{tr("I'll build it myself")}</button>
       </div>
     </form>
   );
@@ -329,16 +330,16 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
   const row = (t: Task) => (
     <tr key={t.id} className={(t.done ? "done" : "") + (dragging === t.id ? " dragging" : "")} draggable
       onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.id); setDragging(t.id); }} onDragEnd={() => { setDragging(""); setOver(""); }}>
-      <td><span className="pl-grip" title="Drag to another day" aria-hidden="true"><GripVertical /></span><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
-      <td>{t.kind === "review" ? <button className="pl-kind pl-review pl-kind-link" title="Open this lecture's flashcards, or its pages if it has none" onClick={() => cards(t)}>{kinds[t.kind]}</button> : <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>}</td>
+      <td><span className="pl-grip" title={tr("Drag to another day")} aria-hidden="true"><GripVertical /></span><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
+      <td>{t.kind === "review" ? <button className="pl-kind pl-review pl-kind-link" title={tr("Open this lecture's flashcards, or its pages if it has none")} onClick={() => cards(t)}>{kinds[t.kind]}</button> : <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>}</td>
       <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}{t.pinned && <Pin className="pl-pin" aria-label="Your change: Replan keeps it" />}</td>
       <td className="pl-min"><input type="number" min="1" max="960" aria-label={`Minutes for ${name(t.topicId)}`} value={t.minutes}
-        onChange={e => { const m = Math.round(+e.target.value); if (m >= 1 && m <= 960) setTask(t.id, { minutes: m }); }} /><small>min</small></td>
+        onChange={e => { const m = Math.round(+e.target.value); if (m >= 1 && m <= 960) setTask(t.id, { minutes: m }); }} /><small>{tr("min")}</small></td>
       <td className="pl-acts">
-        {fileOf(t) && <button title="Open the book in Professor AI" aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!, plan.topics.find(x => x.id === t.topicId)?.from)}><BookOpen /></button>}
+        {fileOf(t) && <button title={tr("Open the book in Professor AI")} aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!, plan.topics.find(x => x.id === t.topicId)?.from)}><BookOpen /></button>}
         {t.kind !== "revision" && <button title={t.kind === "study" ? "Make flashcards for this lecture" : "Review this lecture (its flashcards, or its pages if it has none)"} aria-label={`Flashcards for ${name(t.topicId)}`} onClick={() => cards(t)}><Layers /></button>}
-        {!t.done && <button title="Start in Focus Lab" aria-label={`Start ${name(t.topicId)} in Focus Lab`} onClick={() => start(t)}><Play /></button>}
-        <input type="date" aria-label="Move to day" value={t.day} min={plan.start} max={plan.examDate} onChange={e => e.target.value && setTask(t.id, { day: e.target.value })} />
+        {!t.done && <button title={tr("Start in Focus Lab")} aria-label={`Start ${name(t.topicId)} in Focus Lab`} onClick={() => start(t)}><Play /></button>}
+        <input type="date" aria-label={tr("Move to day")} value={t.day} min={plan.start} max={plan.examDate} onChange={e => e.target.value && setTask(t.id, { day: e.target.value })} />
         <button aria-label={`Delete task ${name(t.topicId)}`} onClick={() => update({ ...plan, tasks: plan.tasks.filter(x => x.id !== t.id) })}><Trash2 /></button>
       </td>
     </tr>
@@ -367,13 +368,13 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
         {!!list.length && <table className="pl-table"><tbody>{list.map(row)}</tbody></table>}
         {adding === d ? (
           <div className="pl-row">
-            <select aria-label="Topic" value={draft.topicId} onChange={e => setDraft({ ...draft, topicId: e.target.value })}>
+            <select aria-label={tr("Topic")} value={draft.topicId} onChange={e => setDraft({ ...draft, topicId: e.target.value })}>
               {plan.topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
             </select>
-            <input aria-label="Minutes" type="number" min="1" value={draft.minutes} onChange={e => setDraft({ ...draft, minutes: e.target.value })} />
-            <button onClick={() => addTask(d)}>Add</button>
+            <input aria-label={tr("Minutes")} type="number" min="1" value={draft.minutes} onChange={e => setDraft({ ...draft, minutes: e.target.value })} />
+            <button onClick={() => addTask(d)}>{tr("Add")}</button>
           </div>
-        ) : <button className="pl-add" onClick={() => setAdding(d)}><Plus /> Add a task</button>}
+        ) : <button className="pl-add" onClick={() => setAdding(d)}><Plus /> {tr("Add a task")}</button>}
       </details>
     );
   };
@@ -385,7 +386,7 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
   return (
     <div className="pl-view">
       <section className="pl-card pl-head">
-        <div className="pl-title"><small>Exam plan</small><h2>{plan.exam}</h2><span>{label(plan.examDate)} · {hours(plan.dailyMinutes)} a day</span></div>
+        <div className="pl-title"><small>{tr("Exam plan")}</small><h2>{plan.exam}</h2><span>{label(plan.examDate)} · {hours(plan.dailyMinutes)} a day</span></div>
         <Ring value={Math.max(0, left) / span} big={String(Math.max(0, left))} small={left === 1 ? "day left" : "days left"} tone="gold" />
         <Ring value={covered(plan)} big={Math.round(covered(plan) * 100) + "%"} small="tasks done" tone="cyan" />
         <Ring value={studyTotal ? focusTotal / studyTotal : 0} big={hours(focusTotal)} small="in Focus Lab" tone="mint" />
@@ -396,14 +397,14 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
           <small>{plan.mode === "auto" ? "Replan to apply. The plan spreads the content evenly, this is only the ceiling." : "The most a day takes when you place a topic on it."}</small>
         </label>
         {plan.mode === "auto" && <label className="pl-review-days">Review after (days)
-          <input defaultValue={(plan.reviewAfter ?? REVIEW_AFTER).join(", ")} placeholder="none"
+          <input defaultValue={(plan.reviewAfter ?? REVIEW_AFTER).join(", ")} placeholder={tr("none")}
             onBlur={e => { const n = parseReviewDays(e.target.value); e.target.value = n.join(", "); if (n.join() !== (plan.reviewAfter ?? REVIEW_AFTER).join()) update({ ...plan, reviewAfter: n }); }} />
-          <small>Replan to apply</small>
+          <small>{tr("Replan to apply")}</small>
         </label>}
         {(plan.mode === "auto" || !plan.tasks.length) && <button onClick={() => update({ ...plan, mode: "auto", tasks: replan(plan, now).tasks })}
-          title="Keep finished tasks and spread the rest from today"><RefreshCw /> {plan.mode === "auto" ? "Replan from today" : "Fill the plan for me"}</button>}
+          title={tr("Keep finished tasks and spread the rest from today")}><RefreshCw /> {plan.mode === "auto" ? "Replan from today" : "Fill the plan for me"}</button>}
         {plan.mode === "auto" && <button onClick={() => update({ ...plan, mode: "manual" })} title="Keep the days as they are, and place everything yourself from now on">Make it my own plan</button>}
-        <button className="pl-delete" onClick={remove} aria-label="Delete this plan"><Trash2 /></button>
+        <button className="pl-delete" onClick={remove} aria-label={tr("Delete this plan")}><Trash2 /></button>
         </div>
       </section>
       {!!check?.short && <p className="pl-warn" role="alert">The content does not fit before the revision days: {hours(check.short)} are left out. About {hours(check.need)} a day would fit it, or move the exam date or drop topics.</p>}
@@ -412,13 +413,13 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
 
       <div className="pl-grid">
         <div className="pl-agenda">
-          {days.some(d => d < now) && <details className="pl-earlier"><summary>Earlier days</summary>{days.filter(d => d < now).map(day)}</details>}
+          {days.some(d => d < now) && <details className="pl-earlier"><summary>{tr("Earlier days")}</summary>{days.filter(d => d < now).map(day)}</details>}
           {days.filter(d => d >= now).map(day)}
-          {!days.some(d => d >= now) && <p className="pl-hint">No study days left before the exam.</p>}
+          {!days.some(d => d >= now) && <p className="pl-hint">{tr("No study days left before the exam.")}</p>}
         </div>
         <Overview plan={plan} days={days} now={now} show={showDay} focusByDay={fx.byDay} />
-        <section className="pl-card" aria-label="Topics">
-          <h3>Topics</h3>
+        <section className="pl-card" aria-label={tr("Topics")}>
+          <h3>{tr("Topics")}</h3>
           {plan.topics.some(t => unplaced(plan, t.id)) && <p className="pl-hint">Drag a topic onto a day to place it there.</p>}
           <ul className="pl-progress">
             {plan.topics.map(t => {
@@ -429,7 +430,7 @@ function PlanView({ plan, sessions, update, remove }: { plan: Plan; sessions: Sa
                   onDragStart={e => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", t.id); setDragTopic(t.id); }} onDragEnd={() => { setDragTopic(""); setOver(""); }}>
                   <span title={t.title}>{t.title}</span>
                   <progress max={t.minutes} value={Math.min(spent, t.minutes)} aria-label={`${t.title}: focus minutes of planned`} />
-                  <button className="pl-delete" aria-label={`Remove topic ${t.title}`} title="Remove this topic and its tasks"
+                  <button className="pl-delete" aria-label={`Remove topic ${t.title}`} title={tr("Remove this topic and its tasks")}
                     onClick={() => { if (confirm(`Remove "${t.title}" and its tasks from this plan?`)) update({ ...plan, topics: plan.topics.filter(x => x.id !== t.id), tasks: plan.tasks.filter(x => x.topicId !== t.id) }); }}><Trash2 /></button>
                   <small>{hours(spent)} focused of {hours(t.minutes)}{unplaced(plan, t.id) ? ` · ${hours(unplaced(plan, t.id))} not on a day yet` : ""}{book ? ` · ${book.read.filter(n => n >= t.from! && n <= t.to!).length}/${t.to! - t.from! + 1} pages` : ""}</small>
                 </li>
@@ -460,23 +461,23 @@ function Backlog({ plan, now, name, update }: { plan: Plan; now: string; name: (
   }
   const byDay = offer ? [...new Set(offer.moves.map(m => m.day))] : [];
   return (
-    <section className="pl-card pl-backlog" aria-label="Backlog">
+    <section className="pl-card pl-backlog" aria-label={tr("Backlog")}>
       <div className="pl-bl-head">
         <span className="pl-bl-icon"><Inbox /></span>
-        <div><h3>Backlog</h3><small>{items.length} unfinished {items.length === 1 ? "task" : "tasks"} from earlier days · {hours(total)}</small></div>
-        {!offer && <button className="pl-primary" onClick={() => setOffer(spreadBacklog(plan, now))}><Sparkles /> Spread it for me</button>}
+        <div><h3>{tr("Backlog")}</h3><small>{items.length} unfinished {items.length === 1 ? "task" : "tasks"} from earlier days · {hours(total)}</small></div>
+        {!offer && <button className="pl-primary" onClick={() => setOffer(spreadBacklog(plan, now))}><Sparkles /> {tr("Spread it for me")}</button>}
       </div>
       {offer && (
-        <div className="pl-offer" role="region" aria-label="Proposed spread">
+        <div className="pl-offer" role="region" aria-label={tr("Proposed spread")}>
           <b>Proposed spread · within your {hours(plan.dailyMinutes)} a day</b>
           {offer.moves.length ? byDay.map(d => (
             <div key={d} className="pl-offer-day"><span>{label(d)} <em>{hours(load(d))} → {hours(load(d) + offer.moves.filter(m => m.day === d).reduce((a, m) => a + m.minutes, 0))}</em></span>
               <ul>{offer.moves.filter(m => m.day === d).map((m, i) => { const t = items.find(x => x.id === m.taskId)!; return <li key={i}><i className={"pl-swatch pl-" + t.kind} />{name(t.topicId)}<em>{hours(m.minutes)}</em></li>; })}</ul></div>
-          )) : <p>There is no free time left before the exam.</p>}
+          )) : <p>{tr("There is no free time left before the exam.")}</p>}
           {offer.left > 0 && <p className="pl-warn">{hours(offer.left)} do not fit without going past your daily time. Move them by hand below, or raise your hours a day.</p>}
           <div className="pl-offer-acts">
-            {offer.moves.length > 0 && <button className="pl-primary" onClick={() => { update(applyMoves(plan, offer.moves)); setOffer(null); }}><Check /> Accept</button>}
-            <button onClick={() => setOffer(null)}>I'll do it myself</button>
+            {offer.moves.length > 0 && <button className="pl-primary" onClick={() => { update(applyMoves(plan, offer.moves)); setOffer(null); }}><Check /> {tr("Accept")}</button>}
+            <button onClick={() => setOffer(null)}>{tr("I'll do it myself")}</button>
           </div>
         </div>
       )}
@@ -486,17 +487,17 @@ function Backlog({ plan, now, name, update }: { plan: Plan; now: string; name: (
             <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>
             <span className="pl-bl-topic" title={name(t.topicId)}><span>{name(t.topicId)}</span><small>from {label(t.day)} · {hours(t.minutes)} left</small></span>
             <span className="pl-bl-acts">
-              <input type="date" aria-label="Move to day" value={f.day} min={now} max={last} onChange={e => set(t, { day: e.target.value })} />
-              <span className="pl-bl-min"><input type="number" aria-label="Minutes to move" min={1} max={t.minutes} value={f.minutes} onChange={e => set(t, { minutes: e.target.value })} />min</span>
+              <input type="date" aria-label={tr("Move to day")} value={f.day} min={now} max={last} onChange={e => set(t, { day: e.target.value })} />
+              <span className="pl-bl-min"><input type="number" aria-label={tr("Minutes to move")} min={1} max={t.minutes} value={f.minutes} onChange={e => set(t, { minutes: e.target.value })} />{tr("min")}</span>
               {f.day && (() => { const after = load(f.day) + Math.min(+f.minutes || 0, t.minutes), over = after > plan.dailyMinutes; return (
-                <span className={"pl-bl-load" + (over ? " over" : "")} title="Time planned on that day after the move">{hours(after)} / {hours(plan.dailyMinutes)}{over ? " · over" : ""}</span>); })()}
-              <button className="pl-bl-move" onClick={() => move(t)}>Move</button>
-              <button aria-label={`Drop ${name(t.topicId)}`} title="Drop it" onClick={() => update({ ...plan, tasks: plan.tasks.filter(x => x.id !== t.id) })}><Trash2 /></button>
+                <span className={"pl-bl-load" + (over ? " over" : "")} title={tr("Time planned on that day after the move")}>{hours(after)} / {hours(plan.dailyMinutes)}{over ? " · over" : ""}</span>); })()}
+              <button className="pl-bl-move" onClick={() => move(t)}>{tr("Move")}</button>
+              <button aria-label={`Drop ${name(t.topicId)}`} title={tr("Drop it")} onClick={() => update({ ...plan, tasks: plan.tasks.filter(x => x.id !== t.id) })}><Trash2 /></button>
             </span>
           </div>
         ); })}
       </div>
-      <p className="pl-hint">Move part of the minutes to split a task over several days.</p>
+      <p className="pl-hint">{tr("Move part of the minutes to split a task over several days.")}</p>
     </section>
   );
 }
@@ -537,25 +538,25 @@ function Overview({ plan, days, now, show, focusByDay }: { plan: Plan; days: str
     return (
               <div className={"pl-tip" + (met ? " met" : "")} aria-hidden="true" style={{ left: hover.x, top: hover.y }}>
                 <b>{label(d)}</b>
-                {all ? <><span><em>Focus Lab</em> {hours(spent)} <em>of</em> {hours(all)}</span>
+                {all ? <><span><em>{tr("Focus Lab")}</em> {hours(spent)} <em>{tr("of")}</em> {hours(all)}</span>
                 <span className="pl-tipbar"><i style={{ width: pct + "%" }} /></span></> : <span><em>Nothing planned{spent ? ` · ${hours(spent)} in Focus Lab` : ""}</em></span>}
                 {order.map(k => { const m = list.filter(t => t.kind === k).reduce((a, t) => a + t.minutes, 0); return m ? <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]} {hours(m)}</span> : null; })}
                 {list.length > 0 && <span><em>{list.filter(t => t.done).length}/{list.length} tasks done</em></span>}
                 {list.length > 0 && <ul className="pl-tiplist">{list.slice(0, 6).map(t => (
                   <li key={t.id} className={t.done ? "done" : ""}><i className={"pl-swatch pl-" + t.kind} /><span>{plan.topics.find(x => x.id === t.topicId)?.title ?? "Task"}</span><em>{t.done ? "✓" : hours(t.minutes)}</em></li>
                 ))}{list.length > 6 && <li><em>+{list.length - 6} more</em></li>}</ul>}
-                {met && <strong>✓ Day goal reached</strong>}
+                {met && <strong>{tr("✓ Day goal reached")}</strong>}
               </div>
     );
   };
   return (
-    <section ref={box} className="pl-card pl-overview" aria-label="Plan overview">
+    <section ref={box} className="pl-card pl-overview" aria-label={tr("Plan overview")}>
       {dayTip()}
-      <h3>Plan at a glance</h3>
+      <h3>{tr("Plan at a glance")}</h3>
       <div className="pl-stats">
-        <div><b>{hours(total)}</b><small>planned</small></div>
+        <div><b>{hours(total)}</b><small>{tr("planned")}</small></div>
         <div><b>{hours(done)}</b><small>ticked done ({total ? Math.round(100 * done / total) : 0}%)</small></div>
-        <div><b>{hours(focusAll)}</b><small><i className="pl-swatch pl-focus" />Focus Lab</small></div>
+        <div><b>{hours(focusAll)}</b><small><i className="pl-swatch pl-focus" />{tr("Focus Lab")}</small></div>
         {order.map(k => <div key={k}><b>{hours(sum(t => t.kind === k))}</b><small><i className={"pl-swatch pl-" + k} />{kinds[k]}</small></div>)}
       </div>
       <div className="pl-chart" role="img" aria-label={`Minutes planned per day, up to ${hours(plan.dailyMinutes)} a day`}>
@@ -580,7 +581,7 @@ function Overview({ plan, days, now, show, focusByDay }: { plan: Plan; days: str
           );
         })}
       </div>
-      <p className="pl-legend">{order.map(k => <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]}</span>)}<span><i className="pl-swatch pl-focus" />Focus Lab time</span><span><i className="pl-swatch pl-met" />Day goal reached</span><span><i className="pl-swatch pl-line" />Daily time</span> <small>Click a day to open it.</small></p>
+      <p className="pl-legend">{order.map(k => <span key={k}><i className={"pl-swatch pl-" + k} />{kinds[k]}</span>)}<span><i className="pl-swatch pl-focus" />{tr("Focus Lab time")}</span><span><i className="pl-swatch pl-met" />{tr("Day goal reached")}</span><span><i className="pl-swatch pl-line" />{tr("Daily time")}</span> <small>{tr("Click a day to open it.")}</small></p>
     </section>
   );
 }
@@ -594,12 +595,12 @@ export function PlanCard() {
     <article className="planner pl-dash pl-empty">
       <span className="pl-dash-icon"><CalendarDays /></span>
       <div className="pl-dash-copy">
-        <small className="pl-badge"><Sparkles /> Study Plan</small>
-        <h2>Your exam deserves a plan</h2>
-        <p>Add your exam date and your book's lectures, and MEDQUEST builds a day-by-day plan with reviews.</p>
-        <ol className="pl-steps"><li><b>1</b> Exam date</li><li><b>2</b> Your lectures</li><li><b>3</b> Daily plan + reviews</li></ol>
+        <small className="pl-badge"><Sparkles /> {tr("Study Plan")}</small>
+        <h2>{tr("Your exam deserves a plan")}</h2>
+        <p>{tr("Add your exam date and your book's lectures, and MEDQUEST builds a day-by-day plan with reviews.")}</p>
+        <ol className="pl-steps"><li><b>1</b> {tr("Exam date")}</li><li><b>2</b> {tr("Your lectures")}</li><li><b>3</b> {tr("Daily plan + reviews")}</li></ol>
       </div>
-      <button className="pl-primary pl-cta" onClick={go}>Start your plan now <ArrowRight /></button>
+      <button className="pl-primary pl-cta" onClick={go}>{tr("Start your plan now")} <ArrowRight /></button>
     </article>
   );
   const fx = focused(plan, sessions), focusTotal = Object.values(fx.byTopic).reduce((a, m) => a + m, 0);
@@ -611,13 +612,13 @@ export function PlanCard() {
   return (
     <article className="planner pl-dash">
       <div className="pl-card pl-head">
-        <div className="pl-title"><small>Study plan</small><h2>{plan.exam}</h2>
+        <div className="pl-title"><small>{tr("Study plan")}</small><h2>{plan.exam}</h2>
           <span>{label(plan.examDate)} · today {todays.filter(t => t.done).length}/{todays.length} tasks</span>
           {next && nextTopic && <span className="pl-next"><Play /> Next{next.day === now ? "" : " · " + label(next.day)}: <b>{nextTopic.title}</b> <em>{next.minutes} min</em></span>}</div>
         <Ring value={Math.max(0, left) / span} big={String(Math.max(0, left))} small={left === 1 ? "day left" : "days left"} tone="gold" />
         <Ring value={covered(plan)} big={Math.round(covered(plan) * 100) + "%"} small="tasks done" tone="cyan" />
         <Ring value={studyTotal ? focusTotal / studyTotal : 0} big={hours(focusTotal)} small="in Focus Lab" tone="mint" />
-        <button className="pl-primary pl-cta" onClick={go}>Open plan <ArrowRight /></button>
+        <button className="pl-primary pl-cta" onClick={go}>{tr("Open plan")} <ArrowRight /></button>
       </div>
       <Overview plan={plan} days={days} now={now} show={go} focusByDay={fx.byDay} />
     </article>

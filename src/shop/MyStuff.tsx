@@ -7,6 +7,7 @@ import { items, readItems } from "../battle/fight";
 import { backgroundArt, backgrounds, frameArt, frames, nameColors, nameFonts, nameStyle, owns, petArt, pets, titles, useCosmetics, wear, type Background, type Frame, type NameColor, type NameFont, type Pet, type Title } from "./cosmetics";
 import { href } from "../navigation";
 import "./shop-page.css";
+import { tr } from "../i18n";
 
 type Kind = "frame" | "background" | "pet" | "title" | "color" | "font";
 const img = (src: string) => <img src={src} alt="" loading="lazy" />;
@@ -62,7 +63,7 @@ export default function MyStuff({ tab }: { tab: "helpers" | "looks" | "pets" | "
               <article key={o} className={`cosmetic-card skin${on ? " on" : ""}`}>
                 <div className="cosmetic-art"><Portrait className="skin-art" look={{ ...look, outfit: o }} /></div>
                 <b>{outfits[o].label}</b>
-                <button className="shop-wear" aria-pressed={on} disabled={on} onClick={() => skin(o)}>{on ? <><Check /> Wearing</> : "Wear"}</button>
+                <button className="shop-wear" aria-pressed={on} disabled={on} onClick={() => skin(o)}>{on ? <><Check /> {tr("Wearing")}</> : "Wear"}</button>
               </article>
             );
           })}

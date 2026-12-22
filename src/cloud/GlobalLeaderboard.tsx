@@ -6,11 +6,12 @@ import { useBust } from "../avatar/StudentCard";
 import { loadLook } from "../avatar/colors";
 import { usePrizes, useTitles } from "./awards";
 import "./friends.css";
+import { tr } from "../i18n";
 
 // Global leaderboard (migration 0009): top 50 students by XP or study time, plus your own place.
 type Row = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; level: number; value: number; study_minutes: number; rank: number; me: boolean };
 const periods = { day: "Daily", week: "Weekly", month: "Monthly", all: "All-Time" } as const;
-const resets = { day: "Resets every day", week: "Resets every Saturday", month: "Resets on the 1st of each month", all: "All time, never resets" } as const;
+const resets = { day: tr("Resets every day"), week: tr("Resets every Saturday"), month: "Resets on the 1st of each month", all: tr("All time, never resets") } as const;
 const xp = (v: number) => `${v.toLocaleString()} XP`;
 const study = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 // Time left until the period restarts (Saturday 00:00 / the 1st / midnight), in the student's own clock.
@@ -37,7 +38,7 @@ export function GlobalLeaderboard() {
     });
   }, [period]);
   const titles = useTitles((rows ?? []).map((r) => r.id)), prizes = usePrizes();
-  if (!supabase) return <Empty>The leaderboard needs a student account.</Empty>;
+  if (!supabase) return <Empty>{tr("The leaderboard needs a student account.")}</Empty>;
 
   const ranked = (rows ?? []).filter((r) => r.rank > 0),
     podium = ranked.filter((r) => r.rank <= 3),
@@ -49,9 +50,9 @@ export function GlobalLeaderboard() {
     <div className="board global">
       <div className="board-hero">
         <div>
-          <small>MEDQUEST Hall of Doctors</small>
+          <small>{tr("MEDQUEST Hall of Doctors")}</small>
           <h2>{periods[period]} ranking</h2>
-          <p>Ranked by XP. Every study minute, answer and battle earns XP.</p>
+          <p>{tr("Ranked by XP. Every study minute, answer and battle earns XP.")}</p>
         </div>
         <div className="board-clock">
           <small>{period === "all" ? "Season" : "Resets in"}</small>
@@ -65,7 +66,7 @@ export function GlobalLeaderboard() {
         </div>
       </div>
       {(period === "week" || period === "month") && prizes.some((p) => p.kind === period) && (
-        <section className="prize-vault" aria-label="Prizes">
+        <section className="prize-vault" aria-label={tr("Prizes")}>
           <div className="prize-head"><small>{period === "week" ? "Weekly prize vault" : "Monthly honours"}</small><span>Paid to your account when the {period === "week" ? "week" : "month"} ends</span></div>
           <div className="prize-grid">
             {prizes.filter((p) => p.kind === period).map((p, i, all) => {
@@ -83,8 +84,8 @@ export function GlobalLeaderboard() {
           </div>
         </section>
       )}
-      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>Loading leaderboard…</Empty> : !ranked.length ? (
-        <Empty>Nobody has scored in this period yet. Study or answer questions to take first place.</Empty>
+      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>{tr("Loading leaderboard…")}</Empty> : !ranked.length ? (
+        <Empty>{tr("Nobody has scored in this period yet. Study or answer questions to take first place.")}</Empty>
       ) : (
         <>
           <div className="podium">
@@ -103,10 +104,10 @@ export function GlobalLeaderboard() {
         <div className="board-mine" role="status">
           <b className="board-rank">{mine.rank ? `#${mine.rank}` : "—"}</b>
           <span className="board-who">
-            <b>Your position</b>
+            <b>{tr("Your position")}</b>
             <small>{mine.rank === 0 ? "Hidden from the leaderboard or no points yet. Change it in Friends › Privacy." :
               above ? `${xp(above.value - mine.value)} behind #${above.rank} ${above.full_name}` : mine.rank === 1 ? "You are first. Hold the lead." : ""}</small>
-            {above && <progress value={mine.value} max={above.value} aria-label="Progress to the next place" />}
+            {above && <progress value={mine.value} max={above.value} aria-label={tr("Progress to the next place")} />}
           </span>
           <span className="board-score"><b>{xp(mine.value)}</b><small>⏱ {study(mine.study_minutes)}</small></span>
         </div>
@@ -123,7 +124,7 @@ function Podium({ row, title }: { row: Row; title?: string }) {
     <div className={`podium-spot p${row.rank}${row.me ? " me" : ""}`}>
       <span className="podium-crown">{["🥇", "🥈", "🥉"][row.rank - 1]}</span>
       <canvas className="friend-portrait" ref={useBust(useLook(row))} role="img" aria-label="" />
-      <b>{row.me ? "You" : row.full_name}</b>
+      <b>{row.me ? tr("You") : row.full_name}</b>
       {title && <small className="student-title">🏆 {title}</small>}
       <small className="friend-id">{playerId(row.student_no)} · LV {row.level}</small>
       <b className="podium-value">{xp(row.value)}</b>

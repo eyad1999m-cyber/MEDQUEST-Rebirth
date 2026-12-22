@@ -930,3 +930,6 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 .gift small { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .gift b { text-transform: none; letter-spacing: 0; }
 @keyframes rain-fall { 0% { opacity: 0; transform: translateY(0) rotate(0); } 10% { opacity: 1; } 100% { opacity: 1; transform: translateY(112vh) rotate(var(--r, 300deg)); } }
+/* Arabic / RTL: mirror the sidebar and keep numbers readable */
+:root[dir="rtl"] body { font-family: "Segoe UI", Tahoma, system-ui, sans-serif; }
+:root[dir="rtl"] .gift-rain { direction: ltr; }

@@ -6,9 +6,10 @@ import { HospitalStats } from "../hospital/HospitalStats";
 import { StudyStats } from "./StudyStats";
 import { StudyCharts, type Range } from "./StudyCharts";
 import "./card.css";
+import { tr } from "../i18n";
 
 const ranges: [Range, string, number][] = [["week", "Week", 7], ["month", "Month", 30], ["year", "Year", 365]];
-const greeting = (h: number) => (h < 5 ? "Late night, doctor" : h < 12 ? "Good morning, doctor" : h < 18 ? "Good afternoon, doctor" : "Good evening, doctor");
+const greeting = (h: number) => (h < 5 ? tr("Late night, doctor") : h < 12 ? tr("Good morning, doctor") : h < 18 ? tr("Good afternoon, doctor") : tr("Good evening, doctor"));
 
 // Sidebar Personal > Statistics: a motivation banner, study totals for the picked range, streaks, charts and the heatmap.
 export function Statistics() {
@@ -28,11 +29,11 @@ export function Statistics() {
         <div className="stats-streak" aria-label={`Current streak ${a.current} days, best ${a.longest} days`}>
           <Flame className={a.current ? "lit" : ""} aria-hidden="true" />
           <b>{a.current}</b>
-          <span>day streak</span>
+          <span>{tr("day streak")}</span>
           <small><Trophy aria-hidden="true" /> Best {a.longest}</small>
         </div>
       </section>
-      <div className="stats-range" role="group" aria-label="Time range">
+      <div className="stats-range" role="group" aria-label={tr("Time range")}>
         {ranges.map(([r, label]) => (
           <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}>{label}</button>
         ))}

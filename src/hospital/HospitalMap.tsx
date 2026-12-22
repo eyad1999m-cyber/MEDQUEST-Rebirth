@@ -10,6 +10,8 @@ import { growth } from "./share";
 import { readSky } from "./sky";
 import { Burst, useUpgrade } from "./Upgrade";
 import { useLeave, useZoom } from "./useZoom";
+import { tr } from "../i18n";
+import { trf } from "./words";
 
 // The 3 × 3 building seen from its front corner, back rows first so nearer rooms cover the ones behind.
 const PLAN: DepartmentId[][] = [["icu", "ot", "lab"], ["er", "room", "ultrasound"], ["garage", "pharmacy", "reception"]];
@@ -43,7 +45,7 @@ export default function HospitalMap({ visiting, door, goOutside: showOutside, co
     const updated = { ...now, [id]: next.level };
     writeLevels(localStorage, updated); from.current = now[id];
     look(id); stage.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    start(id, now[id] ? `${nameOf(id)} upgraded!` : `${nameOf(id)} is open!`, next.level, MAX_LEVEL, () => setLevels(updated));
+    start(id, trf(now[id] ? "{name} upgraded!" : "{name} is open!", { name: tr(nameOf(id)) }), next.level, MAX_LEVEL, () => setLevels(updated));
   };
   const patient = person(readWard(storage) ?? { patient: 0 });
   const d = departments.find(x => x.id === picked)!, level = levels[d.id];
@@ -51,9 +53,9 @@ export default function HospitalMap({ visiting, door, goOutside: showOutside, co
   const whole = growth(storage, levels);
   const short = next ? next.cost - coins : 0, sky = readSky(storage).on, spot = CELLS.find(c => c.id === picked)!;
   return (
-    <section className="hs-map" aria-label="Hospital departments" ref={view}>
+    <section className="hs-map" aria-label={tr("Hospital departments")} ref={view}>
       <p className="hs-map-intro">
-        <button type="button" className="hs-go-out" onClick={goOutside}>← Outside</button>{visiting ? "Tap a room to look inside." : <>Tap a room to go in, then open or upgrade it with coins from your focus sessions. You have <b>✦ {coins.toLocaleString("en-US")}</b>.</>}
+        <button type="button" className="hs-go-out" onClick={goOutside}>{tr("← Outside")}</button>{visiting ? tr("Tap a room to look inside.") : trf("Tap a room to go in, then open or upgrade it with coins from your focus sessions. You have ✦ {n}.", { n: coins.toLocaleString("en-US") })}
         {import.meta.env.DEV && !visiting && <button type="button" className="hs-test-coins" onClick={() => addTestCoins(localStorage, 5000)}>+5,000 test coins (dev only)</button>}
       </p>
       <div className={`hs-stage ${sky}` + (close ? " close" : "") + (leaving ? " leaving" : "")} ref={stage}
@@ -64,7 +66,7 @@ export default function HospitalMap({ visiting, door, goOutside: showOutside, co
         <li className="hs-garden" aria-hidden="true"><img src={`/hospital/garden${sky === "night" ? "-night" : ""}.webp`} alt="" /><i className="hs-sky" /></li>
         {CELLS.map(({ id, x, y }) => {
           const locked = levels[id] === 0, fresh = built?.id === id ? built : null;
-          const name = nameOf(id), state = id === "room" ? (visiting ? "Patient" : "Your patient") : locked ? "Locked" : `Level ${levels[id]}`;
+          const name = tr(nameOf(id)), state = id === "room" ? tr(visiting ? "Patient" : "Your patient") : locked ? tr("Locked") : trf("Level {n}", { n: levels[id] });
           return (
             <li key={id} className={"hs-tile" + (locked ? " locked" : "") + (picked === id ? " picked" : "")} style={{ "--x": x, "--y": y } as CSSProperties}>
               <div className={"hs-tile-art" + (fresh ? " built" : "") + (charging === id ? " charging" : "")} key={fresh?.at}>
@@ -80,31 +82,31 @@ export default function HospitalMap({ visiting, door, goOutside: showOutside, co
         })}
       </ul>
       {close && <div className="hs-move">
-        <button type="button" onClick={() => setClose(false)}><Maximize2 /> All rooms</button>
-        <button type="button" aria-label="Room to the left" onClick={() => step(-1)}><ArrowLeft /></button>
-        <button type="button" aria-label="Room to the right" onClick={() => step(1)}><ArrowRight /></button>
+        <button type="button" onClick={() => setClose(false)}><Maximize2 /> {tr("All rooms")}</button>
+        <button type="button" aria-label={tr("Room to the left")} onClick={() => step(-1)}><ArrowLeft /></button>
+        <button type="button" aria-label={tr("Room to the right")} onClick={() => step(1)}><ArrowRight /></button>
       </div>}
       {built && <Burst key={built.at} {...built} />}
       </div>
       <aside className="hs-dept" aria-live="polite">
-        <h4>{d.name}</h4>
-          {d.id !== "room" && <p className="hs-pips" aria-label={`Level ${level} of ${MAX_LEVEL}`}>
+        <h4>{tr(d.name)}</h4>
+          {d.id !== "room" && <p className="hs-pips" aria-label={trf("Level {n} of {of}", { n: level, of: MAX_LEVEL })}>
             {Array.from({ length: MAX_LEVEL }, (_, i) => <i key={i} className={i < level ? "on" : ""} />)}
-            <small>{level ? `Level ${level}` : "Locked"}</small>
+            <small>{level ? trf("Level {n}", { n: level }) : tr("Locked")}</small>
           </p>}
-          <p>{d.blurb}{d.id === "room" && !visiting && " Its walls, floor and equipment are upgraded inside the room."}</p>
-          {visiting ? null : d.id === "room" ? <button type="button" className="hs-visit" onClick={openRoom}>Visit your patient</button>
+          <p>{tr(d.blurb)}{d.id === "room" && !visiting && ` ${tr("Its walls, floor and equipment are upgraded inside the room.")}`}</p>
+          {visiting ? null : d.id === "room" ? <button type="button" className="hs-visit" onClick={openRoom}>{tr("Visit your patient")}</button>
             : next ? <>
               <button type="button" disabled={blocked || short > 0 || !!charging} onClick={() => build(d.id)}>
-                {level ? `Upgrade to ${next.level}` : "Open"} · ✦ {next.cost.toLocaleString("en-US")}
+                {level ? trf("Upgrade to {n}", { n: next.level }) : tr("Open")} · ✦ {next.cost.toLocaleString("en-US")}
               </button>
               {!blocked && short > 0 && <div className="hs-goal">
-                <progress value={coins} max={next.cost} aria-label="Coins saved for this upgrade" />
-                <small>{short.toLocaleString("en-US")} coins to go: {Math.ceil(short / COINS_PER_MINUTE).toLocaleString("en-US")} focus minutes</small>
+                <progress value={coins} max={next.cost} aria-label={tr("Coins saved for this upgrade")} />
+                <small>{trf("{n} coins to go: {min} focus minutes", { n: short.toLocaleString("en-US"), min: Math.ceil(short / COINS_PER_MINUTE).toLocaleString("en-US") })}</small>
               </div>}
-              {blocked && <small className="hs-needs">Needs {next.missing.map(([id, n]) => `${nameOf(id)} level ${n}`).join(" and ")}</small>}
-            </> : <small className="hs-top">★ Top level reached</small>}
-          {!visiting && <div className="hs-goal hs-whole"><progress value={whole.percent} max={100} aria-label="Hospital built" /><small>Your hospital: {whole.percent}% built</small></div>}
+              {blocked && <small className="hs-needs">{trf("Needs {what}", { what: next.missing.map(([id, n]) => trf("{dept} level {n}", { dept: tr(nameOf(id)), n })).join(tr(" and ")) })}</small>}
+            </> : <small className="hs-top">{tr("★ Top level reached")}</small>}
+          {!visiting && <div className="hs-goal hs-whole"><progress value={whole.percent} max={100} aria-label={tr("Hospital built")} /><small>{trf("Your hospital: {n}% built", { n: whole.percent })}</small></div>}
       </aside>
     </section>
   );

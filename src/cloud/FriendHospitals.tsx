@@ -7,6 +7,7 @@ import HospitalMap from "../hospital/HospitalMap";
 import { Outside, VISIT_KEY } from "../hospital/Hospital";
 import { growth, hospitalStorage, type HospitalState } from "../hospital/share";
 import type { DepartmentId } from "../hospital/departments";
+import { tr } from "../i18n";
 
 type Row = { id: string; student_no: number; full_name: string | null; state: HospitalState; updated_at: string };
 
@@ -27,7 +28,7 @@ export function FriendHospitals() {
     return (
       <section className="hs-map-visit" aria-label={`${name}'s hospital`}>
         <div className="hs-visit-bar">
-          <button type="button" className="hs-go-out" onClick={() => { setOpen(null); setDoor(undefined); }}><ArrowLeft /> Friends</button>
+          <button type="button" className="hs-go-out" onClick={() => { setOpen(null); setDoor(undefined); }}><ArrowLeft /> {tr("Friends")}</button>
           <h3>{name}'s hospital</h3>
           <Growth storage={storage} />
         </div>

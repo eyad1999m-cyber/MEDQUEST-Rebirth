@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { Bar, XP, Coins, Action } from "./ui";
 import { type Demo } from "./demo";
+import { t, tr } from "./i18n";
+import { shown, trf } from "./hospital/words";
 import { useContext, useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Gift as GiftIcon } from "lucide-react";
@@ -54,12 +56,12 @@ function GiftCard({ state, coins, accept, close }: { state: "offer" | "won"; coi
       {state === "won" && <div className="gift-rain" aria-hidden="true">{rain.map((q, i) => <i key={i} className={"rain " + q.k} style={{ left: `${q.l}%`, "--c": q.c, "--r": `${q.r}deg`, animationDelay: `${q.t}ms`, animationDuration: `${q.d}ms` } as CSSProperties} />)}</div>}
       <div className="gift-card">
         <GiftIcon />
-        <h2 id="gift-title">{state === "won" ? `+${coins} coins` : "Your daily gift"}</h2>
-        <p>{state === "won" ? "Added to your coins. A new gift is waiting tomorrow." : `You studied here for 5 minutes. Take ${giftCoins} coins.`}</p>
+        <h2 id="gift-title">{state === "won" ? `+${coins} coins` : t("Your daily gift")}</h2>
+        <p>{state === "won" ? t("Added to your coins. A new gift is waiting tomorrow.") : `You studied here for 5 minutes. Take ${giftCoins} coins.`}</p>
         <div className="row gift-actions">
-          {state === "won" ? <button className="action" autoFocus onClick={close}>Continue</button> : <>
-            <button className="action" autoFocus onClick={accept}>Accept</button>
-            <button className="gift-no" onClick={close}>Not now</button>
+          {state === "won" ? <button className="action" autoFocus onClick={close}>{t("Continue")}</button> : <>
+            <button className="action" autoFocus onClick={accept}>{t("Accept")}</button>
+            <button className="gift-no" onClick={close}>{t("Not now")}</button>
           </>}
         </div>
       </div>
@@ -71,12 +73,12 @@ function GiftChip() {
   const ready = !gift.claimed && gift.secs >= giftSeconds, left = giftSeconds - gift.secs, p = Math.round((gift.secs / giftSeconds) * 100);
   const accept = () => { const c = claim(); if (c > 0) setWon(c); };
   const modal = card && createPortal(<GiftCard state={gift.claimed ? "won" : "offer"} coins={won} accept={accept} close={() => setCard(false)} />, document.body);
-  if (gift.claimed) return <>{modal}<div className="gift done" role="status"><GiftIcon /><span><b>{won ? `+${won} coins` : "Gift opened"}</b><small>A new gift is waiting tomorrow</small></span></div></>;
-  if (ready) return <>{modal}<button className="gift ready" onClick={() => setCard(true)}><GiftIcon /><span><b>Your gift is ready</b><small>Tap to open it</small></span></button></>;
+  if (gift.claimed) return <>{modal}<div className="gift done" role="status"><GiftIcon /><span><b>{won ? `+${won} coins` : t("Gift opened")}</b><small>{t("A new gift is waiting tomorrow")}</small></span></div></>;
+  if (ready) return <>{modal}<button className="gift ready" onClick={() => setCard(true)}><GiftIcon /><span><b>{t("Your gift is ready")}</b><small>{t("Tap to open it")}</small></span></button></>;
   return (
     <div className="gift" role="status" style={{ "--p": `${p}%` } as CSSProperties}>
       <i className="gift-ring"><GiftIcon /></i>
-      <span><b>{p >= 80 ? "Almost there" : p >= 50 ? "Halfway to your gift" : "A gift is waiting for you"}</b>
+      <span><b>{p >= 80 ? t("Almost there") : p >= 50 ? t("Halfway to your gift") : t("A gift is waiting for you")}</b>
         <small>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} of studying here · {giftCoins} coins</small></span>
     </div>
   );
@@ -85,7 +87,7 @@ function Player({ xp }: { xp: number }) {
   const account = useContext(CardContext), card = account?.card;
   const { current } = studyAnalytics(readSamples(localStorage)), worn = useCosmetics().background, campus = useCampusGift(), [seen, setSeen] = useState(giftSeen);
   // Plain blue by default; the campus picture is a gift (src/gift.ts); a background worn from the Shop wins.
-  const name = card ? `Dr. ${card.full_name.split(/\s+/).slice(0, 2).join(" ")}` : "Doctor";
+  const name = card ? `Dr. ${card.full_name.split(/\s+/).slice(0, 2).join(" ")}` : tr("Doctor");
   return (
     <article className={"hero row" + (worn || campus ? "" : " plain")} style={worn ? { "--scene": `url("${new URL(backgroundArt(worn), location.href)}")`, "--scene-position": "center", "--scene-mobile": "center" } as CSSProperties : bannerStyle("campus")}>
       <a className="portrait-link" href={href("Profile")} title="Open your profile">
@@ -96,7 +98,7 @@ function Player({ xp }: { xp: number }) {
       <div className="player">
         <h2>{name}</h2>
         <div className="row cyan">
-          <ShieldPlus /> {card ? `Year ${card.academic_year} · ${card.specialization || card.university || "Medical student"}` : "Medical student"}
+          <ShieldPlus /> {card ? `Year ${card.academic_year} · ${card.specialization || card.university || "Medical student"}` : tr("Medical student")}
         </div>
         <LevelJourney xp={xp} className="level-link">
           <div className="row level">
@@ -126,7 +128,7 @@ function Learning({ show }: { show: (s: string) => void }) {
       <article className="study art">
         <h2>
           <BookOpen />
-          Continue Studying
+          {tr("Continue Studying")}
         </h2>
         {stop ? (
           <>
@@ -137,28 +139,28 @@ function Learning({ show }: { show: (s: string) => void }) {
               <Bar value={percent(stop.lecture.read, stop.lecture.pages)} label="Lecture progress" />
               {percent(stop.lecture.read, stop.lecture.pages)}%
             </div>}
-            <button className="action row" onClick={() => openBook(stop.file.id, stop.page)}>Continue Study</button>
+            <button className="action row" onClick={() => openBook(stop.file.id, stop.page)}>{tr("Continue Study")}</button>
           </>
         ) : (
           <>
-            <p>Add your books in the Library, then pick up from the last page you read.</p>
-            <Action to="My Studies">My Studies</Action>
+            <p>{tr("Add your books in the Library, then pick up from the last page you read.")}</p>
+            <Action to="My Studies">{tr("My Studies")}</Action>
           </>
         )}
       </article>
       <article className="ai art">
         <h2>
           <Sparkles />
-          Professor AI
+          {tr("Professor AI")}
         </h2>
-        <p>Your personal medical tutor</p>
+        <p>{tr("Your personal medical tutor")}</p>
         <div className="prompts">
           <button
             className="action"
             onClick={() => show("Start study session")}
           >
             <Sparkles />
-            Start study session
+            {tr("Start study session")}
           </button>
           {[
             "Explain a medical topic",
@@ -190,9 +192,9 @@ function Question() {
   const renews = countdown(nextReset("daily", new Date(now)) - now);
   if (!t) return (
     <article className="question">
-      <h2><CircleHelp />Daily Question</h2>
+      <h2><CircleHelp />{tr("Daily Question")}</h2>
       <p>Your daily question comes from the questions you solve. Add questions in Practice or a question book in the Library.</p>
-      <Action to="Practice">Practice</Action>
+      <Action to="Practice">{tr("Practice")}</Action>
     </article>
   );
   const { q, choice } = t, done = choice !== undefined, right = choice === q.correct;
@@ -213,7 +215,7 @@ function Question() {
       <div className="split">
         <h2>
           <CircleHelp />
-          Daily Question
+          {tr("Daily Question")}
         </h2>
         <span className="row">
           <b className="badge">+{dailyReward.coins} coins · +{dailyReward.xp} XP</b>
@@ -262,23 +264,23 @@ function Patient() {
       <div className="split">
         <h2>
           <HeartPulse />
-          Patient Care
+          {tr("Patient Care")}
         </h2>
-        <small>{c.condition}</small>
+        <small>{tr(c.condition)}</small>
       </div>
       <div className="row patient">
-        <i className="ward-face" role="img" aria-label={c.patient.name} style={{ backgroundImage: portrait(c.patient, "stand").reverse().map((src) => `url(${src})`).join(", ") }} />
+        <i className="ward-face" role="img" aria-label={shown(c.patient).name} style={{ backgroundImage: portrait(c.patient, "stand").reverse().map((src) => `url(${src})`).join(", ") }} />
         <div>
-          <h3>{c.patient.name}</h3>
-          <p>{c.died ? "Lost · a new patient is waiting" : c.complete ? "Recovered · ready to go home" : c.visitedToday ? "Visited today" : "Waiting for your visit today"}</p>
+          <h3>{shown(c.patient).name}</h3>
+          <p>{c.died ? tr("Lost · a new patient is waiting") : c.complete ? tr("Recovered · ready to go home") : c.visitedToday ? tr("Visited today") : tr("Waiting for your visit today")}</p>
         </div>
       </div>
       <div className="split">
-        Blood <b>{c.blood}%</b>
+        {tr("Blood")} <b>{c.blood}%</b>
       </div>
       <Bar value={c.blood} label="Blood level" />
-      <p>{c.done} of {c.length} care days done</p>
-      <Action to="My Hospital">Visit Hospital</Action>
+      <p>{trf("{done} of {length} care days done", { done: c.done, length: c.length })}</p>
+      <Action to="My Hospital">{tr("Visit Hospital")}</Action>
     </article>
   );
 }

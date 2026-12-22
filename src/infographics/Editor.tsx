@@ -3,6 +3,7 @@ import { EyeOff, Hand, Highlighter, ImagePlus, Maximize, Minimize, ScanText, Tex
 import { cleanWords, ocrText, readPicture, type OcrWord } from "../tutor/ocr";
 import { pan } from "./pan";
 import { MAX_BYTES, type Cover } from "./store";
+import { tr } from "../i18n";
 
 /** Everything on the board (the picture is fixed, highlights and text can be moved). x, y, w are fractions of the board width; ratio is height / width. */
 type Base = { id: number; x: number; y: number; w: number };
@@ -263,17 +264,17 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
         </label>}
         <button onClick={() => put({ kind: "mark", color: markColors[0], x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><Highlighter /> Highlight</button>
         <button onClick={() => put({ kind: "text", text: "Your text", color: textColors[0], size: 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> Text</button>
-        <button onClick={() => put({ kind: "cover", x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><EyeOff /> Cover</button>
-        <button disabled={sel === null} onClick={() => sel !== null && remove(sel)}><Trash2 /> Delete</button>
+        <button onClick={() => put({ kind: "cover", x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><EyeOff /> {tr("Cover")}</button>
+        <button disabled={sel === null} onClick={() => sel !== null && remove(sel)}><Trash2 /> {tr("Delete")}</button>
         <span className="ig-zoom" role="group" aria-label="Zoom">
-          <button aria-label="Zoom out" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}><ZoomOut /></button>
+          <button aria-label={tr("Zoom out")} disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}><ZoomOut /></button>
           <b>{Math.round(ZOOMS[zoom] * 100)}%</b>
-          <button aria-label="Zoom in" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}><ZoomIn /></button>
+          <button aria-label={tr("Zoom in")} disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}><ZoomIn /></button>
         </span>
-        <button aria-pressed={hand} onClick={() => setHand(!hand)}><Hand /> Move</button>
-        <button onClick={fullscreen}>{full ? <Minimize /> : <Maximize />} {full ? "Exit full screen" : "Full screen"}</button>
+        <button aria-pressed={hand} onClick={() => setHand(!hand)}><Hand /> {tr("Move")}</button>
+        <button onClick={fullscreen}>{full ? <Minimize /> : <Maximize />} {full ? "Exit full screen" : tr("Full screen")}</button>
         <button className="ig-copy" disabled={!items.length} onClick={use}>{replace ? "Save changes" : "Use this infographic"}</button>
-        {replace && <button onClick={replace.cancel}>Cancel</button>}
+        {replace && <button onClick={replace.cancel}>{tr("Cancel")}</button>}
       </div>
       {picked?.kind === "text" && (
         <div className="ig-tools">
@@ -288,7 +289,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
           <button aria-pressed={speaking} onMouseDown={e => e.preventDefault()} onClick={() => listen(picked)}>{speaking ? <VolumeX /> : <Volume2 />} {speaking ? "Stop" : "Listen"}</button>
           {!!picked.words?.length && <button aria-pressed={picking} onClick={() => setPicking(!picking)}><TextCursorInput /> Choose words</button>}
           {picking && swatches(markColors, "", c => mark(picked, c))}
-          {!!picked.hl?.length && <button onClick={() => patch(picked.id, { hl: [] })}>Clear highlights</button>}
+          {!!picked.hl?.length && <button onClick={() => patch(picked.id, { hl: [] })}>{tr("Clear highlights")}</button>}
         </div>
       )}
       {picked?.kind === "mark" && <div className="ig-tools">{swatches(markColors, picked.color)}</div>}
@@ -306,7 +307,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
             {it.kind === "image" && it.hl?.map((m, i) => <i key={i} className="ig-hl" style={{ left: m.x * 100 + "%", top: m.y * 100 + "%", width: m.w * 100 + "%", height: m.h * 100 + "%", background: m.color }} />)}
             {it.kind === "image" && picking && it.id === sel && it.words && <Picker words={it.words} chosen={chosen} choose={setChosen} />}
             {it.kind === "mark" && <i style={{ background: it.color }} />}
-            {it.kind === "cover" && <span className="ig-cover-label">Cover</span>}
+            {it.kind === "cover" && <span className="ig-cover-label">{tr("Cover")}</span>}
             {it.kind === "text" && it.text}
             {it.id === sel && it.kind !== "image" && <span className="ig-handle" aria-hidden onPointerDown={e => drag(e, it, true)} />}
           </div>

@@ -6,8 +6,9 @@ import { Action } from "../ui";
 import { Bestiary } from "../battle/Bestiary";
 import { CardContext } from "../cloud/card";
 import "./profile.css";
+import { tr } from "../i18n";
 
-const tabs = { outfit: "Outfit", hair: "Hair", beard: "Beard", mustache: "Mustache", skin: "Skin tone", eyes: "Eyes" } as const;
+const tabs = { outfit: "Outfit", hair: "Hair", beard: "Beard", mustache: "Mustache", skin: tr("Skin tone"), eyes: "Eyes" } as const;
 type Tab = keyof typeof tabs;
 const order = ["base", "skin", "eyes", "iris", "hair"] as const;
 const cache = new Map<string, Promise<HTMLImageElement>>();
@@ -130,7 +131,7 @@ export function Profile() {
       <button key={id} className={current === id ? "swatch on" : "swatch"} aria-pressed={current === id} disabled={disabled} onClick={() => pick(id)}>
         {color && <i style={{ background: color }} />}
         {label}
-        {locked && <span className="lock" aria-label="locked"> 🔒</span>}
+        {locked && <span className="lock" aria-label={tr("locked")}> 🔒</span>}
       </button>
     ));
   const row = (legend: string, entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, note?: string, disabled?: boolean) => (
@@ -146,7 +147,7 @@ export function Profile() {
     return (
       <>
         <StudentCard card={account?.card ?? null} look={look} onEdit={() => setEditing(true)} save={account?.saveDetails} />
-        <StudyStats><div className="stats-more"><Action to="Statistics">Streaks, charts and heatmap</Action></div></StudyStats>
+        <StudyStats><div className="stats-more"><Action to="Statistics">{tr("Streaks, charts and heatmap")}</Action></div></StudyStats>
         <Bestiary />
       </>
     );
@@ -156,13 +157,13 @@ export function Profile() {
         <div className="avatar-stage">
           <canvas ref={canvas} role="img" aria-label={`Your doctor, ${views[shown].toLowerCase()} view`} />
           {outfit === "legendary" && shown === "front" && <Sparkles />}
-          {failed && <p className="avatar-note" style={{ position: "absolute", bottom: 8, left: 12 }}>Could not load this view. Check your connection and pick it again.</p>}
+          {failed && <p className="avatar-note" style={{ position: "absolute", bottom: 8, left: 12 }}>{tr("Could not load this view. Check your connection and pick it again.")}</p>}
         </div>
         <div className="avatar-views">{row("View", Object.entries(views), shown, (v) => setView(v as View), outfit !== "resident" ? "Only the front view is drawn for this outfit so far." : frontOnly.includes(look.style) ? "Only the front view is drawn for this hairstyle so far." : (look.beard !== "none" || look.mustache !== "none") && shown !== "front" ? "Facial hair shows in the front view for now." : undefined)}</div>
       </div>
       <div className="avatar-options">
-        <button className="swatch" onClick={() => { setTrying(null); setEditing(false); }}>← Back to student card</button>
-        <h2>Customize your doctor</h2>
+        <button className="swatch" onClick={() => { setTrying(null); setEditing(false); }}>{tr("← Back to student card")}</button>
+        <h2>{tr("Customize your doctor")}</h2>
         <div className="avatar-tabs" role="tablist">
           {Object.entries(tabs).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id as Tab)}>{label}</button>
@@ -189,7 +190,7 @@ export function Profile() {
           {tab === "skin" && color("skin", "Skin tone")}
           {tab === "eyes" && color("iris", "Eye color")}
         </div>
-        <button className="swatch reset" onClick={() => { setTrying(null); update(original); }}>Reset to original</button>
+        <button className="swatch reset" onClick={() => { setTrying(null); update(original); }}>{tr("Reset to original")}</button>
         <p className="avatar-note">{saved ? account ? "Saved to your account." : "Saved in this browser." : "This browser blocks storage, so changes last until you reload."}</p>
       </div>
     </section>

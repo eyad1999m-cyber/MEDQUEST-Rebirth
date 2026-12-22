@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { subjects } from "./questions";
 import "./lecturePicker.css";
+import { tr } from "../i18n";
 
 const titled = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : t);
 
@@ -9,7 +10,7 @@ const titled = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/
 export function LecturePicker({ picked, pick, count }: { picked: string[]; pick: (l: string[]) => void; count?: (l: string) => number }) {
   return (
     <fieldset className="setup-lectures lp">
-      <legend>Lectures <small>{picked.length} picked</small></legend>
+      <legend>{tr("Lectures")} <small>{picked.length} picked</small></legend>
       {Object.entries(subjects).map(([subject, all]) => {
         const ls = count ? all.filter(count) : all, on = ls.filter((l) => picked.includes(l));
         if (!ls.length) return null;

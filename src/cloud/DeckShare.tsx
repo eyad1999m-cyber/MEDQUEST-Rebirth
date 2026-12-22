@@ -4,6 +4,7 @@ import { supabase } from "./client";
 import { RequestsContext } from "./requests";
 import { putCards, readCards } from "../practice/cards";
 import { packDeck, unpackDeck } from "../practice/deckShare";
+import { tr } from "../i18n";
 
 type Friend = { id: string; student_no: number; full_name: string | null; state: string };
 const reasons = {
@@ -37,9 +38,9 @@ export function SendDeck({ deck, close }: { deck: string; close: () => void }) {
   }
   return (
     <section className="pr-card fc-send" aria-label="Send deck to a friend">
-      <div className="row fc-send-head"><b><Send /> Send “{deck.split("::").at(-1)}” to a friend</b><button className="pr-icon" onClick={close} aria-label="Close"><X /></button></div>
+      <div className="row fc-send-head"><b><Send /> Send “{deck.split("::").at(-1)}” to a friend</b><button className="pr-icon" onClick={close} aria-label={tr("Close")}><X /></button></div>
       <p className="fc-send-note">Your friend gets a copy with all the cards as new. Their changes never touch your deck.</p>
-      {friends === null ? <p>Loading friends…</p> : friends.length ? (
+      {friends === null ? <p>{tr("Loading friends…")}</p> : friends.length ? (
         <ul className="fc-friends">
           {friends.map((f) => (
             <li key={f.id}>
@@ -80,8 +81,8 @@ export function IncomingDecks() {
         <div key={d.id} className="fc-incoming-row">
           <span className="pr-emblem"><Layers /></span>
           <span><b>{d.sender_name} sent you a deck</b><small>{d.deck_name} · {d.card_count} {d.card_count === 1 ? "card" : "cards"}</small></span>
-          <button className="pr-main" disabled={busy === d.id} onClick={() => accept(d)}>Accept</button>
-          <button className="pr-ghost" disabled={busy === d.id} onClick={() => decline(d)}>Decline</button>
+          <button className="pr-main" disabled={busy === d.id} onClick={() => accept(d)}>{tr("Accept")}</button>
+          <button className="pr-ghost" disabled={busy === d.id} onClick={() => decline(d)}>{tr("Decline")}</button>
         </div>
       ))}
       {note && <p role="status" className="fc-send-status">{note}</p>}

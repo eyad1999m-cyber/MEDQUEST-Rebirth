@@ -1,5 +1,6 @@
 import { readSamples } from "../focus/samples";
 import { care, hospitalStats, readHistory, readWard } from "./care";
+import { tr } from "../i18n";
 
 // My Hospital tiles for the Statistics page. Patients count from the day the history log shipped.
 export function HospitalStats() {
@@ -12,7 +13,7 @@ export function HospitalStats() {
   ];
   return (
     <section className="study-stats" aria-labelledby="hospital-stats-title">
-      <h2 id="hospital-stats-title">My Hospital</h2>
+      <h2 id="hospital-stats-title">{tr("My Hospital")}</h2>
       <div className="stats-grid">
         {tiles.map(([label, value, hint]) => (
           <div key={label} className="stat-tile" title={hint}>
@@ -22,7 +23,7 @@ export function HospitalStats() {
           </div>
         ))}
       </div>
-      <p className="avatar-note">Counted on this device. Patients from before this update were not recorded.</p>
+      <p className="avatar-note">{tr("Counted on this device. Patients from before this update were not recorded.")}</p>
     </section>
   );
 }
