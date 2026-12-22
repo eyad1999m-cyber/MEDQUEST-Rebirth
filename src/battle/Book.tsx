@@ -6,19 +6,18 @@ import "@fontsource/playfair-display/latin-700.css";
 import "./bestiary.css";
 
 export type Entry = { id: string; art: ReactNode; name: string; sub: string; tag?: string; feats: [label: string, done: boolean][] };
-/** Cover look: leather color plus a picture pressed into it in gold (one frame, or the first of a 4-frame strip). */
-export type Cover = { skin: "burgundy" | "navy"; emblem: string; strip?: boolean };
+/** Which of the owner's pixel art books (public/books, scripts/book-art.py). */
+export type Cover = "bestiary" | "timer";
 
 const media = (q: string) => () => useSyncExternalStore((f) => { const m = matchMedia(q); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, () => matchMedia(q).matches);
 const useNarrow = media("(max-width:640px)"), useStill = media("(prefers-reduced-motion:reduce)");
 
-function CoverArt({ title, cover }: { title: string; cover: Cover }) {
+// The closed book in three-quarter view, or (flat) just its front board, for the cover that swings open.
+function CoverArt({ title, cover, flat }: { title: string; cover: Cover; flat?: boolean }) {
   return (
-    <span className={`tome-front ${cover.skin}`}>
-      {[0, 1, 2, 3].map((i) => <svg key={i} className={`tome-corner c${i}`} viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V8q0-6 6-6h30M8 32V14q0-6 6-6h18M8 8q12 0 12 12M14 20q0-6 6-6M20 20q6 0 6-6" /></svg>)}
-      <span className={`tome-emblem${cover.strip ? " strip" : ""}`} style={{ "--emblem": `url(${cover.emblem})` } as CSSProperties} />
+    <span className={`tome-art-cover${flat ? " flat" : ""}`}>
+      <img src={`./books/${cover}-${flat ? "front" : "closed"}.webp`} alt="" />
       <b>{tr(title)}</b>
-      <i>MEDQUEST</i>
     </span>
   );
 }
@@ -84,7 +83,7 @@ export function Book({ id, title, entries, note, cover }: { id: string; title: s
         onKeyDown={(e) => { if (e.key === "ArrowRight") flip(rtl ? -1 : 1); if (e.key === "ArrowLeft") flip(rtl ? 1 : -1); }}>
         {phase !== "closed" && <>
           <button type="button" className="tome-x" aria-label={tr("Close")} onClick={close}><X /></button>
-          <div className={`tome ${cover.skin}${per === 1 ? " single" : ""}${rtl ? " rtl" : ""}`} dir="ltr" style={{ "--read": spread / Math.max(1, spreads - 1) } as CSSProperties}>
+          <div className={`tome ${cover}${per === 1 ? " single" : ""}${rtl ? " rtl" : ""}`} dir="ltr" style={{ "--read": spread / Math.max(1, spreads - 1) } as CSSProperties}>
             <div className="tome-half first">{first}</div>
             <div className="tome-half last" onClick={() => flip(1)}>{last}</div>
             {turn !== 0 && (
@@ -94,7 +93,7 @@ export function Book({ id, title, entries, note, cover }: { id: string; title: s
             )}
             {moving && (
               <div className="tome-cover" onAnimationEnd={(e) => e.target === e.currentTarget && settled()}>
-                <div className="tome-face front"><CoverArt title={title} cover={cover} /></div>
+                <div className="tome-face front"><CoverArt title={title} cover={cover} flat /></div>
                 <div className="tome-face back"><div className="tome-half first">{first ?? <div className="tome-page" />}</div></div>
               </div>
             )}

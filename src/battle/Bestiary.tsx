@@ -6,11 +6,15 @@ import { medal, monsters, readDefeats } from "./fight";
 import { tr } from "../i18n";
 
 // Profile section: a book of monsters and a book of study room timers, three achievements each.
-export function Bestiary() {
-  const wins = readDefeats(localStorage), record = readRecord(localStorage), done = readDone(localStorage);
+export type BookData = { wins: ReturnType<typeof readDefeats>; record: ReturnType<typeof readRecord>; done: ReturnType<typeof readDone> };
+export const readBooks = (): BookData => ({ wins: readDefeats(localStorage), record: readRecord(localStorage), done: readDone(localStorage) });
+
+/** `data` shows another student's books; left out, the player's own. */
+export function Bestiary({ data = readBooks() }: { data?: BookData }) {
+  const { wins, record, done } = data;
   return (
     <div className="bestiary-shelf">
-      <Book id="bestiary-title" title="Bestiary" cover={{ skin: "burgundy", emblem: "./battle/staph-idle.webp", strip: true }} note="The last two need a fight of 5 questions or more. Counted on this device."
+      <Book id="bestiary-title" title="Bestiary" cover="bestiary" note="The last two need a fight of 5 questions or more. Counted on this device."
         entries={monsters.map((m) => {
           const n = wins[m.id] ?? 0, name = n ? m.name : "???";
           return {
@@ -19,7 +23,7 @@ export function Bestiary() {
             feats: [["Defeat it", n > 0], ["Win without taking damage", !!record.flawlessBy[m.id]], ["Win without a helper", !!record.soloBy[m.id]]],
           };
         })} />
-      <Book id="timer-book-title" title="Timer book" cover={{ skin: "navy", emblem: "./study-room/timers/hourglass-7.webp" }} note="Finishes are counted on this device, from now on."
+      <Book id="timer-book-title" title="Timer book" cover="timer" note="Finishes are counted on this device, from now on."
         entries={timerKinds.map((k) => {
           const t = timers[k], n = done[k] ?? 0;
           return {
