@@ -13,7 +13,7 @@ import { checkHistory } from "../hospital/care";
 import type { DepartmentId } from "../hospital/departments";
 import { tr } from "../i18n";
 import { Bestiary } from "../battle/Bestiary";
-import { checkTrophies } from "../battle/trophies";
+import { bookData, checkTrophies } from "../battle/trophies";
 
 // Another student's card, opened from a leaderboard, plus what they chose to share (migration 0031). Look only.
 type Found = Omit<Card, "created_at" | "is_admin"> & { id: string; member_since: string };
@@ -48,7 +48,7 @@ export function StudentView({ id, studentNo, name, close }: { id: string; studen
             )) : <Empty>{tr("No books on the shelf yet.")}</Empty>}
           </section>
         ) : view === "trophies" && shared?.trophies ? (
-          <section className="sv-wide">{back}<Bestiary shared={checkTrophies(shared.trophies)} /></section>
+          <section className="sv-wide">{back}<Bestiary data={bookData(checkTrophies(shared.trophies))} /></section>
         ) : view === "archive" && shared?.archive ? (
           <section className="sv-wide">{back}{history.length ? <Archive visiting={history} /> : <Empty>{tr("No patients in the archive yet.")}</Empty>}</section>
         ) : (
