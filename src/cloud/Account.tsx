@@ -172,9 +172,10 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     // A progress reset (progress_epoch, migration 0028) clears this device before anything is saved, so old progress is not uploaded again.
     // Asked before every save, because a reset can run while this tab is open. No answer: save nothing, try again next time.
     const ifCurrent = (save: () => void) => {
-      supabase?.rpc("progress_epoch").then(({ data, error }) => {
+      supabase?.rpc("progress_epoch").then(async ({ data, error }) => {
         if (error && error.code !== "PGRST202") return; // PGRST202: the function is not there yet, so there was no reset
-        if (applyReset(localStorage, data)) return location.reload();
+        if (await applyReset(localStorage, data).catch(() => null)) return location.reload();
+        if (localStorage.getItem(resetKey) !== data && data) return; // the clear failed: save nothing, try again next time
         if (live) save();
       });
     };
