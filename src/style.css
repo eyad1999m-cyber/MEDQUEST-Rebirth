@@ -285,11 +285,11 @@ main {
 }
 article,
 dialog {
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgb(var(--veil) / .035), transparent 42%), var(--panel);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   padding: var(--pad);
   border-radius: var(--radius);
-  box-shadow: 0 6px 18px #03081830;
+  box-shadow: inset 0 1px 0 rgb(var(--veil) / .07), 0 10px 28px -8px #03081866;
 }
 .hero,
 .activity {
