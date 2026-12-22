@@ -184,7 +184,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
         <img className="hs-device hs-blood-stand hs-drained" src={art("devices/blood")} alt=""
           style={{ clipPath: `inset(15.8% 59% ${84.2 - 12.5 * (1 - Math.max(fill, 10) / 100)}% 12%)` }} />
         <svg className={"hs-line" + (flowing ? " flowing" : "")} viewBox="0 0 1803 1352" aria-hidden="true">
-          <path className="hs-tube" d="M1292 738 C1262 840 1155 775 1090 714 S1040 684 1015 689" />
+          <path className="hs-tube" d="M1256 724 C1226 826 1123 760 1058 699 S1008 669 983 674" />
         </svg>
         {built && <Burst key={built.at} {...built} />}
         {!c.died && <button type="button" className="hs-patient-button" onClick={checkIn}>{w("Check on {name}")}</button>}

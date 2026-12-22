@@ -41,7 +41,7 @@ export const arHospital: Record<string, string> = {
   "Left wall": "الحيطة الشمال", "Right wall": "الحيطة اليمين", Floor: "الأرض", "{name} · level {n}": "{name} · مستوى {n}", 
   
   "{name} is here!": "{name}: وصل!", "{name} upgraded!": "{name}: اتطور!", "{name} is open!": "{name}: اتفتح!",
-  "Bedside table": "ترابيزة السرير", Cabinet: "كومودينو", "Cabinet with water": "كومودينو ومية", "Cabinet with flowers": "كومودينو وورد", "Oxygen cylinder": "أنبوبة أكسجين", "Patient monitor": "شاشة المتابعة", Ventilator: "جهاز التنفس", Monitoring: "المتابعة", "IV drip": "المحلول", "Infusion pump": "مضخة محاليل", "IV stand": "حامل محاليل", "IV stand with saline": "حامل محاليل ومحلول ملح", Oxygen: "الأكسجين", "Exam lamp": "كشاف الكشف", "Crash cart": "عربة الطوارئ",
+  "Bedside table": "ترابيزة السرير", Cabinet: "كومودينو", "Cabinet with water": "كومودينو ومية", "Cabinet with flowers": "كومودينو وورد", "Oxygen cylinder": "أنبوبة أكسجين", "Patient monitor": "شاشة المتابعة", Ventilator: "جهاز التنفس", Monitoring: "المتابعة", "IV drip": "المحلول", "Infusion pump": "مضخة محاليل", "IV stand": "حامل محاليل", "IV stand with saline": "حامل محاليل ومحلول ملح", Equipment: "الأجهزة", "Crash cart": "عربة الطوارئ",
   "Beautiful work, doctor!": "شغل جميل يا دكتور!", "Your focus built this.": "تركيزك هو اللي بنى ده.", "Your patients will love it.": "العيانين هيحبوه.", "The hospital is growing!": "المستشفى بيكبر!", "Every minute counted.": "كل دقيقة فرقت.", "Level {n} of {of}": "مستوى {n} من {of}",
   "Your patient room": "أوضة العيان بتاعتك", "Open my hospital": "افتح مستشفاي",
   "Put away": "شيله", "Use it": "استخدمه", "After level {n}": "بعد مستوى {n}", 

@@ -2,10 +2,10 @@
 .hs-scene { position: relative; width: min(100%, 980px, 96vh); aspect-ratio: 1803 / 1352; margin-left: auto; isolation: isolate; }
 .hs-scene img { position: absolute; height: auto; pointer-events: none; user-select: none; }
 .hs-room { left: 9%; top: 0; width: 82%; }
-.hs-patient { left: 36.6%; top: 33%; width: 35%; z-index: 72; }
+.hs-patient { left: 34.8%; top: 31.9%; width: 35%; z-index: 72; }
 /* Devices stand on their floor point; a lower point is nearer, so it covers what is behind it. */
 .hs-scene img.hs-device { filter: drop-shadow(0 3px 2px #0005); width: auto; transform: translate(-50%, -100%); }
-.hs-scene img.hs-blood-stand { left: 73%; top: 69%; height: 27%; z-index: 73; }
+.hs-scene img.hs-blood-stand { left: 71%; top: 68%; height: 27%; z-index: 73; }
 .hs-scene img.hs-drained { filter: grayscale(1) brightness(1.7); }
 .hs-card { position: absolute; left: 24px; top: 24px; width: min(340px, calc(100% - 48px)); display: grid; gap: 8px; padding: 20px; border-radius: 14px; background: rgb(var(--s2) / .93); color: var(--text); box-shadow: 0 10px 30px #0006; }
 .hs-card h3 { color: #8fe9d1; font-size: 14px; }
@@ -44,7 +44,7 @@
 .hs-tube { fill: none; stroke: #e9e4dccc; stroke-width: 6; stroke-linecap: round; }
 .hs-line.flowing .hs-tube { stroke: #b3262fcc; stroke-dasharray: 18 10; animation: hs-drip 1.6s linear infinite; }
 @keyframes hs-drip { to { stroke-dashoffset: -56; } }
-.hs-bag-button { position: absolute; z-index: 90; left: 69.3%; top: 42%; width: 7.4%; height: 27%; padding: 0; border: 0; border-radius: 10px; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
+.hs-bag-button { position: absolute; z-index: 90; left: 67.3%; top: 41%; width: 7.4%; height: 27%; padding: 0; border: 0; border-radius: 10px; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
 .hs-bag-button:hover, .hs-bag-button:focus-visible { outline: 2px solid #ffb3b3; outline-offset: 2px; }
 /* Blood bar: green at 100%, then yellow, orange and red as missed days add up. */
 .hs-blood-bar { position: relative; height: 18px; border-radius: 9px; background: rgb(var(--veil) / .10); overflow: hidden; }
@@ -60,7 +60,7 @@
 /* Tapping the patient: a small lift as the eyes open. */
 .hs-scene.awake .hs-patient { animation: hs-wake .7s ease-out; }
 @keyframes hs-wake { 40% { transform: translateY(-1.2%) rotate(-1deg); } }
-.hs-patient-button { position: absolute; z-index: 90; left: 49.4%; top: 43.6%; width: 15.8%; height: 14%; padding: 0; border: 0; border-radius: 40%; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
+.hs-patient-button { position: absolute; z-index: 90; left: 47.6%; top: 42.5%; width: 15.8%; height: 14%; padding: 0; border: 0; border-radius: 40%; background: transparent; color: transparent; font-size: 0; cursor: pointer; }
 .hs-patient-button:hover, .hs-patient-button:focus-visible { outline: 2px dashed #8fe9d1aa; outline-offset: 2px; }
 .hs-bubble { position: absolute; z-index: 90; left: 34%; top: 22%; max-width: 30%; margin: 0; padding: 10px 14px; border-radius: 14px 14px 14px 2px; background: #fffdf8; color: #1d2a2a; font-size: 13px; line-height: 1.45; box-shadow: 0 8px 20px #0004; animation: hs-pop .35s ease-out; pointer-events: none; }
 .hs-bubble.bad { border-left: 4px solid #e0413c; }
