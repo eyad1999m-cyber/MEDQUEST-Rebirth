@@ -49,11 +49,11 @@ const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleStrin
 type Found = Student & { state: "self" | "friend" | "incoming" | "outgoing" | "none" };
 
 const results: Record<string, string> = {
-  sent: tr("Request sent."),
+  sent: "Request sent.",
   accepted: "They had already asked you, so you are now friends.",
   exists: "You are already friends or a request is waiting.",
-  not_found: tr("No student has that Player ID."),
-  self: tr("That is your own Player ID."),
+  not_found: "No student has that Player ID.",
+  self: "That is your own Player ID.",
   closed: "This student is not taking friend requests right now.",
   limit: tr("Too many requests for now. Wait a few minutes, or cancel some that are waiting."),
 };
