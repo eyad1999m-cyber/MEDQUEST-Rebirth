@@ -11,6 +11,7 @@ import { departments, MAX_LEVEL, writeLevels } from "../hospital/departments";
 import { gateLevel, level } from "../levels";
 import MyStuff from "../shop/MyStuff";
 import "../levels.css";
+import { Confetti } from "../Confetti";
 import { bump } from "../achievements/engine.ts";
 import { tr } from "../i18n";
 
@@ -163,11 +164,13 @@ export default function Inventory() {
 // Shown after a set bonus drops a drink. The drink is already in the Inventory; "Drink now" uses it.
 export function DrinkReveal({ id, close }: { id: DrinkId; close: () => void }) {
   const w = useWallet(), busy = !!w.drink && Date.now() < w.drink.until, sip = useDrinking(close);
+  const card = useRef<HTMLDivElement>(null);
   useEffect(() => playReveal(id), [id]);
   if (sip.overlay) return sip.overlay;
   return (
     <div className="drink-reveal" role="dialog" aria-modal="true" aria-label={`You won ${drinks[id].name}`}>
-      <div className={`drink-reveal-card ${id}`}>
+      <Confetti target={card} />
+      <div className={`drink-reveal-card ${id}`} ref={card}>
         <span className="drink-rays" aria-hidden="true" />
         <small className="drink-rarity">{looks[id].rarity} drink</small>
         <DrinkIcon id={id} />

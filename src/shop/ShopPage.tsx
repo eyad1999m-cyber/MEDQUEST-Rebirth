@@ -34,7 +34,7 @@ function Helpers() {
     return () => removeEventListener(WALLET_EVENT, sync);
   }, []);
   function get(id: Item, name: string) {
-    setNotice(buyHelper(localStorage, id) ? `${name} added to your battle bag.` : `You need ${(helperPrices[id] - coins()).toLocaleString("en-US")} more coins for ${name}.`);
+    setNotice(buyHelper(localStorage, id) ? (announce({ kind: "helper", id, name }), `${name} added to your battle bag.`) : `You need ${(helperPrices[id] - coins()).toLocaleString("en-US")} more coins for ${name}.`);
     setBag(readItems(localStorage)); setWallet(coins());
   }
   return (
