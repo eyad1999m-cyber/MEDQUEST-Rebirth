@@ -34,7 +34,8 @@
 :where(input[type="number"]) { font-variant-numeric: tabular-nums; }
 :where(input[type="date"], input[type="time"]) { color-scheme: inherit; }
 /* Dialogs and cards get a soft entrance and lift on hover where they are interactive. */
-dialog { backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgb(var(--veil) / .08), 0 30px 70px -10px #000a; }
+/* No filter on the dialog itself: it would pin fixed layers inside it (tour card, book close button, confetti) to the dialog, not the screen. */
+dialog { box-shadow: inset 0 1px 0 rgb(var(--veil) / .08), 0 30px 70px -10px #000a; }
 dialog::backdrop { background: rgb(0 0 0 / .55); backdrop-filter: blur(4px); }
 a[href]:not(.action):hover > article, article:is(a, button):hover { border-color: rgb(var(--veil) / .28); }
 @media (prefers-reduced-motion: reduce) { :where(input, select, textarea) { transition: none; } }
