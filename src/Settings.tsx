@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
 import { Confetti } from "./Confetti";
-import { MessageCircle, Lock, Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
+import { Heart, MessageCircle, Lock, Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
 import { applyTheme, getMuted, getTheme, type Theme } from "./theme";
 import { FeedbackInbox, whatsapp } from "./feedback";
 import { setVolumes, volumes } from "./sound";
 import { play } from "./battle/sfx";
 import { applyLang, t, useLang, tr } from "./i18n";
+
+const donate = "https://ipn.eg/S/mansi1000/instapay/3NLNDc";
 
 // Settings: game volume. Effects and background music apply to every game.
 const themes: [Theme, string, typeof Sun][] = [["default", "Default", Palette], ["dark", "Dark", Moon], ["light", "Light", Sun]];
@@ -74,6 +76,11 @@ export function Settings() {
       <h3 className="row"><MessageCircle /> {t("Contact us")}</h3>
       <p className="avatar-note">{t("Questions, ideas or a problem? Message us on WhatsApp.")}</p>
       <a className="action" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {tr("WhatsApp")}</a>
+    </article>
+    <article className="settings-sound">
+      <h3 className="row"><Heart /> {t("Support MEDQUEST")}</h3>
+      <a className="action" href={donate} target="_blank" rel="noopener noreferrer"><Heart /> {t("Donate with InstaPay")}</a>
+      <p className="avatar-note">{t("Your support helps us keep improving MEDQUEST. A project that grows without funding may have to stop.")}</p>
     </article>
     <article className="settings-sound">
       <h3 className="row">{t("Legal and your data")}</h3>
