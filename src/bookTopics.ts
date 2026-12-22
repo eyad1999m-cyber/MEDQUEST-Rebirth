@@ -102,7 +102,8 @@ export function pageShift(entries: { title: string; page: number }[], texts: str
   let best = 0, score = 0;
   // An index page lists every title, so it never counts as a match.
   const body = texts.map(t => (indexEntries(t).length >= 3 ? "" : norm(t)));
-  const keys = entries.map(e => norm(e.title).slice(0, 24));
+  // Contents pages number their chapters ("1. Heart failure"); the chapter's own page often does not.
+  const keys = entries.map(e => norm(e.title.replace(/^\s*\d+\s*[.\-)]\s*/, "")).slice(0, 24));
   // A book can hold several parts that each restart their page numbers, so the shift may be large.
   for (let i = 0; i <= 2 * texts.length; i++) {
     const k = i % 2 ? (i + 1) / 2 : -i / 2; // 0, 1, -1, 2, -2 … prefers the smallest shift

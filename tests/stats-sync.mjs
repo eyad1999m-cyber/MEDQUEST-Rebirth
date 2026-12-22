@@ -19,3 +19,7 @@ test('empty or damaged storage gives zeros', () => {
   const s = snapshot(store({'medquest.rewards.v1': '{bad', 'medquest.bestiary.v1': '[1]'}), new Date(2026, 0, 2))
   assert.equal(s.xp, 0); assert.equal(s.level, 1); assert.equal(s.bosses, 0); assert.equal(s.day, '2026-01-02')
 })
+
+test('XP from confirmed My Studies topics counts, as it does in the student level', () => {
+  assert.equal(snapshot(store({'medquest.rewards.v1': '{"xp":100}', 'medquest.studytotals.v1': '{"xp":40}'}), new Date(2026, 0, 2)).xp, 140)
+})

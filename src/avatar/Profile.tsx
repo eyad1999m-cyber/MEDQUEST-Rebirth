@@ -8,7 +8,7 @@ import { CardContext } from "../cloud/card";
 import "./profile.css";
 import { tr } from "../i18n";
 
-const tabs = { outfit: "Outfit", hair: "Hair", beard: "Beard", mustache: "Mustache", skin: tr("Skin tone"), eyes: "Eyes" } as const;
+const tabs = { outfit: "Outfit", hair: "Hair", beard: "Beard", mustache: "Mustache", skin: "Skin tone", eyes: "Eyes" } as const;
 type Tab = keyof typeof tabs;
 const order = ["base", "skin", "eyes", "iris", "hair"] as const;
 const cache = new Map<string, Promise<HTMLImageElement>>();

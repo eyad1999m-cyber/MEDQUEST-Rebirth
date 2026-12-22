@@ -16,7 +16,7 @@ import "./planner.css";
 import { tr } from "../i18n";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const kinds = { study: "Study", review: tr("Review"), revision: "Revision" };
+const kinds = { study: "Study", review: "Review", revision: "Revision" };
 const sourceNote: Record<Found["source"], string> = {
   contents: "Topics read from the book's contents or index page. Untick or rename any before adding.",
   headings: "No contents page, so topics were read from the chapter headings on the pages. Check them before adding.",

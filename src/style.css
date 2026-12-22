@@ -333,6 +333,7 @@ dialog {
   position: relative;
   padding-bottom: 12px;
 }
+.level strong { white-space: nowrap; }
 .level .xp {
   text-align: end;
   width: 210px;
@@ -349,7 +350,7 @@ dialog {
 .temp {
   position: absolute;
   bottom: 8px;
-  right: 10px;
+  inset-inline-end: 10px;
   background: rgb(var(--s2) / .74);
   padding: 2px 6px;
   font-size: 11px;
@@ -615,6 +616,10 @@ dialog::backdrop,
   .clock button {
     height: 36px;
   }
+  /* The avatar alone opens the menu, so a clock with a pet still fits on one row. */
+  .user-menu summary svg {
+    display: none;
+  }
   .avatar {
     width: 30px;
   }
@@ -782,7 +787,7 @@ dialog::backdrop,
 }
 .user-menu nav {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: calc(100% + 8px);
   z-index: 30;
   min-width: 230px;
@@ -931,6 +936,20 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 /* Arabic / RTL: mirror the sidebar and keep numbers readable */
 :root[dir="rtl"] body { font-family: "Segoe UI", Tahoma, system-ui, sans-serif; }
 :root[dir="rtl"] .gift-rain { direction: ltr; }
+/* The game banners are dark on the left for English text; in Arabic the text sits on the right. */
+:root[dir="rtl"] :is(.arena, .battle-card) { position: relative; overflow: hidden; }
+:root[dir="rtl"] :is(.arena, .battle-card)::before { content: ""; position: absolute; inset: 0; background: linear-gradient(270deg, rgb(5 10 24 / .85), transparent 70%); }
+:root[dir="rtl"] :is(.arena, .battle-card) > * { position: relative; }
+:root[dir="rtl"] .arena h2 { justify-content: flex-end; }
+/* A canvas takes the page's direction, which draws PDF text with its letters out of place. */
+canvas, .page-fill { direction: ltr; }
+:where(:root[dir="rtl"] [data-ltr]) { unicode-bidi: plaintext; }
+:where(:root[dir="rtl"] [data-ltr]:not(button, th, option)) { text-align: -webkit-match-parent; text-align: match-parent; }
+.side-feedback { position: relative; }
+.side-feedback .fb-min { position: absolute; top: 6px; inset-inline-end: 6px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; background: none; border: 0; color: inherit; opacity: .7; cursor: pointer; }
+.side-feedback .fb-min:hover { opacity: 1; }
+.side-feedback .fb-min svg { width: 16px; height: 16px; }
+.side-feedback.min { padding-block: 8px; }
 /* Premium scrollbars: slim rounded pill, soft by default, accent on hover. One style for every theme, and it mirrors in RTL. */
 * { --sb: rgb(var(--veil, 255 255 255) / .2); --sb-hot: color-mix(in srgb, var(--cyan, #38dfef) 70%, transparent); }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
@@ -939,11 +958,6 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 ::-webkit-scrollbar-thumb:hover { background: var(--sb-hot); background-clip: padding-box; border-width: 2px; }
 ::-webkit-scrollbar-thumb:active { background: var(--cyan, #38dfef); background-clip: padding-box; }
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--sb) transparent; } }
-.side-feedback { position: relative; }
-.side-feedback .fb-min { position: absolute; top: 6px; inset-inline-end: 6px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; background: none; border: 0; color: inherit; opacity: .7; cursor: pointer; }
-.side-feedback .fb-min:hover { opacity: 1; }
-.side-feedback .fb-min svg { width: 16px; height: 16px; }
-.side-feedback.min { padding-block: 8px; }
 /* Arabic: the text sits on the right, so the heart and brain art moves to the left */
 :root[dir="rtl"] .art:before { inset: 0 45% 0 0; }
 :root[dir="rtl"] .study:before { inset: 0 54% 0 -3%; }

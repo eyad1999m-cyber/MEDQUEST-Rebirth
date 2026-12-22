@@ -83,7 +83,7 @@ export function Outside({ enter: open, visiting }: { enter: (at: DepartmentId) =
         <i className="hs-sky" />
         <button type="button" className="hs-door" aria-label={tr("Enter the hospital")} onClick={() => enter("reception")} />
         <button type="button" className="hs-garage-door" aria-label={tr("Enter the ambulance garage")} onClick={() => enter("garage")} />
-        <p className="hs-plate" aria-hidden="true"><b>{tr("Enter hospital")}</b></p>
+        <p className="hs-plate" aria-hidden="true" onClick={() => enter("reception")}><b>{tr("Enter hospital")}</b></p>
       </div>
     </section>
     {!visiting && <div className="hs-skies" role="group" aria-label={tr("Atmosphere")}>

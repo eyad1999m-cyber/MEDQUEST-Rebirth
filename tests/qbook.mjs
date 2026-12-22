@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseQuestions } from "../src/qbook/parse.ts";
+import { parseQuestions, splitChapters } from "../src/qbook/parse.ts";
 
 test("numbered questions, options per line, inline answers with explanation", () => {
   const qs = parseQuestions(`Chapter 3: Preeclampsia
@@ -66,4 +66,12 @@ test("margin answer notes are placed under the option above them", async () => {
   const line = (s, y) => [{ str: s, transform: [0, 0, 0, 0, 0, y] }, { str: "", hasEOL: true, transform: [0, 0, 0, 0, 0, y] }];
   const items = [...line("1- Q?", 700), ...line("A- x", 650), ...line("B- y", 620), ...line("2- R?", 500)];
   assert.equal(pageWithAnswers(items, [{ subtype: "FreeText", contents: "B", rect: [560, 590, 580, 610] }]), "1- Q?\nA- x\nB- y\nB\n2- R?");
+});
+
+test("an ANSWERS title before the key is not a chapter, and numbered chapter names are", () => {
+  const ask = (n) => `${n}. Stem ${n}\nA. one\nB. two\nC. three\nD. four`;
+  const book = `CHAPTER 1 CARDIOLOGY\n${ask(1)}\n${ask(2)}\nANSWERS\n1. B\n2. C\nChapter 2: Neurology\n${ask(1)}\nAnswer key\n1. D`;
+  const parts = splitChapters(book);
+  assert.deepEqual(parts.map(p => p.heading), ["CHAPTER 1 CARDIOLOGY", "Chapter 2: Neurology"]);
+  assert.deepEqual(parts.map(p => parseQuestions(p.text).map(q => [q.answer, q.choices[3]])), [[[1, "four"], [2, "four"]], [[3, "four"]]]);
 });

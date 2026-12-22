@@ -7,9 +7,8 @@ import { RequestsContext, roomStatusKey } from "./requests";
 import { playEnd } from "./roomSound";
 import { roomBeat } from "./roomBeat";
 import { openSoundEvent } from "./FocusSound";
-import { snapshot } from "./statsSync";
 import { useBust } from "../avatar/StudentCard";
-import { loadLook } from "../avatar/colors";
+import { studentLook } from "../avatar/colors";
 import { clock, phaseAt, type RoomClock } from "./roomTimer";
 import { holdSample, readHeld as readHeldIn, readSamples, storeSample, writeHeld, type Sample } from "../focus/samples.ts";
 import { listBooks } from "../bookTopics";
@@ -57,7 +56,7 @@ const joinText: Record<string, string> = {
 // Polling returns a new avatar object every 5 s; key the look by its text so the doctor is drawn once.
 const useLook = (avatar: Record<string, unknown>) => {
   const text = JSON.stringify(avatar ?? {});
-  return useMemo(() => loadLook({ getItem: () => text }), [text]);
+  return useMemo(() => studentLook(JSON.parse(text)), [text]);
 };
 const hm = (m: number | null) => (m == null ? "—" : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`);
 
@@ -184,7 +183,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     me = people.find((x) => x.me),
     empty = Math.max(0, seats - people.length),
     together = people.reduce((m, x) => m + (x.today_minutes ?? 0), 0), goal = 240,
-    today = snapshot(localStorage).study_minutes;
+    today = readSamples(localStorage).reduce((m, s) => m + (new Date(s.completedAt).toDateString() === new Date().toDateString() ? s.minutes : 0), 0);
 
   const timer = (action: string, args: object = {}) => supabase?.rpc("room_timer", { action, ...args }).then(({ error }) => { if (error) setWon(`Could not start: ${error.message}`); reload(); });
   const kind = room.timer_kind, sessionDone = p.phase === "idle" ? 0 : p.phase === "done" ? room.focus_minutes * 60 : p.length - p.left,
@@ -267,7 +266,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
 
   return (
     <div className="room" data-study-room>
-      <header className="room-head">
+      <div className="room-head">
         <div>
           <small className="room-crumb">Study rooms <ChevronRight /> {room.name}</small>
           <h2>{room.name} <span className="room-lock">{room.friends_only ? <><Lock /> Friends only</> : <><LockOpen /> Open with code</>}</span></h2>
@@ -281,7 +280,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           <button className="friends-primary" disabled={!empty} onClick={() => setInviting(true)}><UserPlus /> {tr("Invite")}</button>
           <button className="room-leave" onClick={leave}><LogOut /> Leave room</button>
         </div>
-      </header>
+      </div>
 
       <div className="room-body">
         <section className={`room-scene theme-${room.theme}`} aria-label={`Study room desk, ${themes[room.theme]}`}>

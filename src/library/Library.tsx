@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, FileQuestion, Network, Plus, Trash2 } from "lucide-react";
 import { listFiles, loadFile, saveFile, type FileInfo } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
-import { dropQuestions, readBank, scanQuestions, QBANK_EVENT, toRow } from "../qbook/bank";
+import { dropQuestions, READER, readBank, scanQuestions, QBANK_EVENT, toRow } from "../qbook/bank";
 import { bySubject, OPEN_BOOK, readShelf, shelve, unshelve, type Shelf } from "./shelf";
 import "./library.css";
 import { bump } from "../achievements/engine.ts";
@@ -25,10 +25,10 @@ export default function Library() {
   useEffect(refresh, []);
   const [bank, setBank] = useState(() => readBank());
   useEffect(() => { const on = () => setBank(readBank()); window.addEventListener(QBANK_EVENT, on); return () => window.removeEventListener(QBANK_EVENT, on); }, []);
-  // Question books shelved before questions were read (or whose reading failed): read them once now.
+  // Question books shelved before questions were read, whose reading failed, or read by an older parser: read them once now.
   const tried = useRef(new Set<string>());
   useEffect(() => {
-    for (const f of files) if (entries[f.id]?.shelf === "questions" && !bank[f.id] && !tried.current.has(f.id)) {
+    for (const f of files) if (entries[f.id]?.shelf === "questions" && bank[f.id]?.reader !== READER && !tried.current.has(f.id)) {
       tried.current.add(f.id);
       loadFile(f.id).then(x => x && scanQuestions(x.id, x.name, x.bytes, entries[f.id].subject)).catch(() => { /* not a readable PDF */ });
     }

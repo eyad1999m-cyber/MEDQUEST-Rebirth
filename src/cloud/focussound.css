@@ -25,9 +25,12 @@
 /* Header speaker button and its popover (focus sound for the whole app). */
 .snd-menu { position: relative; }
 .snd-menu .bell.on { color: var(--cyan); }
-.snd-pop { position: absolute; top: calc(100% + 10px); right: 0; z-index: 30; width: 320px; max-width: calc(100vw - 24px); padding: 16px 18px; border-radius: 18px;
+.snd-pop { position: absolute; top: calc(100% + 10px); inset-inline-end: 0; z-index: 30; width: 320px; max-width: calc(100vw - 24px); padding: 16px 18px; border-radius: 18px;
   border: 1px solid var(--line); background: linear-gradient(160deg, rgb(var(--s2)), rgb(var(--s2))); box-shadow: 0 18px 50px #000a; }
 .snd-pop:not(.open) { position: fixed; left: -9999px; right: auto; top: 0; } /* off screen, not unmounted: the video keeps playing */
 .snd h3 { margin: 0; font-size: 15px; }
 .room-video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; margin: 6px 0; }
 .snd small, .snd-hint { text-transform: none; letter-spacing: 0; }
+
+/* Phone: the speaker button is not at the edge, so the panel takes the full width instead of hanging off one side. */
+@media (max-width: 740px) { .snd-pop.open { position: fixed; top: 56px; inset-inline: 12px; width: auto; } }
