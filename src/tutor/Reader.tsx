@@ -509,13 +509,18 @@ export default function Reader({
     }, READ_AFTER_MS);
     return () => clearTimeout(t);
   }, [file, page, active]);
+  const activeRef = useRef(active);
+  activeRef.current = active;
   // Time on each page (while the tab is visible) feeds the Study Plan's pace.
   useEffect(() => {
-    if (!file || !active) return;
-    let secs = 0;
-    const t = setInterval(() => { if (document.visibilityState === "visible") secs++; }, 1000);
+    if (!file) return;
+    // Away (another tab, another app page) still counts for up to 3 minutes, then the clock pauses until the student is back.
+    let secs = 0, away = 0;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible" && activeRef.current) { secs++; away = 0; } else if (++away <= 180) secs++;
+    }, 1000);
     return () => { clearInterval(t); addPageTime(file.id, page, secs); };
-  }, [file, page, active]);
+  }, [file, page]);
   const topics = book?.topics ?? [];
   const lecture = (n: number) => topicAt(topics, n)?.title;
   /** Where in the book a page is, from the contents: "Chapter › Topic", or "Front pages" before the first topic. */
