@@ -1,6 +1,8 @@
 import { readCosmetics } from "../shop/cosmetics.ts";
 import { balance, spend } from "../economy/wallet.ts";
 import { readSamples } from "../focus/samples.ts";
+import { gateLevel } from "../levels.ts";
+import { unlocked } from "../wallet.ts";
 // Study room art (public/study-room, cut by scripts/study-room-art.py): room designs and desk items sold in the Shop.
 export const themes = { night: "Night owls", cafe: "Morning café", rooftop: "Hospital rooftop", lab: "Anatomy lab" } as const;
 export type Theme = keyof typeof themes;
@@ -30,6 +32,10 @@ export const isChair = (v: unknown): v is Chair => typeof v === "string" && v in
 export type Product = Item | Theme | `chair-${Chair}`;
 export const price = (p: Product) => (p.startsWith("chair-") ? chairs[p.slice(6) as Chair].price : p in items ? items[p as Item].price : themePrices[p as Theme]);
 
+/** The level gate of a product (see src/levels.ts): [kind, id] for unlocked() and gateLevel(). */
+export const gateOf = (p: Product): [string, string] => (p.startsWith("chair-") ? ["chair", p.slice(6)] : p in items ? ["desk", p] : ["room", p]);
+export const needLevel = (p: Product) => gateLevel(...gateOf(p));
+
 const deskKey = "medquest.desk.v1";
 type Store = Pick<Storage, "getItem" | "setItem">;
 const read = (s: Store, key: string) => { try { return JSON.parse(s.getItem(key) ?? "{}") ?? {}; } catch { return {}; } };
@@ -51,6 +57,7 @@ export const coins = (s: Storage) => balance(s, readSamples(s));
 // Pays from the same device wallet as the games and leaderboard prizes. Returns false when coins are short.
 export function buy(s: Storage, product: Product) {
   const desk = loadDesk(s), mine: string[] = [...desk.owned, ...desk.themes];
+  if (!unlocked(s, ...gateOf(product))) return false;
   if (product.startsWith("chair-")) {
     const c = product.slice(6) as Chair;
     if (desk.chairs.includes(c) || !spend(s, readSamples(s), price(product))) return false;

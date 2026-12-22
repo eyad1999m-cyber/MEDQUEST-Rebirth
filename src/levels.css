@@ -1,10 +1,11 @@
 .lv-sum { margin: 4px 0 12px; color: var(--muted); }
 .lv-sum b { color: var(--cyan); }
-.lv-scroll { overflow-y: auto; max-height: min(62vh, 560px); padding-right: 8px; }
+.lv-scroll { overflow-y: auto; max-height: min(62vh, 560px); padding-inline-end: 8px; }
 .lv-road { position: relative; }
 .lv-row { position: relative; display: flex; align-items: center; gap: 16px; height: 44px; }
 .lv-row.mark { height: auto; min-height: 66px; padding: 6px 0; }
-.lv-row::before { content: ""; position: absolute; left: 19px; top: 0; bottom: 0; width: 6px; background: rgb(var(--s2)); }
+/* inset-inline-start, so the line stays through the dots when the page is right to left */
+.lv-row::before { content: ""; position: absolute; inset-inline-start: 17px; top: 0; bottom: 0; width: 6px; background: rgb(var(--s2)); }
 .lv-row.done::before { background: #1f7bff; box-shadow: 0 0 10px #20caff66; }
 .lv-row.here::before { background: linear-gradient(0deg, #38dfef var(--p), rgb(var(--s2)) var(--p)); }
 .lv-dot { flex: none; width: 14px; height: 14px; margin: 0 13px; border-radius: 50%; background: rgb(var(--s2)); border: 2px solid #2a3c5f; z-index: 1; }
@@ -48,5 +49,5 @@
 dialog:has(.lv-scroll) { width: min(560px, 94vw); }
 button.level-badge { border: 0; cursor: pointer; font: inherit; color: inherit; }
 button.level-badge:hover { filter: brightness(1.2); }
-button.lv-item { font: inherit; text-align: left; cursor: pointer; }
+button.lv-item { font: inherit; text-align: start; cursor: pointer; }
 button.lv-item:hover, button.lv-item:focus-visible { border-color: var(--cyan); transform: translateY(-1px); outline: none; }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Coins, Lock, Store } from "lucide-react";
-import { buy, chairArt, chairs, coins, items, loadDesk, price, themes, themePrices, type Chair, type Item, type Product, type Theme } from "../cloud/roomArt";
+import { buy, chairArt, chairs, coins, items, loadDesk, needLevel, price, themes, themePrices, type Chair, type Item, type Product, type Theme } from "../cloud/roomArt";
+import { level, readWallet } from "../wallet";
 import "./shop.css";
 import { tr } from "../i18n";
 
@@ -15,7 +16,10 @@ export function RoomShop() {
     addEventListener("medquest:wallet", sync);
     return () => removeEventListener("medquest:wallet", sync);
   }, []);
-  const mine: string[] = [...desk.owned, ...desk.themes];
+  const mine: string[] = [...desk.owned, ...desk.themes], lvl = level(readWallet(localStorage).xp);
+  const buyBtn = (p: Product, name: string): React.ReactNode => lvl < needLevel(p)
+    ? <button className="shop-buy" disabled title={`Opens at level ${needLevel(p)}`}><Lock /> {tr("Level")} {needLevel(p)}</button>
+    : <button className="shop-buy" disabled={wallet < price(p)} onClick={() => get(p, name)}>{wallet < price(p) && <Lock />}<Coins /> {price(p).toLocaleString()}</button>;
   function get(p: Product, name: string) {
     if (!buy(localStorage, p)) return setNotice(`You need ${(price(p) - coins(localStorage)).toLocaleString()} more coins for ${name}.`);
     setNotice(`${name} is yours.`);
@@ -23,7 +27,7 @@ export function RoomShop() {
   }
   const tag = (p: Product, name: string) => mine.includes(p)
     ? <span className="shop-owned"><Check /> {tr("Owned")}</span>
-    : <button className="shop-buy" disabled={wallet < price(p)} onClick={() => get(p, name)}>{wallet < price(p) && <Lock />}<Coins /> {price(p).toLocaleString()}</button>;
+    : buyBtn(p, name);
 
   return (
     <div className="shop">
@@ -65,7 +69,7 @@ export function RoomShop() {
               <img src={art(chairArt(c))} alt="" />
               <div><b>{chairs[c].name}</b>{desk.chairs.includes(c)
                 ? <span className="shop-owned"><Check /> {tr("Owned")}</span>
-                : <button className="shop-buy" disabled={wallet < chairs[c].price} onClick={() => get(`chair-${c}`, chairs[c].name)}>{wallet < chairs[c].price && <Lock />}<Coins /> {chairs[c].price.toLocaleString()}</button>}</div>
+                : buyBtn(`chair-${c}`, chairs[c].name)}</div>
             </article>
           ))}
         </div>
