@@ -228,55 +228,57 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
             )}
             <DrinkChip />
           </div>
-          <LazyBoundary
-            label="Focus Laboratory"
-            feature={focusLab}
-            render={() => <focusLab.current target={labTarget} />}
-            failure={(retry) => (
-              <span className="row lazy-error" role="alert">
-                {tr("Timer unavailable")}
-                <button onClick={retry}>{tr("Retry")}</button>
-                {labTarget &&
-                  createPortal(
-                    <LoadFailure label="Focus Laboratory" retry={retry} />,
-                    labTarget,
-                  )}
-              </span>
-            )}
-          />
-          <FocusSound />
-          <button
-            className={`bell${ring ? " ring" : ""}`}
-            title={tr("Notifications")}
-            onClick={() => show("Notifications")}
-          >
-            <Bell />
-            {bell > 0 && <i className="bell-dot">{bell}</i>}
-          </button>
-          <details className="user-menu" ref={userMenu}>
-            <summary className="row" aria-label={tr("Your menu")}>
-              <WornFrame><HeaderAvatar /></WornFrame>
-              <ChevronDown />
-            </summary>
-            <nav>
-              {Object.entries(menu).map(([name, Item]) => (
-                <a key={name} className="row" href={href(name)} aria-current={name === page ? "page" : undefined} onClick={() => userMenu.current!.removeAttribute("open")}>
-                  <Item />
-                  {t(name)}
-                </a>
-              ))}
-              {signedIn && (
-                <>
-                  <hr />
-                  <small title={signedIn.email}>{signedIn.email}</small>
-                  <button className="row" onClick={signedIn.signOut}>
-                    <LogOut />
-                    {t("Sign out")}
-                  </button>
-                </>
+          <div className="bar-end row">
+            <LazyBoundary
+              label="Focus Laboratory"
+              feature={focusLab}
+              render={() => <focusLab.current target={labTarget} />}
+              failure={(retry) => (
+                <span className="row lazy-error" role="alert">
+                  {tr("Timer unavailable")}
+                  <button onClick={retry}>{tr("Retry")}</button>
+                  {labTarget &&
+                    createPortal(
+                      <LoadFailure label="Focus Laboratory" retry={retry} />,
+                      labTarget,
+                    )}
+                </span>
               )}
-            </nav>
-          </details>
+            />
+            <FocusSound />
+            <button
+              className={`bell${ring ? " ring" : ""}`}
+              title={tr("Notifications")}
+              onClick={() => show("Notifications")}
+            >
+              <Bell />
+              {bell > 0 && <i className="bell-dot">{bell}</i>}
+            </button>
+            <details className="user-menu" ref={userMenu}>
+              <summary className="row" aria-label={tr("Your menu")}>
+                <WornFrame><HeaderAvatar /></WornFrame>
+                <ChevronDown />
+              </summary>
+              <nav>
+                {Object.entries(menu).map(([name, Item]) => (
+                  <a key={name} className="row" href={href(name)} aria-current={name === page ? "page" : undefined} onClick={() => userMenu.current!.removeAttribute("open")}>
+                    <Item />
+                    {t(name)}
+                  </a>
+                ))}
+                {signedIn && (
+                  <>
+                    <hr />
+                    <small title={signedIn.email}>{signedIn.email}</small>
+                    <button className="row" onClick={signedIn.signOut}>
+                      <LogOut />
+                      {t("Sign out")}
+                    </button>
+                  </>
+                )}
+              </nav>
+            </details>
+          </div>
         </header>
         <OfflineNote page={page} />
         <Tutor active={page === "Professor AI"} entry={entry} />

@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, type ComponentType, type ReactNode } from "react";
-import { importWithRetry, retryable } from "./lazyRetry";
+import { importWithRetry, outdated, retryable } from "./lazyRetry";
 import { Empty } from "./ui";
 import { tr } from "./i18n";
 
@@ -12,7 +12,11 @@ export function lazyFeature<M, T extends ComponentType<any>>(
   pick: (module: M) => T,
 ) {
   return retryable(() =>
-    lazy(() => importWithRetry(load).then((module) => ({ default: pick(module) }))),
+    lazy(() => importWithRetry(load).catch(async (error): Promise<M> => {
+      if (!await outdated()) throw error;
+      location.reload();
+      return new Promise(() => {}); // the loading look stays until the new version opens
+    }).then((module) => ({ default: pick(module) }))),
   );
 }
 /** What the boundary needs from a feature: a way to start a fresh download. */

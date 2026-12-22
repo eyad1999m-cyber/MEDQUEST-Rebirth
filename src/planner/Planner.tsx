@@ -233,7 +233,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
           ? <label>{tr("Minutes per page")}<input type="number" min="0.5" max="30" step="0.5" value={perPage} onChange={e => setPerPage(e.target.value)} /></label>
           : <label>{tr("Minutes per question")}<input type="number" min="0.25" max="30" step="0.25" value={perQuestion} onChange={e => setPerQuestion(e.target.value)} /></label>}
         <details open>
-          <summary>From a {kind === "study" ? "study" : "question"} book in your Library</summary>
+          <summary>{kind === "study" ? "From a study book in your Library" : "From a question book in your Library"}</summary>
           <div className="pl-row">
             <select aria-label={tr("Book")} value={bookId} onChange={e => choose(e.target.value)}>
               <option value="">{shelfBooks.length ? "Choose a book" : `No ${kind === "study" ? "study" : "question"} books yet`}</option>
