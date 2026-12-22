@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { MessageCircle, Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Confetti } from "./Confetti";
+import { MessageCircle, Lock, Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
 import { applyTheme, getMuted, getTheme, type Theme } from "./theme";
 import { FeedbackInbox, whatsapp } from "./feedback";
 import { setVolumes, volumes } from "./sound";
@@ -8,15 +9,34 @@ import { applyLang, t, useLang, tr } from "./i18n";
 
 // Settings: game volume. Effects and background music apply to every game.
 const themes: [Theme, string, typeof Sun][] = [["default", "Default", Palette], ["dark", "Dark", Moon], ["light", "Light", Sun]];
+// Dark and Light start locked: the first press unlocks, applies and celebrates. Someone already on one keeps it.
+const unlockKey = "medquest.theme.unlocked";
+const readUnlocked = (): Theme[] => { try { return JSON.parse(localStorage.getItem(unlockKey) || "[]"); } catch { return []; } };
 function Appearance() {
   const [theme, setTheme] = useState(getTheme);
   const [muted, setMuted] = useState(getMuted);
+  const [open, setOpen] = useState<Theme[]>(() => { const o = [...new Set([...readUnlocked(), theme])]; localStorage.setItem(unlockKey, JSON.stringify(o)); return o; });
+  const [party, setParty] = useState(0), card = useRef<HTMLElement>(null);
   const pick = (t: Theme, m = muted) => { setTheme(t); setMuted(m); applyTheme(t, m); };
+  const choose = (t: Theme) => {
+    if (t !== "default" && !open.includes(t)) {
+      const o = [...open, t]; setOpen(o); localStorage.setItem(unlockKey, JSON.stringify(o)); play("win"); setParty(Date.now()); setTimeout(() => setParty(0), 6000);
+    }
+    pick(t);
+  };
   return (
-    <article className="settings-sound">
+    <article className="settings-sound set-theme" ref={card}>
+      {party > 0 && <Confetti key={party} target={card} count={120} />}
       <h3 className="row"><Palette /> {tr("Appearance")}</h3>
       <div className="theme-pick" role="radiogroup" aria-label={tr("Theme")}>
-        {themes.map(([t, name, Icon]) => <button key={t} role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => pick(t)}><Icon /> {name}</button>)}
+        {themes.map(([t, name, Icon]) => {
+          const locked = t !== "default" && !open.includes(t);
+          return <button key={t} role="radio" aria-checked={theme === t} className={`theme-tile th-${t}${theme === t ? " on" : ""}${locked ? " locked" : ""}`} onClick={() => choose(t)}>
+            <span className="theme-swatch"><i /><i /><i /></span>
+            <span className="row">{locked ? <Lock /> : <Icon />} {tr(name)}</span>
+            {locked && <small>{tr("Tap to unlock")}</small>}
+          </button>;
+        })}
       </div>
       <label className="row theme-muted"><input type="checkbox" checked={muted} onChange={(e) => pick(theme, e.target.checked)} /> {tr("Muted colors (calmer accents)")}</label>
       <p className="avatar-note">{tr("Saved on this device.")}</p>
@@ -28,7 +48,7 @@ export function Settings() {
   const [v, set] = useState(volumes), lang = useLang();
   const change = (part: "effects" | "music", value: number) => { const next = { ...v, [part]: value / 100 }; set(next); setVolumes(next); };
   return (
-    <>
+    <div className="settings-grid">
     <Appearance />
     <article className="settings-sound">
       <h3 className="row">{t("Language")}</h3>
@@ -62,6 +82,6 @@ export function Settings() {
       </p>
     </article>
     <FeedbackInbox />
-    </>
+    </div>
   );
 }
