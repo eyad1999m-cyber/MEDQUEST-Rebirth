@@ -312,3 +312,8 @@ dialog:has(.sv-wide) { width: min(1100px, 96vw); }
 .sv-book b { display: flex; align-items: center; gap: 6px; }
 .sv-book small { color: var(--gold); text-transform: none; letter-spacing: 0; }
 .sv-book ul { margin: 6px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 13px; columns: 2; }
+
+.sv-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sv-like { display: inline-flex; align-items: center; gap: 6px; }
+.sv-like svg { width: 16px; height: 16px; }
+.sv-like.on svg { fill: #e5484d; color: #e5484d; }

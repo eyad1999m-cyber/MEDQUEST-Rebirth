@@ -17,9 +17,9 @@ const sections: [keyof Settings, string, string, Choice[]][] = [
   ["show_battles", "Battle record", "Monsters defeated and battle results. Every student can see your books unless this is Only me", ["me", "friends", "everyone"]],
   ["show_activity", "Activity", "Your milestones in your friends' feed", ["me", "friends"]],
   ["show_online", "Online status", "Online now and last active", ["me", "friends"]],
-  ["show_hospital", "Hospital", "Visits to your hospital and its upgrades", ["me", "friends", "everyone"]],
-  ["show_books", "Books", "Titles and topics of your Library books from your student card. Files are never shared", ["me", "friends", "everyone"]],
-  ["show_archive", "Patient archive", "Your past patients from your student card", ["me", "friends", "everyone"]],
+  ["show_hospital", "Hospital", "Visits to your hospital and its upgrades", ["me", "everyone"]],
+  ["show_books", "Books", "Titles and topics of your Library books from your student card. Files are never shared", ["me", "everyone"]],
+  ["show_archive", "Patient archive", "Your past patients from your student card", ["me", "everyone"]],
 ];
 
 export function Privacy({ changed }: { changed: () => void }) {

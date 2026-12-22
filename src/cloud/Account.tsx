@@ -148,8 +148,8 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       syncHospital(true);
       syncCare(true);
       supabase.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => {});
-      // Shared book titles follow the Library while sharing is on (migration 0031).
-      const share = localStorage.getItem(SHARE_BOOKS), books = share && share !== "me" ? JSON.stringify(packBooks(localStorage)) : null;
+      // Shared book titles follow the Library unless the student hid them (0031; on by default since 0035).
+      const share = localStorage.getItem(SHARE_BOOKS), books = share !== "me" ? JSON.stringify(packBooks(localStorage)) : null;
       const extra = books && books !== sentBooks ? { books: JSON.parse(books) } : {};
       supabase.from("profiles").update({ last_active: new Date().toISOString(), ...extra }).eq("id", userId).then(({ error }) => { if (!error && books) sentBooks = books; });
       // Bestiary and Timer book for other students (migration 0032); its own update so a missing column can't stop last_active.
