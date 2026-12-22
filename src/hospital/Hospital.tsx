@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Droplet, Maximize2, Minus, X } from "lucide-react";
 import { markUsed, readSamples, readUsed } from "../focus/samples";
 import { WALLET_EVENT } from "../economy/wallet";
 import { potionsKey } from "../cloud/roomTimers";
@@ -9,9 +10,9 @@ import Archive from "./Archive";
 import { useBalance } from "../ui";
 import HospitalMap, { tileArt } from "./HospitalMap";
 import RoomArt from "./RoomArt";
-import { SHOP_TAB } from "../shop/ShopPage";
 import { nameOf, readLevels, type DepartmentId } from "./departments";
-import { pickLook, readRoom, readSpots, shownRoom, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoom, upgradeSpot, type RoomPart } from "./room";
+import { shownRoom } from "./room";
+import RoomStudio, { StudioButton } from "./RoomStudio";
 import { pickSky, readSky, SKIES, type SkyId } from "./sky";
 import { Burst, useUpgrade } from "./Upgrade";
 import { useLeave, useZoom } from "./useZoom";
@@ -103,7 +104,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
   const [ward, setWard] = useState(keep), [potions, setPotions] = useState(potionCount);
   const refresh = () => {
     setWard(keep()); setDone(sessions()); setNow(Date.now()); setPotions(potionCount());
-    setRoom(readRoom(localStorage)); setSpots(readSpots(localStorage)); setLook(shownRoom(localStorage));
+    setLook(shownRoom(localStorage));
   };
   /** Saves a change to the patient; the account copy follows. */
   const change = (w: Ward) => { writeWard(localStorage, w); refresh(); window.dispatchEvent(new Event(WALLET_EVENT)); };
@@ -114,7 +115,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
   }, []);
   const c = care(ward, done.map(s => s.completedAt), now), p = shown(c.patient);
   const say = lines[c.condition === "Died" ? "Critical" : c.condition];
-  const [tag, setTag] = useState(false), [awake, setAwake] = useState(false), [words, setWords] = useState(""), sleep = useRef(0);
+  const [tag, setTag] = useState<"open" | "small" | null>(null), [awake, setAwake] = useState(false), [words, setWords] = useState(""), sleep = useRef(0);
   const speak = (text: string, wake: boolean) => {
     setWords(text); setAwake(wake); clearTimeout(sleep.current);
     sleep.current = window.setTimeout(() => { setWords(""); setAwake(false); }, 7000); // eyes close again after the message
@@ -126,25 +127,9 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
     const chat = setInterval(() => speak(any(say.idle), false), 40000);
     return () => clearInterval(chat);
   }, [say, c.died, c.visitedToday]);
-  const coins = useBalance(), [room, setRoom] = useState(() => readRoom(localStorage));
-  const [spots, setSpots] = useState(() => readSpots(localStorage)), depts = readLevels(localStorage);
   const [look, setLook] = useState(() => shownRoom(localStorage)), reveal = () => { refresh(); window.dispatchEvent(new Event(WALLET_EVENT)); };
-  /** Buttons for every level the student owns of one thing, to change it freely; 0 puts equipment away. */
-  const swap = (id: string, owned: number, on: number, from: 0 | 1, names: (n: number) => string) => owned > 0 && owned >= from + 1 && (
-    <span className="hs-swap" role="group" aria-label={tr("Change it")}>
-      {Array.from({ length: owned - from + 1 }, (_, i) => i + from).map(n => <button key={n} type="button" aria-pressed={on === n} aria-label={names(n)} title={names(n)} onClick={() => { pickLook(localStorage, id, n); reveal(); }}>{n || "✕"}</button>)}
-    </span>
-  );
   const { charging, built, start } = useUpgrade(), grown = growth(localStorage).percent;
-  const show = () => scene.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-  const equip = (id: string) => {
-    const next = charging ? null : upgradeSpot(localStorage, sessions(), id), spot = SPOTS.find(s => s.id === id)!;
-    if (next) { show(); start(id, trf("{name} is here!", { name: tr(spot.levels[next[id] - 1].name) }), next[id], spot.levels.length, reveal); }
-  };
-  const upgrade = (part: RoomPart) => {
-    const next = charging ? null : upgradeRoom(localStorage, sessions(), part);
-    if (next) { show(); start(part, trf("{name} upgraded!", { name: tr(ROOM_PARTS[part]) }), next[part], ROOM_MAX, reveal); }
-  };
+  const [studio, setStudio] = useState(false);
   const tubes = c.canTransfuse ? transfusionTubes(done, readUsed(localStorage), now) : null;
   const transfuse = () => {
     if (!tubes?.enough) return;
@@ -189,7 +174,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
   const fill = flowing ? 100 : c.blood; // the bag shows the blood level
 
   return (
-    <article className="hospital">
+    <article className={"hospital" + (studio ? " designing" : "")}>
       <div ref={scene} className={`hs-scene blood-${c.blood}` + (awake ? " awake" : "") + (charging ? " charging" : "")} role="group" aria-label={trf("{name} in a hospital bed, blood level {n}%", { name: p.name, n: c.blood })}>
         <RoomArt {...look} fresh={built?.id}>
           {portrait(p, mood).map(src => <img key={src} className="hs-patient" src={src} alt="" />)}
@@ -204,14 +189,18 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
         {built && <Burst key={built.at} {...built} />}
         {!c.died && <button type="button" className="hs-patient-button" onClick={checkIn}>{w("Check on {name}")}</button>}
         {bubble && <p key={bubble} className={"hs-bubble " + tone[c.condition]} role="status">{bubble}</p>}
-        <button type="button" className="hs-bag-button" aria-expanded={tag} aria-controls="hs-tag"
-          onClick={() => setTag(!tag)}>{tr("Blood line")}</button>
-        {tag && (
+        <button type="button" className="hs-bag-button" aria-expanded={tag === "open"} aria-controls="hs-tag"
+          onClick={() => setTag(tag === "open" ? null : "open")}>{tr("Blood line")}</button>
+        {tag === "small" && <button type="button" className="hs-tag-small" aria-expanded={false} onClick={() => setTag("open")}><Droplet /> {tr("Blood line")} <b>{c.blood}%</b><Maximize2 /></button>}
+        {tag === "open" && (
           <section id="hs-tag" className="hs-tag" aria-label={tr("Blood line card")}>
-            <h4>{w("Blood line · {name}")}</h4>
+            <div className="hs-head">
+              <Droplet /><h4>{tr("Blood line")}<small>{p.name}</small></h4>
+              <button type="button" className="hs-round" aria-label={tr("Minimize")} title={tr("Minimize")} onClick={() => setTag("small")}><Minus /></button>
+              <button type="button" className="hs-round" aria-label={tr("Close")} title={tr("Close")} onClick={() => setTag(null)}><X /></button>
+            </div>
+            <div className={"hs-tag-level blood-" + c.blood}><b>{c.blood}%</b><span className={"hs-condition " + tone[c.condition]}>{tr(c.condition)}</span><i><u style={{ width: c.blood + "%" }} /></i></div>
             <dl>
-              <dt>{tr("Condition")}</dt><dd><span className={"hs-condition " + tone[c.condition]}>{tr(c.condition)}</span></dd>
-              <dt>{tr("Blood")}</dt><dd>{c.blood}%</dd>
               <dt>{tr("Diagnosis")}</dt><dd>{p.illness}</dd>
               <dt>{tr("Blood type")}</dt><dd><bdi>{p.blood}</bdi></dd>
               <dt>{tr("Missed days")}</dt><dd>{c.missed ? w("{n} in a row", { n: c.missed }) : tr("None")}</dd>
@@ -221,7 +210,8 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
           </section>
         )}
       </div>
-      <section className="hs-card" aria-live="polite">
+      {studio && <RoomStudio charging={charging} changed={reveal} close={() => setStudio(false)} start={(...sale) => { scene.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); start(...sale); }} />}
+      <section className="hs-card" aria-live="polite" hidden={studio}>
         <h3>{p.name} <small>{w("{age} · {illness}", { age: p.age, illness: p.illness })}</small></h3>
         <h2>{title}</h2>
         <p className="hs-status">
@@ -268,31 +258,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
           </div>
         )}
         {c.transfused && !c.complete && <p className="hs-medicine"><small>{tr("Transfusion given. Studying is still what completes care days.")}</small></p>}
-        <details className="hs-settings">
-          <summary>{tr("Upgrade room")}</summary>
-          {(Object.keys(ROOM_PARTS) as RoomPart[]).map(part => {
-            const next = room[part] + 1;
-            return (
-              <p key={part} className="hs-upgrade">
-                <span>{w("{name} · level {n}", { name: tr(ROOM_PARTS[part]), n: room[part] })}{swap(part, room[part], look.room[part], 1, n => w("{name} · level {n}", { name: tr(ROOM_PARTS[part]), n }))}</span>
-                {next > ROOM_MAX ? <b>{tr("Max")}</b>
-                  : <button type="button" disabled={!!charging || coins < roomPrice(next)} onClick={() => upgrade(part)} aria-label={w("Upgrade {name} for {n} coins", { name: tr(ROOM_PARTS[part]), n: roomPrice(next) })}>✦ {roomPrice(next)}</button>}
-              </p>
-            );
-          })}
-          {SPOTS.map(s => {
-            const next = s.levels[spots[s.id]], locked = next && depts[next.dept] < next.deptLevel;
-            return (
-              <p key={s.id} className="hs-upgrade">
-                <span>{w(spots[s.id] ? "{name} · level {n}" : "{name} · empty", { name: tr(s.name), n: spots[s.id] })}
-                  {next && <small>{locked ? w("{name}: needs {dept} level {n}", { name: tr(next.name), dept: tr(nameOf(next.dept)), n: next.deptLevel }) : w("Next: {name}", { name: tr(next.name) })}</small>}{swap(s.id, spots[s.id], look.spots[s.id], 0, n => n ? tr(s.levels[n - 1].name) : tr("Put away"))}</span>
-                {!next ? <b>{tr("Max")}</b>
-                  : <button type="button" disabled={!!charging || locked || coins < next.price} onClick={() => equip(s.id)} aria-label={w("Get {name} for {n} coins", { name: tr(next.name), n: next.price })}>✦ {next.price}</button>}
-              </p>
-            );
-          })}
-          <a className="hs-to-shop" href="#shop" onClick={() => sessionStorage.setItem(SHOP_TAB, "hospital")}>{tr("See everything in the Shop")}</a>
-        </details>
+        <StudioButton onClick={() => { setStudio(true); setTag(null); }} />
         {import.meta.env.DEV && <p className="hs-dev">
           <button type="button" className="hs-test-coins" onClick={() => change(dayPassed(c.ward))}>Miss a day</button>
           <button type="button" className="hs-test-coins" onClick={() => change(nextPatient(c.ward, Date.now(), stayDays(grown)))}>New patient</button>
