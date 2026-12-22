@@ -53,6 +53,8 @@ export const ar4: Record<string, string> = {
   "Your journey starts with one sample": "رحلتك بتبدأ بعينة واحدة", "Your level is": "مستواك", "Your longest single sample": "أطول عينة واحدة ليك", "Your name": "اسمك", "Your name on your student card": "اسمك على بطاقة الطالب", "Your next wrong answer costs no heart": "إجابتك الغلط الجاية مش هتكلفك قلب", "Yours · wear in Inventory": "ملكك · البسه من المخزن",
   "aortic valve": "الصمام الأورطي", "book (PDF)": "كتاب (PDF)", "book in your Library": "كتاب في مكتبتك", books: "كتب", "books yet. Add PDFs under a subject name to start this shelf.": "كتب لسه. أضف ملفات PDF تحت اسم مادة علشان تبدأ الرف ده.", coins: "كوينز", "coins ·": "كوينز ·", "drinks. They wait in the Inventory until you drink them.": "مشروبات. بتستنى في المخزن لحد ما تشربها.",
   iPad: "آيباد", mitral: "تاجي", "mitral valve": "الصمام التاجي", pills: "حبوب", question: "سؤال", "stars claimed": "نجوم اتستلمت", study: "مذاكرة", tools: "أدوات", tricuspid: "ثلاثي الشرف", wins: "انتصارات", "wins. Counted on this device.": "انتصارات. بتتحسب على الجهاز ده.", "● Demo data": "● بيانات تجريبية",
+  // Flashcard groups
+  "New group": "مجلد جديد", "+ New group…": "+ مجلد جديد…", "Group": "المجلد", "Group name": "اسم المجلد", "No group": "من غير مجلد", "Move to a group": "انقل لمجلد", "Create group": "أنشئ المجلد", "Decks to put in it": "المجموعات اللي هتدخل فيه", "These decks could not be moved:": "المجموعات دي متنقلتش:", "That name is already used here, or it is too long. Pick another name.": "الاسم ده مستخدم هنا أو طويل. اختار اسم تاني.",
 };
 Object.assign(ar4, {
   "Battle helpers wait in your bag until you use them in Monster Battle. Get more in the Shop.": "مساعدات المعارك بتستنى في شنطتك لحد ما تستخدمها في Monster Battle. جيب أكتر من المتجر.",

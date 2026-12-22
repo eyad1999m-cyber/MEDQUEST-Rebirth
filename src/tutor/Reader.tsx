@@ -1,4 +1,4 @@
-import { decks as cardDecks, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
+import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
 import { READER_EVENT } from "../guide/tour";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -993,7 +993,7 @@ export default function Reader({
     const half = { side, text: selection.text, page: selection.page };
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
-      if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || (readShelf(localStorage)[file.id]?.subject ?? i18n("Unsorted")), lecture: lecture(half.page) ?? "" });
+      if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || findDeck(localStorage, readShelf(localStorage)[file.id]?.subject ?? i18n("Unsorted")), lecture: lecture(half.page) ?? "" });
       setPending(half); clearSelection(); return;
     }
     const [front, back] = side === "back" ? [pending, half] : [half, pending];

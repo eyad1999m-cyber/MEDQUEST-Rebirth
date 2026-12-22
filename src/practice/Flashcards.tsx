@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, FolderInput, FolderPlus, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { readReminder, writeReminder, type Reminder } from "./reminders";
-import { addDeck, CARDS_EVENT, counts, deckTree, deleteDeck, grades, intervalLabel, kindOf, newCardId, nextInterval, pick, putCard, rate, readCards, readDeckNames, removeCard, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
+import { addDeck, CARDS_EVENT, counts, deckTree, deleteDeck, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, nextInterval, pick, putCard, rate, readCards, readDeckNames, removeCard, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
 import { shrinkImage } from "./cardImage";
 import { COLORS, paint, paintWith, removes, type Color } from "./cardHl";
-import { OPEN_DECK_KEY } from "./reminders";
+import { OPEN_CARDS, OPEN_DECK_KEY } from "./reminders";
 import { bump } from "../achievements/engine";
 import { LazyBoundary, lazyFeature } from "../LazyBoundary";
 import { tr } from "../i18n";
@@ -13,6 +13,12 @@ import { tr } from "../i18n";
 const cloudOn = !!import.meta.env.VITE_SUPABASE_URL;
 const sendDeck = lazyFeature(() => import("../cloud/Account"), (m) => m.SendDeck);
 const incoming = lazyFeature(() => import("../cloud/Account"), (m) => m.IncomingDecks);
+
+const TAKEN = "That name is already used here, or it is too long. Pick another name.";
+const flat = (nodes: DeckNode[]): string[] => nodes.flatMap(n => [n.path, ...flat(n.children)]);
+const label = (path: string) => path.split(SEP).join(" › ");
+const CLOSED = "medquest.flashcards.closed.v1"; // groups the student folded
+const readClosed = () => { try { const x = JSON.parse(localStorage.getItem(CLOSED) ?? "[]"); return new Set<string>(Array.isArray(x) ? x.filter(p => typeof p === "string") : []); } catch { return new Set<string>(); } };
 
 type Tab = "study" | "cards" | "add";
 const tabs: [Tab, string, typeof Layers][] = [["study", "Study cards", Layers], ["cards", "All cards", RotateCcw], ["add", "Add card", PenLine]];
@@ -29,24 +35,78 @@ function Face({ text, image, highlights }: { text: string; image?: string; highl
   );
 }
 
-function DeckRows({ nodes, depth, collapsed, toggle, open }: { nodes: DeckNode[]; depth: number; collapsed: Set<string>; toggle: (p: string) => void; open: (p: string) => void }) {
+function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, groups }: { nodes: DeckNode[]; depth: number; collapsed: Set<string>; toggle: (p: string) => void; open: (p: string) => void; moving: string; move: (p: string) => void; groups: string[] }) {
   return (
     <>
       {nodes.map(n => (
-        <>
-          <tr key={n.path}>
+        <Fragment key={n.path}>
+          <tr>
             <th scope="row" style={{ paddingInlineStart: 12 + depth * 22 }}>
               {n.children.length ? (
-                <button className="fc-caret" aria-label={collapsed.has(n.path) ? "Show subdecks" : "Hide subdecks"} onClick={() => toggle(n.path)}>{collapsed.has(n.path) ? <ChevronRight /> : <ChevronDown />}</button>
+                <button className="fc-caret" aria-label={tr(collapsed.has(n.path) ? "Show subdecks" : "Hide subdecks")} onClick={() => toggle(n.path)}>{collapsed.has(n.path) ? <ChevronRight /> : <ChevronDown />}</button>
               ) : <span className="fc-caret" />}
               <button className="fc-deck-name" onClick={() => open(n.path)}>{n.name}</button>
+              <button className="fc-caret fc-move" title={tr("Move to a group")} aria-label={`${tr("Move to a group")}: ${n.name}`} aria-expanded={moving === n.path} onClick={() => move(moving === n.path ? "" : n.path)}><FolderInput /></button>
             </th>
             {num(n.counts.new, "new")}{num(n.counts.learn, "learn")}{num(n.counts.due, "due")}
           </tr>
-          {!collapsed.has(n.path) && <DeckRows nodes={n.children} depth={depth + 1} collapsed={collapsed} toggle={toggle} open={open} />}
-        </>
+          {moving === n.path && <tr><td colSpan={4} className="fc-moving"><MoveDeck path={n.path} groups={groups} close={() => move("")} /></td></tr>}
+          {!collapsed.has(n.path) && <DeckRows nodes={n.children} depth={depth + 1} {...{ collapsed, toggle, open, moving, move, groups }} />}
+        </Fragment>
       ))}
     </>
+  );
+}
+
+/** Where a deck goes: out of its group, into another one, or into a new one. */
+function MoveDeck({ path, groups, close }: { path: string; groups: string[]; close: () => void }) {
+  const from = groupOf(path), inside = (g: string) => (g + SEP).toLowerCase().startsWith((path + SEP).toLowerCase());
+  const options = groups.filter(g => !inside(g) && g !== from);
+  const [to, setTo] = useState(from ? "" : options.find(g => groups.some(x => x.startsWith(g + SEP))) ?? "\u0000new"), [fresh, setFresh] = useState(""), [error, setError] = useState("");
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const g = to === "\u0000new" ? fresh.split(SEP).map(x => x.trim()).filter(Boolean).join(SEP) : to;
+    if (to === "\u0000new" && !g) return;
+    if (moveDeck(localStorage, path, g)) close(); else setError(tr(TAKEN));
+  }
+  return (
+    <form className="fc-name" onSubmit={submit}>
+      <select autoFocus aria-label={tr("Group")} value={to} onChange={e => { setTo(e.target.value); setError(""); }}>
+        {from && <option value="">{tr("No group")}</option>}
+        {options.map(g => <option key={g} value={g}>{label(g)}</option>)}
+        <option value={"\u0000new"}>{tr("+ New group…")}</option>
+      </select>
+      {to === "\u0000new" && <input aria-label={tr("Group name")} placeholder={tr("Group name")} value={fresh} onChange={e => setFresh(e.target.value)} maxLength={100} required />}
+      <button className="pr-main" type="submit">{tr("Move")}</button>
+      <button className="pr-ghost" type="button" onClick={close}>{tr("Cancel")}</button>
+      {error && <p role="alert" className="pr-error">{error}</p>}
+    </form>
+  );
+}
+
+/** Makes a group and puts the ticked decks in it. */
+function NewGroup({ decks, close }: { decks: string[]; close: () => void }) {
+  const [name, setName] = useState(""), [picked, setPicked] = useState<string[]>([]), [error, setError] = useState("");
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const g = name.split(SEP).map(x => x.trim()).filter(Boolean).join(SEP);
+    if (!g || !addDeck(localStorage, g)) return setError(tr(TAKEN));
+    const left = picked.filter(p => !moveDeck(localStorage, p, g));
+    if (left.length) setError(`${tr("These decks could not be moved:")} ${left.join("، ")}`); else close();
+  }
+  return (
+    <form className="fc-name fc-group" onSubmit={submit}>
+      <input autoFocus aria-label={tr("Group name")} placeholder={tr("Group name")} value={name} onChange={e => { setName(e.target.value); setError(""); }} maxLength={100} required />
+      {decks.length > 0 && (
+        <fieldset>
+          <legend>{tr("Decks to put in it")}</legend>
+          {decks.map(d => <label key={d} className="fc-check"><input type="checkbox" checked={picked.includes(d)} onChange={() => setPicked(p => (p.includes(d) ? p.filter(x => x !== d) : [...p, d]))} /> <span dir="auto">{d}</span></label>)}
+        </fieldset>
+      )}
+      <button className="pr-main" type="submit">{tr("Create group")}</button>
+      <button className="pr-ghost" type="button" onClick={close}>{tr("Cancel")}</button>
+      {error && <p role="alert" className="pr-error">{error}</p>}
+    </form>
   );
 }
 
@@ -56,8 +116,9 @@ function takeOpen(): { subject: string; lecture: string; tab: Tab } | null {
     const o = JSON.parse(sessionStorage.getItem(OPEN_DECK_KEY) ?? "null");
     sessionStorage.removeItem(OPEN_DECK_KEY);
     if (!o || typeof o.subject !== "string" || !o.subject) return null;
-    addDeck(localStorage, o.subject); // a deck for a lecture with no cards yet
-    return { subject: o.subject, lecture: typeof o.lecture === "string" ? o.lecture : "", tab: o.tab === "add" ? "add" : "study" };
+    const subject = findDeck(localStorage, o.subject);
+    addDeck(localStorage, subject); // a deck for a lecture with no cards yet
+    return { subject, lecture: typeof o.lecture === "string" ? o.lecture : "", tab: o.tab === "add" ? "add" : "study" };
   } catch { return null; }
 }
 
@@ -68,17 +129,22 @@ export default function Flashcards() {
     [names, setNames] = useState(() => readDeckNames(localStorage)),
     [subject, setSubject] = useState(start?.subject ?? ""), // the open deck's path; "" with `opened` = every deck
     [opened, setOpened] = useState(!!start),
-    [collapsed, setCollapsed] = useState<Set<string>>(new Set()),
+    [collapsed, setCollapsed] = useState(readClosed),
+    [moving, setMoving] = useState(""),
+    [error, setError] = useState(""),
     [lecture, setLecture] = useState(start?.lecture ?? ""),
     [editing, setEditing] = useState<Card | null>(null),
-    [naming, setNaming] = useState<"" | "new" | "sub" | "rename">(""),
+    [naming, setNaming] = useState<"" | "new" | "group" | "sub" | "rename">(""),
     [sending, setSending] = useState(false),
     [draft, setDraft] = useState("");
   useEffect(() => {
     const sync = () => { setCards(readCards(localStorage)); setNames(readDeckNames(localStorage)); };
     window.addEventListener(CARDS_EVENT, sync);
-    return () => window.removeEventListener(CARDS_EVENT, sync);
-  }, []);
+    // A notification or the Study Plan can ask for a deck while this page is already open.
+    const jump = () => { const o = takeOpen(); if (o) { open(o.subject); setLecture(o.lecture); setTab(o.tab); setEditing(null); } };
+    window.addEventListener(OPEN_CARDS, jump);
+    return () => { window.removeEventListener(CARDS_EVENT, sync); window.removeEventListener(OPEN_CARDS, jump); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const now = Date.now(), tree = useMemo(() => deckTree(cards, now, names), [cards, names]); // eslint-disable-line react-hooks/exhaustive-deps
   const exists = (path: string) => tree.some(function has(n: DeckNode): boolean { return n.path.toLowerCase() === path.toLowerCase() || n.children.some(has); });
   const deck = opened && subject && exists(subject) ? subject : "";
@@ -90,9 +156,12 @@ export default function Flashcards() {
   function name(e: React.FormEvent) {
     e.preventDefault();
     const d = draft.split(SEP).map(x => x.trim()).filter(Boolean).join(SEP);
-    const ok = naming === "rename" ? renameDeck(localStorage, deck, d) : addDeck(localStorage, d);
-    if (!ok) return;
-    if (naming === "rename") setSubject(d);
+    if (!d) return;
+    // Rename and Subdeck show only the deck's own name; the group in front of it stays.
+    const base = naming === "rename" ? groupOf(deck) : naming === "sub" ? deck : "", path = (base ? base + SEP : "") + d;
+    const ok = path.length <= 200 && (naming === "rename" ? renameDeck(localStorage, deck, path) : addDeck(localStorage, path));
+    if (!ok) return setError(tr(TAKEN));
+    if (naming === "rename") setSubject(path);
     setNaming(""); setDraft("");
   }
 
@@ -105,7 +174,7 @@ export default function Flashcards() {
           <p>{tr("Make cards from your books: select text in Professor AI, then Flashcard › Front / Back.")}</p>
         </div>
         <dl className="pr-stats">
-          {([[(shown ? total : all).new, "New"], [(shown ? total : all).learn, "Learn"], [(shown ? total : all).due, "Due"]] as const).map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
+          {([[(shown ? total : all).new, "New"], [(shown ? total : all).learn, "Learn"], [(shown ? total : all).due, "Due"]] as const).map(([n, l]) => <div key={l}><dt>{l}</dt><dd>{n}</dd></div>)}
         </dl>
       </section>
       {!shown && cloudOn && <LazyBoundary label="Decks from friends" feature={incoming} render={() => <incoming.current />} failure={() => null} />}
@@ -114,20 +183,23 @@ export default function Flashcards() {
           <table className="fc-table">
             <thead><tr><th scope="col">{tr("Deck")}</th><th scope="col">{tr("New")}</th><th scope="col">{tr("Learn")}</th><th scope="col">{tr("Due")}</th></tr></thead>
             <tbody>
-              <DeckRows nodes={tree} depth={0} collapsed={collapsed} toggle={p => setCollapsed(c => { const n = new Set(c); n.has(p) ? n.delete(p) : n.add(p); return n; })} open={open} />
+              <DeckRows nodes={tree} depth={0} collapsed={collapsed} open={open} moving={moving} move={setMoving} groups={flat(tree)}
+                toggle={p => { const n = new Set(collapsed); if (!n.delete(p)) n.add(p); setCollapsed(n); try { localStorage.setItem(CLOSED, JSON.stringify([...n])); } catch { /* full: forgotten on reload */ } }} />
               {!tree.length && <tr><td colSpan={4} className="fc-none">{tr("No decks yet. Make cards from a book, or create a deck.")}</td></tr>}
             </tbody>
           </table>
           <div className="fc-table-foot">
-            {naming === "new" ? (
+            {naming === "group" ? <NewGroup decks={tree.map(n => n.path)} close={() => setNaming("")} /> : naming === "new" ? (
               <form className="fc-name" onSubmit={name}>
-                <input autoFocus aria-label={tr("Deck name")} value={draft} onChange={e => setDraft(e.target.value)} placeholder={`Deck name (use ${SEP} for a subdeck, like endocrine${SEP}ADH)`} maxLength={200} />
+                <input autoFocus aria-label={tr("Deck name")} value={draft} onChange={e => { setDraft(e.target.value); setError(""); }} placeholder={tr("Deck name")} maxLength={200} />
                 <button className="pr-main" type="submit">{tr("Create deck")}</button>
                 <button className="pr-ghost" type="button" onClick={() => setNaming("")}>{tr("Cancel")}</button>
+                {error && <p role="alert" className="pr-error">{error}</p>}
               </form>
             ) : (
               <>
                 <button className="pr-ghost" onClick={() => { setNaming("new"); setDraft(""); }}><Plus /> {tr("New deck")}</button>
+                <button className="pr-ghost" onClick={() => setNaming("group")}><FolderPlus /> {tr("New group")}</button>
                 {cards.length > 0 && <button className="pr-ghost" onClick={() => open("")}><Layers /> {tr("Study every deck")}</button>}
               </>
             )}
@@ -137,12 +209,12 @@ export default function Flashcards() {
         <>
           <div className="fc-deckbar">
             <button className="pr-ghost" onClick={() => { setOpened(false); setEditing(null); setNaming(""); }}><ArrowLeft /> {tr("Decks")}</button>
-            <span className="fc-deck-title"><b>{deck ? deck.split(SEP).join(" › ") : "Every deck"}</b></span>
+            <span className="fc-deck-title"><b>{deck ? label(deck) : tr("Every deck")}</b></span>
             {deck && !naming && (
               <>
                 {cloudOn && chosen.length > 0 && <button className="pr-ghost" onClick={() => setSending(s => !s)}><Send /> {tr("Send to friend")}</button>}
-                <button className="pr-ghost" onClick={() => { setNaming("rename"); setDraft(deck); }}><Pencil /> {tr("Rename")}</button>
-                <button className="pr-ghost" onClick={() => { setNaming("sub"); setDraft(deck + SEP); }}><Plus /> {tr("Subdeck")}</button>
+                <button className="pr-ghost" onClick={() => { setNaming("rename"); setDraft(leafOf(deck)); }}><Pencil /> {tr("Rename")}</button>
+                <button className="pr-ghost" onClick={() => { setNaming("sub"); setDraft(""); }}><Plus /> {tr("Subdeck")}</button>
                 <button className="pr-ghost" onClick={() => { if (confirm(`Delete "${deck}", its subdecks and their ${total.total} cards?`)) { deleteDeck(localStorage, deck); setOpened(false); } }}><Trash2 /> {tr("Delete")}</button>
               </>
             )}
@@ -150,11 +222,12 @@ export default function Flashcards() {
           {sending && deck && <LazyBoundary label="Send deck" feature={sendDeck} render={() => <sendDeck.current deck={deck} close={() => setSending(false)} />} failure={() => null} />}
           {naming && (
             <form className="fc-name" onSubmit={name}>
-              <input autoFocus aria-label={tr("Deck name")} value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} />
-              <button className="pr-main" type="submit">{naming === "rename" ? "Rename" : "Create subdeck"}</button>
+              <input autoFocus aria-label={tr("Deck name")} value={draft} onChange={e => { setDraft(e.target.value); setError(""); }} maxLength={200} />
+              <button className="pr-main" type="submit">{tr(naming === "rename" ? "Rename" : "Create subdeck")}</button>
               <button className="pr-ghost" type="button" onClick={() => setNaming("")}>{tr("Cancel")}</button>
             </form>
           )}
+          {error && naming && <p role="alert" className="pr-error">{error}</p>}
           <div className="pr-tabs" role="tablist">
             {tabs.map(([k, label, Icon]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setEditing(null); }}><Icon /> {label}</button>

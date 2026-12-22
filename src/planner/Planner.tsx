@@ -5,7 +5,7 @@ import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
 import { parsePages, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
 import { OPEN_CARDS, OPEN_CARDS_KEY, OPEN_DECK_KEY } from "../practice/reminders";
-import { readCards } from "../practice/cards";
+import { findDeck, readCards } from "../practice/cards";
 import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
@@ -358,7 +358,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
   const fileOf = (t: Task) => plan.topics.find(x => x.id === t.topicId)?.fileId;
   /** Study task: make cards for this lecture. Review task: study this lecture's cards, or open the lecture's pages when it has none. */
   function cards(t: Task) {
-    const topic = plan.topics.find(x => x.id === t.topicId), subject = (topic?.fileId && readShelf(localStorage)[topic.fileId]?.subject) || plan.exam;
+    const topic = plan.topics.find(x => x.id === t.topicId), subject = findDeck(localStorage, (topic?.fileId && readShelf(localStorage)[topic.fileId]?.subject) || plan.exam);
     const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
     if (t.kind === "review" && topic?.fileId && !readCards(localStorage).some(c => same(c.lecture, topic.title) && same(c.subject, subject))) return openBook(topic.fileId, topic.from);
     sessionStorage.setItem(OPEN_DECK_KEY, JSON.stringify({ subject, lecture: name(t.topicId), tab: t.kind === "study" ? "add" : "study" }));

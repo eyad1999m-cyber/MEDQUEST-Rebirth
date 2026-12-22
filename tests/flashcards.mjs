@@ -85,3 +85,23 @@ assert.deepEqual(hl, ["g:left atrium"]);
 assert.deepEqual(paintWith(hl, "left atrium", "r"), ["r:left atrium"]); // another colour recolours
 assert.deepEqual(paintWith(hl, "left atrium", "g"), []); // the same colour removes
 assert.deepEqual(paint("The left atrium fills", ["left atrium", "r:fills"]).map(p => p.color), ["", "y", "", "r"]); // old unprefixed = yellow
+
+// Groups: decks move in and out with their cards and schedules; nothing is ever merged or lost.
+import { findDeck, moveDeck } from "../src/practice/cards.ts";
+const gm = mem(), subj = () => readCards(gm).map(c => c.subject);
+putCard(gm, { id: "1", subject: "ADH", front: "f", back: "b", due: 5, interval: 4320, reps: 3 }); putCard(gm, { id: "2", subject: "ADH::sub", front: "f", back: "b" }); putCard(gm, { id: "3", subject: "OBG", front: "f", back: "b" });
+gm.setItem("medquest.flashcards.lastdeck", "ADH");
+assert.ok(moveDeck(gm, "ADH", "endocrine")); // the group is made on the way
+assert.deepEqual(subj(), ["endocrine::ADH", "endocrine::ADH::sub", "OBG"]);
+assert.deepEqual([readCards(gm)[0].due, readCards(gm)[0].interval, readCards(gm)[0].reps], [5, 4320, 3]);
+assert.equal(gm.getItem("medquest.flashcards.lastdeck"), "endocrine::ADH");
+assert.equal(findDeck(gm, "adh"), "endocrine::ADH"); assert.equal(findDeck(gm, "New"), "New");
+assert.equal(deckTree(readCards(gm), 10, readDeckNames(gm)).find(d => d.path === "endocrine").counts.total, 2);
+for (const g of ["endocrine::ADH", "endocrine::ADH::sub", "endocrine"]) assert.equal(moveDeck(gm, "endocrine::ADH", g), false); // itself, its child, where it already is
+assert.equal(moveDeck(gm, "endocrine", "endocrine::ADH"), false);
+putCard(gm, { id: "4", subject: "adh", front: "f", back: "b" });
+assert.equal(moveDeck(gm, "endocrine::ADH", ""), false); assert.equal(subj().length, 4); // the name is taken outside: no merge
+assert.equal(moveDeck(gm, "OBG", "x".repeat(198)), false); // too long: the end would be cut off
+removeCard(gm, "4"); assert.ok(moveDeck(gm, "endocrine::ADH", "")); assert.deepEqual(subj(), ["ADH", "ADH::sub", "OBG"]);
+assert.ok(readDeckNames(gm).includes("endocrine")); // an emptied group stays
+console.log("groups ok");

@@ -213,7 +213,7 @@
 .fc-table-wrap { padding: 0; overflow: hidden; }
 .fc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .fc-table thead th { text-align: right; padding: 12px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid rgb(var(--veil) / .08); }
-.fc-table thead th:first-child { text-align: left; }
+.fc-table thead th:first-child { text-align: start; }
 .fc-table tbody tr { border-bottom: 1px solid rgb(var(--veil) / .04); }
 .fc-table tbody tr:hover { background: rgb(var(--veil) / .03); }
 .fc-table th[scope="row"] { display: flex; align-items: center; gap: 4px; text-align: left; padding-block: 9px; font-weight: 600; }
@@ -300,3 +300,20 @@
 .fc-incoming-row .pr-emblem { width: 38px; height: 38px; border-radius: 11px; }
 .practice .fc-incoming-row .pr-emblem svg { width: 18px; height: 18px; }
 .fc-friends .pr-main, .fc-incoming-row .pr-main { padding: 8px 16px; }
+
+/* Deck groups */
+[dir="rtl"] .fc-caret .lucide-chevron-right { transform: scaleX(-1); }
+.fc-move { margin-inline-start: auto; width: 32px; height: 32px; border-radius: 8px; }
+.fc-move:hover, .fc-move[aria-expanded="true"] { color: var(--cyan); }
+.fc-table td.fc-moving { width: auto; padding: 12px; text-align: start; background: rgb(var(--veil) / .03); }
+.fc-name select { flex: 1; min-width: 160px; }
+.fc-name .pr-error { flex-basis: 100%; margin: 0; }
+.fc-group { width: 100%; }
+.fc-group fieldset { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 18px; max-height: 220px; overflow: auto; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.fc-name select { appearance: auto; }
+@media (max-width: 640px) {
+  .fc-table td, .fc-table thead th { width: auto; padding-inline: 6px; letter-spacing: 0; }
+  .fc-table thead th:first-child { padding-inline-start: 12px; }
+  .fc-table td.fc-moving, .fc-table th[scope="row"] { padding-inline-end: 8px; }
+  .fc-deck-name { min-width: 0; overflow-wrap: anywhere; }
+}

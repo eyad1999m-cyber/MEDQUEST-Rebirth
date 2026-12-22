@@ -57,9 +57,9 @@ export const putCards = (storage: Store, list: Card[]) => save(storage, [...read
 export const removeCard = (storage: Store, id: string) => save(storage, readCards(storage).filter(c => c.id !== id));
 
 // A deck is a card's "subject" under a name the student picks. Empty decks are remembered here; decks with cards need no entry.
-const DECKS = "medquest.flashcards.decks.v1";
+const DECKS = "medquest.flashcards.decks.v1", LAST_DECK = "medquest.flashcards.lastdeck";
 export function readDeckNames(storage: Pick<Storage, "getItem">): string[] {
-  try { const raw = JSON.parse(storage.getItem(DECKS) ?? "[]"); return Array.isArray(raw) ? raw.flatMap(n => text(n, 60) || []) : []; } catch { return []; }
+  try { const raw = JSON.parse(storage.getItem(DECKS) ?? "[]"); return Array.isArray(raw) ? raw.flatMap(n => text(n, 200) || []) : []; } catch { return []; }
 }
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** Decks nest with "::" like Anki ("endocrine::ADH"). A deck holds its own cards and those of its subdecks. */
@@ -83,7 +83,32 @@ export function renameDeck(storage: Store, from: string, to: string) {
   const move = (x: string) => (inDeck(x, from) ? n + x.slice(from.length) : x);
   const names = [...new Set(readDeckNames(storage).map(move).concat(n))];
   const ok = save(storage, readCards(storage).map(c => ({ ...c, subject: move(c.subject) })));
+  const last = storage.getItem(LAST_DECK); // the Reader's next card follows the deck to its new name
+  if (ok && last && inDeck(last, from)) try { storage.setItem(LAST_DECK, move(last)); } catch { /* full: the Reader asks again */ }
   return ok && saveDecks(storage, names);
+}
+/** A deck's last name and the group it sits in ("" = none). */
+export const leafOf = (path: string) => path.split(SEP).at(-1)!;
+export const groupOf = (path: string) => path.split(SEP).slice(0, -1).join(SEP);
+/** Every deck path in use, groups included. */
+const allPaths = (storage: Pick<Storage, "getItem">) => {
+  const list: string[] = [], walk = (n: DeckNode) => { list.push(n.path); n.children.forEach(walk); };
+  deckTree(readCards(storage), 0, readDeckNames(storage)).forEach(walk);
+  return list;
+};
+/** Puts a deck (with its subdecks) inside a group, or takes it out with "". Never merges: false when the name is taken there, it is its own group, or the browser is full. */
+export function moveDeck(storage: Store, path: string, group: string) {
+  const to = (group ? group + SEP : "") + leafOf(path), paths = allPaths(storage), from = groupOf(path);
+  if ((group && inDeck(group, path)) || paths.some(p => sameName(p, to))) return false;
+  if (paths.some(p => inDeck(p, path) && to.length + p.length - path.length > 200)) return false; // the length a card keeps
+  // Both groups stay in the list even with nothing left in them.
+  const names = readDeckNames(storage), keep = [group, from].filter(g => g && !names.some(n => sameName(n, g)));
+  return (!keep.length || saveDecks(storage, [...names, ...keep])) && renameDeck(storage, path, to);
+}
+/** The deck a book or the Study Plan means by a plain name: itself, or the one now inside a group. */
+export function findDeck(storage: Pick<Storage, "getItem">, name: string) {
+  const paths = allPaths(storage);
+  return paths.find(p => sameName(p, name)) ?? paths.find(p => sameName(leafOf(p), name)) ?? name;
 }
 /** Deletes a deck, its subdecks and their cards. */
 export function deleteDeck(storage: Store, name: string) {
