@@ -11,7 +11,7 @@ import { packBooks, SHARE_BOOKS } from "./sharedBooks";
 type Choice = "me" | "friends" | "everyone";
 type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; show_hospital: Choice; show_books: Choice; show_archive: Choice; allow_requests: boolean; show_ranking: boolean; show_friend_board: boolean };
 type Blocked = { id: string; student_no: number; full_name: string | null };
-const labels: Record<Choice, string> = { me: "Only me", friends: "Friends", everyone: "Everyone" };
+const labels: Record<Choice, string> = { me: tr("Only me"), friends: tr("Friends"), everyone: tr("Everyone") };
 const sections: [keyof Settings, string, string, Choice[]][] = [
   ["show_stats", "Statistics", "Level, XP, study hours, accuracy and streak", ["me", "friends", "everyone"]],
   ["show_battles", "Battle record", "Monsters defeated and battle results. Every student can see your books unless this is Only me", ["me", "friends", "everyone"]],

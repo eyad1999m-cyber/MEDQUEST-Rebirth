@@ -32,7 +32,7 @@ export function useStudies() {
 }
 
 const icons: Record<Status, typeof Circle> = { new: Circle, started: CirclePlay, done: CircleCheck };
-const labels: Record<Status, string> = { new: "Not started", started: "Viewed", done: "Studied" };
+const labels: Record<Status, string> = { new: tr("Not started"), started: tr("Viewed"), done: tr("Studied") };
 
 function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book | null; refresh: () => void; open: boolean; map: boolean }) {
   const [scanning, setScanning] = useState(false), [note, setNote] = useState(""), [galaxy, setGalaxy] = useState(map), [isOpen, setOpen] = useState(open);
@@ -56,11 +56,11 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
         {!!list.length && book && (
           <button className={"ms-galaxy-btn" + (galaxy ? " on" : "")} aria-pressed={galaxy}
             onClick={e => { e.preventDefault(); const next = !galaxy; setGalaxy(next); if (next) setOpen(true); }}>
-            <Orbit /> {galaxy ? "Hide planets" : "Discover planets"}
+            <Orbit /> {galaxy ? tr("Hide planets") : "Discover planets"}
           </button>
         )}
       </summary>
-      <button className="ms-open" onClick={() => openBook(file.id)}>Open book in Professor AI</button>
+      <button className="ms-open" onClick={() => openBook(file.id)}>{tr("Open book in Professor AI")}</button>
       {galaxy && list.length && book ? <KnowledgeMap book={book} list={list} plans={readPlans()} changed={refresh} /> : null}
       {list.length ? (
         <details className="ms-lectures">
@@ -72,7 +72,7 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
               <li key={l.id}>
                 <button className={"ms-lecture " + l.status + (l.mastered ? " mastered" : "")} onClick={() => openBook(file.id, l.next)}
                   title={l.read >= l.pages ? `Open at page ${l.next}` : `Continue at page ${l.next}`}>
-                  <Icon aria-label={l.mastered ? "Mastered" : labels[l.status]} />
+                  <Icon aria-label={l.mastered ? tr("Mastered") : labels[l.status]} />
                   <span>{cleanTitle(l.title)}</span>
                   <progress value={l.read} max={l.pages} aria-label={`${l.title} pages read`} />
                   <small>{l.read}/{l.pages} p</small>
@@ -85,7 +85,7 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
       ) : (
         <p className="ms-empty-book">
           No lectures for this book yet.{" "}
-          <button onClick={scan} disabled={scanning}><ScanSearch /> {scanning ? "Reading the contents…" : tr("Read the contents")}</button>
+          <button onClick={scan} disabled={scanning}><ScanSearch /> {scanning ? tr("Reading the contents…") : tr("Read the contents")}</button>
           {note && <small role="status">{note}</small>}
         </p>
       )}
@@ -110,7 +110,7 @@ export default function Studies() {
         </section>
       )}
       {!subjects.length && (
-        <p className="ms-empty">{tr("No study books yet. Add your books under a subject in the")} <a href={href("Library")}>{tr("Library")}</a>, and their lectures show up here.</p>
+        <p className="ms-empty">{tr("No study books yet. Add your books under a subject in the")} <a href={href("Library")}>{tr("Library")}</a>{tr(", and their lectures show up here.")}</p>
       )}
       {subjects.map(s => (
         <details key={s.subject} className="ms-subject" open>

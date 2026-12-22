@@ -15,7 +15,7 @@ const img = (src: string) => <img src={src} alt="" loading="lazy" />;
 
 // Everything bought in the Shop, kept here: wear it, take it off, or switch it. The Shop only sells.
 export default function MyStuff({ tab }: { tab: "weapons" | "helpers" | "looks" | "pets" | "skins" | "names" }) {
-  const c = useCosmetics(), account = useContext(CardContext), bag = readItems(localStorage), name = account?.card?.full_name ?? "Your name";
+  const c = useCosmetics(), account = useContext(CardContext), bag = readItems(localStorage), name = account?.card?.full_name ?? tr("Your name");
   const sample = (style: CSSProperties) => <span className="name-sample" style={style}>{name}</span>;
   const look = playerLook(account?.card);
   function skin(o: Outfit) {
@@ -29,7 +29,7 @@ export default function MyStuff({ tab }: { tab: "weapons" | "helpers" | "looks" 
     return (
       <>
         <h3>{title}</h3>
-        {mine.length === 0 ? <p className="mp-intro">Nothing yet. <a href={href("Shop")}>Visit the Shop</a></p> : (
+        {mine.length === 0 ? <p className="mp-intro">{tr("Nothing yet.")} <a href={href("Shop")}>{tr("Visit the Shop")}</a></p> : (
           <div className="cosmetic-grid">
             {mine.map((id) => {
               const on = c[kind] === id;
@@ -37,7 +37,7 @@ export default function MyStuff({ tab }: { tab: "weapons" | "helpers" | "looks" 
                 <article key={id} className={`cosmetic-card ${kind}${on ? " on" : ""}`}>
                   <div className="cosmetic-art">{art(id)}</div>
                   <b>{label(id)}</b>
-                  <button className="shop-wear" aria-pressed={on} onClick={() => wear(localStorage, kind, on ? null : id)}>{on ? <><Check /> Wearing · take off</> : "Wear"}</button>
+                  <button className="shop-wear" aria-pressed={on} onClick={() => wear(localStorage, kind, on ? null : id)}>{on ? <><Check /> {tr("Wearing · take off")}</> : "Wear"}</button>
                 </article>
               );
             })}
@@ -66,13 +66,13 @@ export default function MyStuff({ tab }: { tab: "weapons" | "helpers" | "looks" 
         </div>
       </>}
       {tab === "helpers" && <>
-        <p className="mp-intro">Battle helpers wait in your bag until you use them in Monster Battle. Get more in the Shop.</p>
+        <p className="mp-intro">{tr("Battle helpers wait in your bag until you use them in Monster Battle. Get more in the Shop.")}</p>
         <div className="cosmetic-grid">
-          {items.map((it) => <article key={it.id} className="cosmetic-card"><div className="cosmetic-art">{img(`./shop/${it.id}.webp`)}</div><b>{it.name} × {bag[it.id]}</b><small>Used in Monster Battle</small></article>)}
+          {items.map((it) => <article key={it.id} className="cosmetic-card"><div className="cosmetic-art">{img(`./shop/${it.id}.webp`)}</div><b>{it.name} × {bag[it.id]}</b><small>{tr("Used in Monster Battle")}</small></article>)}
         </div>
       </>}
       {tab === "skins" && <>
-        <p className="mp-intro">Pick the outfit your doctor wears everywhere.</p>
+        <p className="mp-intro">{tr("Pick the outfit your doctor wears everywhere.")}</p>
         <div className="cosmetic-grid">
           {owned.map((o) => {
             const on = look.outfit === o;

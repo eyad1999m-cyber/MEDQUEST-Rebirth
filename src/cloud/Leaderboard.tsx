@@ -16,12 +16,12 @@ const readHidden = (): string[] => { try { const v = JSON.parse(localStorage.get
 // Friends leaderboard (migration 0008): you and your friends, gains in the chosen period.
 type Row = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; me: boolean;
   xp: number; study_minutes: number; questions: number; bosses: number | null; streak: number };
-const periods = { day: "Today", week: "This week", month: "This month", all: "All time" } as const;
+const periods = { day: tr("Today"), week: tr("This week"), month: tr("This month"), all: tr("All time") } as const;
 const metrics = {
   xp: ["XP", (r: Row) => r.xp, (v: number) => `${v.toLocaleString()} XP`],
   study_minutes: ["Study hours", (r: Row) => r.study_minutes, (v: number) => `${(v / 60).toFixed(1)} h`],
   questions: ["Questions", (r: Row) => r.questions, (v: number) => v.toLocaleString()],
-  bosses: ["Bosses defeated", (r: Row) => r.bosses ?? -1, (v: number) => (v < 0 ? "Hidden" : String(v))],
+  bosses: ["Bosses defeated", (r: Row) => r.bosses ?? -1, (v: number) => (v < 0 ? tr("Hidden") : String(v))],
   streak: ["Streak", (r: Row) => r.streak, (v: number) => `🔥 ${v} d`],
 } as const;
 type Metric = keyof typeof metrics;

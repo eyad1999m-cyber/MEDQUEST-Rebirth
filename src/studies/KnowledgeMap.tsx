@@ -7,6 +7,7 @@ import { href } from "../navigation";
 import { readReviews, reviewOf, REVIEW_FOCUS } from "./review";
 import { claimStudy, rewardFor, type Reward } from "./rewards";
 import { bodySize, cleanTitle, wrapTitle, examsByTopic, galaxyLayout, linkedTo, markKey, percent, readLinks, sections, setMark, toggleLink, type Lecture } from "./progress";
+import { tr } from "../i18n";
 
 const fmtDay = (d: string) => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const short = (s: string, n = 16) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
@@ -28,7 +29,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
   const cards = readReviews(localStorage), rev = (l: Lecture) => reviewOf(cards, book.fileName, l), selRev = sel ? rev(sel) : null;
   const reviewNow = () => {
     if (!selRev) return;
-    sessionStorage.setItem(REVIEW_FOCUS, JSON.stringify({ subject: selRev.subject, lecture: selRev.lecture, tab: "study" }));
+    sessionStorage.setItem(REVIEW_FOCUS, JSON.stringify({ subject: selRev.subject, lecture: selRev.lecture, tab: tr("study") }));
     sessionStorage.setItem("medquest.practice.mode", "cards");
     window.dispatchEvent(new Event("medquest:open-cards"));
     location.hash = href("Practice");
@@ -73,23 +74,23 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
   }, [picked, W, H]);
   const zoomOut = () => { setLinking(false); setPicked(undefined); };
   return (
-    <section className={"km" + (sel ? " has-pick" : "") + (linking ? " linking" : "")} id={"km-" + book.fileId} aria-label="Knowledge Map"
+    <section className={"km" + (sel ? " has-pick" : "") + (linking ? " linking" : "")} id={"km-" + book.fileId} aria-label={tr("Knowledge Map")}
       onKeyDown={e => { if (e.key === "Escape" && sel) zoomOut(); }}>
       <div className="km-head">
-        <h4><Network /> <span>{book.fileName.replace(/\.pdf$/i, "")} <em>Galaxy</em></span></h4>
+        <h4><Network /> <span>{book.fileName.replace(/\.pdf$/i, "")} <em>{tr("Galaxy")}</em></span></h4>
         <div className="km-legend">
           <span><i className="km-key exam" /> In a Study Plan</span>
           <span><i className="km-key viewed" /> Viewed {n("viewed")}</span>
           <span><i className="km-key studied" /> Studied {n("studied")}</span>
           <span><i className="km-key mastered" /> Mastered {n("mastered")}</span>
-          <span><i className="km-key link" /> Linked</span>
+          <span><i className="km-key link" /> {tr("Linked")}</span>
           <span><i className="km-key due" /> Needs review {list.filter(l => rev(l).state === "due").length}</span>
           <span><i className="km-key cards" /> Cards done {list.filter(l => rev(l).state === "done").length}</span>
         </div>
       </div>
-      {linking && sel && <p className="km-hint" role="status">Pick a topic to link with <b>{cleanTitle(sel.title)}</b>, or pick a linked one to remove the link.</p>}
+      {linking && sel && <p className="km-hint" role="status">{tr("Pick a topic to link with")} <b>{cleanTitle(sel.title)}</b>, or pick a linked one to remove the link.</p>}
       <i className="km-shoot" aria-hidden /><i className="km-shoot" aria-hidden /><i className="km-shoot" aria-hidden />
-      {sel && <button className="km-zoomout" onClick={zoomOut}><ZoomOut /> Whole galaxy</button>}
+      {sel && <button className="km-zoomout" onClick={zoomOut}><ZoomOut /> {tr("Whole galaxy")}</button>}
       <svg ref={svg} className="km-svg" viewBox={vbNow.current.join(" ")} style={{ aspectRatio: `${W} / ${H}` }}
         role="group" aria-label={`Galaxy of ${list.length} lectures in ${layout.systems.length} chapters`}>
         <defs>
@@ -155,7 +156,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
             {paid?.id === sel.id && <p className="km-reward" role="status">+{paid.r.coins} coins · +{paid.r.xp} XP</p>}
             {(exams[sel.id] ?? []).map(x => <p key={x.id} className="km-exam" style={{ "--exam": examColor(x.color) } as React.CSSProperties}>{x.exam} · {fmtDay(x.examDate)}</p>)}
             <div className="km-links">
-              <small>Linked topics</small>
+              <small>{tr("Linked topics")}</small>
               {near.length ? near.map(k => { const t = byKey.get(k); return t ? (
                 <span key={k} className="km-chip">
                   <button onClick={() => setPicked(t.id)}>{cleanTitle(t.title)}</button>

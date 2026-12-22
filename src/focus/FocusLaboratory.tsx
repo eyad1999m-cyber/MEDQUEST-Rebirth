@@ -280,7 +280,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       : tr("Paused")
     : last
       ? tr("Sample complete")
-      : "Ready";
+      : tr("Ready");
   const valid =
     subject.trim() &&
     topic.trim() &&
@@ -530,7 +530,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           { transform: `translate(${dx}%, 0)` },
           { transform: `translate(${dx}%, -75%)`, offset: .25 },
           { transform: "translateY(-75%)", offset: .75 },
-          { transform: "none" }
+          { transform: tr("none") }
         ], { duration: 650, easing: "ease-in-out" });
       });
     } catch { notify("Could not save this move. Try again."); }
@@ -650,7 +650,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     setTopicId("");
                     if (b) { subjectSet(bookName(b)); topicSet(""); }
                   }}>
-                    <option value="">Other (type a subject)</option>
+                    <option value="">{tr("Other (type a subject)")}</option>
                     {books.map(b => <option key={b.fileId} value={b.fileId}>{bookName(b)}</option>)}
                   </select>
                 </label>
@@ -692,7 +692,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     placeholder="e.g. First time studying this topic, or a quick review" onChange={(e) => setNote(e.target.value)} />
                 </details>
                 <label>
-                  Duration (minutes)
+                  {tr("Duration (minutes)")}
                   <input
                     type="number"
                     min="1"
@@ -704,7 +704,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   />
                 </label>
                 <label>
-                  Break (minutes)
+                  {tr("Break (minutes)")}
                   <input
                     type="number"
                     min="1"
@@ -741,7 +741,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 </label>
                 <label className="fl-check">
                   <input type="checkbox" checked={autoNext} onChange={(e) => { autoNextSet(e.target.checked); localStorage.setItem("medquest.lab.autonext", e.target.checked ? "1" : "0"); }} />
-                  Start the next session after the break
+                  {tr("Start the next session after the break")}
                 </label>
               </section>
               <div
@@ -916,7 +916,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     <img src={origin(selected) ? `/focus/tube-${origin(selected)}.webp` : "/focus/tube_whole_blood_v2.png"} alt={tr("Blood sample tube")} />
                     <div>
                     <p className="sample-origin">{{ "": "Studied in the Focus Lab", room: "Studied in a study room", friends: `Studied with ${selected.friends} friend${selected.friends! > 1 ? "s" : ""} in a study room` }[origin(selected)]} · {selected.minutes} min</p>
-                    <details className="sample-more"><summary>More details <ChevronDown /></summary>
+                    <details className="sample-more"><summary>{tr("More details")} <ChevronDown /></summary>
                     <dl>
                       <dt>{tr("Sample ID")}</dt><dd>{selected.id}</dd>
                       <dt>{tr("Sample name / type")}</dt><dd>{selected.name?.trim() || "Unnamed Sample"}</dd>

@@ -82,7 +82,7 @@ function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[
       <label className={"ig-drop" + (image ? " has" : "")} onDragOver={e => e.preventDefault()}
         onDrop={e => { e.preventDefault(); take([...e.dataTransfer.files][0]); }}>
         {image ? <Thumb image={image} alt={tr("New infographic")} /> : <ImagePlus />}
-        <span>{image ? image.name : "Drop the image here, paste it (Ctrl+V) or click to choose a file"}</span>
+        <span>{image ? image.name : tr("Drop the image here, paste it (Ctrl+V) or click to choose a file")}</span>
         <input ref={input} type="file" accept="image/*" onChange={e => take(e.target.files?.[0])} />
       </label>
       <div className="ig-row">
@@ -99,7 +99,7 @@ function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[
           </select>
         </label>
       </div>
-      <label>Title (optional)
+      <label>{tr("Title (optional)")}
         <input value={title} maxLength={120} placeholder={topic?.title ?? "e.g. Ectopic pregnancy flowchart"} onChange={e => setTitle(e.target.value)} />
       </label>
       <button type="submit" className="ig-primary" disabled={!image || (!!chosen && !topic)}>{tr("Save infographic")}</button>
@@ -137,7 +137,7 @@ export default function Infographics() {
   return (
     <article className="infographics">
       <section className="ig-step">
-        <h3><span>1</span> {tr("Choose a topic")} <small>(optional)</small></h3>
+        <h3><span>1</span> {tr("Choose a topic")} <small>{tr("(optional)")}</small></h3>
         {books.length ? <div className="ig-row">
           <label>{tr("Book")}
             <select value={bookId} onChange={e => reset(() => { setBookId(e.target.value); setTopic(""); })}>

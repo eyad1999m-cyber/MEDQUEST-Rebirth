@@ -410,7 +410,7 @@ export default function Tutor({
                     value=""
                     disabled={busy || !c.draft.trim()}
                     onChange={(e) => {
-                      ask({ fileName: layout.open ? book : "General", scope: "topic", page: 1, quotes: [], topic: c.draft.trim(), tool: e.target.value as Tool, level });
+                      ask({ fileName: layout.open ? book : tr("General"), scope: "topic", page: 1, quotes: [], topic: c.draft.trim(), tool: e.target.value as Tool, level });
                       patch({ draft: "" });
                     }}
                   >
@@ -527,7 +527,7 @@ export default function Tutor({
                         close();
                       }}
                     >
-                      {target.archived ? "Restore" : "Archive"}
+                      {target.archived ? tr("Restore") : tr("Archive")}
                     </button>
                     <button
                       type="button"
@@ -575,7 +575,7 @@ function DeepToggle() {
   return (
     <button className={"deep" + (on ? " on" : "")} aria-pressed={on} title={on ? "Think deeper is on: slower, smarter answers" : "Think deeper: slower, smarter answers for hard questions"}
       onClick={() => { setDeep(!on); set(!on); }}>
-      <Brain /> {on ? "Deep" : "Fast"}
+      <Brain /> {on ? tr("Deep") : tr("Fast")}
     </button>
   );
 }

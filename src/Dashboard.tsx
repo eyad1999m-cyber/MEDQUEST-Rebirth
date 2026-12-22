@@ -90,7 +90,7 @@ function Player({ xp }: { xp: number }) {
   const name = card ? `Dr. ${card.full_name.split(/\s+/).slice(0, 2).join(" ")}` : tr("Doctor");
   return (
     <article className={"hero row" + (worn || campus ? "" : " plain")} style={worn ? { "--scene": `url("${new URL(backgroundArt(worn), location.href)}")`, "--scene-position": "center", "--scene-mobile": "center" } as CSSProperties : bannerStyle("campus")}>
-      <a className="portrait-link" href={href("Profile")} title="Open your profile">
+      <a className="portrait-link" href={href("Profile")} title={tr("Open your profile")}>
         <DoctorFrame badge={level(xp)}>
           <Portrait crop="face" look={playerLook(card)} className="" />
         </DoctorFrame>
@@ -193,7 +193,7 @@ function Question() {
   if (!t) return (
     <article className="question">
       <h2><CircleHelp />{tr("Daily Question")}</h2>
-      <p>Your daily question comes from the questions you solve. Add questions in Practice or a question book in the Library.</p>
+      <p>{tr("Your daily question comes from the questions you solve. Add questions in Practice or a question book in the Library.")}</p>
       <Action to="Practice">{tr("Practice")}</Action>
     </article>
   );
@@ -245,10 +245,10 @@ function Question() {
       <p role="status">
         {done ? (
           <>
-            <strong>{right ? `Correct · +${dailyReward.coins} coins · +${dailyReward.xp} XP` : "Not this time, and that is okay. Every mistake is a step toward knowing it."}</strong>
+            <strong>{right ? `Correct · +${dailyReward.coins} coins · +${dailyReward.xp} XP` : tr("Not this time, and that is okay. Every mistake is a step toward knowing it.")}</strong>
             {q.explanation && <><br /><Marked text={q.explanation} highlights={q.highlights} /></>}
             {gift && <><br /><b className="gold">Gift: {drinks[gift].name}! Ten right days. It is waiting in your Inventory.</b></>}
-            {!right && <><br />Come on, let's practice it again.<br /><a className="action" href={href("Practice")}>Practice it now</a></>}
+            {!right && <><br />{tr("Come on, let's practice it again.")}<br /><a className="action" href={href("Practice")}>{tr("Practice it now")}</a></>}
           </>
         ) : (
           "Choose one answer. One attempt a day."

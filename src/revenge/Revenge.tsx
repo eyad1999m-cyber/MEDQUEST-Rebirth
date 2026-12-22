@@ -52,7 +52,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
           <BookOpenCheck /><b>{tr("Review the answers")}</b><small>{tr("Each question solved, with the answer key marked and the explanation.")}</small>
         </button>
         <button disabled={!picked.length} onClick={() => start({ mode: "solve", questions: chosen() })}>
-          <Sparkles /><b>Memory Fragments</b><small>Solve them yourself. Every right answer puts one of {shardCount} glass shards back. {hearts} hearts.</small>
+          <Sparkles /><b>{tr("Memory Fragments")}</b><small>Solve them yourself. Every right answer puts one of {shardCount} glass shards back. {hearts} hearts.</small>
         </button>
       </div>
     </section>
@@ -106,7 +106,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
     if (ok && solve(localStorage, idOf(q))) setFresh((f) => f + 1);
     if (!ok) {
       setCrack((c) => c + 1);
-      if (!matchMedia("(prefers-reduced-motion:reduce)").matches) mirror.current?.animate([{ transform: "none" }, { transform: "translate(-1.2%,.5%)" }, { transform: "translate(1%,-.5%)" }, { transform: "translate(-.6%,.3%)" }, { transform: "none" }], 400);
+      if (!matchMedia("(prefers-reduced-motion:reduce)").matches) mirror.current?.animate([{ transform: tr("none") }, { transform: "translate(-1.2%,.5%)" }, { transform: "translate(1%,-.5%)" }, { transform: "translate(-.6%,.3%)" }, { transform: tr("none") }], 400);
     }
     play(nextRun.result === "shattered" ? "shatter" : nextRun.result === "restored" ? "restore" : ok ? "chime" : "crack");
     setPicked(i); setRun(nextRun);
@@ -115,7 +115,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
 
   const restored = run.result === "restored", shattered = run.result === "shattered";
   return (
-    <section className="revenge" aria-label="Memory Fragments">
+    <section className="revenge" aria-label={tr("Memory Fragments")}>
       <div className={`revenge-stage${shattered ? " shattered" : ""}${restored ? " restored" : ""}`} style={{ backgroundImage: "url(./revenge/bg.webp)" }}>
         <div className="motes" aria-hidden="true">{motes.map((m, i) => <i key={i} style={{ left: `${m.x}%`, animationDuration: `${m.t}s`, animationDelay: `-${m.d}s`, width: m.s, height: m.s }} />)}</div>
         <div className="mirror" ref={mirror}>

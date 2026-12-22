@@ -49,13 +49,13 @@ const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleStrin
 type Found = Student & { state: "self" | "friend" | "incoming" | "outgoing" | "none" };
 
 const results: Record<string, string> = {
-  sent: "Request sent.",
+  sent: tr("Request sent."),
   accepted: "They had already asked you, so you are now friends.",
   exists: "You are already friends or a request is waiting.",
-  not_found: "No student has that Player ID.",
-  self: "That is your own Player ID.",
+  not_found: tr("No student has that Player ID."),
+  self: tr("That is your own Player ID."),
   closed: "This student is not taking friend requests right now.",
-  limit: "Too many requests for now. Wait a few minutes, or cancel some that are waiting.",
+  limit: tr("Too many requests for now. Wait a few minutes, or cancel some that are waiting."),
 };
 const toCard = (s: Student): Card => ({ ...s, created_at: s.member_since, is_admin: false });
 const lookOf = (s: Student) => studentLook(s.avatar, s.gender);
@@ -126,7 +126,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
   const send = (s: Found) =>
     act(() => db.rpc("friend_request", { code: s.student_no }), (r) => {
       setFound({ ...s, state: r === "accepted" ? "friend" : "outgoing" });
-      return results[r as string] ?? "Done.";
+      return results[r as string] ?? tr("Done.");
     });
   const remove = (f: Student) => act(() => db.rpc("friend_remove", { other: f.id }));
   const block = (f: Student) => act(() => db.rpc("block_student", { other: f.id }), () => `${f.full_name} is blocked. Unblock them in Privacy.`);
@@ -268,7 +268,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
             <div className="split friends-card-foot">
               <small>Friends since {new Date(open.since).toLocaleDateString()}</small>
               <span className="friend-actions">
-                <button onClick={() => { sessionStorage.setItem(VISIT_KEY, open.id); location.hash = "my-hospital"; }}><Hospital /> Visit hospital</button>
+                <button onClick={() => { sessionStorage.setItem(VISIT_KEY, open.id); location.hash = "my-hospital"; }}><Hospital /> {tr("Visit hospital")}</button>
                 <button onClick={() => { setMore(open); setOpen(null); }}><BookOpen /> {tr("Books and archive")}</button>
                 <button disabled={busy} onClick={() => block(open).then(() => setOpen(null))} title={tr("Block: they can no longer find or request you")}><Ban /> {tr("Block")}</button>
                 <button disabled={busy} onClick={() => remove(open).then(() => setOpen(null))}><X /> {tr("Remove friend")}</button>

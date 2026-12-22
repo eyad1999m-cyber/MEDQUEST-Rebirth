@@ -31,9 +31,9 @@ const developer =
 const maxQuestions = 100;
 // How a question gate is answered; "both" picks one of the two at random for every gate.
 const answerStyles = {
-  lanes: { label: "Run into it", about: "The question shows while you run: steer into the lane with the right answer." },
-  stop: { label: "Stop and solve", about: "The run stops at each question. Take your time, then run on." },
-  both: { label: "Both", about: "A mix: some questions stop the run, others you answer by running into a lane." },
+  lanes: { label: tr("Run into it"), about: tr("The question shows while you run: steer into the lane with the right answer.") },
+  stop: { label: tr("Stop and solve"), about: tr("The run stops at each question. Take your time, then run on.") },
+  both: { label: tr("Both"), about: tr("A mix: some questions stop the run, others you answer by running into a lane.") },
 };
 type Style = keyof typeof answerStyles;
 function Game({ exit }: { exit: () => void }) {
@@ -196,7 +196,7 @@ function Game({ exit }: { exit: () => void }) {
     <dialog
       ref={dialog}
       className={"rush " + (setup ? "config " : "") + (reduced ? "still" : "")}
-      aria-label="Desk Rush"
+      aria-label={tr("Desk Rush")}
       onCancel={(e) => {
         e.preventDefault();
         escape();
@@ -246,7 +246,7 @@ function Game({ exit }: { exit: () => void }) {
               <div className="rush-logo">
                 <small>MEDQUEST ARCADE</small>
                 <h1 dir="ltr">
-                  DESK <em>{tr("RUSH")}</em>
+                  {tr("DESK")} <em>{tr("RUSH")}</em>
                 </h1>
               </div>
             ) : (
@@ -389,7 +389,7 @@ function Game({ exit }: { exit: () => void }) {
                       ? "GO!"
                       : 3 - Math.floor(g.age)
                     : g.won
-                      ? "Victory"
+                      ? tr("Victory")
                       : tr("Game Over")}
                 </div>
               )}
@@ -513,7 +513,7 @@ function Game({ exit }: { exit: () => void }) {
                           ))}
                         </div>
                         <button onClick={() => mistakes(!review)}>
-                          {review ? "Hide" : tr("Review")} mistakes (
+                          {review ? tr("Hide") : tr("Review")} mistakes (
                           {g.index - g.correct})
                         </button>
                         {review &&
@@ -652,7 +652,7 @@ export default function Arena() {
       <article className="arena">
         <small className="cyan">{tr("Medical arcade · Playable demo")}</small>
         <h2 dir="ltr">
-          DESK <em>{tr("RUSH")}</em>
+          {tr("DESK")} <em>{tr("RUSH")}</em>
         </h2>
         <p>
           {tr("Run across the study desk. Clear each obstacle with a medical question.")}

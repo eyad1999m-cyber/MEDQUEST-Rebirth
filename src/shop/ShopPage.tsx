@@ -99,7 +99,7 @@ function useShelf() {
         <div className="cosmetic-art">{art}</div>
         <b>{name}</b>
         {mine
-          ? <a className="shop-wear" href={href("Inventory")} onClick={() => kind === "weapon" && sessionStorage.setItem(INVENTORY_TAB, "weapons")} title="Wear or take it off in your Inventory">{on ? <><Check /> {tr(kind === "weapon" ? "Equipped" : "Wearing")}</> : "Owned"} · Inventory</a>
+          ? <a className="shop-wear" href={href("Inventory")} onClick={() => kind === "weapon" && sessionStorage.setItem(INVENTORY_TAB, "weapons")} title={tr("Wear or take it off in your Inventory")}>{on ? <><Check /> {tr(kind === "weapon" ? "Equipped" : "Wearing")}</> : "Owned"} · Inventory</a>
           : <button className="mp-claim" disabled={locked || short > 0} onClick={act}>{locked ? <><Lock /> Level {need}</> : <>{short > 0 ? <Lock /> : <Coins />} {price.toLocaleString("en-US")}</>}</button>}
       </article>
     );
@@ -159,25 +159,25 @@ function Weapons() {
 
 // Titles under your name, name colors and name fonts. They show on your student card.
 function Names() {
-  const { c, card, notice } = useShelf(), name = useContext(CardContext)?.card?.full_name ?? "Your name";
+  const { c, card, notice } = useShelf(), name = useContext(CardContext)?.card?.full_name ?? tr("Your name");
   const sample = (style: CSSProperties) => <span className="name-sample" style={style}>{name}</span>;
   return (
     <div className="drinks-page">
       <div className="name-preview">
-        <small>Your name on your student card</small>
+        <small>{tr("Your name on your student card")}</small>
         <strong className="name-styled" style={nameStyle(c)}>{name}</strong>
         {c.title && <em>{titles[c.title].name}</em>}
       </div>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
-      <h3>Titles under your name</h3>
+      <h3>{tr("Titles under your name")}</h3>
       <div className="cosmetic-grid">{(Object.keys(titles) as Title[]).map((t) => card("title", t, titles[t].name, titles[t].price, <span className="title-sample">{titles[t].name}</span>))}</div>
-      <h3>Name colors</h3>
+      <h3>{tr("Name colors")}</h3>
       <div className="cosmetic-grid">{(Object.keys(nameColors) as NameColor[]).map((k) => card("color", k, nameColors[k].name, nameColors[k].price, sample(nameStyle({ ...c, color: k, font: null }))))}</div>
-      <h3>Name fonts</h3>
+      <h3>{tr("Name fonts")}</h3>
       <div className="cosmetic-grid">
         <article className={`cosmetic-card font${c.font ? "" : " on"}`}>
           <div className="cosmetic-art">{sample({})}</div>
-          <b>Original font</b>
+          <b>{tr("Original font")}</b>
           <button className="shop-wear" aria-pressed={!c.font} onClick={() => wear(localStorage, "font", null)}>{c.font ? "Use" : <><Check /> {tr("Wearing")}</>}</button>
         </article>{(Object.keys(nameFonts) as NameFont[]).map((k) => card("font", k, nameFonts[k].name, nameFonts[k].price, sample({ fontFamily: nameFonts[k].family })))}</div>
     </div>
@@ -203,10 +203,10 @@ function Skins() {
             <article key={o} className={`cosmetic-card skin${open ? " on" : ""}`}>
               <Portrait className="skin-art" look={{ ...base, outfit: o }} />
               <b>{outfits[o].label}</b>
-              {open ? <a className="shop-wear" href={href("Inventory")}><Check /> Yours · wear in Inventory</a>
+              {open ? <a className="shop-wear" href={href("Inventory")}><Check /> {tr("Yours · wear in Inventory")}</a>
                 : rule && lvl < rule.level ? <span className="shop-wear locked"><Lock /> Level {rule.level}</span>
                 : rule ? <button className="mp-claim" disabled={wallet < rule.price} onClick={() => setNotice(buyOutfit(localStorage, o) ? `${outfits[o].label} is yours. Wear it from your Inventory.` : `You need ${(rule.price - wallet).toLocaleString("en-US")} more coins.`)}>{wallet < rule.price ? <Lock /> : <Coins />} {rule.price.toLocaleString("en-US")}</button>
-                : <span className="shop-wear locked"><Lock /> Locked</span>}
+                : <span className="shop-wear locked"><Lock /> {tr("Locked")}</span>}
               {rule && !open && lvl < rule.level && <small className="skin-price"><Coins /> {rule.price.toLocaleString("en-US")}</small>}
             </article>
           );
@@ -249,12 +249,12 @@ export default function ShopPage({ room }: { room?: ReactNode }) {
   return (
     <div className="shop-page">
       <section className="shop-hero-bar">
-        <div><small>MEDQUEST Store</small><h2>Spend what you earn</h2><p>Coins come from studying and games. Pills come from achievement stars.</p></div>
-        <div className="shop-balances"><span><Coins />{wallet.toLocaleString("en-US")}<small>coins</small></span><span><PillIcon />{w.pills}<small>pills</small></span></div>
+        <div><small>{tr("MEDQUEST Store")}</small><h2>{tr("Spend what you earn")}</h2><p>{tr("Coins come from studying and games. Pills come from achievement stars.")}</p></div>
+        <div className="shop-balances"><span><Coins />{wallet.toLocaleString("en-US")}<small>{tr("coins")}</small></span><span><PillIcon />{w.pills}<small>{tr("pills")}</small></span></div>
       </section>
       <div className="shop-tabs" role="tablist" aria-label={tr("Shop")}>
         {tabs.map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon />{tr(label)}</button>)}
-        {room && <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}><Armchair />Study room</button>}
+        {room && <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}><Armchair />{tr("Study room")}</button>}
       </div>
       {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "weapons" ? <Weapons /> : tab === "looks" ? <Looks /> : tab === "pets" ? <Pets /> : tab === "skins" ? <Skins /> : tab === "names" ? <Names /> : tab === "hospital" ? <HospitalShop /> : room}
     </div>

@@ -31,14 +31,14 @@ export default function Viewer({ item, close, edit, openBook }: { item: Saved; c
     <div ref={root} className="ig-viewer" role="dialog" aria-modal="true" aria-label={item.title}>
       <div className="ig-vbar">
         <b title={item.title}>{item.title}</b>
-        <span className="ig-zoom" role="group" aria-label="Zoom">
+        <span className="ig-zoom" role="group" aria-label={tr("Zoom")}>
           <button aria-label={tr("Zoom out")} disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}><ZoomOut /></button>
           <b>{Math.round(ZOOMS[zoom] * 100)}%</b>
           <button aria-label={tr("Zoom in")} disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}><ZoomIn /></button>
         </span>
-        {!!covers.length && <button onClick={() => setPeek(peek.length ? [] : covers.map((_, i) => i))}><EyeOff /> {peek.length ? "Cover all" : "Show all"}</button>}
+        {!!covers.length && <button onClick={() => setPeek(peek.length ? [] : covers.map((_, i) => i))}><EyeOff /> {peek.length ? tr("Cover all") : tr("Show all")}</button>}
         <button aria-pressed={hand} onClick={() => setHand(!hand)}><Hand /> {tr("Move")}</button>
-        <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : root.current?.requestFullscreen())}>{full ? <Minimize /> : <Maximize />} {full ? "Exit full screen" : tr("Full screen")}</button>
+        <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : root.current?.requestFullscreen())}>{full ? <Minimize /> : <Maximize />} {full ? tr("Exit full screen") : tr("Full screen")}</button>
         {openBook && <button onClick={openBook}><BookOpen /> Open book p. {item.link?.page}</button>}
         <button onClick={edit}><Pencil /> {tr("Edit")}</button>
         <button className="ig-vclose" aria-label={tr("Close")} onClick={close}><X /></button>

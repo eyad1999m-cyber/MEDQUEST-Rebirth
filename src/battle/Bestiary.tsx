@@ -14,7 +14,7 @@ export function Bestiary({ data = readBooks() }: { data?: BookData }) {
   const { wins, record, done } = data;
   return (
     <div className="bestiary-shelf">
-      <Book id="bestiary-title" title="Bestiary" cover="bestiary" note="The last two need a fight of 5 questions or more. Counted on this device."
+      <Book id="bestiary-title" title={tr("Bestiary")} cover="bestiary" note="The last two need a fight of 5 questions or more. Counted on this device."
         entries={monsters.map((m) => {
           const n = wins[m.id] ?? 0, name = n ? m.name : "???";
           return {
@@ -23,7 +23,7 @@ export function Bestiary({ data = readBooks() }: { data?: BookData }) {
             feats: [["Defeat it", n > 0], ["Win without taking damage", !!record.flawlessBy[m.id]], ["Win without a helper", !!record.soloBy[m.id]]],
           };
         })} />
-      <Book id="timer-book-title" title="Timer book" cover="timer" note="Finishes are counted on this device, from now on."
+      <Book id="timer-book-title" title={tr("Timer book")} cover="timer" note="Finishes are counted on this device, from now on."
         entries={timerKinds.map((k) => {
           const t = timers[k], n = done[k] ?? 0;
           return {

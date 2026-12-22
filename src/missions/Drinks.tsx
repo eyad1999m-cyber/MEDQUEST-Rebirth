@@ -16,11 +16,11 @@ import { tr } from "../i18n";
 
 // Boost drinks. Icons stand in if a drink picture fails to load.
 const looks: Record<DrinkId, { icon: LucideIcon; rarity: string }> = {
-  tea: { icon: Leaf, rarity: "Common" },
-  coffee: { icon: Coffee, rarity: "Uncommon" },
-  nescafe: { icon: CupSoda, rarity: "Rare" },
-  redbull: { icon: Zap, rarity: "Epic" },
-  monster: { icon: Flame, rarity: "Legendary" },
+  tea: { icon: Leaf, rarity: tr("Common") },
+  coffee: { icon: Coffee, rarity: tr("Uncommon") },
+  nescafe: { icon: CupSoda, rarity: tr("Rare") },
+  redbull: { icon: Zap, rarity: tr("Epic") },
+  monster: { icon: Flame, rarity: tr("Legendary") },
 };
 const ids = Object.keys(drinks) as DrinkId[];
 const testBuild = import.meta.env.DEV || import.meta.env.MODE === "preview";
@@ -91,10 +91,10 @@ export default function Inventory() {
   return (
     <div className="shop-page">
       <section className="shop-hero-bar">
-        <div><small>MEDQUEST Inventory</small><h2>Everything you own</h2><p>Drink, wear and switch your things here. Buy new ones in the Shop.</p></div>
-        <div className="shop-balances"><span><DrinkIcon id="coffee" />{drinkCount}<small>drinks</small></span><span><PillIcon />{w.pills}<small>pills</small></span></div>
+        <div><small>{tr("MEDQUEST Inventory")}</small><h2>{tr("Everything you own")}</h2><p>{tr("Drink, wear and switch your things here. Buy new ones in the Shop.")}</p></div>
+        <div className="shop-balances"><span><DrinkIcon id="coffee" />{drinkCount}<small>drinks</small></span><span><PillIcon />{w.pills}<small>{tr("pills")}</small></span></div>
       </section>
-      <div className="shop-tabs" role="tablist" aria-label="Inventory">
+      <div className="shop-tabs" role="tablist" aria-label={tr("Inventory")}>
         {invTabs.map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon />{label}</button>)}
       </div>
       {tab !== "drinks" ? <MyStuff tab={tab} /> : <div className="drinks-page">
@@ -154,7 +154,7 @@ export default function Inventory() {
       )}
       {reveal && <DrinkReveal id={reveal} close={() => setReveal(null)} />}
       {sip.overlay}
-      <p className="avatar-note">One drink at a time. Boosts multiply XP from new right answers and coins from game wins; mission and achievement rewards stay as they are. Double XP from achievements does not add to a drink: the stronger one counts.</p>
+      <p className="avatar-note">{tr("One drink at a time. Boosts multiply XP from new right answers and coins from game wins; mission and achievement rewards stay as they are. Double XP from achievements does not add to a drink: the stronger one counts.")}</p>
       </div>}
     </div>
   );

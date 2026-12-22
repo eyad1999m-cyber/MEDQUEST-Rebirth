@@ -276,7 +276,7 @@ function Highlightable({ as: Tag, id, q, changed, off, children }: { as: "li" | 
       {children}
       {pick && (
         <button className="pr-hl-pop" style={{ left: pick.x, top: pick.y }} onMouseDown={e => e.preventDefault()} onClick={apply}>
-          <Highlighter /> {removing ? tr("Remove highlight") : "Highlight"}
+          <Highlighter /> {removing ? tr("Remove highlight") : tr("Highlight")}
         </button>
       )}
     </Tag>
@@ -340,7 +340,7 @@ function QuestionForm({ bank, initial, saved, cancel }: FormProps) {
         ))}
         {choices.length < MAX_CHOICES && <button type="button" className="pr-link" onClick={() => setChoices([...choices, ""])}><Plus /> {tr("Add choice")}</button>}
       </fieldset>
-      <label>Explanation / correction (optional, shown after answering)
+      <label>{tr("Explanation / correction (optional, shown after answering)")}
         <textarea rows={2} maxLength={3000} value={explanation} onChange={e => setExplanation(e.target.value)} />
       </label>
       <div className="row pr-actions">

@@ -137,7 +137,7 @@ export function Response({
         ))}
         {r.quiz && (
           <button onClick={() => expand(!more)} aria-expanded={more}>
-            {more ? "Fewer" : tr("More")} tools
+            {more ? tr("Fewer") : tr("More")} tools
             <ChevronDown />
           </button>
         )}

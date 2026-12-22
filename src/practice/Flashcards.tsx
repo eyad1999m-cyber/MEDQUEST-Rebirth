@@ -16,7 +16,7 @@ const incoming = lazyFeature(() => import("../cloud/Account"), (m) => m.Incoming
 
 type Tab = "study" | "cards" | "add";
 const tabs: [Tab, string, typeof Layers][] = [["study", "Study cards", Layers], ["cards", "All cards", RotateCcw], ["add", "Add card", PenLine]];
-const gradeName: Record<Grade, string> = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
+const gradeName: Record<Grade, string> = { again: tr("Again"), hard: tr("Hard"), good: tr("Good"), easy: tr("Easy") };
 const num = (n: number, cls: string) => <td className={n ? cls : "zero"}>{n}</td>;
 
 /** Text with the student's highlights, and the card's picture above it. */
@@ -140,7 +140,7 @@ export default function Flashcards() {
             <span className="fc-deck-title"><b>{deck ? deck.split(SEP).join(" › ") : "Every deck"}</b></span>
             {deck && !naming && (
               <>
-                {cloudOn && chosen.length > 0 && <button className="pr-ghost" onClick={() => setSending(s => !s)}><Send /> Send to friend</button>}
+                {cloudOn && chosen.length > 0 && <button className="pr-ghost" onClick={() => setSending(s => !s)}><Send /> {tr("Send to friend")}</button>}
                 <button className="pr-ghost" onClick={() => { setNaming("rename"); setDraft(deck); }}><Pencil /> {tr("Rename")}</button>
                 <button className="pr-ghost" onClick={() => { setNaming("sub"); setDraft(deck + SEP); }}><Plus /> {tr("Subdeck")}</button>
                 <button className="pr-ghost" onClick={() => { if (confirm(`Delete "${deck}", its subdecks and their ${total.total} cards?`)) { deleteDeck(localStorage, deck); setOpened(false); } }}><Trash2 /> {tr("Delete")}</button>

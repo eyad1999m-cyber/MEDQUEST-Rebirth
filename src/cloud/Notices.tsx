@@ -43,7 +43,7 @@ export function Notices({ requests, invites, duels, rooms, decks = [], cards = {
       {rooms.map((r) => (
         <li key={r.code} className="notice room">
           <span className="notice-icon"><DoorOpen /></span>
-          <span className="notice-text"><b>Study room invitation</b><small>{r.invited_by} invited you to <b>{r.room_name}</b></small></span>
+          <span className="notice-text"><b>{tr("Study room invitation")}</b><small>{r.invited_by} invited you to <b>{r.room_name}</b></small></span>
           <a className="notice-go" href={href("Study Room")} onClick={close}>{tr("Open")}</a>
         </li>
       ))}

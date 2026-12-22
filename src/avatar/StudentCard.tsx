@@ -11,7 +11,7 @@ import "./card.css";
 import { tr } from "../i18n";
 
 // Card looks from the owner's three designs; the better ones unlock with level.
-const tiers = { standard: { label: "Standard", level: 1 }, plus: { label: "Plus", level: gateLevel("card", "plus") }, premium: { label: "Premium", level: gateLevel("card", "premium") } } as const;
+const tiers = { standard: { label: tr("Standard"), level: 1 }, plus: { label: tr("Plus"), level: gateLevel("card", "plus") }, premium: { label: tr("Premium"), level: gateLevel("card", "premium") } } as const;
 export type Tier = keyof typeof tiers;
 const tierKey = "medquest.card.v1";
 const savedTier = (lvl: number): Tier => {
@@ -75,7 +75,7 @@ export function StudentCard({ card, look, onEdit, save, level: shownLevel, tier:
     <section className={`student-card ${preview ?? tier}`} aria-label={tr("Student ID card")}>
       <div className="card-top">
         <div>
-          <strong>MEDQUEST</strong>
+          <strong>{tr("MEDQUEST")}</strong>
           <small>{tr("Medical student identity card")}</small>
         </div>
         <div className="card-kind">

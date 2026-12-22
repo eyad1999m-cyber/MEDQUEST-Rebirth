@@ -8,7 +8,7 @@ import { tr } from "../i18n";
 
 type Friend = { id: string; student_no: number; full_name: string | null; state: string };
 const reasons = {
-  empty: "This deck has no cards yet.",
+  empty: tr("This deck has no cards yet."),
   too_many: "Decks over 500 cards cannot be sent. Send a subdeck instead.",
   too_big: "This deck is too big to send (pictures take space). Send a smaller subdeck.",
   not_friend: "You can only send decks to friends you have not blocked.",
@@ -34,17 +34,17 @@ export function SendDeck({ deck, close }: { deck: string; close: () => void }) {
     setBusy("");
     if (error) return setNote("Could not send. Check your connection and try again.");
     if (data === "sent") setNote(`Sent! ${f.full_name ?? "Your friend"} will see it in their notifications.`);
-    else setNote(reasons[data as keyof typeof reasons] ?? "Could not send.");
+    else setNote(reasons[data as keyof typeof reasons] ?? tr("Could not send."));
   }
   return (
-    <section className="pr-card fc-send" aria-label="Send deck to a friend">
+    <section className="pr-card fc-send" aria-label={tr("Send deck to a friend")}>
       <div className="row fc-send-head"><b><Send /> Send “{deck.split("::").at(-1)}” to a friend</b><button className="pr-icon" onClick={close} aria-label={tr("Close")}><X /></button></div>
       <p className="fc-send-note">Your friend gets a copy with all the cards as new. Their changes never touch your deck.</p>
       {friends === null ? <p>{tr("Loading friends…")}</p> : friends.length ? (
         <ul className="fc-friends">
           {friends.map((f) => (
             <li key={f.id}>
-              <span><b>{f.full_name ?? "Student"}</b><small>MQ-{String(f.student_no).padStart(6, "0")}</small></span>
+              <span><b>{f.full_name ?? tr("Student")}</b><small>MQ-{String(f.student_no).padStart(6, "0")}</small></span>
               <button className="pr-main" disabled={!!busy} onClick={() => send(f)}>{busy === f.id ? "Sending…" : "Send"}</button>
             </li>
           ))}
@@ -66,7 +66,7 @@ export function IncomingDecks() {
     const { data, error } = await supabase!.rpc("deck_receive", { share: d.id, accept: true });
     const cards = error ? [] : unpackDeck(data, d.deck_name, d.sender_name);
     // The row stays on the server until the cards are saved here, so a full browser loses nothing.
-    if (!cards.length || !putCards(localStorage, cards)) setNote(error ? "Could not reach the server. Try again." : cards.length ? "Your browser storage is full, so the deck was not added." : "This deck is no longer available.");
+    if (!cards.length || !putCards(localStorage, cards)) setNote(error ? tr("Could not reach the server. Try again.") : cards.length ? "Your browser storage is full, so the deck was not added." : tr("This deck is no longer available."));
     else { await supabase!.rpc("deck_receive", { share: d.id, accept: false }); setNote(`Added “${cards[0].subject.split("::")[0]}” with ${cards.length} ${cards.length === 1 ? "card" : "cards"}.`); }
     setBusy(""); refresh();
   }
@@ -76,7 +76,7 @@ export function IncomingDecks() {
     setBusy(""); refresh();
   }
   return (
-    <section className="pr-card fc-incoming" aria-label="Decks from friends">
+    <section className="pr-card fc-incoming" aria-label={tr("Decks from friends")}>
       {decks.map((d) => (
         <div key={d.id} className="fc-incoming-row">
           <span className="pr-emblem"><Layers /></span>
