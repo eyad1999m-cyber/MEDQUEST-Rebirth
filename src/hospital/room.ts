@@ -22,7 +22,7 @@ export function upgradeRoom(storage: Storage, sessions: { minutes: number }[], p
   const room = readRoom(storage), next = room[part] + 1;
   if (next > ROOM_MAX || !spend(storage, sessions, roomPrice(next))) return null;
   const upgraded = { ...room, [part]: next };
-  storage.setItem(KEY, JSON.stringify(upgraded));
+  storage.setItem(KEY, JSON.stringify(upgraded)); showNewest(storage, part);
   return upgraded;
 }
 
@@ -63,6 +63,28 @@ export function upgradeSpot(storage: Storage, sessions: { minutes: number }[], i
   const owned = readSpots(storage), next = SPOTS.find(s => s.id === id)?.levels[owned[id]];
   if (!next || readLevels(storage)[next.dept] < next.deptLevel || !spend(storage, sessions, next.price)) return null;
   const spots = { ...owned, [id]: owned[id] + 1 };
-  storage.setItem(SPOT_KEY, JSON.stringify(spots));
+  storage.setItem(SPOT_KEY, JSON.stringify(spots)); showNewest(storage, id);
   return spots;
+}
+
+// What the student chose to show in place of the newest thing they own; 0 leaves an equipment spot empty.
+export type Look = { at: number; pick: Record<string, number> }; // at: when it last changed, so the later device wins
+const LOOK_KEY = "medquest.hospital.look.v1";
+export function readLook(storage: Pick<Storage, "getItem">): Look {
+  let saved: Partial<Look> = {};
+  try { saved = JSON.parse(storage.getItem(LOOK_KEY) ?? "{}") ?? {}; } catch { /* unreadable: show the newest things */ }
+  const pick = Object.entries(saved.pick ?? {}).filter(([id, n]) => (id in ROOM_PARTS || SPOTS.some(s => s.id === id)) && Number.isInteger(n) && n >= (id in ROOM_PARTS ? 1 : 0));
+  return { at: Number.isSafeInteger(saved.at) ? saved.at! : 0, pick: Object.fromEntries(pick) };
+}
+export const writeLook = (storage: Pick<Storage, "setItem">, look: Look) => storage.setItem(LOOK_KEY, JSON.stringify(look));
+export const pickLook = (storage: Storage, id: string, level: number) => writeLook(storage, { at: Date.now(), pick: { ...readLook(storage).pick, [id]: level } });
+function showNewest(storage: Storage, id: string) {
+  const { [id]: old, ...pick } = readLook(storage).pick;
+  if (old !== undefined) writeLook(storage, { at: Date.now(), pick });
+}
+/** The room as it is shown: the picked level of each thing, never above what is owned. */
+export function shownRoom(storage: Storage): { room: RoomLevels; spots: Record<string, number> } {
+  const { pick } = readLook(storage);
+  const show = <T extends Record<string, number>>(owned: T) => Object.fromEntries(Object.entries(owned).map(([id, n]) => [id, Math.min(n, pick[id] ?? n)])) as T;
+  return { room: show(readRoom(storage)), spots: show(readSpots(storage)) };
 }

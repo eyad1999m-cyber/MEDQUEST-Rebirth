@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import "./shop-page.css";
 import "./fonts.css";
-import { Armchair, Check, Coins, CupSoda, Image as ImageIcon, Lock, PawPrint, Shield, Shirt, Type } from "lucide-react";
+import { Armchair, Check, Coins, CupSoda, Hospital, Image as ImageIcon, Lock, PawPrint, Shield, Shirt, Type } from "lucide-react";
 import { CardContext } from "../cloud/card";
 import { PillIcon } from "../missions/Drinks";
 import { level, useWallet } from "../wallet";
@@ -17,6 +17,7 @@ import { gateLevel } from "../levels";
 import { href } from "../navigation";
 import "../levels.css";
 import { tr } from "../i18n";
+import HospitalShop from "../hospital/HospitalShop";
 
 // Owner art in public/shop, keyed with scripts/drink-art.py.
 const colors: Record<Item, string> = { hint: "#ffcf5e", fifty: "#e8dcc0", shield: "#38a8ff", heart: "#ff5a7a" };
@@ -196,7 +197,7 @@ function Skins() {
 export const SHOP_TAB = "medquest:shoptab";
 const tabs = [
   ["drinks", "Drinks", CupSoda], ["helpers", "Battle helpers", Shield], ["looks", "Frames & backgrounds", ImageIcon],
-  ["pets", "Pets", PawPrint], ["skins", "Student skins", Shirt], ["names", "Names", Type],
+  ["pets", "Pets", PawPrint], ["skins", "Student skins", Shirt], ["names", "Names", Type], ["hospital", "Hospital", Hospital],
 ] as const;
 // Shop page: a hero with your balances, then one tab per kind of goods. room is the study room shop once Study Rooms ship.
 export default function ShopPage({ room }: { room?: ReactNode }) {
@@ -219,10 +220,10 @@ export default function ShopPage({ room }: { room?: ReactNode }) {
         <div className="shop-balances"><span><Coins />{wallet.toLocaleString("en-US")}<small>coins</small></span><span><PillIcon />{w.pills}<small>pills</small></span></div>
       </section>
       <div className="shop-tabs" role="tablist" aria-label={tr("Shop")}>
-        {tabs.map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon />{label}</button>)}
+        {tabs.map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon />{tr(label)}</button>)}
         {room && <button role="tab" aria-selected={tab === "room"} onClick={() => setTab("room")}><Armchair />Study room</button>}
       </div>
-      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "looks" ? <Looks /> : tab === "pets" ? <Pets /> : tab === "skins" ? <Skins /> : tab === "names" ? <Names /> : room}
+      {tab === "drinks" ? <DrinkShop /> : tab === "helpers" ? <Helpers /> : tab === "looks" ? <Looks /> : tab === "pets" ? <Pets /> : tab === "skins" ? <Skins /> : tab === "names" ? <Names /> : tab === "hospital" ? <HospitalShop /> : room}
     </div>
   );
 }

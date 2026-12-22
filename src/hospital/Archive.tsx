@@ -7,7 +7,7 @@ import { keepWard } from "./share";
 import { tr } from "../i18n";
 import { shortDate as day, shown, trf } from "./words";
 
-const PER_PAGE = 8;
+const PER_PAGE = 8, MIN_PAGES = 5;
 
 /** The book of every patient the student has had, newest first; the one in the ward now is on top. */
 export default function Archive() {
@@ -19,9 +19,10 @@ export default function Archive() {
     };
     return [now, ...readHistory(localStorage).map(o => ({ ...o, state: o.died ? "Died" : "Recovered" })).reverse()];
   });
-  const [page, setPage] = useState(0), [open, setOpen] = useState(0), pages = Math.ceil(records.length / PER_PAGE);
+  const [page, setPage] = useState(0), [open, setOpen] = useState(0), pages = Math.max(MIN_PAGES, Math.ceil((records.length + 1) / PER_PAGE)); // there is always an empty line left to fill
   const turn = (by: number) => { setPage(page + by); setOpen((page + by) * PER_PAGE); };
-  const r = records[open], p = shown(person(r)), stay = Math.round((new Date(r.end).setHours(0, 0, 0, 0) - new Date(r.since).setHours(0, 0, 0, 0)) / 86_400_000) + 1;
+  const blank = PER_PAGE - records.slice(page * PER_PAGE, (page + 1) * PER_PAGE).length;
+  const r = records[open] ?? records[0], p = shown(person(r)), stay = Math.round((new Date(r.end).setHours(0, 0, 0, 0) - new Date(r.since).setHours(0, 0, 0, 0)) / 86_400_000) + 1;
   const given = [r.blood && tr("Blood transfusion"), r.potions && (r.potions > 1 ? trf("{n} potions", { n: r.potions }) : tr("Potion"))].filter(Boolean).join(tr(", "));
   const facts: [string, string | undefined][] = [
     ["Age", String(p.age)], ["Blood type", p.blood], ["Diagnosis", p.illness], ["Admitted", day(r.since)],
@@ -42,6 +43,7 @@ export default function Archive() {
               </li>
             );
           })}
+          {Array.from({ length: blank }, (_, i) => <li key={"blank" + i} className="blank" aria-hidden="true" />)}
         </ol>
         <p className="hs-turn">
           <button type="button" aria-label={tr("Newer patients")} disabled={!page} onClick={() => turn(-1)}><ArrowLeft /></button>
@@ -50,10 +52,12 @@ export default function Archive() {
         </p>
       </div>
       <div className="hs-page-right" aria-live="polite" key={open}>
+        {!records[open] ? <p className="hs-blank">{tr("No patient on this page yet.")}</p> : <>
         <div className="hs-photo">{portrait(p, "stand").map(src => <img key={src} src={src} alt="" />)}</div>
         <div><h3>{p.name}</h3><p>{trf("Patient no. {n}", { n: String(r.patient + 1).padStart(4, "0") })}</p></div>
         <dl>{facts.map(([k, v]) => v && <div key={k}><dt>{tr(k)}</dt><dd><bdi>{v}</bdi></dd></div>)}</dl>
         <b className={"hs-stamp " + r.state.split(" ")[0].toLowerCase()}>{tr(r.state)}</b>
+        </>}
       </div>
     </section>
   );

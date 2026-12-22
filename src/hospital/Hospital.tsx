@@ -9,8 +9,9 @@ import Archive from "./Archive";
 import { useBalance } from "../ui";
 import HospitalMap, { tileArt } from "./HospitalMap";
 import RoomArt from "./RoomArt";
+import { SHOP_TAB } from "../shop/ShopPage";
 import { nameOf, readLevels, type DepartmentId } from "./departments";
-import { readRoom, readSpots, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoom, upgradeSpot, type RoomPart } from "./room";
+import { pickLook, readRoom, readSpots, shownRoom, ROOM_MAX, ROOM_PARTS, roomPrice, SPOTS, upgradeRoom, upgradeSpot, type RoomPart } from "./room";
 import { pickSky, readSky, SKIES, type SkyId } from "./sky";
 import { Burst, useUpgrade } from "./Upgrade";
 import { useLeave, useZoom } from "./useZoom";
@@ -102,7 +103,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
   const [ward, setWard] = useState(keep), [potions, setPotions] = useState(potionCount);
   const refresh = () => {
     setWard(keep()); setDone(sessions()); setNow(Date.now()); setPotions(potionCount());
-    setRoom(readRoom(localStorage)); setSpots(readSpots(localStorage));
+    setRoom(readRoom(localStorage)); setSpots(readSpots(localStorage)); setLook(shownRoom(localStorage));
   };
   /** Saves a change to the patient; the account copy follows. */
   const change = (w: Ward) => { writeWard(localStorage, w); refresh(); window.dispatchEvent(new Event(WALLET_EVENT)); };
@@ -127,15 +128,22 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
   }, [say, c.died, c.visitedToday]);
   const coins = useBalance(), [room, setRoom] = useState(() => readRoom(localStorage));
   const [spots, setSpots] = useState(() => readSpots(localStorage)), depts = readLevels(localStorage);
+  const [look, setLook] = useState(() => shownRoom(localStorage)), reveal = () => { refresh(); window.dispatchEvent(new Event(WALLET_EVENT)); };
+  /** Buttons for every level the student owns of one thing, to change it freely; 0 puts equipment away. */
+  const swap = (id: string, owned: number, on: number, from: 0 | 1, names: (n: number) => string) => owned > 0 && owned >= from + 1 && (
+    <span className="hs-swap" role="group" aria-label={tr("Change it")}>
+      {Array.from({ length: owned - from + 1 }, (_, i) => i + from).map(n => <button key={n} type="button" aria-pressed={on === n} aria-label={names(n)} title={names(n)} onClick={() => { pickLook(localStorage, id, n); reveal(); }}>{n || "✕"}</button>)}
+    </span>
+  );
   const { charging, built, start } = useUpgrade(), grown = growth(localStorage).percent;
   const show = () => scene.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   const equip = (id: string) => {
     const next = charging ? null : upgradeSpot(localStorage, sessions(), id), spot = SPOTS.find(s => s.id === id)!;
-    if (next) { show(); start(id, trf("{name} is here!", { name: tr(spot.levels[next[id] - 1].name) }), next[id], spot.levels.length, () => setSpots(next)); }
+    if (next) { show(); start(id, trf("{name} is here!", { name: tr(spot.levels[next[id] - 1].name) }), next[id], spot.levels.length, reveal); }
   };
   const upgrade = (part: RoomPart) => {
     const next = charging ? null : upgradeRoom(localStorage, sessions(), part);
-    if (next) { show(); start(part, trf("{name} upgraded!", { name: tr(ROOM_PARTS[part]) }), next[part], ROOM_MAX, () => setRoom(next)); }
+    if (next) { show(); start(part, trf("{name} upgraded!", { name: tr(ROOM_PARTS[part]) }), next[part], ROOM_MAX, reveal); }
   };
   const tubes = c.canTransfuse ? transfusionTubes(done, readUsed(localStorage), now) : null;
   const transfuse = () => {
@@ -183,7 +191,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
   return (
     <article className="hospital">
       <div ref={scene} className={`hs-scene blood-${c.blood}` + (awake ? " awake" : "") + (charging ? " charging" : "")} role="group" aria-label={trf("{name} in a hospital bed, blood level {n}%", { name: p.name, n: c.blood })}>
-        <RoomArt room={room} spots={spots} fresh={built?.id}>
+        <RoomArt {...look} fresh={built?.id}>
           {portrait(p, mood).map(src => <img key={src} className="hs-patient" src={src} alt="" />)}
           {mood === "awake" && portrait(p, "asleep").map(src => <img key={src} className="hs-patient hs-eyes" src={src} alt="" />)}
         </RoomArt>
@@ -266,7 +274,7 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
             const next = room[part] + 1;
             return (
               <p key={part} className="hs-upgrade">
-                <span>{w("{name} · level {n}", { name: tr(ROOM_PARTS[part]), n: room[part] })}</span>
+                <span>{w("{name} · level {n}", { name: tr(ROOM_PARTS[part]), n: room[part] })}{swap(part, room[part], look.room[part], 1, n => w("{name} · level {n}", { name: tr(ROOM_PARTS[part]), n }))}</span>
                 {next > ROOM_MAX ? <b>{tr("Max")}</b>
                   : <button type="button" disabled={!!charging || coins < roomPrice(next)} onClick={() => upgrade(part)} aria-label={w("Upgrade {name} for {n} coins", { name: tr(ROOM_PARTS[part]), n: roomPrice(next) })}>✦ {roomPrice(next)}</button>}
               </p>
@@ -277,12 +285,13 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
             return (
               <p key={s.id} className="hs-upgrade">
                 <span>{w(spots[s.id] ? "{name} · level {n}" : "{name} · empty", { name: tr(s.name), n: spots[s.id] })}
-                  {next && <small>{locked ? w("{name}: needs {dept} level {n}", { name: tr(next.name), dept: tr(nameOf(next.dept)), n: next.deptLevel }) : w("Next: {name}", { name: tr(next.name) })}</small>}</span>
+                  {next && <small>{locked ? w("{name}: needs {dept} level {n}", { name: tr(next.name), dept: tr(nameOf(next.dept)), n: next.deptLevel }) : w("Next: {name}", { name: tr(next.name) })}</small>}{swap(s.id, spots[s.id], look.spots[s.id], 0, n => n ? tr(s.levels[n - 1].name) : tr("Put away"))}</span>
                 {!next ? <b>{tr("Max")}</b>
                   : <button type="button" disabled={!!charging || locked || coins < next.price} onClick={() => equip(s.id)} aria-label={w("Get {name} for {n} coins", { name: tr(next.name), n: next.price })}>✦ {next.price}</button>}
               </p>
             );
           })}
+          <a className="hs-to-shop" href="#shop" onClick={() => sessionStorage.setItem(SHOP_TAB, "hospital")}>{tr("See everything in the Shop")}</a>
         </details>
         {import.meta.env.DEV && <p className="hs-dev">
           <button type="button" className="hs-test-coins" onClick={() => change(dayPassed(c.ward))}>Miss a day</button>
