@@ -1,7 +1,8 @@
 // Progress reset for every account (owner, 2026-12-21). The server's progress_epoch() names the latest reset;
 // a device that has not applied it yet clears its own progress once. Since 2026-12-22 (owner) books, flashcards,
 // question books and study plans go too. The student card, friends, infographics and settings stay.
-export const resetKey = "medquest.reset.v1";
+// v2: a tab still running the version before books were included saves v1 without clearing them.
+export const resetKey = "medquest.reset.v2";
 const keys = [
   "wallet.v1", "rewards.v1", "ach.v1", "items.v1", "cosmetics.v1", "desk.v1", "answers.v1", "activity.v1",
   "bestiary.v1", "battle.record.v1", "revenge.v1", "daily.v1", "daily.days.v1", "missions.v1", "levelseen.v1",
@@ -36,13 +37,15 @@ function empty(db: string, names: string[]) {
  *  The epoch is saved only after everything is gone, so a reload in the middle runs it again; anything added after that stays. */
 export async function applyReset(storage: Storage, epoch: unknown, idb = typeof indexedDB !== "undefined") {
   if (typeof epoch !== "string" || !epoch || storage.getItem(resetKey) === epoch) return false;
+  // Book files first: if that fails nothing else is touched, and it is tried again next time.
+  if (idb) await Promise.all(stores.map(([db, names]) => empty(db, names)));
+  // From here to the end without a pause, so an open page can't write old things back in between.
   const doomed: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const k = storage.key(i);
     if (k && (keys.some((d) => k === d || k.startsWith(d + ".")) || prefixes.some((p) => k.startsWith(p)))) doomed.push(k); // "key.<user>": another account's hospital put aside (switchHospital)
   }
   for (const k of doomed) storage.removeItem(k);
-  if (idb) await Promise.all(stores.map(([db, names]) => empty(db, names))); // fails: epoch not saved, tried again next time
   storage.setItem(resetKey, epoch);
   return true;
 }
