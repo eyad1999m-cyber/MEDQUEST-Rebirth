@@ -3,9 +3,9 @@
 // 25%: 75%, 50%, 25%, and with the fourth missed day the patient dies. A day with a focus session is a
 // care day and gives back 25%. A patient goes home after 7 care days, fewer in a hospital that has grown.
 import { person, randomWho, type Person } from "./people.ts";
-export const DEFAULT_LENGTH = 7, SHORTEST = 3;
-/** Care days a patient needs in a hospital built this far: one fewer for every 25%. */
-export const stayDays = (percent: number) => Math.max(SHORTEST, DEFAULT_LENGTH - Math.floor(percent / 25));
+export const DEFAULT_LENGTH = 7, SHORTEST = 4, STAY_STEP = 30;
+/** Care days a patient needs in a hospital built this far: one fewer for every 30%, so 7 at the start and 4 from 90%. */
+export const stayDays = (percent: number) => Math.max(SHORTEST, DEFAULT_LENGTH - Math.floor(percent / STAY_STEP));
 /** Index = blood level in quarters (0 = died, 4 = 100%). */
 export const conditions = ["Died", "Critical", "Weak", "Tired", "Healthy", "Recovered"] as const;
 export type Condition = (typeof conditions)[number];
@@ -33,7 +33,8 @@ export function checkWard(w: any): Ward | null {
   };
   return {
     patient: w.patient, since: w.since, ...who(w.who),
-    ...(Number.isInteger(w.length) && w.length >= SHORTEST && w.length <= DEFAULT_LENGTH ? { length: w.length } : {}),
+    // 3 was the shortest stay before; patients promised that keep it.
+    ...(Number.isInteger(w.length) && w.length >= 3 && w.length <= DEFAULT_LENGTH ? { length: w.length } : {}),
     ...(Number.isFinite(w.transfusion) ? { transfusion: w.transfusion } : {}),
     ...days("visits"), ...days("cares"), ...days("potions"),
     ...(w.lost === true ? { lost: true } : {}),

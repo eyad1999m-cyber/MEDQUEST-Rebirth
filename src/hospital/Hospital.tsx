@@ -3,7 +3,7 @@ import { Droplet, Maximize2, Minus, X } from "lucide-react";
 import { markUsed, readSamples, readUsed } from "../focus/samples";
 import { WALLET_EVENT } from "../economy/wallet";
 import { potionsKey } from "../cloud/roomTimers";
-import { care, dayPassed, givePotion, nextPatient, stayDays, TRANSFUSION_MINUTES, transfusionTubes, visit, writeWard, type Condition, type Ward } from "./care";
+import { care, dayPassed, givePotion, nextPatient, SHORTEST, STAY_STEP, stayDays, TRANSFUSION_MINUTES, transfusionTubes, visit, writeWard, type Condition, type Ward } from "./care";
 import { lines, portrait } from "./people";
 import { growth, keepWard } from "./share";
 import Archive from "./Archive";
@@ -224,8 +224,8 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
         <ol className="hs-days" aria-hidden="true">
           {Array.from({ length: c.length }, (_, i) => <li key={i} className={i < c.done ? "done" : i === c.done && !c.complete ? "today" : ""} />)}
         </ol>
-        {!c.complete && <p className="hs-stay"><small>{c.length > 3
-          ? w("Goes home after {length} care days. One day less when your hospital is {next}% built (now {grown}%).", { next: (Math.floor(grown / 25) + 1) * 25, grown })
+        {!c.complete && <p className="hs-stay"><small>{c.length > SHORTEST
+          ? w("Goes home after {length} care days. One day less when your hospital is {next}% built (now {grown}%).", { next: (Math.floor(grown / STAY_STEP) + 1) * STAY_STEP, grown })
           : w("Goes home after {length} care days, the shortest stay there is.")}</small></p>}
         <p className="hs-absent" aria-label={w("Absent {n} of {of} days", { n: FULL_ABSENCE - c.blood / 25, of: FULL_ABSENCE })}>
           <span>{tr("Absence")}</span>{Array.from({ length: FULL_ABSENCE }, (_, i) => <i key={i} className={i < FULL_ABSENCE - c.blood / 25 ? "on" : ""} />)}
