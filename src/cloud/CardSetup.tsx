@@ -39,8 +39,9 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     saveGender(localStorage, card.gender);
     dispatchEvent(new Event(LOOK_EVENT));
     if ((card.avatar.gender ?? "male") === card.gender) return;
-    const avatar = { ...card.avatar, gender: card.gender };
-    setCard({ ...card, avatar });
+    // Functional update, and the saved copy carries both fields: the background effect below writes the same column.
+    const avatar = { ...card.avatar, gender: card.gender, bg: readCosmetics(localStorage).background ?? undefined } as Card["avatar"];
+    setCard((c) => c && { ...c, avatar: { ...c.avatar, gender: card.gender } as Card["avatar"] });
     void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
   }, [state, card, userId]);
   // Wearing another background in the Shop updates the doctor others see.
@@ -49,7 +50,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
     const sync = () => {
       const bg = readCosmetics(localStorage).background ?? undefined;
       if ((card.avatar as { bg?: string }).bg === bg) return;
-      const avatar = { ...card.avatar, bg } as Card["avatar"];
+      const avatar = { ...card.avatar, gender: card.gender, bg } as Card["avatar"];
       // Functional update: another effect may change the avatar in the same render (only bg is touched here).
       setCard((c) => c && { ...c, avatar: { ...c.avatar, bg } as Card["avatar"] });
       void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
