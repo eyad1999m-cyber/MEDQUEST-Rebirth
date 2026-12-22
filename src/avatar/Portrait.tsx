@@ -28,7 +28,7 @@ export function Portrait({ className = "player-portrait", crop = "body", look }:
   return (
     <span className="legend-wrap">
       {canvas}
-      <Sparkles style={{ backgroundSize: `${(1024 / w) * 100}% ${(1024 / h) * 100}%`, backgroundPosition: `${(x / (1024 - w)) * 100}% ${(y / (1024 - h)) * 100}%` }} />
+      <Sparkles gender={(look ?? loadLook(localStorage)).gender} style={{ backgroundSize: `${(1024 / w) * 100}% ${(1024 / h) * 100}%`, backgroundPosition: `${(x / (1024 - w)) * 100}% ${(y / (1024 - h)) * 100}%` }} />
     </span>
   );
 }

@@ -37,7 +37,7 @@ export const gates: { kind: GateKind; id: string; level: number; name: string }[
   { kind: "card", id: "premium", level: 75, name: "Premium ID card" }, { kind: "frame", id: "diamond", level: 85, name: "Diamond" },
   // Student skins: levels set by the owner in outfitShop (src/shop/cosmetics.ts).
   { kind: "outfit", id: "resident", level: 15, name: "Resident" }, { kind: "outfit", id: "navy", level: 25, name: "Navy scrubs" },
-  { kind: "outfit", id: "blue", level: 30, name: "Blue scrubs" }, { kind: "outfit", id: "surgeon", level: 40, name: "Surgeon" },
+  { kind: "outfit", id: "blue", level: 30, name: "Blue scrubs" }, { kind: "outfit", id: "burgundy", level: 35, name: "Burgundy scrubs" }, { kind: "outfit", id: "surgeon", level: 40, name: "Surgeon" },
   { kind: "outfit", id: "emergency", level: 50, name: "Emergency" }, { kind: "outfit", id: "researcher", level: 60, name: "Researcher" },
   { kind: "outfit", id: "legendary", level: 80, name: "Legendary" },
   // Name styling (Names tab): cheap ones early, premium fonts and gradients late.

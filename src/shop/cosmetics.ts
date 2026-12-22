@@ -60,7 +60,7 @@ export type NameFont = keyof typeof nameFonts;
 // shortcut: prices are a first guess until the owner sets the economy.
 export const outfitShop: Partial<Record<Outfit, { level: number; price: number }>> = {
   resident: { level: 15, price: 2000 }, navy: { level: 25, price: 3500 }, blue: { level: 30, price: 4500 }, surgeon: { level: 40, price: 6000 },
-  emergency: { level: 50, price: 8000 }, researcher: { level: 60, price: 10000 }, legendary: { level: 80, price: 15000 },
+  burgundy: { level: 35, price: 5000 }, emergency: { level: 50, price: 8000 }, researcher: { level: 60, price: 10000 }, legendary: { level: 80, price: 15000 },
 };
 export type Frame = keyof typeof frames;
 export type Background = keyof typeof backgrounds;

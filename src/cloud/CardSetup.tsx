@@ -5,6 +5,10 @@ import { Empty } from "../ui";
 import { supabase } from "./client";
 import { CardContext, cardColumns, type Card } from "./card";
 import { tr } from "../i18n";
+import { Portrait } from "../avatar/Portrait";
+import { LOOK_EVENT, original, saveGender, type Gender } from "../avatar/colors";
+
+const looks = { male: original, female: { ...original, gender: "female" as Gender } };
 
 // First sign-in: the student fills the ID card fields (migration 0002) before the app opens.
 export function CardSetup({ userId, email, children }: { userId: string; email: string; children: ReactNode }) {
@@ -27,6 +31,16 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
       });
   }
   useEffect(load, [userId]);
+  // The card's choice decides the doctor: this browser's copy (the games) and the saved avatar (what friends see).
+  useEffect(() => {
+    if (state !== "done" || !card) return;
+    saveGender(localStorage, card.gender);
+    dispatchEvent(new Event(LOOK_EVENT));
+    if ((card.avatar.gender ?? "male") === card.gender) return;
+    const avatar = { ...card.avatar, gender: card.gender };
+    setCard({ ...card, avatar });
+    void supabase!.from("profiles").update({ avatar }).eq("id", userId).then();
+  }, [state, card, userId]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -101,8 +115,8 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
               </label>
               <fieldset className="card-gender">
                 <legend>{tr("Doctor")}</legend>
-                <label><input type="radio" name="gender" value="male" required /> {tr("Male")}</label>
-                <label><input type="radio" name="gender" value="female" /> {tr("Female")}</label>
+                <label><input type="radio" name="gender" value="male" required /> <Portrait className="card-doctor" look={looks.male} /> {tr("Male")}</label>
+                <label><input type="radio" name="gender" value="female" /> <Portrait className="card-doctor" look={looks.female} /> {tr("Female")}</label>
               </fieldset>
               <label>
                 {tr("Academic year")}

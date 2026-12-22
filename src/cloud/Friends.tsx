@@ -56,7 +56,7 @@ const results: Record<string, string> = {
   limit: "You have 20 requests waiting. Wait for answers or cancel some first.",
 };
 const toCard = (s: Student): Card => ({ ...s, created_at: s.member_since, is_admin: false });
-const lookOf = (s: Student) => loadLook({ getItem: () => JSON.stringify(s.avatar ?? {}) });
+const lookOf = (s: Student) => loadLook({ getItem: () => JSON.stringify({ ...s.avatar, gender: s.gender }) });
 const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter(Boolean).join(" · ");
 
 export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }) {

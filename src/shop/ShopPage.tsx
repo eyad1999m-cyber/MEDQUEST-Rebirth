@@ -6,7 +6,7 @@ import { CardContext } from "../cloud/card";
 import { PillIcon } from "../missions/Drinks";
 import { level, useWallet } from "../wallet";
 import { Portrait } from "../avatar/Portrait";
-import { loadLook, outfitUnlocked, outfits, type Outfit } from "../avatar/colors";
+import { loadLook, original, outfitsFor, outfitUnlocked, outfits, type Gender } from "../avatar/colors";
 import { backgroundArt, backgrounds, buyCosmetic, buyOutfit, frameArt, frames, nameColors, nameFonts, nameStyle, outfitShop, owns, petArt, pets, titles, useCosmetics, wear, type Background, type Frame, type NameColor, type NameFont, type Pet, type Title } from "./cosmetics";
 import { Shop as DrinkShop } from "../missions/Drinks";
 import { items, readItems, type Item } from "../battle/fight";
@@ -164,7 +164,7 @@ function Names() {
 
 // Student skins: every outfit on the student's own doctor. Free ones are yours; the others need a level and coins.
 function Skins() {
-  const base = loadLook(localStorage), w = useWallet(), lvl = level(w.xp), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState(""), [, redraw] = useState(0);
+  const base = loadLook(localStorage), other: Gender = base.gender === "female" ? "male" : "female", w = useWallet(), lvl = level(w.xp), [wallet, setWallet] = useState(coins), [notice, setNotice] = useState(""), [, redraw] = useState(0);
   useEffect(() => {
     const sync = () => { setWallet(coins()); redraw((n) => n + 1); };
     addEventListener(WALLET_EVENT, sync);
@@ -175,7 +175,7 @@ function Skins() {
       <p className="mp-intro">Your level is {lvl}. Each outfit opens at a level, then you buy it with coins and wear it from your Inventory.</p>
       {notice && <p className="shop-notice" role="status">{notice}</p>}
       <div className="cosmetic-grid skins">
-        {(Object.keys(outfits) as Outfit[]).map((o) => {
+        {outfitsFor(base.gender).map((o) => {
           const open = outfitUnlocked(localStorage, o), rule = outfitShop[o];
           return (
             <article key={o} className={`cosmetic-card skin${open ? " on" : ""}`}>
@@ -189,6 +189,17 @@ function Skins() {
             </article>
           );
         })}
+      </div>
+      <h3>{tr(other === "female" ? "Women's skins" : "Men's skins")}</h3>
+      <p className="mp-intro">{tr(other === "female" ? "Look only: these are for women students." : "Look only: these are for men students.")}</p>
+      <div className="cosmetic-grid skins">
+        {outfitsFor(other).map((o) => (
+          <article key={o} className="cosmetic-card skin">
+            <Portrait className="skin-art" look={{ ...original, gender: other, outfit: o }} />
+            <b>{outfits[o].label}</b>
+            <span className="shop-wear locked"><Lock /> {tr(other === "female" ? "Women only" : "Men only")}</span>
+          </article>
+        ))}
       </div>
     </div>
   );

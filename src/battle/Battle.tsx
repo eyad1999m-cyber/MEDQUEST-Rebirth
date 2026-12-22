@@ -46,7 +46,8 @@ const dressed: Record<string, string> = {};
 const preload = (names: string[]) => {
   const look = loadLook(localStorage);
   return Promise.all(names.map((n) => {
-    if (n.startsWith("doctor-")) return recolored(`./battle/${n}.webp`, look, [343, 420]).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
+    // The female strips are stand-ins from her Desk Rush sheet (scripts/avatar-female.py) until her battle poses are drawn.
+    if (n.startsWith("doctor-")) return recolored(look.gender === "female" ? `./battle/${n.replace("-", "-f-")}.webp` : `./battle/${n}.webp`, look.gender === "female" ? { ...look, style: "classic" } : look, [343, 420]).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
     const i = new Image(); i.src = `./battle/${n}.webp`; return i.decode().catch(() => {});
   }));
 };

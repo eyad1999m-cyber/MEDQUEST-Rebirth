@@ -1,7 +1,7 @@
 import { useContext, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { CardContext } from "../cloud/card";
-import { loadLook, LOOK_EVENT, outfits, outfitUnlocked, playerLook, saveLook, type Outfit } from "../avatar/colors";
+import { loadLook, LOOK_EVENT, outfits, outfitsFor, outfitUnlocked, playerLook, saveLook, type Outfit } from "../avatar/colors";
 import { Portrait } from "../avatar/Portrait";
 import { items, readItems } from "../battle/fight";
 import { backgroundArt, backgrounds, frameArt, frames, nameColors, nameFonts, nameStyle, owns, petArt, pets, titles, useCosmetics, wear, type Background, type Frame, type NameColor, type NameFont, type Pet, type Title } from "./cosmetics";
@@ -45,7 +45,7 @@ export default function MyStuff({ tab }: { tab: "helpers" | "looks" | "pets" | "
       </>
     );
   }
-  const owned = (Object.keys(outfits) as Outfit[]).filter((o) => outfitUnlocked(localStorage, o));
+  const owned = outfitsFor(look.gender).filter((o) => outfitUnlocked(localStorage, o));
   return (
     <section className="my-stuff drinks-page">
       {tab === "helpers" && <>

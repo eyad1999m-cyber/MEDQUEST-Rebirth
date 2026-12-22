@@ -24,13 +24,14 @@ import { rearStates, type RearState } from "../sprites/deskRush";
 import type { Character } from "../sprites/engine";
 import "./rush.css";
 import { Portrait } from "../avatar/Portrait";
+import { loadLook } from "../avatar/colors";
 import { tr } from "../i18n";
 const developer =
   import.meta.env.DEV && new URLSearchParams(location.search).has("rushDev");
 const maxQuestions = 100;
-// The runner is the player's own doctor from Profile; women doctors come later as characters there.
-const gender: Character = location.search.includes("Female") ? "Female" : "Male";
 function Game({ exit }: { exit: () => void }) {
+  // The runner is the player's own doctor from Profile.
+  const [gender] = useState<Character>(() => loadLook(localStorage).gender === "female" ? "Female" : "Male");
   const [audio] = useState(() => new AudioBus()),
     [art, loaded] = useState<Art>(),
     [error, fail] = useState(false);
