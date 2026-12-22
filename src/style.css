@@ -933,3 +933,8 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 /* Arabic / RTL: mirror the sidebar and keep numbers readable */
 :root[dir="rtl"] body { font-family: "Segoe UI", Tahoma, system-ui, sans-serif; }
 :root[dir="rtl"] .gift-rain { direction: ltr; }
+.side-feedback { position: relative; }
+.side-feedback .fb-min { position: absolute; top: 6px; inset-inline-end: 6px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; background: none; border: 0; color: inherit; opacity: .7; cursor: pointer; }
+.side-feedback .fb-min:hover { opacity: 1; }
+.side-feedback .fb-min svg { width: 16px; height: 16px; }
+.side-feedback.min { padding-block: 8px; }
