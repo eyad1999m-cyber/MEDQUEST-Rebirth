@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { ar1 } from "./i18n.ar1.ts";
 import { ar2 } from "./i18n.ar2.ts";
 import { ar3 } from "./i18n.ar3.ts";
+import { ar4 } from "./i18n.ar4.ts";
 import { arHospital } from "./i18n.hospital.ts";
 import { install } from "./i18n.dom.ts";
 
