@@ -36,3 +36,4 @@ Object.assign(ar3, {
   "Correct!": "صح!", "Healthy": "سليم", "Continue previous conversation": "كمّل المحادثة السابقة", "Upload lecture": "ارفع محاضرة", "Explain a medical topic": "اشرح موضوع طبي", "Start study session": "ابدأ جلسة مذاكرة",
 });
 Object.assign(ar3, { "Rating opens a day after you join.": "التقييم بيفتح بعد يوم من انضمامك.", Minimize: "تصغير" });
+Object.assign(ar3, { "Privacy Policy": "سياسة الخصوصية", "Terms of Service": "شروط الاستخدام", "Delete my data": "احذف بياناتي", "Legal and your data": "القانوني وبياناتك" });

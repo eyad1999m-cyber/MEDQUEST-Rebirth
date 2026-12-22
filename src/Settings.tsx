@@ -55,6 +55,12 @@ export function Settings() {
       <p className="avatar-note">{t("Questions, ideas or a problem? Message us on WhatsApp.")}</p>
       <a className="action" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {tr("WhatsApp")}</a>
     </article>
+    <article className="settings-sound">
+      <h3 className="row">{t("Legal and your data")}</h3>
+      <p className="legal-links" style={{ border: 0, margin: 0, padding: 0 }}>
+        <a href="#privacy-policy">{t("Privacy Policy")}</a><a href="#terms">{t("Terms of Service")}</a><a href="#delete-my-data">{t("Delete my data")}</a>
+      </p>
+    </article>
     <FeedbackInbox />
     </>
   );

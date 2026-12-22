@@ -363,6 +363,7 @@ export function Account() {
         {mode !== "sign-up" && <button onClick={() => (setMode("sign-up"), setError(""))}>{tr("New student? Create an account")}</button>}
         {mode === "sign-in" && <button onClick={() => (setMode("reset"), setError(""))}>{tr("Forgot password?")}</button>}
       </nav>
+      <p className="account-legal"><a href="#privacy-policy">{tr("Privacy Policy")}</a><a href="#terms">{tr("Terms of Service")}</a></p>
     </article>
   );
 }
