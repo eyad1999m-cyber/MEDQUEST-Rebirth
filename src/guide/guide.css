@@ -44,3 +44,4 @@
 .guide-go { width: fit-content; margin: 6px 16px 14px; margin-inline-start: 49px; color: var(--cyan); }
 [dir="rtl"] .guide-go svg { scale: -1 1; }
 .tour-point { outline: 3px solid var(--cyan); outline-offset: 2px; border-radius: 8px; box-shadow: 0 0 18px var(--cyan); }
+.tour-card #tour-body { white-space: pre-line; }
