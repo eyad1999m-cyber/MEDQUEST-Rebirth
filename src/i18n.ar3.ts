@@ -35,3 +35,4 @@ Object.assign(ar3, {
   Subjects: "المواد", Topics: "المواضيع", Questions: "الأسئلة", "Solve questions": "حل الأسئلة", "Solved questions": "الأسئلة المحلولة", "Add question": "أضف سؤال", "My questions": "أسئلتي", Learning: "التعلّم",
   "Correct!": "صح!", "Healthy": "سليم", "Continue previous conversation": "كمّل المحادثة السابقة", "Upload lecture": "ارفع محاضرة", "Explain a medical topic": "اشرح موضوع طبي", "Start study session": "ابدأ جلسة مذاكرة",
 });
+Object.assign(ar3, { "Privacy Policy": "سياسة الخصوصية", "Terms of Service": "شروط الاستخدام", "Delete my data": "احذف بياناتي", "Legal and your data": "القانوني وبياناتك" });

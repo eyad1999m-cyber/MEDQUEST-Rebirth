@@ -48,6 +48,7 @@ import "./tokens.css";
 import "./style.css";
 import "./keepImages";
 import { Settings } from "./Settings";
+import { LegalGate } from "./Legal";
 import { t, useLang, tr } from "./i18n";
 import { SidebarFeedback } from "./feedback";
 
@@ -305,10 +306,10 @@ if (import.meta.env.DEV && location.pathname === "/character-lab") {
 } else if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
   // Accounts are required whenever Supabase is configured; without it (local dev) the app opens as before.
   import("./cloud/Account").then(
-    ({ AuthGate }) => root.render(<AuthGate><App /></AuthGate>),
+    ({ AuthGate }) => root.render(<LegalGate><AuthGate><App /></AuthGate></LegalGate>),
     () => root.render(<LoadFailure label="MEDQUEST" retry={() => location.reload()} />),
   );
-} else root.render(<App />);
+} else root.render(<LegalGate><App /></LegalGate>);
 import "./dashboard.css";
 
 
