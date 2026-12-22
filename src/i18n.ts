@@ -33,6 +33,10 @@ export const ar: Record<string, string> = {
   // Bestiary and timer books
   Normal: "عادي",
   "Timer book": "كتاب التايمرات", "More pages coming.": "صفحات تانية جاية.", "win": "فوز", "wins": "انتصارات", "Defeat it": "اهزمه", "Win without taking damage": "اكسب من غير ما تتضرب", "Win without a helper": "اكسب من غير مساعدة", "Finish it once": "خلّصه مرة", "Finish it 5 times": "خلّصه ٥ مرات", "Finish it 15 times": "خلّصه ١٥ مرة", "The last two need a fight of 5 questions or more. Counted on this device.": "آخر اتنين محتاجين معركة ٥ أسئلة أو أكتر. محسوبة على الجهاز ده.", "Finishes are counted on this device, from now on.": "مرات الإنهاء بتتحسب على الجهاز ده من دلوقتي.", "Bronze": "برونزي", "Silver": "فضي", "Gold": "ذهبي", "Mini boss": "ميني بوس", "Boss": "بوس", "Monster": "وحش", "Tree": "الشجرة", "Candle": "الشمعة", "Hourglass": "الساعة الرملية", "Ice": "التلج", "Fireplace": "الدفاية", "4 students": "٤ طلاب", "2+ students": "طالبين أو أكتر", "3+ students": "٣ طلاب أو أكتر", "anyone": "أي حد", "900 coins each": "٩٠٠ كوين لكل واحد", "1.5x XP": "XP ×1.5", "2x XP": "XP ×2", "1.5x coins": "كوينز ×1.5", "a potion for a patient": "بوشن لمريض", "2x XP and 2x coins": "XP وكوينز ×2",
+  // Desk Rush setup
+  picked: "مختارة", "Sound & motion": "الصوت والحركة",
+  "Set up your run": "إعدادات الجولة", "You run as your own doctor": "بتجري بشخصيتك أنت", "Fewer questions": "أسئلة أقل", "More questions": "أسئلة أكتر",
+  "No time limit. Questions repeat if the lectures have fewer.": "من غير وقت محدد. الأسئلة بتتكرر لو المحاضرات فيها أقل.",
 };
 
 const all = { ...ar1, ...ar2, ...ar3, ...arHospital, ...arPlanner, ...ar };

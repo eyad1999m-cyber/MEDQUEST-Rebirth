@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { recordAnswer } from "../stats";
 import { bump } from "../achievements/engine";
 import { setVolumes, volumes } from "../sound";
@@ -8,13 +8,15 @@ import {
   ArrowLeft,
   ArrowRight,
   X,
-  BookOpen,
+  Minus,
+  Plus,
   Flag,
   Volume2,
   Gamepad2,
 } from "lucide-react";
 import { loadArt, type Art } from "./assets";
 import { subjects, demo } from "./questions";
+import { LecturePicker } from "./LecturePicker";
 import { Session, obstacles, pickups, trackRules } from "./session";
 import { AudioBus } from "./audio";
 import { render } from "./render";
@@ -25,20 +27,20 @@ import { Portrait } from "../avatar/Portrait";
 import { tr } from "../i18n";
 const developer =
   import.meta.env.DEV && new URLSearchParams(location.search).has("rushDev");
+const maxQuestions = 100;
+// The runner is the player's own doctor from Profile; women doctors come later as characters there.
+const gender: Character = location.search.includes("Female") ? "Female" : "Male";
 function Game({ exit }: { exit: () => void }) {
   const [audio] = useState(() => new AudioBus()),
     [art, loaded] = useState<Art>(),
     [error, fail] = useState(false);
-  const [subject, setSubject] = useState<keyof typeof subjects>("Cardiology"),
-    [ids, lectures] = useState(subjects.Cardiology),
-    [count, amount] = useState(5),
+  const [ids, lectures] = useState(subjects.Cardiology),
+    [count, setCount] = useState(10),
     [hard, difficulty] = useState(false);
-  const [gender, choose] = useState<Character>(
-      location.search.includes("Female") ? "Female" : "Male",
-    ),
-    [reduced, reduce] = useState(
-      matchMedia("(prefers-reduced-motion:reduce)").matches,
-    );
+  const [reduced, reduce] = useState(
+    matchMedia("(prefers-reduced-motion:reduce)").matches,
+  );
+  const amount = (n: number) => setCount(Math.min(maxQuestions, Math.max(1, Math.round(n) || 1)));
   const make = () => {
     const session: Session = new Session(demo.deck(ids, count, hard), (s, b) => {
       // The session emits "correct"/"wrong" once per answered question: count it for Study statistics and Revenge Mode.
@@ -117,7 +119,7 @@ function Game({ exit }: { exit: () => void }) {
       cancelAnimationFrame(id);
       window.removeEventListener("blur", blur);
     };
-  }, [art, g, gender, reduced, debug, setup]);
+  }, [art, g, reduced, debug, setup]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.code === "Escape") {
@@ -149,7 +151,7 @@ function Game({ exit }: { exit: () => void }) {
   const settings = (
     <details>
       <summary>
-        <Volume2 /> Sound & motion
+        <Volume2 /> {tr("Sound & motion")}
       </summary>
       {(["music", "sfx"] as const).map((k) => (
         <label key={k}>
@@ -173,16 +175,6 @@ function Game({ exit }: { exit: () => void }) {
         Reduce motion
       </label>
     </details>
-  );
-  const doctor = (
-    <select
-      aria-label={tr("Doctor")}
-      value={gender}
-      onChange={(e) => choose(e.target.value as Character)}
-    >
-      <option value="Male">{tr("Male")}</option>
-      <option value="Female">{tr("Female")}</option>
-    </select>
   );
   const source = (i: number) => {
     const s = g.deck[i].citations[0];
@@ -321,80 +313,48 @@ function Game({ exit }: { exit: () => void }) {
           </div>
           {setup ? (
             <section className="setup">
-              <div className="split">
-                <small className="cyan">{tr("Session setup")}</small>
+              <div className="setup-head">
+                <Portrait className="setup-face" crop="face" />
+                <div>
+                  <small className="cyan">{tr("Session setup")}</small>
+                  <h2>{tr("Set up your run")}</h2>
+                  <p>{tr("You run as your own doctor")}</p>
+                </div>
                 <button title={tr("Close")} onClick={exit}>
                   <X />
                 </button>
               </div>
-              <h2>{tr("Choose your lectures")}</h2>
-              <p>{tr("Demo medical questions · No time limit")}</p>
-              <label>
-                {tr("Subject")}
-                <select
-                  value={subject}
-                  onChange={(e) => {
-                    const s = e.target.value as typeof subject;
-                    setSubject(s);
-                    lectures(subjects[s]);
-                  }}
-                >
-                  {Object.keys(subjects).map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
-              <div>
-                {subjects[subject].map((x) => (
-                  <label className="source-choice" key={x}>
-                    <input
-                      type="checkbox"
-                      checked={ids.includes(x)}
-                      onChange={() =>
-                        lectures(
-                          ids.includes(x)
-                            ? ids.filter((i) => i !== x)
-                            : [...ids, x],
-                        )
-                      }
-                    />
-                    <BookOpen />
-                    {x}
-                  </label>
-                ))}
-              </div>
-              <div className="row">
-                <label>
-                  {tr("Questions")}
-                  <select
-                    value={count}
-                    onChange={(e) => amount(+e.target.value)}
-                  >
-                    {[1, 3, 5, 7, 10].map((n) => (
-                      <option key={n}>{n}</option>
+              <div className="setup-body">
+                <fieldset className="setup-box">
+                  <legend>{tr("Questions")}</legend>
+                  <div className="setup-stepper">
+                    <button aria-label={tr("Fewer questions")} disabled={count <= 1} onClick={() => amount(count - 1)}><Minus /></button>
+                    <input type="number" min={1} max={maxQuestions} value={count} aria-label={tr("Number of questions")} onChange={(e) => amount(+e.target.value)} onFocus={(e) => e.target.select()} />
+                    <button aria-label={tr("More questions")} disabled={count >= maxQuestions} onClick={() => amount(count + 1)}><Plus /></button>
+                  </div>
+                  <input type="range" min={1} max={maxQuestions} value={count} aria-label={tr("Number of questions")} style={{ "--fill": `${((count - 1) / (maxQuestions - 1)) * 100}%` } as CSSProperties} onChange={(e) => amount(+e.target.value)} />
+                  <div className="setup-chips">
+                    {[5, 10, 20, 30, 50, 100].map((n) => (
+                      <button key={n} aria-pressed={count === n} onClick={() => amount(n)}>{n}</button>
                     ))}
-                  </select>
-                </label>
-                <label>
-                  {tr("Difficulty")}
-                  <select
-                    value={+hard}
-                    onChange={(e) => difficulty(!!+e.target.value)}
-                  >
-                    <option value="0">{tr("Recall first")}</option>
-                    <option value="1">{tr("Applied first")}</option>
-                  </select>
-                </label>
+                  </div>
+                </fieldset>
+                <LecturePicker picked={ids} pick={lectures} />
+                <fieldset className="setup-box">
+                  <legend>{tr("Difficulty")}</legend>
+                  <div className="setup-chips two">
+                    <button aria-pressed={!hard} onClick={() => difficulty(false)}>{tr("Recall first")}</button>
+                    <button aria-pressed={hard} onClick={() => difficulty(true)}>{tr("Applied first")}</button>
+                  </div>
+                </fieldset>
+                <div className="setup-box">{settings}</div>
               </div>
-              <label>Doctor{doctor}</label>
-              {settings}
-              <p>
-                Temporary rear artwork. Short sample decks repeat. Rewards are
-                session-only.
-              </p>
-              <button className="action" disabled={!ids.length} onClick={again}>
-                {tr("Prepare run")} <ArrowRight />
-              </button>
+              <footer className="setup-foot">
+                <p>{tr("No time limit. Questions repeat if the lectures have fewer.")}</p>
+                <button className="action" disabled={!ids.length} onClick={again}>
+                  {tr("Prepare run")} <ArrowRight />
+                </button>
+              </footer>
             </section>
           ) : (
             <>
@@ -567,7 +527,6 @@ function Game({ exit }: { exit: () => void }) {
               {developer && (
                 <details className="dev">
                   <summary>Developer · {Math.round(fps.current)} FPS</summary>
-                  {doctor}
                   <select
                     aria-label={tr("Test animation")}
                     defaultValue=""
