@@ -1049,6 +1049,28 @@ header .user-menu summary > svg { width: 16px; height: 16px; color: var(--muted)
 header .user-menu[open] summary > svg { transform: rotate(180deg); }
 header .user-menu canvas.avatar { width: 38px; height: 38px; border: 2px solid transparent; background: linear-gradient(rgb(var(--s2)), rgb(var(--s2))) padding-box, linear-gradient(135deg, #38dfef, #7c5cff) border-box; box-shadow: 0 0 12px #38dfef55; }
 @media (max-width: 740px) { header .bell { width: 34px; height: 34px; } header .user-menu canvas.avatar { width: 32px; height: 32px; } }
+/* Two groups: level and coins, then timer, sound, bell and avatar. The second keeps its side while the timer loads or
+   fails, and goes to its own row as a whole when a rich student's coins leave no room. */
+header.row { height: auto; min-height: 68px; flex-wrap: wrap; row-gap: 8px; padding-block: 8px; }
+header .bar-end { gap: 20px; margin-inline-start: auto; }
+header .clock { margin: 0; }
+header .bar-end > *, header.row > button { flex: none; }
+header .clock > a svg { display: block; }
+:root header .clock select { padding-inline: 12px; } /* over the Arabic arrow space in premium.css: this one has no arrow */
+@media (max-width: 1160px) { header .bar-end { gap: 10px; } }
+@media (max-width: 740px) { /* one row of controls, one row of level and coins */
+  header.row { gap: 6px; min-height: 0; }
+  header .bar-end { display: contents; }
+  header .clock { gap: 3px; padding-block: 4px; padding-inline: 8px 5px; }
+  header .clock > a { display: none; } /* Focus Lab stays in the menu */
+  header .clock select { width: 58px; text-align: center; text-align-last: center; }
+  :root header .clock select { padding-inline: 0; }
+  header .clock b { font-size: 16px; letter-spacing: 0; }
+  header .user-menu summary { padding: 1px; }
+  header .user-menu summary > svg { display: none; }
+}
+@media (max-width: 400px) { header .clock b { font-size: 15px; } header .clock select { width: 50px; } header .clock button { width: 27px; height: 27px; } header .bell { width: 32px; height: 32px; } }
+@media (max-width: 375px) { header .clock .pet-buddy { display: none; } }
 .offline-note { margin: 12px 20px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgb(var(--veil) / .06); }
 .settings-sound progress { width: 100%; accent-color: #29dfec; }
 .body:has(> .offline-note):has(> div:not([hidden]) > .tutor) { grid-template-rows: auto auto minmax(0, 1fr); }

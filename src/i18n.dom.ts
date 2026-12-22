@@ -18,6 +18,16 @@ const rules: Rule[] = [
   [/^([\d,]+) XP behind #(\d+) (.+)$/, (_, x, n, who) => `فاضلك ${x} XP على رقم ${n}: ${who}`],
   [/^Top (\d+)$/, (_, n) => `أول ${n}`],
   [/^Level (\d+)$/, (_, n) => `المستوى ${n}`],
+  [/^(\d+) XP · (\d+) coins$/, (_, x, c) => `${x} XP · ${c} كوين`],
+  [/^Finish all (\d+): (?:(\d+) XP · )?(\d+) coins \+ a surprise drink$/, (_, n, x, c) => `خلّص الـ ${n}: ${x ? `${x} XP · ` : ""}${c} كوين + مشروب مفاجأة`],
+  [/^You own (\d+) drinks\. They wait in the Inventory until you drink them\.$/, (_, n) => `عندك ${n} مشروب. مستنيينك في المخزن لحد ما تشربهم.`],
+  [/^([\d.]+) h this week$/, (_, h) => `${h} ساعة الأسبوع ده`],
+  [/^([\u0600-\u06ff ]+) ranking$/, (_, p) => `ترتيب ${p}`],
+  [/^Each lecture is reviewed ([\d, ]+) days? after it is studied\. A review is only planned when that day has time left\.$/, (_, d) => `كل محاضرة بتتراجع بعد ${d} يوم من مذاكرتها. المراجعة بتتحط بس لو اليوم ده فيه وقت فاضي.`],
+  [/^Add friend$/, () => "أضف صديق"],
+  [/^From a (study|question) book in your Library$/, (_, k) => `من كتاب ${k === "study" ? "مذاكرة" : "أسئلة"} في مكتبتك`],
+  [/^Active (\d+) (min|h|d) ago$/, (_, n, u) => `نشط من ${n} ${({ min: "دقيقة", h: "ساعة", d: "يوم" } as Record<string, string>)[u]}`],
+  [/^Challenges$/, () => "التحديات"],
 ];
 export function install(lookup: (s: string) => string | undefined, active: () => boolean) {
   const tx = (s: string) => {

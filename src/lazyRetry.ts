@@ -36,6 +36,22 @@ export async function importWithRetry<T>(
   }
 }
 
+const RELOADED = "medquest.reloaded"; // session storage: when this tab last reloaded for a new version
+/**
+ * A deploy replaces the chunk files, so a page opened before it can't load the rest of itself. True once when the site
+ * now serves another version than this page's: only a reload helps then. Not again within a minute, so it can't loop
+ * while a deploy is still spreading.
+ */
+export async function outdated(entry = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]')?.getAttribute("src"), now = Date.now()) {
+  try {
+    if (!entry || now - Number(sessionStorage.getItem(RELOADED) ?? 0) < 60_000) return false;
+    const page = await fetch("/", { cache: "no-store" }), html = await page.text();
+    if (!page.ok || !html.includes("/assets/") || html.includes(entry)) return false;
+    sessionStorage.setItem(RELOADED, String(now));
+    return true;
+  } catch { return false; } // no network, or no storage to stop a loop with
+}
+
 /**
  * React.lazy keeps a rejected import forever. This holder creates a fresh
  * lazy component on reset, so a manual retry downloads the chunk again.
