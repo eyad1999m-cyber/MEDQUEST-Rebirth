@@ -52,7 +52,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
 
   // Camera: the whole galaxy, or a closer look around the picked topic, eased between the two.
   const W = layout.width + 2 * PAD, H = layout.height + 2 * PAD, full = [-PAD, -PAD, W, H];
-  const svg = useRef<SVGSVGElement>(null), vbNow = useRef(full), frame = useRef(0);
+  const svg = useRef<SVGSVGElement>(null), back = useRef<SVGSVGElement>(null), vbNow = useRef(full), frame = useRef(0);
   useEffect(() => {
     const p = sel && layout.nodes[sel.id], w = Math.min(W, Math.max(520, W / 2.4)), h = (w * H) / W;
     const to = p ? [p.x - w / 2, p.y - h / 2, w, h] : full, from = vbNow.current, start = performance.now();
@@ -66,7 +66,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
       const cx = c0[0] + (c1[0] - c0[0]) * e, cy = c0[1] + (c1[1] - c0[1]) * e;
       vbNow.current = [cx - w2 / 2, cy - h2 / 2, w2, h2];
       // Set the attribute directly: re-rendering a hundred planets every frame would stutter.
-      svg.current?.setAttribute("viewBox", vbNow.current.join(" "));
+      for (const el of [svg.current, back.current]) el?.setAttribute("viewBox", vbNow.current.join(" "));
       if (k < 1) frame.current = requestAnimationFrame(step);
     };
     frame.current = requestAnimationFrame(step);
@@ -91,23 +91,45 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
       {linking && sel && <p className="km-hint" role="status">{tr("Pick a topic to link with")} <b>{cleanTitle(sel.title)}</b>, or pick a linked one to remove the link.</p>}
       <i className="km-shoot" aria-hidden /><i className="km-shoot" aria-hidden /><i className="km-shoot" aria-hidden />
       {sel && <button className="km-zoomout" onClick={zoomOut}><ZoomOut /> {tr("Whole galaxy")}</button>}
+      <div className="km-space">
+      {/* Everything that moves by itself lives in this light layer, so the planets and their names are not repainted each frame. */}
+      <svg ref={back} className="km-svg km-back" viewBox={vbNow.current.join(" ")} style={{ aspectRatio: `${W} / ${H}` }} aria-hidden="true">
+        <defs>
+          {SUNS.map((c, i) => <radialGradient key={c} id={`${uid}-haze${i}`}><stop offset="0" stopColor={c} /><stop offset=".5" stopColor={c} stopOpacity=".55" /><stop offset="1" stopColor={c} stopOpacity="0" /></radialGradient>)}
+        </defs>
+        {layout.systems.map((sys, si) => (
+          <g key={si} className="km-system">
+            <circle className="km-nebula" cx={sys.x} cy={sys.y} r={sys.radius + 20} fill={`url(#${uid}-haze${si % SUNS.length})`} />
+            {sys.rings.map((r, ri) => <circle key={ri} className="km-ring" cx={sys.x} cy={sys.y} r={r} />)}
+            <circle className="km-halo" cx={sys.x} cy={sys.y} r={92} fill={`url(#${uid}-haze${si % SUNS.length})`} />
+          </g>
+        ))}
+        {list.map(l => {
+          const p = layout.nodes[l.id], e = exams[l.id], rv = rev(l).state, R = bodySize(l.pages) || 13;
+          if (!e && rv === "none") return null;
+          return (
+            <g key={l.id} transform={`translate(${p.x},${p.y})`} className={"rv-" + rv + (sel && sel.id !== l.id && !near.includes(key(l.id)) ? " dim" : "")}>
+              {e && <circle className="km-exam-ring" r={R + 10} style={{ stroke: examColor(e[0].color) }} />}
+              {rv !== "none" && <circle className="km-review" r={R + 7} />}
+            </g>
+          );
+        })}
+      </svg>
       <svg ref={svg} className="km-svg" viewBox={vbNow.current.join(" ")} style={{ aspectRatio: `${W} / ${H}` }}
         role="group" aria-label={`Galaxy of ${list.length} lectures in ${layout.systems.length} chapters`}>
         <defs>
           {[["base", "#9fb4e6", "#3a4f86", "#141f3d"], ["viewed", "#a9d8ff", "#2f6fd0", "#0f2350"], ["studied", "#b7ffe6", "#2fb38e", "#0b3a30"], ["mastered", "#fff2c2", "#e7a93a", "#5a3608"]].map(([k, a, b, c]) => (
             <radialGradient key={k} id={`${uid}-${k}`} cx="35%" cy="30%" r="75%"><stop offset="0" stopColor={a} /><stop offset=".45" stopColor={b} /><stop offset="1" stopColor={c} /></radialGradient>
           ))}
+          {/* Glows are gradients, not filters: a hundred blurs repainted per frame is what made this page stutter. */}
+          {[["base", "#6f9bff", .3], ["viewed", "#6f9bff", .45], ["studied", "#4be3ae", .55], ["mastered", "#ffcf5e", .6], ["near", "#38dfef", .7], ["picked", "#ffffff", .7]].map(([k, c, o]) => (
+            <radialGradient key={k} id={`${uid}-glow-${k}`}><stop offset=".45" stopColor={c as string} stopOpacity={o} /><stop offset="1" stopColor={c as string} stopOpacity="0" /></radialGradient>
+          ))}
           {layout.systems.map((_, si) => (
             <radialGradient key={si} id={`${uid}-sun${si}`} cx="38%" cy="32%" r="70%"><stop offset="0" stopColor="#fff" /><stop offset=".35" stopColor={SUNS[si % SUNS.length]} /><stop offset="1" stopColor="#120a2a" /></radialGradient>
           ))}
         </defs>
         <rect className="km-bg" x={-PAD - W} y={-PAD - H} width={W * 3} height={H * 3} onClick={zoomOut} />
-        {layout.systems.map((sys, si) => (
-          <g key={si} className="km-system">
-            <circle className="km-nebula" cx={sys.x} cy={sys.y} r={sys.radius - 20} style={{ fill: SUNS[si % SUNS.length] }} />
-            {sys.rings.map((r, ri) => <circle key={ri} className="km-ring" cx={sys.x} cy={sys.y} r={r} />)}
-          </g>
-        ))}
         {mine.map(([a, b]) => {
           const p = layout.nodes[byKey.get(a)!.id], q = layout.nodes[byKey.get(b)!.id], on = !!sel && (key(sel.id) === a || key(sel.id) === b);
           const mx = (p.x + q.x) / 2 + (q.y - p.y) * 0.15, my = (p.y + q.y) / 2 - (q.x - p.x) * 0.15; // a gentle arc
@@ -115,27 +137,25 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
         })}
         {layout.systems.map((sys, si) => (
           <g key={si} className="km-sun" transform={`translate(${sys.x},${sys.y})`}>
-            <circle className="km-halo" r={58} style={{ fill: SUNS[si % SUNS.length] }} />
-            <circle r={40} fill={`url(#${uid}-sun${si})`} style={{ filter: `drop-shadow(0 0 18px ${SUNS[si % SUNS.length]})` }} />
+            <circle r={40} fill={`url(#${uid}-sun${si})`} />
             <text y={62} className="km-sun-name">{wrapTitle(sys.name, 22).map((ln, li) => <tspan key={li} x={0} dy={li ? 15 : 0}>{ln}</tspan>)}</text>
           </g>
         ))}
         {list.map((l, i) => {
           const p = layout.nodes[l.id], e = exams[l.id], k = key(l.id), dim = !!sel && sel.id !== l.id && !near.includes(k);
-          const rv = rev(l).state, size = bodySize(l.pages), R = size || 13, kind = l.mastered ? "mastered" : l.studied ? "studied" : l.viewed ? "viewed" : "base";
+          const size = bodySize(l.pages), R = size || 13, kind = l.mastered ? "mastered" : l.studied ? "studied" : l.viewed ? "viewed" : "base";
           const arc = 2 * Math.PI * (R + 5);
           return (
             <g key={l.id} transform={`translate(${p.x},${p.y})`} tabIndex={0} role="button" aria-pressed={picked === l.id}
-              className={"km-node " + kind + (rv === "none" ? "" : " rv-" + rv) + (size ? "" : " star") + (picked === l.id ? " picked" : "") + (dim ? " dim" : "") + (near.includes(k) ? " near" : "")}
+              className={"km-node " + kind + (size ? "" : " star") + (picked === l.id ? " picked" : "") + (dim ? " dim" : "") + (near.includes(k) ? " near" : "")}
               aria-label={`${l.title}: ${l.read} of ${l.pages} pages read${l.studied ? ", studied" : ""}${l.mastered ? ", mastered" : ""}${e ? ", in " + e.map(x => x.exam).join(", ") : ""}`}
               onClick={() => choose(l.id)} onKeyDown={ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choose(l.id); } }}>
               <title>{cleanTitle(l.title)}</title>
               <circle className="km-hit" r={R + 12} />
-              {e && <circle className="km-exam-ring" r={R + 10} style={{ stroke: examColor(e[0].color), color: examColor(e[0].color) }} />}
               {l.read > 0 && size > 0 && <circle className="km-read" r={R + 4} strokeDasharray={`${(arc * l.read) / l.pages} ${arc}`} />}
+              <circle className="km-glow" r={R * 1.9} fill={`url(#${uid}-glow-${near.includes(k) ? "near" : picked === l.id ? "picked" : kind})`} />
               {size ? <circle className="km-body" r={R} fill={`url(#${uid}-${kind})`} />
                 : <polygon className="km-body" points={star(R)} fill={`url(#${uid}-${kind})`} />}
-              {rv !== "none" && <circle className="km-review" r={R + 7} />}
               {l.mastered && size > 0 && <ellipse className="km-saturn" rx={R + 10} ry={R * 0.32} transform="rotate(-18)" />}
               {size > 0 && <text className="km-num" y={1}>{i + 1}</text>}
               <text className="km-label" y={R + 15}>{wrapTitle(l.title).map((ln, li) => <tspan key={li} x={0} dy={li ? 12 : 0}>{ln}</tspan>)}</text>
@@ -143,6 +163,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
           );
         })}
       </svg>
+      </div>
       {sel && (
         <div className="km-card" role="region" aria-label={sel.title}>
           <div>
