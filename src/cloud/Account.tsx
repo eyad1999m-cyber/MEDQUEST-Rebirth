@@ -10,7 +10,7 @@ import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
 import { roomItems } from "./roomArt";
 import { roomBeat } from "./roomBeat";
-import { potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
+import { addDone, potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
 import { grant } from "../wallet";
 import { RequestsContext, roomStatusKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
@@ -165,6 +165,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
           for (const { kind } of (data ?? []) as { kind: TimerKind }[]) {
             const z = prize(kind);
             grant(localStorage, { xp: z.xp, coins: z.coins });
+            addDone(localStorage, kind);
             if (z.potion) localStorage.setItem(potionsKey, String(Number(localStorage.getItem(potionsKey) ?? 0) + 1));
             dispatchEvent(new CustomEvent(roomPrizeEvent, { detail: `${timers[kind].name} finished! ${z.potion ? "You got a potion for a patient." : `+${z.coins} coins, +${z.xp} XP.`}` }));
           }

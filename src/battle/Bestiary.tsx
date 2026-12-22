@@ -1,34 +1,33 @@
 import { Lock } from "lucide-react";
-import { medal, medals, monsters, nextMedal, readDefeats } from "./fight";
-import "./bestiary.css";
+import { readDone, timerKinds, timers } from "../cloud/roomTimers";
+import { readRecord } from "./achievements";
+import { Book } from "./Book";
+import { medal, monsters, readDefeats } from "./fight";
 import { tr } from "../i18n";
 
-// Profile section: every monster, its wins on this device and the medal earned.
+// Profile section: a book of monsters and a book of study room timers, three achievements each.
 export function Bestiary() {
-  const wins = readDefeats(localStorage);
+  const wins = readDefeats(localStorage), record = readRecord(localStorage), done = readDone(localStorage);
   return (
-    <section className="bestiary" aria-labelledby="bestiary-title">
-      <h2 id="bestiary-title">{tr("Bestiary")}</h2>
-      <div className="bestiary-grid">
-        {monsters.map((m) => {
-          const n = wins[m.id] ?? 0, got = medal(n), next = nextMedal(n);
-          return (
-            <div key={m.id} className={`beast ${got?.toLowerCase() ?? "unmet"}`}>
-              <div className="beast-art" style={m.art ? { backgroundImage: `url(./battle/${m.id}-idle.webp)` } : undefined} role="img" aria-label={n ? m.name : "Undefeated monster"}>{!m.art && <Lock />}</div>
-              <b>{n ? m.name : "???"}</b>
-              <small>{m.rank} · {n} {n === 1 ? "win" : "wins"}</small>
-              <span className="beast-medal">{got ? `${got} medal` : "No medal yet"}</span>
-              {next && (
-                <span className="beast-next" role="meter" aria-label={`Progress to ${next[0]}`} aria-valuemin={0} aria-valuemax={next[1]} aria-valuenow={n}>
-                  <i style={{ width: `${(100 * n) / next[1]}%` }} />
-                </span>
-              )}
-              <small>{next ? `${next[1] - n} more for ${next[0]}` : tr("All medals earned")}</small>
-            </div>
-          );
-        })}
-      </div>
-      <p className="avatar-note">Medals: {medals.map(([name, n]) => `${name} ${n}`).join(" · ")} wins. Counted on this device.</p>
-    </section>
+    <>
+      <Book id="bestiary-title" title="Bestiary" note="The last two need a fight of 5 questions or more. Counted on this device."
+        entries={monsters.map((m) => {
+          const n = wins[m.id] ?? 0, name = n ? m.name : "???";
+          return {
+            id: m.id, name, sub: `${tr(m.rank)} · ${n} ${tr(n === 1 ? "win" : "wins")}`, tag: medal(n) ?? undefined,
+            art: m.art ? <span className={`tome-beast${n ? "" : " unmet"}`} style={{ backgroundImage: `url(./battle/${m.id}-idle.webp)` }} role="img" aria-label={n ? name : tr("Undefeated monster")} /> : <Lock />,
+            feats: [["Defeat it", n > 0], ["Win without taking damage", !!record.flawlessBy[m.id]], ["Win without a helper", !!record.soloBy[m.id]]],
+          };
+        })} />
+      <Book id="timer-book-title" title="Timer book" note="Finishes are counted on this device, from now on."
+        entries={timerKinds.map((k) => {
+          const t = timers[k], n = done[k] ?? 0;
+          return {
+            id: k, name: tr(t.name), sub: `${t.goal} ${tr("min")} · ${tr(t.reward)} · ${tr(t.players)}`,
+            art: <img className={n ? "" : "unmet"} src={`./study-room/timers/${k}-7.webp`} alt="" />,
+            feats: [["Finish it once", n >= 1], ["Finish it 5 times", n >= 5], ["Finish it 15 times", n >= 15]],
+          };
+        })} />
+    </>
   );
 }

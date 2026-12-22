@@ -34,3 +34,13 @@ export function prize(kind: TimerKind) {
   const t = timers[kind], minutes = t.goal;
   return { coins: Math.round((t.flat ?? 0) + (((t.coins ?? 1) - 1) * minutes * coinsPerMinute)), xp: Math.round(((t.xp ?? 1) - 1) * minutes * xpPerMinute), potion: kind === "potion" };
 }
+
+// Finished special timers per kind, counted on this device for the Timer book.
+const doneKey = "medquest.room.done";
+export function readDone(storage: Pick<Storage, "getItem">): Partial<Record<TimerKind, number>> {
+  try { return JSON.parse(storage.getItem(doneKey) ?? "null") ?? {}; } catch { return {}; }
+}
+export function addDone(storage: Pick<Storage, "getItem" | "setItem">, kind: TimerKind) {
+  const done = readDone(storage);
+  storage.setItem(doneKey, JSON.stringify({ ...done, [kind]: (done[kind] ?? 0) + 1 }));
+}

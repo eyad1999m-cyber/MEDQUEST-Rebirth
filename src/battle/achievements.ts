@@ -2,14 +2,14 @@
 // Only wins of at least minQuestions count, so one-question fights cannot farm them.
 export const minQuestions = 5;
 const key = "medquest.battle.record.v1";
-export type BattleRecord = { wins: Record<string, number>; noHelp: number; flawless: number; oneHit: number; restored: number; claimed: Record<string, number> };
+export type BattleRecord = { wins: Record<string, number>; noHelp: number; flawless: number; oneHit: number; restored: number; flawlessBy: Record<string, number>; soloBy: Record<string, number>; claimed: Record<string, number> };
 type Store = Pick<Storage, "getItem" | "setItem">;
 const count = (n: unknown) => (Number.isInteger(n) && (n as number) > 0 ? (n as number) : 0);
 const counts = (o: unknown) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).map(([k, v]) => [k, count(v)]).filter(([, v]) => v));
 export function readRecord(storage: Pick<Storage, "getItem">): BattleRecord {
   let r: Partial<BattleRecord> = {};
   try { r = JSON.parse(storage.getItem(key) ?? "null") ?? {}; } catch { /* damaged record: start again */ }
-  return { wins: counts(r.wins), noHelp: count(r.noHelp), flawless: count(r.flawless), oneHit: count(r.oneHit), restored: count(r.restored), claimed: counts(r.claimed) };
+  return { wins: counts(r.wins), noHelp: count(r.noHelp), flawless: count(r.flawless), oneHit: count(r.oneHit), restored: count(r.restored), flawlessBy: counts(r.flawlessBy), soloBy: counts(r.soloBy), claimed: counts(r.claimed) };
 }
 const save = (storage: Store, r: BattleRecord) => { try { storage.setItem(key, JSON.stringify(r)); } catch { /* storage blocked */ } };
 
@@ -17,8 +17,8 @@ export function recordWin(storage: Store, win: { monster: string; questions: num
   if (win.questions < minQuestions) return;
   const r = readRecord(storage);
   r.wins[win.monster] = (r.wins[win.monster] ?? 0) + 1;
-  if (!win.usedItems) r.noHelp++;
-  if (win.damage === 0) r.flawless++;
+  if (!win.usedItems) { r.noHelp++; r.soloBy[win.monster] = (r.soloBy[win.monster] ?? 0) + 1; }
+  if (win.damage === 0) { r.flawless++; r.flawlessBy[win.monster] = (r.flawlessBy[win.monster] ?? 0) + 1; }
   if (win.damage <= 1) r.oneHit++;
   save(storage, r);
 }
