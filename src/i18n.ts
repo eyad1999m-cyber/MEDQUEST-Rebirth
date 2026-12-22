@@ -45,7 +45,7 @@ export const ar: Record<string, string> = {
   Dashboard: "الرئيسية", Library: "المكتبة", "Professor AI": "الأستاذ الذكي", Practice: "التدريب", Infographics: "إنفوجرافيك",
   Statistics: "الإحصائيات", Shop: "المتجر", Friends: "الأصدقاء", Missions: "المهام", Settings: "الإعدادات", Profile: "الملف الشخصي",
   Achievements: "الإنجازات", "My Studies": "دراستي", "Study Plan": "خطة المذاكرة", Planner: "المخطط", Hospital: "المستشفى",
-  "My Hospital": "المستشفى", "Sign out": "تسجيل الخروج", "Toggle navigation": "فتح/إغلاق القائمة", "Back to Dashboard": "الرجوع للرئيسية",
+  "My Hospital": "المستشفى", "Discover planets": "اكتشف الكواكب", "Sign out": "تسجيل الخروج", "Toggle navigation": "فتح/إغلاق القائمة", "Back to Dashboard": "الرجوع للرئيسية",
   HOME: "الرئيسية", LEARNING: "التعلّم", GAMING: "الألعاب", PROGRESSION: "التقدّم", "Focus Lab": "معمل التركيز", "Game Arena": "ساحة الألعاب", "Study Room": "غرفة المذاكرة", "Demo data": "بيانات تجريبية",
   // gift
   "Your daily gift": "هديتك اليومية", Accept: "قبول", "Not now": "مش دلوقتي", Continue: "كمّل", "Your gift is ready": "هديتك جاهزة",
