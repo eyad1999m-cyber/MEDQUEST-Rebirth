@@ -14,7 +14,7 @@ import "./battle.css";
 import { tr } from "../i18n";
 import { href, INVENTORY_TAB } from "../navigation";
 import { readCosmetics, useCosmetics, weaponInfo, type AnyWeapon } from "../shop/cosmetics";
-import { arm, frame, rigs, shotArt } from "./weapons";
+import { arm, bodyOf, rigs, shotArt } from "./weapons";
 import { WeaponArt } from "./WeaponArt";
 
 // Sprite strips from scripts/battle-art.py: frames side by side, aspect = one frame's width / height.
@@ -48,11 +48,10 @@ const sheets = (m: Monster, weapon: AnyWeapon) => [...strips("doctor"), ...strip
 // Doctor strips wear the player's skin tone and hair color from the Profile editor and hold the equipped weapon.
 const dressed: Record<string, string> = {};
 const preload = (names: string[], weapon: AnyWeapon) => {
-  const look = loadLook(localStorage), woman = look.gender === "female";
+  const look = loadLook(localStorage), body = bodyOf(look), woman = look.gender === "female";
   return Promise.all(names.map((n) => {
-    // The female strips are stand-ins from her Desk Rush sheet (scripts/avatar-female.py) until her battle poses are drawn.
-    if (n.startsWith("doctor-")) return recolored(woman ? `./battle/${n.replace("-", "-f-")}.webp` : `./battle/${n}.webp`, woman ? { ...look, style: "classic" } : look, [frame.w, frame.h])
-      .then((u) => arm(u, n.slice(7) as "idle", woman ? "female" : "male", weapon)).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
+    if (n.startsWith("doctor-")) return recolored(`./battle/${body}${n.slice(6)}.webp`, woman ? { ...look, style: "classic" } : look, [343, 420])
+      .then((u) => arm(u, n.slice(7) as "idle", body, weapon)).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
     const i = new Image(); i.src = `./battle/${n}.webp`; return i.decode().catch(() => {});
   }));
 };

@@ -30,6 +30,7 @@ export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary";
 export const starterWeapon = { name: "Glow pen", rarity: "Common" as Rarity };
 export const weapons = {
   hammer: { name: "Reflex hammer", price: 500, rarity: "Common" }, syringe: { name: "Syringe launcher", price: 1200, rarity: "Uncommon" },
+  stethoscope: { name: "Sonic stethoscope", price: 1800, rarity: "Uncommon" },
   saline: { name: "Saline bag", price: 2500, rarity: "Rare" }, scalpel: { name: "Scalpel", price: 4000, rarity: "Rare" },
   blood: { name: "Blood bag", price: 7000, rarity: "Epic" }, defibrillator: { name: "Defibrillator", price: 12000, rarity: "Legendary" },
 } as const satisfies Record<string, { name: string; price: number; rarity: Rarity }>;

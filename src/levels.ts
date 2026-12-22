@@ -42,6 +42,7 @@ export const gates: { kind: GateKind; id: string; level: number; name: string }[
   { kind: "outfit", id: "legendary", level: 80, name: "Legendary" },
   // Monster Battle weapons (rarer = later).
   { kind: "weapon", id: "hammer", level: 5, name: "Reflex hammer" }, { kind: "weapon", id: "syringe", level: 10, name: "Syringe launcher" },
+  { kind: "weapon", id: "stethoscope", level: 15, name: "Sonic stethoscope" },
   { kind: "weapon", id: "saline", level: 20, name: "Saline bag" }, { kind: "weapon", id: "scalpel", level: 30, name: "Scalpel" },
   { kind: "weapon", id: "blood", level: 45, name: "Blood bag" }, { kind: "weapon", id: "defibrillator", level: 60, name: "Defibrillator" },
   // Name styling (Names tab): cheap ones early, premium fonts and gradients late.

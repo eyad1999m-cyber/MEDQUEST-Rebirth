@@ -9,8 +9,8 @@ import { tr } from "../i18n";
 export function Bestiary() {
   const wins = readDefeats(localStorage), record = readRecord(localStorage), done = readDone(localStorage);
   return (
-    <>
-      <Book id="bestiary-title" title="Bestiary" note="The last two need a fight of 5 questions or more. Counted on this device."
+    <div className="bestiary-shelf">
+      <Book id="bestiary-title" title="Bestiary" cover={{ skin: "burgundy", emblem: "./battle/staph-idle.webp", strip: true }} note="The last two need a fight of 5 questions or more. Counted on this device."
         entries={monsters.map((m) => {
           const n = wins[m.id] ?? 0, name = n ? m.name : "???";
           return {
@@ -19,7 +19,7 @@ export function Bestiary() {
             feats: [["Defeat it", n > 0], ["Win without taking damage", !!record.flawlessBy[m.id]], ["Win without a helper", !!record.soloBy[m.id]]],
           };
         })} />
-      <Book id="timer-book-title" title="Timer book" note="Finishes are counted on this device, from now on."
+      <Book id="timer-book-title" title="Timer book" cover={{ skin: "navy", emblem: "./study-room/timers/hourglass-7.webp" }} note="Finishes are counted on this device, from now on."
         entries={timerKinds.map((k) => {
           const t = timers[k], n = done[k] ?? 0;
           return {
@@ -28,6 +28,6 @@ export function Bestiary() {
             feats: [["Finish it once", n >= 1], ["Finish it 5 times", n >= 5], ["Finish it 15 times", n >= 15]],
           };
         })} />
-    </>
+    </div>
   );
 }

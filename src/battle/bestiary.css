@@ -1,30 +1,126 @@
-.bestiary{max-width:860px;margin-top:20px}
-.bestiary h2{margin:0 0 12px}
-.tome{display:grid;grid-template-columns:1fr 1fr;padding:12px;border-radius:14px;background:#5b3a26;box-shadow:0 18px 40px #0007,inset 0 0 0 3px #7a5236;color:#3b2a1c}
-.tome-page{display:grid;align-content:start;justify-items:center;gap:6px;min-width:0;padding:22px 24px;text-align:center;background:#f6ebcf;transform-origin:left;animation:tome-turn .35s ease-out}
-.tome-page:first-child{border-radius:8px 0 0 8px;box-shadow:inset -22px 0 26px -20px #5b3a2699;transform-origin:right}
-.tome-page:last-child{border-radius:0 8px 8px 0;box-shadow:inset 22px 0 26px -20px #5b3a2699}
-@keyframes tome-turn{from{transform:rotateY(30deg);opacity:.3}}
-.tome-page h3{margin:0;color:#5b3a26;font-size:20px}
-.tome-page p{margin:0;color:#7a6248;font-size:13px}
-.tome-art{display:grid;place-items:center;width:150px;height:140px;border:2px solid #b89a6a;border-radius:12px;background:radial-gradient(circle,#2b1d33,#140e1a);color:#f6ebcf}
-.tome-art img{width:120px;height:120px;object-fit:contain}
-.tome-beast{width:130px;aspect-ratio:400/360;background:0 0/400% 100% no-repeat}
+/* Two closed leather books on the Profile; pressing one opens it large in a dialog. */
+.bestiary-shelf{display:flex;flex-wrap:wrap;gap:28px 44px;margin-top:28px}
+.bestiary{display:grid;justify-items:center;gap:4px;text-align:center}
+.bestiary h2{margin:16px 0 0;font-size:20px}
+.bestiary>p{margin:0;color:var(--muted);font-size:14px}
+.tome-front,.tome{--leather:#5a1622;--deep:#2c070e;--gold:#e9c46f}
+.tome-front.navy,.tome.navy{--leather:#16325a;--deep:#07152c}
+.tome-closed{width:200px;height:276px;padding:0;border:0;background:none;color:inherit;cursor:pointer;perspective:1100px}
+.tome-solid{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(6deg) rotateY(-20deg);transition:transform .45s cubic-bezier(.2,.8,.3,1)}
+.tome-closed:hover .tome-solid,.tome-closed:focus-visible .tome-solid{transform:rotateX(3deg) rotateY(-8deg) translateY(-8px)}
+.tome-closed:focus-visible{outline:2px solid var(--cyan);outline-offset:10px;border-radius:12px}
+/* page block on the open side, back board and the shadow it throws */
+.tome-solid::before{content:"";position:absolute;top:5px;bottom:5px;right:0;width:30px;transform-origin:right;transform:translateX(-4px) rotateY(-90deg);background:repeating-linear-gradient(90deg,#f3e6c6 0 2px,#cdb88b 2px 3px)}
+.tome-solid::after{content:"";position:absolute;inset:0;border-radius:4px 10px 10px 4px;transform:translateZ(-30px);background:#1a0a0c;box-shadow:18px 26px 46px 6px #000a}
+.tome-front{position:absolute;inset:0;display:grid;grid-template-rows:1fr auto auto;justify-items:center;align-items:center;padding:12% 10% 13% 16%;overflow:hidden;border-radius:4px 10px 10px 4px;color:var(--gold);container-type:inline-size;
+  background:linear-gradient(90deg,#0008 0,#fff2 3%,#0006 7%,transparent 11%),radial-gradient(120% 90% at 35% 15%,#ffffff2e,transparent 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(160deg,var(--leather),var(--deep));
+  box-shadow:inset 0 0 0 1px #0009,inset 0 0 34px #0009}
+.tome-front::before{content:"";position:absolute;inset:5% 5% 5% 11%;border:2px solid var(--gold);border-radius:6px;box-shadow:inset 0 0 0 4px #0003,inset 0 0 0 5px color-mix(in srgb,var(--gold) 55%,transparent),0 1px 0 #0008}
+.tome-front::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,#fff3 48%,transparent 58%) 130% 0/250% 100% no-repeat;transition:background-position .9s}
+.tome-closed:hover .tome-front::after{background-position:-30% 0}
+.tome-corner{position:absolute;width:19%!important;height:auto!important;fill:none;stroke:var(--gold);stroke-width:1.6;filter:drop-shadow(0 1px 0 #0009)}
+.c0{top:7%;left:13%}.c1{top:7%;right:7%;transform:scaleX(-1)}.c2{bottom:7%;left:13%;transform:scaleY(-1)}.c3{bottom:7%;right:7%;transform:scale(-1)}
+.tome-emblem{position:relative;display:grid;place-items:center;width:78cqw;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#0007 0 58%,transparent 59%),repeating-conic-gradient(var(--gold) 0 2deg,transparent 2deg 9deg);-webkit-mask:radial-gradient(circle,#000 70%,transparent 71%);mask:radial-gradient(circle,#000 70%,transparent 71%)}
+/* the picture pressed in gold: its own light and dark over a gold sheet */
+.tome-emblem::after{content:"";width:58%;aspect-ratio:1;background:var(--emblem) center/contain no-repeat,linear-gradient(145deg,#fff0b8,#d9a23c 55%,#8a5a1c);background-blend-mode:luminosity;-webkit-mask:var(--emblem) center/contain no-repeat;mask:var(--emblem) center/contain no-repeat;filter:contrast(1.1)}
+.tome-emblem.strip::after{width:62%;aspect-ratio:400/360;background-size:400% 100%,auto;background-position:0 0;-webkit-mask-size:400% 100%;mask-size:400% 100%;-webkit-mask-position:0 0;mask-position:0 0}
+.tome-front b{font:700 12.5cqw/1.15 "Playfair Display",Georgia,serif;background:linear-gradient(180deg,#fff2c4,#e0b04e 60%,#a8752a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tome-front i{margin-top:3%;font:700 5.5cqw var(--font);letter-spacing:.32em;opacity:.8}
+/* Arabic books are bound on the right: mirror the cover, then turn its picture and words back. */
+:root[dir="rtl"] .tome-solid{transform:rotateX(6deg) rotateY(20deg) scaleX(-1)}
+:root[dir="rtl"] .tome-closed:is(:hover,:focus-visible) .tome-solid{transform:rotateX(3deg) rotateY(8deg) translateY(-8px) scaleX(-1)}
+:root[dir="rtl"] .tome-cover .tome-front,:root[dir="rtl"] .tome-front>:is(b,i,.tome-emblem){transform:scaleX(-1)}
+
+/* Open book */
+.tome-dialog{width:fit-content;max-width:none;max-height:none;margin:auto;padding:0;border:0;overflow:visible;background:none;box-shadow:none;color:#efe3c8;text-align:center}
+.tome-dialog::backdrop{background:radial-gradient(circle,#1a1420e6,#050308f5);backdrop-filter:blur(6px);animation:tome-fade .5s}
+.tome-dialog.closing::backdrop{opacity:0;transition:opacity .8s}
+@keyframes tome-fade{from{opacity:0}}
+.tome-x{position:fixed;z-index:9;top:18px;inset-inline-end:18px;display:grid;place-items:center;width:44px;height:44px;border:1px solid #e9c46f88;border-radius:50%;background:#1a1016;color:#e9c46f;cursor:pointer}
+.tome{--w:min(1040px,94vw,(100dvh - 130px)*1.5);--pad:calc(var(--w)*.014);--pw:calc(var(--w)/2 - var(--pad));--dir:1;position:relative;width:var(--w);height:calc(var(--w)/1.5);perspective:2400px;color:#3b2a1c;font-size:calc(var(--w)*.0165)}
+.tome.rtl{--dir:-1}
+.tome-half{position:absolute;top:0;bottom:0;width:50%;background:linear-gradient(160deg,var(--leather),var(--deep));box-shadow:0 26px 60px #000a,inset 0 0 0 1px #0008}
+.tome-half.first{left:0;padding:var(--pad) 0 var(--pad) var(--pad);border-radius:12px 0 0 12px}
+.tome-half.last{right:0;padding:var(--pad) var(--pad) var(--pad) 0;border-radius:0 12px 12px 0;cursor:pointer}
+.rtl .tome-half.first{left:auto;right:0;padding:var(--pad) var(--pad) var(--pad) 0;border-radius:0 12px 12px 0}
+.rtl .tome-half.last{right:auto;left:0;padding:var(--pad) 0 var(--pad) var(--pad);border-radius:12px 0 0 12px}
+.tome>.tome-half{transition:none}
+.tome.opening>.first{visibility:hidden}
+/* sheets still to read, stacked under each side; they move from one side to the other as you read */
+.tome-half::before{content:"";position:absolute;top:calc(var(--pad)*.55);bottom:calc(var(--pad)*.45);width:92%;background:repeating-linear-gradient(90deg,#efe0bb 0 2px,#bfa877 2px 3px);border-radius:4px}
+.tome-half.first::before{left:calc(var(--pad)*(.85 - .6*var(--read)))}
+.tome-half.last::before{right:calc(var(--pad)*(.25 + .6*var(--read)))}
+.rtl .tome-half.first::before{left:auto;right:calc(var(--pad)*(.85 - .6*var(--read)))}
+.rtl .tome-half.last::before{right:auto;left:calc(var(--pad)*(.25 + .6*var(--read)))}
+.tome-page{position:relative;display:grid;align-content:center;justify-items:center;gap:.5em;box-sizing:border-box;width:var(--pw);height:100%;padding:1.6em 2.4em 2.2em;overflow:hidden;text-align:center;
+  background:radial-gradient(120% 90% at 50% 40%,transparent 55%,#b98f4a40),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .38 0 0 0 0 .16 0 0 0 .5 -.16'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),#f6ebcf}
+.tome-page::before{content:"";position:absolute;inset:1em;border:1px solid #b89a6a;outline:1px solid #b89a6a66;outline-offset:3px;border-radius:4px;pointer-events:none}
+/* the shade that falls into the spine */
+.tome-page::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(270deg,#3b210f8c,#3b210f26 5%,transparent 14%)}
+.last .tome-page::after,.tome-face.front .tome-page::after{background:linear-gradient(90deg,#3b210f8c,#3b210f26 5%,transparent 14%)}
+.rtl .tome-page::after{background:linear-gradient(90deg,#3b210f8c,#3b210f26 5%,transparent 14%)}
+.rtl .last .tome-page::after,.rtl .tome-face.front .tome-page::after{background:linear-gradient(270deg,#3b210f8c,#3b210f26 5%,transparent 14%)}
+.tome-page h3{margin:.2em 0 0;color:#5b3a26;font:700 1.75em/1.15 "Playfair Display",Georgia,serif}
+.tome-page p{margin:0;color:#6e563d;font-size:1em}
+.tome-no{position:absolute;bottom:1.7em;color:#8d7350;font:700 .85em "Playfair Display",Georgia,serif;text-transform:none;letter-spacing:0}
+.tome-art{display:grid;place-items:center;width:12.5em;height:11.6em;border:3px solid #c9a45c;border-radius:.9em;background:radial-gradient(circle,#3b2747,#140e1a);box-shadow:0 0 0 1px #6b4a22,inset 0 0 1.6em #000a,0 .5em 1em #5b3a2655;color:#f6ebcf}
+.tome-art img{width:9.8em;height:9.8em;object-fit:contain}
+.tome-beast{width:11em;aspect-ratio:400/360;background:0 0/400% 100% no-repeat}
 .tome-art .unmet{filter:grayscale(1) brightness(.45)}
 .tome-art .tome-beast.unmet{filter:brightness(0) invert(.25)}
-.tome-tag{padding:2px 10px;border-radius:99px;font-size:12px;background:#c07a3c;color:#201208}
+.tome-tag{padding:.15em .9em;border-radius:99px;font-size:.85em;background:#c07a3c;color:#201208}
 .tome-tag.silver{background:#c9d1db}.tome-tag.gold{background:#f2c14e}
-.tome ul{display:grid;gap:6px;width:100%;margin:6px 0 0;padding:0;list-style:none;text-align:start}
-.tome li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px dashed #b89a6a;border-radius:8px;color:#7a6248;font-size:14px;font-weight:700}
-.tome li svg{flex:none;width:16px;height:16px}
-.tome li.done{border-style:solid;border-color:#2e7d5b;background:#2e7d5b1f;color:#1f5c42}
-.tome .tome-blank{align-self:center;grid-row:1/-1}
-.tome-turn{display:flex;align-items:center;justify-content:center;gap:12px}
-.tome-turn button{display:grid;place-items:center;width:40px;height:40px;border:1px solid #b89a6a;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.tome-page ul{display:grid;gap:.45em;width:100%;max-width:23em;margin:.4em 0 0;padding:0;list-style:none;text-align:start}
+.tome-page li{display:flex;align-items:center;gap:.6em;padding:.5em .8em;border:1px dashed #b89a6a;border-radius:.6em;color:#6e563d;font-weight:700}
+.tome-page li svg{flex:none;width:1.15em;height:1.15em}
+.tome-page li.done{border-style:solid;border-color:#2e7d5b;background:#2e7d5b1f;color:#1f5c42}
+.tome .tome-blank{align-self:center}
+
+/* The turning sheet: hinged strips. The whole sheet swings over while every strip lags a little behind the one before it. */
+.tome-leaf{position:absolute;z-index:3;top:var(--pad);bottom:var(--pad);left:50%;width:0;transform-style:preserve-3d;animation:tome-swing .95s cubic-bezier(.45,.05,.4,1) both}
+.tome-leaf.back,.tome-leaf.back *{animation-direction:reverse!important}
+.tome-strip{position:absolute;top:0;height:100%;width:calc(var(--pw)/8);left:0;transform-origin:left;transform-style:preserve-3d;will-change:transform}
+.tome-strip .tome-strip{left:100%;width:100%;animation:tome-bend .95s ease-in-out both}
+.rtl .tome-strip{left:auto;right:0;transform-origin:right}.rtl .tome-strip .tome-strip{left:auto;right:100%}
+@keyframes tome-swing{from{transform:rotateY(0)}to{transform:rotateY(calc(var(--dir)*-180deg))}}
+@keyframes tome-bend{0%,100%{transform:rotateY(0)}28%{transform:rotateY(calc(var(--dir)*-11deg))}52%{transform:rotateY(calc(var(--dir)*4deg))}78%{transform:rotateY(calc(var(--dir)*11deg))}}
+.tome-face{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden}
+.tome-face.back{transform:rotateY(180deg)}
+.tome-strip>.tome-face{inset-inline:-.4px}
+.tome-strip>.tome-face>div{position:absolute;top:0;height:100%;width:var(--pw);left:calc(var(--i)*var(--pw)/-8)}
+.tome-strip>.tome-face.back>div{left:auto;right:calc(var(--i)*var(--pw)/-8)}
+.rtl .tome-strip>.tome-face>div{left:auto;right:calc(var(--i)*var(--pw)/-8)}
+.rtl .tome-strip>.tome-face.back>div{right:auto;left:calc(var(--i)*var(--pw)/-8)}
+/* light slides over the paper as it lifts */
+.tome-strip>.tome-face::after{content:"";position:absolute;inset:0;pointer-events:none;background:#2a1608;opacity:0;animation:tome-shade .95s ease-in-out both}
+@keyframes tome-shade{0%,100%{opacity:0}50%{opacity:.34}}
+
+/* The cover swings open while the book slides from the middle to its open place. */
+.tome-cover{position:absolute;z-index:4;top:0;bottom:0;left:50%;width:50%;transform-origin:left;transform-style:preserve-3d;animation:tome-swing 1.15s cubic-bezier(.5,.05,.3,1) .12s both}
+.rtl .tome-cover{left:0;transform-origin:right}
+.tome-cover .tome-half{width:100%;box-shadow:none}
+.opening .tome{animation:tome-slide 1.27s cubic-bezier(.4,0,.3,1) both}
+.closing .tome-cover,.closing .tome{animation-direction:reverse}
+.closing .tome{animation:tome-slide 1.27s cubic-bezier(.4,0,.3,1) reverse both}
+.opening .tome>.first,.closing .tome>.first{visibility:hidden}
+@keyframes tome-slide{from{transform:translateX(calc(var(--dir)*-25%)) scale(.72)}to{transform:none}}
+
+.tome-turn{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0 0;font-weight:700}
+.tome-turn button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #e9c46f88;border-radius:50%;background:#1a1016;color:#e9c46f;cursor:pointer}
 .tome-turn button:disabled{opacity:.35;cursor:default}
 :root[dir="rtl"] .tome-turn svg{transform:scaleX(-1)}
-:root[dir="rtl"] .tome-page:first-child{border-radius:0 8px 8px 0;box-shadow:inset 22px 0 26px -20px #5b3a2699;transform-origin:left}
-:root[dir="rtl"] .tome-page:last-child{border-radius:8px 0 0 8px;box-shadow:inset -22px 0 26px -20px #5b3a2699;transform-origin:right}
-@media (max-width:640px){.tome{grid-template-columns:1fr;padding:8px}.tome-page{padding:16px}}
-@media (prefers-reduced-motion:reduce){.tome-page{animation:none}}
-.tome .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tome-note{margin:8px 0 0;color:#b9a98a;font-size:13px}
+.opening :is(.tome-turn,.tome-note,.tome-x),.closing :is(.tome-turn,.tome-note,.tome-x){opacity:0}
+.tome-turn,.tome-note,.tome-x{transition:opacity .3s}
+
+/* Phones show one page at a time; the sheet turns away past the spine. */
+.tome.single{--w:min(420px,90vw,(100dvh - 170px)*.68);--pw:calc(var(--w) - var(--pad));height:calc(var(--w)/.68);font-size:calc(var(--w)*.037)}
+.single .tome-half.last{width:100%}
+.single>.tome-half.first{display:none}
+.single .tome-leaf{left:0}.single .tome-cover{left:0;width:100%}
+.single.rtl .tome-leaf{left:100%}
+@media (max-width:640px){@keyframes tome-slide{from{transform:scale(.72)}to{transform:none}}.bestiary-shelf{justify-content:center;gap:24px}.tome-closed{width:140px;height:194px}}
+.tome-page .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){.tome-solid,.tome-front::after{transition:none}.tome-dialog::backdrop{animation:none}}
