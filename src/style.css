@@ -335,6 +335,7 @@ dialog {
   position: relative;
   padding-bottom: 12px;
 }
+.level strong { white-space: nowrap; }
 .level .xp {
   text-align: end;
   width: 210px;
@@ -351,7 +352,7 @@ dialog {
 .temp {
   position: absolute;
   bottom: 8px;
-  right: 10px;
+  inset-inline-end: 10px;
   background: rgb(var(--s2) / .74);
   padding: 2px 6px;
   font-size: 9px;
@@ -617,6 +618,10 @@ dialog::backdrop,
   .clock button {
     height: 36px;
   }
+  /* The avatar alone opens the menu, so a clock with a pet still fits on one row. */
+  .user-menu summary svg {
+    display: none;
+  }
   .avatar {
     width: 30px;
   }
@@ -784,7 +789,7 @@ dialog::backdrop,
 }
 .user-menu nav {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: calc(100% + 8px);
   z-index: 30;
   min-width: 230px;
@@ -933,3 +938,12 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 /* Arabic / RTL: mirror the sidebar and keep numbers readable */
 :root[dir="rtl"] body { font-family: "Segoe UI", Tahoma, system-ui, sans-serif; }
 :root[dir="rtl"] .gift-rain { direction: ltr; }
+/* The game banners are dark on the left for English text; in Arabic the text sits on the right. */
+:root[dir="rtl"] :is(.arena, .battle-card) { position: relative; overflow: hidden; }
+:root[dir="rtl"] :is(.arena, .battle-card)::before { content: ""; position: absolute; inset: 0; background: linear-gradient(270deg, rgb(5 10 24 / .85), transparent 70%); }
+:root[dir="rtl"] :is(.arena, .battle-card) > * { position: relative; }
+:root[dir="rtl"] .arena h2 { justify-content: flex-end; }
+/* A canvas takes the page's direction, which draws PDF text with its letters out of place. */
+canvas, .page-fill { direction: ltr; }
+:where(:root[dir="rtl"] [data-ltr]) { unicode-bidi: plaintext; }
+:where(:root[dir="rtl"] [data-ltr]:not(button, th, option)) { text-align: -webkit-match-parent; text-align: match-parent; }

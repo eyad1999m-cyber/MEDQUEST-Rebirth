@@ -13,7 +13,8 @@ export function snapshot(storage: Storage, now = new Date()) {
     if (Number.isFinite(s?.minutes) && Number.isFinite(s?.completedAt)) samples.push(s);
   }
   const answers = json(storage, "medquest.answers.v1"),
-    xp = count(json(storage, "medquest.rewards.v1")?.xp),
+    // XP from confirmed My Studies topics is kept apart (src/wallet.ts adds it the same way), so friends see the level the student sees.
+    xp = count(json(storage, "medquest.rewards.v1")?.xp) + count(json(storage, "medquest.studytotals.v1")?.xp),
     defeats = json(storage, "medquest.bestiary.v1");
   return {
     day: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,

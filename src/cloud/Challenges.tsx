@@ -4,7 +4,7 @@ import { Empty } from "../ui";
 import { supabase } from "./client";
 import { RequestsContext } from "./requests";
 import { useBust } from "../avatar/StudentCard";
-import { loadLook } from "../avatar/colors";
+import { loadLook, studentLook } from "../avatar/colors";
 import { bumpMax } from "../achievements/engine.ts";
 import { tr } from "../i18n";
 
@@ -74,7 +74,7 @@ export function Challenges() {
 }
 
 function Duel({ c, act }: { c: Challenge; act: (fn: string, args: Record<string, unknown>) => void }) {
-  const look = useMemo(() => loadLook({ getItem: () => JSON.stringify(c.other_avatar ?? {}) }), [c.other_avatar]),
+  const look = useMemo(() => studentLook(c.other_avatar), [c.other_avatar]),
     mineLook = useMemo(() => loadLook(localStorage), []);
   const total = Math.max(1, c.mine + c.theirs), lead = c.mine === c.theirs ? "tie" : c.mine > c.theirs ? "me" : "them";
   const status = c.state === "incoming" ? `${c.other_name} challenged you` : c.state === "outgoing" ? `Waiting for ${c.other_name}` :

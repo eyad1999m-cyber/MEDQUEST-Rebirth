@@ -103,3 +103,12 @@ console.log("several indexes ok");
   const t = ["e ..... Gestational Trophoblast diseases ..... 30", "\"3. BLEEDING IN EARLY PREGNANCY ..... 19", "• Abortion ..... 19"].join("\n");
   assert.deepEqual(indexEntries(t).map(e => e.title), ["Gestational Trophoblast diseases", "3. BLEEDING IN EARLY PREGNANCY", "Abortion"]);
 }
+
+// Numbered contents entries still find their unnumbered chapter pages.
+{
+  const names = ["Heart failure", "Arrhythmias", "Valvular disease"], starts = [5, 12, 20];
+  const texts = Array.from({ length: 30 }, (_, i) => starts.includes(i + 1) ? names[starts.indexOf(i + 1)] : "text");
+  texts[1] = names.map((n, i) => `${i + 1}. ${n} ........ ${starts[i]}`).join("\n");
+  const { topicsFromIndexes } = await import("../src/bookTopics.ts");
+  assert.deepEqual(topicsFromIndexes([2], texts).map(t => t.from), starts);
+}

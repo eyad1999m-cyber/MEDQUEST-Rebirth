@@ -219,7 +219,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     }
     const onRoom = (e: Event) => {
       const { ms, session: s } = (e as CustomEvent<LabStart>).detail, cur = sessionRef.current, t = timerRef.current;
-      if (!cur) { if (ms > 0) resume(s, ms); }
+      // A room round gets a new id after the host resumes it, so another room round here is the same one or an old one: follow the room.
+      if (!cur || (cur.id !== s.id && cur.id.startsWith("room-"))) { if (ms > 0) resume(s, ms); }
       // Same room round already running here: only fix the clock when it drifted or was paused (never touch the student's own session).
       else if (cur.id === s.id && (!t.running || Math.abs(t.remaining - ms) > 2000)) t.start(ms, 0);
     };
@@ -227,6 +228,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       const { action, ms } = (e as CustomEvent<LabSync>).detail, cur = sessionRef.current, t = timerRef.current, mine = !cur || cur.id.startsWith("room-");
       if (!mine) return;
       if (action === "pause") { if (t.running && (cur || t.phase === 1)) t.toggle(); }
+      // The room can reach the break a moment before this clock hits zero: let the round finish and store its sample first.
+      else if (action === "break" && cur && ms && t.running && t.remaining < 2000) setTimeout(() => dispatchEvent(new CustomEvent(labSync, { detail: { action, ms: ms - 2500 } })), 2500);
       else if (action === "break") { if (!cur && ms && (!t.running || t.phase !== 1 || Math.abs(t.remaining - ms) > 2000)) t.start(ms, 1); }
       else if (cur) { t.reset(0); counting.current = false; setSession(null); completed(null); stageSet("idle"); }
     };

@@ -11,7 +11,7 @@ const icons: Record<string, typeof Sun> = { focus: FlaskConical, sessions: Timer
 export const MissionIcon = ({ m }: { m: Mission }) => { const Icon = icons[m.key.split("-")[0]] ?? Target; return <Icon />; };
 const fmt = (m: Mission, n: number) => (m.unit === "min" && m.goal >= 60 ? `${Math.floor(n / 60)}h ${n % 60 ? `${n % 60}m` : ""}`.trim() : String(n));
 export const amount = (m: Mission) => `${fmt(m, m.progress)} / ${fmt(m, m.goal)}`;
-const title: Record<Period, string> = { daily: tr("Daily missions"), weekly: tr("Weekly missions") };
+const title: Record<Period, string> = { daily: "Daily missions", weekly: "Weekly missions" };
 
 // Missions page: 3 daily and 5 weekly missions picked at random for the period, each claimed once.
 export default function MissionsPage() {
