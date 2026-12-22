@@ -1,11 +1,16 @@
 import {FlaskConical} from "lucide-react";import {
   LayoutGrid,
+  Compass,
+  CalendarDays,
   BrainCircuit,
   BookOpen,
   Library,
   Target,
   Shapes,
   Gamepad2,
+  Skull,
+  Bomb,
+  Gem,
   Hospital,
   Armchair,
   Flag,
@@ -20,13 +25,14 @@ import {FlaskConical} from "lucide-react";import {
   type LucideIcon,
 } from "lucide-react";
 export const groups: Record<string, Record<string, LucideIcon>> = {
-  Home: { Dashboard: LayoutGrid },
+  Home: { Dashboard: LayoutGrid, Guide: Compass },
   Learning: {"Focus Lab":FlaskConical,
     "Professor AI": BrainCircuit,
     "My Studies": BookOpen,
     Library,
     Practice: Target,
     Infographics: Shapes,
+    "Study Plan": CalendarDays,
   },
   Gaming: {
     "Game Arena": Gamepad2,
@@ -40,9 +46,16 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
     Inventory: Backpack,
   },
   Social: { Leaderboard: ChartNoAxesColumn, Friends: Users },
-  Personal: { Statistics: ChartPie, Profile: User, Settings },
 };
-export const pages = Object.values(groups).flatMap(Object.entries);
+// Personal pages live in the header's avatar menu.
+export const menu: Record<string, LucideIcon> = { Statistics: ChartPie, Profile: User, Settings };
+// Pages reached from inside another page, not from the sidebar.
+const nested = { "Monster Battle": Skull, "Bomb Defusal": Bomb, "Revenge Mode": Gem };
+export const pages = [...Object.values(groups).flatMap(Object.entries), ...Object.entries(menu), ...Object.entries(nested)];
 export const href = (page: string) =>
   "#" + page.toLowerCase().replaceAll(" ", "-");
 
+/** Session key: set to a tab name before opening the Inventory to land on that tab. */
+export const INVENTORY_TAB = "medquest:inventorytab";
+/** Session key: set to "questions" before opening the Library to land on Question books. */
+export const LIBRARY_SHELF = "medquest:libraryshelf";

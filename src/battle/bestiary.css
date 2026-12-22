@@ -1,0 +1,122 @@
+/* Two closed leather books on the Profile; pressing one opens it large in a dialog. */
+.bestiary-shelf{display:flex;flex-wrap:wrap;gap:28px 44px;margin-top:28px}
+.bestiary{display:grid;justify-items:center;gap:4px;text-align:center}
+.bestiary h2{margin:16px 0 0;font-size:20px}
+.bestiary>p{margin:0;color:var(--muted);font-size:14px}
+.tome-closed{display:block;width:220px;padding:0;border:0;background:none;color:inherit;cursor:pointer;perspective:1100px}
+.tome-solid{position:relative;display:block;filter:drop-shadow(0 18px 18px #000a);transition:transform .35s cubic-bezier(.2,.8,.3,1),filter .35s}
+.tome-closed:hover .tome-solid,.tome-closed:focus-visible .tome-solid{transform:translateY(-10px) rotate(-1.5deg) scale(1.04);filter:drop-shadow(0 26px 22px #000a) brightness(1.1)}
+.tome-closed:focus-visible{outline:2px solid var(--cyan);outline-offset:10px;border-radius:12px}
+.tome-art-cover{position:relative;display:block;container-type:inline-size}
+.tome-art-cover img{display:block;width:100%}
+.tome-art-cover.flat,.tome-art-cover.flat img{height:100%}
+/* the title is written on the drawn name plate, so it follows the language */
+.tome-art-cover b{position:absolute;left:29.3%;width:35%;top:78.3%;translate:0 -50%;color:#3b2008;font:800 5.2cqw/1.1 var(--font);white-space:nowrap;display:flex;justify-content:center;text-shadow:0 1px 0 #fff6}
+.tome-art-cover.flat b{left:28.5%;width:47%;top:82.8%;font-size:6.4cqw}
+/* Arabic books are bound on the right */
+:root[dir="rtl"] .tome-art-cover img{transform:scaleX(-1)}
+:root[dir="rtl"] .tome-art-cover b{left:35.7%;font-size:4.4cqw}
+:root[dir="rtl"] .tome-art-cover.flat b{left:24.5%}
+
+/* Open book */
+.tome-dialog{width:fit-content;max-width:none;max-height:none;margin:auto;padding:0;border:0;overflow:visible;background:none;box-shadow:none;color:#efe3c8;text-align:center}
+.tome-dialog::backdrop{background:radial-gradient(circle,#1a1420e6,#050308f5);backdrop-filter:blur(6px);animation:tome-fade .5s}
+.tome-dialog.closing::backdrop{opacity:0;transition:opacity .8s}
+@keyframes tome-fade{from{opacity:0}}
+.tome-x{position:fixed;z-index:9;top:18px;inset-inline-end:18px;display:grid;place-items:center;width:44px;height:44px;border:1px solid #e9c46f88;border-radius:50%;background:#1a1016;color:#e9c46f;cursor:pointer}
+.tome{--w:min(1040px,94vw,(100dvh - 130px)*1.35);--pw:calc(var(--w)*.4234);--c:calc(var(--w)*.4979);--top:3.29%;--bottom:20.58%;--art:url("/books/open-burgundy.webp");--dir:1;position:relative;width:var(--w);height:calc(var(--w)*.741);perspective:2400px;color:#3b2a1c;font-size:calc(var(--w)*.0165)}
+.tome.timer{--art:url("/books/open-navy.webp")}
+.tome.archive{--art:url("/books/open-teal.webp")}
+.tome.rtl{--dir:-1}
+/* the drawing, in two halves so the left one can stay hidden while the cover is still shut */
+.tome::before,.tome::after{content:"";position:absolute;inset:0;background:var(--art) 0 0/100% 100%}
+.tome::before{clip-path:inset(0 0 0 50%)}
+.tome::after{clip-path:inset(0 50% 0 0)}
+:is(.opening,.closing) .tome:not(.rtl)::after,:is(.opening,.closing) .tome.rtl::before{visibility:hidden}
+.tome-half{position:absolute;z-index:1;top:var(--top);bottom:var(--bottom);width:var(--pw)}
+.tome-half.first{left:calc(var(--c) - var(--pw))}
+.tome-half.last{left:var(--c);cursor:pointer}
+.rtl .tome-half.first{left:var(--c)}
+.rtl .tome-half.last{left:calc(var(--c) - var(--pw))}
+.tome-page{position:relative;display:grid;align-content:center;justify-items:center;gap:.5em;box-sizing:border-box;width:var(--pw);height:100%;padding:2.6em 2.8em 3em;overflow:hidden;text-align:center;background:url("/books/page-right.webp") 0 0/100% 100%}
+.first .tome-page,.tome-face.back .tome-page{background-image:url("/books/page-left.webp")}
+.rtl .tome-page{background-image:url("/books/page-left.webp")}
+.rtl .first .tome-page,.rtl .tome-face.back .tome-page{background-image:url("/books/page-right.webp")}
+.tome-page h3{margin:.2em 0 0;color:#5b3a26;font:700 1.75em/1.15 "Playfair Display",Georgia,serif}
+.tome-page p{margin:0;color:#6e563d;font-size:1em}
+.tome-no{position:absolute;bottom:2.4em;color:#8d7350;font:700 .85em "Playfair Display",Georgia,serif;text-transform:none;letter-spacing:0}
+.tome-art{display:grid;place-items:center;width:11em;height:10em;border:3px solid #c9a45c;border-radius:.3em;background:radial-gradient(circle,#3b2747,#140e1a);box-shadow:0 0 0 1px #6b4a22,inset 0 0 1.6em #000a,0 .5em 1em #5b3a2655;color:#f6ebcf}
+.tome-art img{width:8.6em;height:8.6em;object-fit:contain}
+.tome-beast{width:9.6em;aspect-ratio:400/360;background:0 0/400% 100% no-repeat}
+.tome-art .unmet{filter:grayscale(1) brightness(.45)}
+.tome-art .tome-beast.unmet{filter:brightness(0) invert(.25)}
+.tome-tag{padding:.15em .9em;border-radius:99px;font-size:.85em;background:#c07a3c;color:#201208}
+.tome-tag.silver{background:#c9d1db}.tome-tag.gold{background:#f2c14e}
+.tome-page ul{display:grid;gap:.45em;width:100%;max-width:23em;margin:.4em 0 0;padding:0;list-style:none;text-align:start}
+.tome-page li{display:flex;align-items:center;gap:.6em;padding:.5em .8em;border:1px dashed #b89a6a;border-radius:.6em;color:#6e563d;font-weight:700}
+.tome-page li svg{flex:none;width:1.15em;height:1.15em}
+.tome-page li.done{border-style:solid;border-color:#2e7d5b;background:#2e7d5b1f;color:#1f5c42}
+.tome .tome-blank{align-self:center}
+
+/* The turning sheet: hinged strips. The whole sheet swings over while every strip lags a little behind the one before it. */
+.tome-leaf{position:absolute;z-index:3;top:var(--top);bottom:var(--bottom);left:var(--c);width:0;transform-style:preserve-3d;animation:tome-swing .95s cubic-bezier(.45,.05,.4,1) both}
+.tome-leaf.back,.tome-leaf.back *{animation-direction:reverse!important}
+.tome-strip{position:absolute;top:0;height:100%;width:calc(var(--pw)/8);left:0;transform-origin:left;transform-style:preserve-3d;will-change:transform}
+.tome-strip .tome-strip{left:100%;width:100%;animation:tome-bend .95s ease-in-out both}
+.rtl .tome-strip{left:auto;right:0;transform-origin:right}.rtl .tome-strip .tome-strip{left:auto;right:100%}
+@keyframes tome-swing{from{transform:rotateY(0)}to{transform:rotateY(calc(var(--dir)*-180deg))}}
+@keyframes tome-bend{0%,100%{transform:rotateY(0)}28%{transform:rotateY(calc(var(--dir)*-11deg))}52%{transform:rotateY(calc(var(--dir)*4deg))}78%{transform:rotateY(calc(var(--dir)*11deg))}}
+.tome-face{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden}
+.tome-face.back{transform:rotateY(180deg)}
+.tome-strip>.tome-face{inset-inline:-.4px}
+.tome-strip>.tome-face>div{position:absolute;top:0;height:100%;width:var(--pw);left:calc(var(--i)*var(--pw)/-8)}
+.tome-strip>.tome-face.back>div{left:auto;right:calc(var(--i)*var(--pw)/-8)}
+.rtl .tome-strip>.tome-face>div{left:auto;right:calc(var(--i)*var(--pw)/-8)}
+.rtl .tome-strip>.tome-face.back>div{right:auto;left:calc(var(--i)*var(--pw)/-8)}
+/* light slides over the paper as it lifts */
+.tome-strip>.tome-face::after{content:"";position:absolute;inset:0;pointer-events:none;background:#2a1608;opacity:0;animation:tome-shade .95s ease-in-out both}
+@keyframes tome-shade{0%,100%{opacity:0}50%{opacity:.34}}
+
+/* The cover swings open while the book slides from the middle to its open place. */
+.tome-cover{position:absolute;z-index:4;top:0;bottom:9.3%;left:50%;width:50%;transform-origin:left;transform-style:preserve-3d;animation:tome-swing 1.15s cubic-bezier(.5,.05,.3,1) .12s both}
+.rtl .tome-cover{left:0;transform-origin:right}
+/* inside of the cover: the other half of the same drawing, so nothing jumps when it lands */
+.tome-cover .tome-face.back{background:var(--art) 0 0/200% auto}
+.rtl .tome-cover .tome-face.back{background-position:100% 0}
+.tome-cover .tome-half{width:var(--pw);top:calc(var(--w)*.0244);bottom:auto;height:calc(var(--w)*.5641)}
+.tome-cover .tome-face.back .tome-half{left:auto;right:calc(var(--w)*.0021)}
+.rtl .tome-cover .tome-face.back .tome-half{right:auto;left:calc(var(--w)*-.0021)}
+.opening .tome{animation:tome-slide 1.27s cubic-bezier(.4,0,.3,1) both}
+.closing .tome-cover,.closing .tome{animation-direction:reverse}
+.closing .tome{animation:tome-slide 1.27s cubic-bezier(.4,0,.3,1) reverse both}
+.opening .tome>.first,.closing .tome>.first{visibility:hidden}
+@keyframes tome-slide{from{transform:translateX(calc(var(--dir)*-25%)) scale(.72)}to{transform:none}}
+
+.tome-turn{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0 0;font-weight:700}
+.tome-turn button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #e9c46f88;border-radius:50%;background:#1a1016;color:#e9c46f;cursor:pointer}
+.tome-turn button:disabled{opacity:.35;cursor:default}
+:root[dir="rtl"] .tome-turn svg{transform:scaleX(-1)}
+.tome-note{margin:8px 0 0;color:#b9a98a;font-size:13px}
+.opening :is(.tome-turn,.tome-note,.tome-x),.closing :is(.tome-turn,.tome-note,.tome-x){opacity:0}
+.tome-turn,.tome-note,.tome-x{transition:opacity .3s}
+
+/* Phones show one page: the drawing is doubled and only its reading side kept. */
+.tome.single{--w:min(420px,94vw,(100dvh - 170px)*.63);--pw:calc(var(--w)*.847);--c:0px;height:calc(var(--w)*1.48);font-size:calc(var(--w)*.037)}
+.single.tome::before{clip-path:none;background:var(--art) 100% 0/200% 100%}
+.single.rtl.tome::before{background-position:0 0}
+.single.tome::after{display:none}
+.single .tome-half.last{left:0}
+.single.rtl .tome-half.last{left:auto;right:0}
+.single>.tome-half.first{display:none}
+.single .tome-leaf{left:0}.single.rtl .tome-leaf{left:100%}
+.single .tome-cover{left:0;width:100%}
+.single .tome-cover .tome-half{top:3.6%;height:84%}
+:is(.opening,.closing) .tome.single.rtl::before{visibility:visible}
+@media (max-width:640px){@keyframes tome-slide{from{transform:scale(.72)}to{transform:none}}.bestiary-shelf{justify-content:center;gap:24px}.tome-closed{width:150px}}
+.tome-page .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){.tome-solid{transition:none}.tome-dialog::backdrop{animation:none}}
+.single .tome-page{gap:.35em;padding:2em 2.4em}
+.single .tome-no{bottom:1.5em}
+.single .tome-art{width:9em;height:8.4em}.single .tome-art img{width:7.2em;height:7.2em}.single .tome-beast{width:8em}
+/* the small book is the one that opens, so it leaves its place meanwhile */
+.bestiary:has(.tome-dialog[open]) .tome-solid{visibility:hidden}

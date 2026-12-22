@@ -1,0 +1,28 @@
+-- Rollback for 0016_study_rooms.sql.
+drop function if exists public.claim_room_prizes();
+drop function if exists public.my_timers();
+drop function if exists public.timer_goal(text);
+drop function if exists public.drop_chance(uuid, integer);
+drop function if exists public.week_minutes(uuid);
+drop function if exists public.room_streak(uuid);
+drop function if exists public.timer_save(uuid, uuid);
+drop function if exists public.room_people();
+drop function if exists public.my_room();
+drop function if exists public.room_timer(text, integer, integer, integer, text);
+drop function if exists public.room_theme(text);
+drop function if exists public.room_heartbeat(text, text[]);
+drop function if exists public.room_decline(integer);
+drop function if exists public.my_room_invites();
+drop function if exists public.room_invite(uuid);
+drop function if exists public.room_join(integer);
+drop function if exists public.room_create(text, boolean);
+drop function if exists public.room_sweep(uuid);
+drop function if exists public.room_leave();
+drop function if exists public.are_friends(uuid, uuid);
+drop table if exists public.timer_progress;
+drop table if exists public.room_prizes;
+drop table if exists public.room_minutes;
+drop table if exists public.timer_inventory;
+drop table if exists public.room_invites;
+drop table if exists public.room_members;
+drop table if exists public.study_rooms;

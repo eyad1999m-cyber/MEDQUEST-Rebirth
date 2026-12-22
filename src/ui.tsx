@@ -1,23 +1,40 @@
-import { nextLevelXP } from "./demo";
-import { type ReactNode, useRef, useEffect } from "react";
+import { levelOf } from "./levels";
+import { type ReactNode, useRef, useEffect, useState } from "react";
+import { readSamples } from "./focus/samples";
+import { balance, WALLET_EVENT } from "./economy/wallet";
 import { X, ArrowRight, LoaderCircle } from "lucide-react";
 import { href } from "./navigation";
+import { tr } from "./i18n";
 export function Bar({ value, label }: { value: number; label: string }) {
   return <progress value={value} max="100" aria-label={label} />;
 }
 export function XP({ xp }: { xp: number }) {
+  const { into, size, fraction } = levelOf(xp);
   return (
     <div className="xp">
-      <b>{xp.toLocaleString("en-US")}</b> /{" "}
-      {nextLevelXP.toLocaleString("en-US")} XP
-      <Bar value={(100 * xp) / nextLevelXP} label="Level progress" />
+      {size ? <><b>{into.toLocaleString("en-US")}</b> / {size.toLocaleString("en-US")} XP</> : <b>{tr("MAX LEVEL")}</b>}
+      <Bar value={100 * fraction} label="Level progress" />
     </div>
   );
 }
+const readBalance = () => { try { return balance(localStorage, readSamples(localStorage)); } catch { return 0; } };
+/** The live coin balance: coins earned from focus sessions minus coins spent. */
+export function useBalance() {
+  const [coins, setCoins] = useState(readBalance);
+  useEffect(() => {
+    const refresh = () => setCoins(readBalance());
+    const events = ["storage", "hashchange", "focus", WALLET_EVENT];
+    events.forEach(e => window.addEventListener(e, refresh));
+    const tick = setInterval(refresh, 15000); // a session finished on this page saves no event
+    return () => { events.forEach(e => window.removeEventListener(e, refresh)); clearInterval(tick); };
+  }, []);
+  return coins;
+}
 export function Coins() {
+  const coins = useBalance().toLocaleString("en-US");
   return (
-    <strong className="row gold" aria-label="1,280 coins">
-      <i className="coin">✦</i>1,280
+    <strong className="row gold" aria-label={`${coins} coins`}>
+      <i className="coin">✦</i>{coins}
     </strong>
   );
 }
@@ -43,10 +60,11 @@ export function Modal({
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} aria-label={title} onClose={close}>
+    // React bubbles a nested dialog's close (a book opened inside this one) up to here.
+    <dialog ref={ref} aria-label={title} onClose={(e) => e.target === e.currentTarget && close()}>
       <div className="split">
         <h2>{title}</h2>
-        <button aria-label="Close" onClick={close}>
+        <button aria-label={tr("Close")} onClick={close}>
           <X />
         </button>
       </div>
@@ -57,10 +75,19 @@ export function Modal({
 export function Loading() {
   return (
     <span role="status">
-      <LoaderCircle /> Loading…
+      <LoaderCircle /> {tr("Loading…")}
     </span>
   );
 }
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
+}
+
+// Loading placeholder: grey rows in the final list layout instead of a bare "Loading…" line.
+export function Skeleton({ label, rows = 4 }: { label: string; rows?: number }) {
+  return (
+    <div className="skel" role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => <i key={i} style={{ width: `${92 - (i % 3) * 14}%` }} />)}
+    </div>
+  );
 }

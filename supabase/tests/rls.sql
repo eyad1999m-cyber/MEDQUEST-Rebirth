@@ -33,6 +33,11 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    update public.profiles set is_admin = true;
+    raise exception 'A made themselves admin';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     update public.profiles set gender = 'other';
     raise exception 'gender outside male/female accepted';
   exception when check_violation then null;
@@ -59,8 +64,8 @@ do $$ begin
     from public.focus_samples where id = 'FL-00000000000000AA'), 'labels edit, study time is immutable';
   assert (select count(*) from public.profiles) = 1, 'A sees only own profile';
 end $$;
-delete from public.focus_samples;
 do $$ begin
+  begin delete from public.focus_samples; raise exception 'delete allowed'; exception when insufficient_privilege then null; end; -- since 0029
   assert (select count(*) from public.focus_samples) = 1, 'students cannot delete';
 end $$;
 

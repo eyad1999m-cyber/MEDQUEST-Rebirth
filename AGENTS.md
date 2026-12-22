@@ -1,6 +1,6 @@
 # Working in MEDQUEST Rebirth
 
-Read [HANDOFF.md](HANDOFF.md), [CURRENT_STATE.md](CURRENT_STATE.md) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) before editing. Older phase briefs and CLAUDE.md record earlier milestones. Desk Rush V0.2 and the subsequent pacing adjustment are implemented.
+Read [HANDOFF.md](HANDOFF.md), [CURRENT_STATE.md](CURRENT_STATE.md) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) before editing. Older phase briefs record earlier milestones. `master` includes Desk Rush V0.2 with its pacing adjustment and Focus Laboratory Phase 6.
 
 - Write code and technical documentation in English. Communicate with the owner in Egyptian Arabic unless asked otherwise.
 - Work from the private MEDQUEST-Rebirth repository. MEDQUEST and MEDQUEST-v1- are earlier projects.

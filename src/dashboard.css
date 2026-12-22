@@ -64,6 +64,10 @@ main:has(.grid) {
 .lecture {
   margin: 8px 0;
 }
+.study.art > p {
+  display: block;
+  max-width: 58%; /* clear of the heart art */
+}
 .study .action {
   padding: 8px 15px;
 }
@@ -106,10 +110,10 @@ main:has(.grid) {
   font-weight: 700;
 }
 .prompts .prompt {
-  background: #201c46ee;
+  background: rgb(var(--s2) / .93);
 }
 .prompts .prompt:hover {
-  background: #342b62;
+  background: color-mix(in srgb, rgb(var(--s1)) var(--mixk), #342b62);
 }
 .prompts svg {
   width: 20px;
@@ -147,10 +151,10 @@ main:has(.grid) {
   width: 15px;
   height: 15px;
 }
-.missions section:last-child {
+.missions section:nth-of-type(2) {
   --accent: var(--violet);
 }
-.missions section:last-child small {
+.missions section:nth-of-type(2) small {
   color: var(--violet);
 }
 .rewards,
@@ -256,11 +260,12 @@ figure {
     padding: 18px 24px;
     gap: 22px;
     background-image:
-      linear-gradient(90deg, #0b1936ed, #0e2046b8 48%, transparent 84%),
+      linear-gradient(90deg, rgb(var(--s2) / .93), rgb(var(--s2) / .72) 48%, transparent 84%),
       var(--scene);
   }
   .portrait,
-  .portrait img {
+  .portrait img,
+  .portrait canvas {
     width: clamp(105px, 9vw, 140px);
   }
   .level .xp {
@@ -356,7 +361,7 @@ figure {
   }
   .hero {
     background-image:
-      linear-gradient(90deg, #0b1936ed, #0e2046cd 52%, transparent 85%),
+      linear-gradient(90deg, rgb(var(--s2) / .93), rgb(var(--s2) / .80) 52%, transparent 85%),
       var(--scene);
   }
 }
@@ -373,4 +378,86 @@ figure {
   .care .action {
     padding-block: 6px;
   }
+}
+.ward-face {
+  flex: none;
+  width: 62px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--mint);
+  background: #f4f6f9 no-repeat 50% 6% / 125%;
+}
+.portrait-link {
+  display: contents;
+  cursor: pointer;
+}
+.portrait-link:hover .portrait img,
+.portrait-link:hover .portrait canvas {
+  filter: brightness(1.12);
+}
+.portrait-link:focus-visible .portrait canvas {
+  outline-offset: 5px;
+}
+.hero.plain {
+  background: linear-gradient(135deg, var(--panel), var(--rail)) !important;
+}
+.gift-note {
+  flex: 1 0 100%;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+    text-align: left;
+  padding: 6px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gold);
+  background: color-mix(in srgb, color-mix(in srgb, rgb(var(--s1)) var(--mixk), #1c1404) 85%, transparent);
+  color: var(--gold);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.gift-note svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.hero:has(.gift-note) {
+  flex-wrap: wrap;
+}
+.daily-help {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  cursor: pointer;
+}
+.daily-help svg {
+  width: 16px;
+  height: 16px;
+}
+.daily-help.on,
+.daily-help:hover {
+  background: #ffcf5e22;
+}
+.daily-info {
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffcf5e66;
+  background: #ffcf5e12;
+  color: var(--muted);
+  font-size: 13px;
+}
+.daily-info b,
+.question .gold {
+  color: var(--gold);
+}
+.question .action {
+  margin-top: 8px;
+  display: inline-flex;
 }

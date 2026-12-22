@@ -1,5 +1,6 @@
 import Tutor from "./tutor/Tutor";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useContext } from "react";
+import { CardContext } from "./cloud/card";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -11,17 +12,53 @@ import {
   Timer,
   Zap,
   ChevronDown,
+  LogOut,
   X,
+  Skull,
+  Bomb,
+  Gem,
 } from "lucide-react";
-import { groups, pages, href } from "./navigation";
+import { groups, menu, pages, href } from "./navigation";
+import { FocusSound } from "./cloud/FocusSound";
+import { HeaderAvatar } from "./avatar/Portrait";
+import { level } from "./wallet";
+import MissionsPage from "./missions/Missions.tsx";
+import Inventory, { CoinGain, DrinkChip, PillChip } from "./missions/Drinks";
+import ShopPage, { WornFrame } from "./shop/ShopPage";
 import { useDemo, useTimer } from "./demo";
-import { XP, Coins, Modal, Empty, Action } from "./ui";
+import { XP, Coins, Modal, Empty, Action, Skeleton } from "./ui";
 import Dashboard from "./Dashboard";
+import { LevelJourney, LevelUp } from "./LevelTrack";
+import { Prizes } from "./Prize";
+import { RequestsContext } from "./cloud/requests";
+import { FriendNews, Notices } from "./cloud/Notices";
+import { Arrival } from "./notify/Arrival";
+import { Toasts, toast } from "./notify/toast";
+import { useMore, usePlanDue, useReady } from "./notify/useNotify";
+import { useCardReminder } from "./practice/useCardReminder";
 import { Profile } from "./avatar/Profile";
+import { RoomShop } from "./shop/Shop";
+import Achievements from "./achievements/Page";
+import Library from "./library/Library";
+import Infographics from "./infographics/Infographics";
+import Practice from "./practice/Practice";
+import Hospital from "./hospital/Hospital";
+import Planner from "./planner/Planner";
+import Studies from "./studies/Studies";
+import { Statistics } from "./avatar/Statistics";
 import { LazyBoundary, LoadFailure, lazyFeature } from "./LazyBoundary";
 import "@fontsource-variable/manrope";
 import "./tokens.css";
 import "./style.css";
+import "./premium.css";
+import "./keepImages";
+import { Settings } from "./Settings";
+import { keepOffline, useOnline } from "./offline";
+import Guide, { guideUnseen } from "./guide/Guide";
+import { Tour } from "./guide/TourOverlay";
+import { LegalGate } from "./Legal";
+import { t, useLang, tr } from "./i18n";
+import { SidebarFeedback } from "./feedback";
 
 // Desk Rush and Focus Lab load as separate chunks so the dashboard paints first.
 // LazyBoundary retries failed downloads and keeps the rest of the app usable.
@@ -29,24 +66,59 @@ const arena = lazyFeature(
   () => import("./rush/Game"),
   (m) => m.default,
 );
-// Loads supabase-js only when a student opens Profile.
-const account = lazyFeature(
+const defuse = lazyFeature(() => import("./defuse/Defuse"), (m) => m.default);
+const revenge = lazyFeature(() => import("./revenge/Revenge.tsx"), (m) => m.default);
+const battle = lazyFeature(
+  () => import("./battle/Battle"),
+  (m) => m.default,
+);
+// Friends shares the account chunk, so supabase-js stays in one lazy chunk.
+const friends = lazyFeature(
   () => import("./cloud/Account"),
-  (m) => m.Account,
+  (m) => m.Friends,
+);
+const studyRoom = lazyFeature(
+  () => import("./cloud/Account"),
+  (m) => m.StudyRoom,
+);
+const leaderboard = lazyFeature(
+  () => import("./cloud/Account"),
+  (m) => m.GlobalLeaderboard,
 );
 const focusLab = lazyFeature(
   () => import("./focus/FocusLaboratory"),
   (m) => m.FocusLaboratory,
 );
 
-function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
+const needsNet = ["Friends", "Study Room", "Leaderboard"];
+function OfflineNote({ page }: { page: string }) {
+  if (useOnline()) return null;
+  return <p className="offline-note" role="status">{needsNet.includes(page) ? t("This page needs the internet.") : page === "Professor AI" ? t("No internet. Your books still open, but Professor AI's answers need the internet.") : t("No internet. Your progress is saved on this device and goes to your account when the internet is back.")}</p>;
+}
+
+function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
+  const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext), social = friendRequests + invites.length + duels.length + news.length;
+  const [ring, setRing] = useState(false), ringBell = () => { setRing(true); setTimeout(() => setRing(false), 1200); };
+  useMore("friend", friendRequests + invites.length + duels.length + rooms.length, loaded, () => { ringBell(); toast({ kind: "friend", title: friendRequests ? tr("New friend request") : invites.length ? tr("Team invitation") : duels.length ? tr("New challenge") : tr("Study room invitation"), body: tr("Open the bell to answer."), href: href(friendRequests || invites.length || duels.length ? "Friends" : "Study Room") }); });
+  useMore("cards", decks.length, loaded, () => { ringBell(); toast({ kind: "cards", title: tr("A friend sent you a deck"), body: tr("Open the bell to see it."), href: href("Practice") }); });
+  const cardsDue = useCardReminder(ringBell), plans = usePlanDue(ringBell), waiting = useReady(), [rankNew, setRankNew] = useState(false);
+  const bell = social + rooms.length + decks.length + cardsDue.groups.length + plans.reduce((n, p) => n + (p.tasks.length ? 1 : 0) + (p.missed ? 1 : 0), 0);
   const [entry, enter] = useState("");
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
     [drawer, open] = useState(false),
-    [modal, show] = useState("");
+    [modal, show] = useState(""),
+    userMenu = useRef<HTMLDetailsElement>(null),
+    signedIn = useContext(CardContext);
   const [page, Icon] = pages.find(([name]) => href(name) === hash) || pages[0];
+  // Tells the study room what I am doing (read by the room heartbeat, see cloud/roomBeat.ts).
+  useEffect(() => {
+    const write = () => localStorage.setItem("medquest.room.page", JSON.stringify({ page, hidden: document.hidden }));
+    if (page === "Leaderboard") setRankNew(false);
+    write(); document.addEventListener("visibilitychange", write);
+    return () => document.removeEventListener("visibilitychange", write);
+  }, [page]);
   useEffect(() => {
     function change() {
       if (location.hash !== "#professor-ai") enter("");
@@ -56,6 +128,8 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
       scrollTo(0, 0);
     }
     window.onhashchange = change;
+    // The avatar menu closes on any click outside it.
+    addEventListener("pointerdown", (e) => { if (!userMenu.current?.contains(e.target as Node)) userMenu.current?.removeAttribute("open"); });
     const m = matchMedia("(max-width:900px)");
     m.onchange = () => open(false);
   }, []);
@@ -69,10 +143,15 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
       {drawer && (
         <button
           className="shade"
-          aria-label="Close menu"
+          aria-label={tr("Close menu")}
           onClick={() => open(false)}
         />
       )}
+      <LevelUp />
+      <Prizes />
+      <Arrival cards={cardsDue.total} decks={cardsDue.groups.length} plans={plans} social={social + rooms.length + decks.length} open={() => show("Notifications")} />
+      <Toasts onShow={(m) => { if (m.kind === "rank" && page !== "Leaderboard") setRankNew(true); }} />
+      <Tour />
       <aside className={drawer ? "opened" : ""}>
         <div className="brand row">
           <svg viewBox="0 0 40 42" aria-label="Medquest">
@@ -86,12 +165,12 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             />
           </svg>
           <span>
-            MED<em>QUEST</em>
+            {tr("MED")}<em>{tr("QUEST")}</em>
           </span>
           {drawer && (
             <button
               autoFocus
-              aria-label="Close navigation"
+              aria-label={tr("Close navigation")}
               onClick={() => open(false)}
             >
               <X />
@@ -101,28 +180,34 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
         <nav>
           {Object.entries(groups).map(([group, items]) => (
             <section key={group}>
-              <small>{group}</small>
+              <small>{t(group)}</small>
               {Object.entries(items).map(([name, Glyph]) => (
                 <a
                   key={name}
                   className="row"
                   href={href(name)}
-                  title={name}
+                  title={t(name)}
                   aria-current={name === page ? "page" : undefined}
                   onClick={() => open(false)}
                 >
                   <Glyph />
-                  <span>{name}</span>
+                  <span>{t(name)}</span>
+                  {name === "Guide" && page !== "Guide" && guideUnseen() && <b className="nav-badge">{t("New")}</b>}
+                  {name === "Friends" && social > 0 && <b className="nav-badge" aria-label={`${social} friend requests, invitations and challenges`}>{social}</b>}
+                  {waiting[name] > 0 && <b className="nav-badge" aria-label={`${waiting[name]} rewards to collect`}>{waiting[name]}</b>}
+                  {name === "Leaderboard" && rankNew && page !== "Leaderboard" && <b className="nav-badge" aria-label={tr("News about your place")}>1</b>}
+                  {name === "Study Room" && rooms.length > 0 && <b className="nav-badge" aria-label={`${rooms.length} study room invitations`}>{rooms.length}</b>}
                 </a>
               ))}
             </section>
           ))}
         </nav>
+        <SidebarFeedback />
       </aside>
       <div className="body" inert={drawer}>
         <header className="row">
           <button
-            title="Toggle navigation"
+            title={tr("Toggle navigation")}
             onClick={() =>
               innerWidth <= 900 ? open(true) : collapse(!compact)
             }
@@ -130,17 +215,18 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             <PanelLeft />
           </button>
           <div className="resources row">
-            <b className="badge">LVL 12</b>
+            <LevelJourney xp={demo.xp} className="badge level-badge">LVL {level(demo.xp)}</LevelJourney>
             <XP xp={demo.xp} />
             <Coins />
-            <button
-              className="boost"
-              title="Active booster preview"
-              onClick={() => show("XP booster")}
-            >
-              <Zap />
-              2× XP
-            </button>
+            <PillChip />
+            <CoinGain />
+            {demo.boostLeft > 0 && (
+              <button className="boost" title={tr("Double XP is active")} onClick={() => show("XP booster")}>
+                <Zap />
+                2× XP · {demo.boostLeft}m
+              </button>
+            )}
+            <DrinkChip />
           </div>
           <LazyBoundary
             label="Focus Laboratory"
@@ -148,8 +234,8 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
             render={() => <focusLab.current target={labTarget} />}
             failure={(retry) => (
               <span className="row lazy-error" role="alert">
-                Timer unavailable
-                <button onClick={retry}>Retry</button>
+                {tr("Timer unavailable")}
+                <button onClick={retry}>{tr("Retry")}</button>
                 {labTarget &&
                   createPortal(
                     <LoadFailure label="Focus Laboratory" retry={retry} />,
@@ -158,26 +244,49 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
               </span>
             )}
           />
+          <FocusSound />
           <button
-            className="bell"
-            title="Notifications"
+            className={`bell${ring ? " ring" : ""}`}
+            title={tr("Notifications")}
             onClick={() => show("Notifications")}
           >
             <Bell />
+            {bell > 0 && <i className="bell-dot">{bell}</i>}
           </button>
-          <a className="row" href="#profile" aria-label="Profile">
-            <img className="avatar" src="/doctor.webp" alt="" />
-            <ChevronDown />
-          </a>
+          <details className="user-menu" ref={userMenu}>
+            <summary className="row" aria-label={tr("Your menu")}>
+              <WornFrame><HeaderAvatar /></WornFrame>
+              <ChevronDown />
+            </summary>
+            <nav>
+              {Object.entries(menu).map(([name, Item]) => (
+                <a key={name} className="row" href={href(name)} aria-current={name === page ? "page" : undefined} onClick={() => userMenu.current!.removeAttribute("open")}>
+                  <Item />
+                  {t(name)}
+                </a>
+              ))}
+              {signedIn && (
+                <>
+                  <hr />
+                  <small title={signedIn.email}>{signedIn.email}</small>
+                  <button className="row" onClick={signedIn.signOut}>
+                    <LogOut />
+                    {t("Sign out")}
+                  </button>
+                </>
+              )}
+            </nav>
+          </details>
         </header>
+        <OfflineNote page={page} />
         <Tutor active={page === "Professor AI"} entry={entry} />
         {page !== "Professor AI" && (
           <main>
             <div className="split heading">
-              <h1>{page}</h1>
-              <button className="demo" onClick={() => show("About this demo")}>
+              <h1>{t(page)}</h1>
+              {!signedIn && <button className="demo" onClick={() => show("About this demo")}>
                 ● &nbsp; Demo data
-              </button>
+              </button>}
             </div>
             {page === "Dashboard" ? (
               <Dashboard
@@ -188,11 +297,11 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
                 }}
               />
             ) : (
-              page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Game Arena"?<LazyBoundary label="Desk Rush" feature={arena} fallback={<Empty>Loading Desk Rush…</Empty>} render={() => <arena.current />} />:page==="Profile"?<>{<LazyBoundary label="Account" feature={account} fallback={<Empty>Loading account…</Empty>} render={() => <account.current />} />}<Profile/></>:<article className="placeholder">
+              page==="Guide"?<Guide />:page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Skeleton label={tr("Loading the battle…")} />} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Skeleton label={tr("Loading your memories…")} />} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Skeleton label={tr("Loading the bomb…")} />} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<ShopPage room={<RoomShop />} />:page==="My Studies"?<Studies />:page==="Friends"?<><FriendNews news={news} seen={seen} /><LazyBoundary label="Friends" feature={friends} fallback={<Skeleton label={tr("Loading friends…")} />} render={() => <friends.current />} /></>:page==="Study Room"?<LazyBoundary label="Study Room" feature={studyRoom} fallback={<Skeleton label={"Loading study rooms…"} />} render={() => <studyRoom.current />} />:page==="Leaderboard"?<LazyBoundary label="Leaderboard" feature={leaderboard} fallback={<Skeleton label={tr("Loading leaderboard…")} />} render={() => <leaderboard.current />} />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Skeleton label={tr("Loading Desk Rush…")} />} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">{tr("Question battle · New")}</small><h2>{tr("MONSTER")} <em>{tr("BATTLE")}</em></h2><p>{tr("Answer right to strike with your pen. Answer wrong and the monster strikes back.")}</p><a className="action" href="#monster-battle"><Skull />{tr("Fight a monster")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">{tr("Timed quiz · New")}</small><h2>{tr("BOMB")} <em className="red">{tr("DEFUSAL")}</em></h2><p>{tr("Every question has a 45 second fuse. Answer fast and right before the bomb blows.")}</p><a className="action" href="#bomb-defusal"><Bomb />{tr("Defuse the bomb")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">{tr("Your wrong answers · New")}</small><h2>{tr("REVENGE")} <em className="glass">{tr("MODE")}</em></h2><p>{tr("Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.")}</p><a className="action" href="#revenge-mode"><Gem />{tr("Take revenge")}</a></article></>:page==="Statistics"?<Statistics/>:page==="Profile"?<Profile/>:<article className="placeholder">
                 <Icon />
-                <h2>In development</h2>
+                <h2>{tr("In development")}</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
-                <Action to="Dashboard">Back to Dashboard</Action>
+                <Action to="Dashboard">{t("Back to Dashboard")}</Action>
               </article>
             )}
           </main>
@@ -200,30 +309,29 @@ function App() { const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(nu
       </div>
       {modal && (
         <Modal title={modal} close={() => show("")}>
-          <Empty>
-            {modal === "Notifications"
-              ? "No new notifications."
-              : modal === "XP booster"
-                ? "Active in the sample profile only. No multiplier is applied."
+          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} rooms={rooms} decks={decks} news={news} cards={cardsDue.groups} plans={plans} close={() => show("")} /> : <Empty>
+            {modal === "XP booster"
+                ? `Questions answered right for the first time pay double XP for ${demo.boostLeft} more minutes. Earned from a third achievement star.`
                 : modal === "About this demo"
                   ? "All statistics, rewards and unlocks are illustrative. Both portraits are temporary. Completed focus samples and the daily answer are saved in this browser."
-                  : "Local demo"}
-          </Empty>
+                  : tr("Local demo")}
+          </Empty>}
         </Modal>
       )}
     </div>
   );
 }
+if (import.meta.env.PROD) void keepOffline();
 const root = createRoot(document.getElementById("root")!);
 if (import.meta.env.DEV && location.pathname === "/character-lab") {
   import("./lab/Lab").then(({ default: Lab }) => root.render(<Lab />));
 } else if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
   // Accounts are required whenever Supabase is configured; without it (local dev) the app opens as before.
   import("./cloud/Account").then(
-    ({ AuthGate }) => root.render(<AuthGate><App /></AuthGate>),
+    ({ AuthGate }) => root.render(<LegalGate><AuthGate><App /></AuthGate></LegalGate>),
     () => root.render(<LoadFailure label="MEDQUEST" retry={() => location.reload()} />),
   );
-} else root.render(<App />);
+} else root.render(<LegalGate><App /></LegalGate>);
 import "./dashboard.css";
 
 

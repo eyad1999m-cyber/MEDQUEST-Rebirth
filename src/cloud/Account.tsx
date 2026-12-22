@@ -1,13 +1,42 @@
-import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { creditAwards, month, titleText, type Award } from "./awards";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { LogOut, UserRound } from "lucide-react";
-import { Empty } from "../ui";
+import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
+import { Captcha, captchaKey } from "./captcha";
+import { leaked } from "./leaked";
+import { keptSession } from "./kept";
 import { CardSetup } from "./CardSetup";
+import { Brand, GoogleLogo } from "./Brand";
+import { roomItems } from "./roomArt";
+import { roomBeat } from "./roomBeat";
+import { addDone, potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
+import { grant, readWallet } from "../wallet";
+import { duelNews, rankNews, readSocial, teamNews, writeSocial, type Duel, type Member, type News, type Social } from "../notify/social";
+import { newsText, rankText } from "../notify/words";
+import { toast } from "../notify/toast";
+import { dayKey, weekStart } from "../missions/missions";
+import { RequestsContext, roomStatusKey, SESSION_DONE, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
+import { snapshot } from "./statsSync";
+import { applyReset, resetKey } from "./progressReset";
+import { packBooks, SHARE_BOOKS } from "./sharedBooks";
+import { packTrophies } from "../battle/trophies";
+import { keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital, type CareState, type HospitalState } from "../hospital/share";
+import { finishCoins, linkedUser, prepareCoins } from "../economy/accountCoins";
+import { WALLET_EVENT } from "../economy/wallet";
+import { readSamples } from "../focus/samples";
 import "./account.css";
+import { tr } from "../i18n";
+export { FriendHospitals } from "./FriendHospitals";
+export { Friends } from "./Friends";
+export { SendDeck, IncomingDecks } from "./DeckShare";
+export { GlobalLeaderboard } from "./GlobalLeaderboard";
+export { StudyRoom } from "./StudyRoom";
 
 type Mode = "sign-in" | "sign-up" | "reset" | "new-password";
-const back = () => location.origin + location.pathname + "#profile";
+// No hash here: Supabase appends #access_token=…, and a second "#" breaks session detection.
+const back = () => location.origin + location.pathname;
 
 type Auth = { session: Session | null; mode: Mode; setMode: (mode: Mode) => void };
 const AuthContext = createContext<Auth | null>(null);
@@ -21,15 +50,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setReady(true);
-    });
+    // Without internet an old token can't be renewed and supabase-js answers "no session", after up to 30 s of trying.
+    // The session saved here opens the app then; a real sign-out removes it from storage first.
+    const open = (next: Session | null) => { setSession(next); setReady(true); };
+    const wait = setTimeout(() => {
+      const kept = location.search.includes("code=") ? null : keptSession(); // an email link signs in on its own
+      if (kept) open(kept);
+    }, navigator.onLine ? 5000 : 0);
+    supabase.auth.getSession().then(({ data }) => { clearTimeout(wait); open(data.session ?? keptSession()); });
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
-      setSession(next);
+      setSession(event === "SIGNED_OUT" ? null : next ?? keptSession());
       if (event === "PASSWORD_RECOVERY") setMode("new-password");
     });
-    return () => data.subscription.unsubscribe();
+    return () => { clearTimeout(wait); data.subscription.unsubscribe(); };
   }, []);
 
   if (!supabase) return children;
@@ -37,13 +70,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{ session, mode, setMode }}>
       {!ready ? (
         <main className="auth-gate">
-          <Empty>Loading MEDQUEST…</Empty>
+          <Skeleton label={tr("Loading MEDQUEST…")} />
         </main>
       ) : session && mode !== "new-password" ? (
-        <CardSetup key={session.user.id} userId={session.user.id}>{children}</CardSetup>
+        <Requests key={session.user.id} userId={session.user.id}>
+          <CardSetup key={session.user.id} userId={session.user.id} email={session.user.email ?? ""}>{children}</CardSetup>
+        </Requests>
       ) : (
         <main className="auth-gate">
-          <h1>MEDQUEST</h1>
+          <Brand />
           <Account />
         </main>
       )}
@@ -51,16 +86,208 @@ export function AuthGate({ children }: { children: ReactNode }) {
   );
 }
 
+// Counts incoming friend requests (migration 0004) and saves today's stats + last active (0006)
+// on sign-in, every minute and when the tab regains focus.
+// shortcut: polls instead of Supabase Realtime; switch when friends get live presence.
+function Requests({ userId, children }: { userId: string; children: ReactNode }) {
+  const [count, setCount] = useState(0),
+    [won, setWon] = useState<Award[]>([]),
+    [invites, setInvites] = useState<TeamInvite[]>([]),
+    [duels, setDuels] = useState<string[]>([]),
+    [rooms, setRooms] = useState<RoomInvite[]>([]),
+    [decks, setDecks] = useState<DeckShare[]>([]),
+    [news, setNews] = useState<News[]>(() => readSocial(localStorage, userId).news),
+    [ready, setReady] = useState(false),
+    teamsAt = useRef(0);
+  // Compares with the last check, keeps the result and tells the student about anything new.
+  const tell = useCallback((next: (s: Social) => Social) => {
+    const before = readSocial(localStorage, userId), after = next(before), old = new Set(before.news.map((n) => n.id));
+    writeSocial(localStorage, userId, after);
+    setNews(after.news);
+    after.news.filter((n) => !old.has(n.id)).slice(0, 3).forEach((n) => { const [title, body] = newsText(n); toast({ kind: "race", title, body, href: "#friends" }); });
+  }, [userId]);
+  const seen = useCallback(() => {
+    writeSocial(localStorage, userId, { ...readSocial(localStorage, userId), news: [] });
+    setNews([]);
+  }, [userId]);
+  const refresh = useCallback(() => {
+    if (!supabase) return;
+    const friends = supabase.rpc("friends").then(({ data }) => {
+      if (Array.isArray(data)) setCount(data.filter((f: { state: string }) => f.state === "incoming").length);
+    });
+    const teams = supabase.rpc("my_teams").then(({ data }) => {
+      if (!Array.isArray(data)) return;
+      setInvites(data.filter((t: { joined: boolean }) => !t.joined));
+      // Team boards cost one request per team, so they are read every 5 minutes only.
+      if (Date.now() - teamsAt.current < 300_000) return;
+      teamsAt.current = Date.now();
+      const mine = (data as { id: string; name: string; joined: boolean; members: number }[]).filter((t) => t.joined && t.members > 1);
+      Promise.all(mine.map((t) => supabase!.rpc("team_leaderboard", { team: t.id, period: "week" }).then(({ data }) => (Array.isArray(data) ? { id: t.id, name: t.name, rows: data as Member[] } : null))))
+        .then((boards) => { if (boards.every((b) => b !== null)) { const now = new Date(); tell((s) => teamNews(s, boards, dayKey(weekStart(now)), dayKey(now), now.getTime())); } });
+    });
+    const challenges = supabase.rpc("my_challenges").then(({ data }) => {
+      if (!Array.isArray(data)) return;
+      setDuels(data.filter((c: { state: string }) => c.state === "incoming").map((c: { other_name: string }) => c.other_name));
+      tell((s) => duelNews(s, data as Duel[], Date.now()));
+    });
+    const invited = supabase.rpc("my_room_invites").then(({ data }) => { if (Array.isArray(data)) setRooms(data); });
+    const shares = supabase.rpc("my_deck_shares").then(({ data }) => { if (Array.isArray(data)) setDecks(data); });
+    Promise.all([friends, teams, challenges, invited, shares]).then(() => setReady(true));
+  }, [tell]);
+  useEffect(() => {
+    // Hospital (migration 0026) and coins (0027) live on the account. Another student's things on this device are put aside first.
+    let sent: string | null = null, live = true, soon = 0;
+    const before = linkedUser(localStorage);
+    if (before && before !== userId) switchHospital(localStorage, before, userId);
+    // Always merge the saved hospital in before saving, so an upgrade made on another device is never overwritten.
+    const syncHospital = (force = false) => {
+      if (!force && JSON.stringify(packHospital(localStorage)) === sent) return;
+      supabase?.from("hospitals").select("state").eq("user_id", userId).maybeSingle<{ state: HospitalState }>().then(({ data, error }) => {
+        if (error || !live) return; // not loaded: do not overwrite it
+        const here = JSON.stringify(packHospital(localStorage));
+        if (data) mergeHospital(localStorage, data.state);
+        const state = packHospital(localStorage), text = JSON.stringify(state);
+        if (text !== here) window.dispatchEvent(new Event("storage")); // open pages read it again
+        if (text === sent) return;
+        supabase!.from("hospitals").upsert({ state }, { onConflict: "user_id" }).then(({ error }) => { if (!error) sent = text; });
+      });
+    };
+    // The patient and the archive (migration 0030), saved apart from what friends can see.
+    let sentCare = "";
+    const syncCare = (force = false) => {
+      if (!force && JSON.stringify(packCare(localStorage)) === sentCare) return;
+      supabase?.from("hospitals").select("care").eq("user_id", userId).maybeSingle<{ care: CareState | null }>().then(({ data, error }) => {
+        if (error || !live || !data) return; // not loaded, or the hospital itself is not saved yet
+        const here = JSON.stringify(packCare(localStorage));
+        if (data.care) mergeCare(localStorage, data.care);
+        keepWard(localStorage, readSamples(localStorage).map((s) => s.completedAt), Date.now());
+        const saved = packCare(localStorage), text = JSON.stringify(saved);
+        if (text !== here) window.dispatchEvent(new Event("storage"));
+        if (text === sentCare) return;
+        supabase!.from("hospitals").update({ care: saved }).eq("user_id", userId).then(({ error }) => { if (!error) sentCare = text; });
+      });
+    };
+    const syncCoins = () => {
+      let mine: ReturnType<typeof prepareCoins>;
+      try { mine = prepareCoins(localStorage, readSamples(localStorage), userId); } catch { return; } // storage full or blocked: try again later
+      supabase?.rpc("coins_sync", { my_device: mine.device, my_earned: mine.earned, my_spent: mine.spent }).then(({ data, error }) => {
+        if (!error && live) finishCoins(localStorage, userId, mine, Number(data));
+      });
+    };
+    // A progress reset (progress_epoch, migration 0028) clears this device before anything is saved, so old progress is not uploaded again.
+    // Asked before every save, because a reset can run while this tab is open. No answer: save nothing, try again next time.
+    const ifCurrent = (save: () => void) => {
+      supabase?.rpc("progress_epoch").then(async ({ data, error }) => {
+        if (error && error.code !== "PGRST202") return; // PGRST202: the function is not there yet, so there was no reset
+        if (await applyReset(localStorage, data).catch(() => null)) return location.reload();
+        if (localStorage.getItem(resetKey) !== data && data) return; // the clear failed: save nothing, try again next time
+        if (live) save();
+      });
+    };
+    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => ifCurrent(() => { syncCoins(); syncHospital(); syncCare(); }), 1500); };
+    addEventListener(WALLET_EVENT, spentOrWon);
+    const save = () => {
+      if (!supabase) return;
+      syncCoins();
+      syncHospital(true);
+      syncCare(true);
+      supabase.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => {});
+      // Shared book titles follow the Library unless the student hid them (0031; on by default since 0035).
+      const share = localStorage.getItem(SHARE_BOOKS), books = share !== "me" ? JSON.stringify(packBooks(localStorage)) : null;
+      const extra = books && books !== sentBooks ? { books: JSON.parse(books) } : {};
+      supabase.from("profiles").update({ last_active: new Date().toISOString(), ...extra }).eq("id", userId).then(({ error }) => { if (!error && books) sentBooks = books; });
+      // Bestiary and Timer book for other students (migration 0032); its own update so a missing column can't stop last_active.
+      const trophies = JSON.stringify(packTrophies(localStorage));
+      if (trophies !== sentTrophies) supabase.from("profiles").update({ trophies: JSON.parse(trophies) }).eq("id", userId).then(({ error }) => { if (!error) sentTrophies = trophies; });
+    };
+    // After a focus session, or on leaving a page where XP was earned (a game, missions): save the day, then say where the student stands this week.
+    let xp = readWallet(localStorage).xp, ranked = 0;
+    const standing = () => {
+      xp = readWallet(localStorage).xp;
+      if (Date.now() - ranked < 60_000) return;
+      ranked = Date.now();
+      ifCurrent(() => supabase!.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => supabase!.rpc("global_leaderboard", { period: "week" })).then(({ data }) => {
+        const r = live && Array.isArray(data) ? rankNews(data) : null;
+        if (r) { const [title, body] = rankText(r); toast({ kind: "rank", title, body, href: "#leaderboard" }); }
+      }));
+    };
+    const moved = () => { if (readWallet(localStorage).xp > xp) standing(); };
+    addEventListener(SESSION_DONE, standing);
+    addEventListener("hashchange", moved);
+    let sentBooks = "", sentTrophies = "";
+    // Prizes of the last finished week and month, once per app open (migration 0011); asked again if the app opened without internet.
+    let claimed = false;
+    const claim = () => {
+      if (claimed) return;
+      claimed = true;
+      supabase?.rpc("claim_leaderboard_awards").then(({ data, error }) => {
+        if (error) { claimed = false; return; }
+        const won = (data ?? []) as Award[];
+        if (won.length) { creditAwards(localStorage, won); setWon(won); }
+      });
+    };
+    const tick = () => { refresh(); ifCurrent(save); claim(); };
+    tick();
+    const timer = setInterval(tick, 60_000);
+    // Keeps my study room seat while I study on other pages (seats free after 2 minutes unseen).
+    const beat = () => {
+      const s = localStorage.getItem(roomStatusKey);
+      if (!s || !supabase) return;
+      // Prizes of finished special timers are recorded by the server (once per student), then added to the wallet here.
+      roomBeat(supabase, s, roomItems(localStorage))
+        .then(() => supabase!.rpc("claim_room_prizes")).then(({ data }) => {
+          for (const { kind } of (data ?? []) as { kind: TimerKind }[]) {
+            const z = prize(kind);
+            grant(localStorage, { xp: z.xp, coins: z.coins });
+            addDone(localStorage, kind);
+            if (z.potion) localStorage.setItem(potionsKey, String(Number(localStorage.getItem(potionsKey) ?? 0) + 1));
+            dispatchEvent(new CustomEvent(roomPrizeEvent, { detail: `${timers[kind].name} finished! ${z.potion ? "You got a potion for a patient." : `+${z.coins} coins, +${z.xp} XP.`}` }));
+          }
+        });
+    };
+    beat();
+    const seat = setInterval(beat, 30_000);
+    addEventListener("focus", tick);
+    addEventListener("online", tick);
+    // Another tab of this browser applied a reset: this one still holds the old student in memory.
+    const resetElsewhere = (e: StorageEvent) => { if (e.key === resetKey) location.reload(); };
+    addEventListener("storage", resetElsewhere);
+    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); removeEventListener("online", tick); removeEventListener("storage", resetElsewhere); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); };
+  }, [refresh, userId]);
+  return (
+    <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, news, ready, seen, refresh }}>
+      {children}
+      {won.length > 0 && (
+        <div className="award-pop" role="dialog" aria-label={tr("Leaderboard prize")}>
+          <div className="award-card">
+            <span className="award-trophy">🏆</span>
+            {won.map((a) => (
+              <p key={a.kind}>
+                <b>#{a.rank} {a.kind === "week" ? "last week" : `in ${month(a.period_start)}`}</b>
+                {a.coins > 0 && <span> +{a.coins.toLocaleString()} coins</span>}
+                {a.pills > 0 && <span> +{a.pills} pills</span>}
+                {a.title && <span className="award-title">New title: {titleText(a.title, a.period_start)}</span>}
+              </p>
+            ))}
+            <button className="account-primary" onClick={() => setWon([])}>{tr("Collect")}</button>
+          </div>
+        </div>
+      )}
+    </RequestsContext.Provider>
+  );
+}
+
 export function Account() {
   const auth0 = useContext(AuthContext),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    [captcha, setCaptcha] = useState({ token: "", tries: 0 });
 
   if (!supabase || !auth0)
     return (
       <article className="account">
-        <Empty>Student accounts are not configured in this build. Your progress is saved on this device.</Empty>
+        <Empty>{tr("Student accounts are not configured in this build. Your progress is saved on this device.")}</Empty>
       </article>
     );
   const auth = supabase.auth,
@@ -76,17 +303,25 @@ export function Account() {
     setNotice("");
     if ((mode === "sign-up" || mode === "new-password") && password !== confirm)
       return setError("Passwords do not match.");
+    const captchaToken = captcha.token || undefined;
+    if (captchaKey && mode !== "new-password" && !captchaToken)
+      return setError("Wait for the security check to finish, then try again.");
     setBusy(true);
     try {
+      if ((mode === "sign-up" || mode === "new-password") && (await leaked(password)))
+        throw new Error("This password appeared in a public data leak. Choose a different one.");
       if (mode === "sign-in") {
-        const { error } = await auth.signInWithPassword({ email, password });
+        const { error } = await auth.signInWithPassword({ email, password, options: { captchaToken } });
         if (error) throw error;
       } else if (mode === "sign-up") {
-        const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: back() } });
+        const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: back(), captchaToken } });
         if (error) throw error;
-        if (!data.session) setNotice("Check your email and open the confirmation link to finish creating your account.");
+        if (!data.session) {
+          setMode("sign-in");
+          setNotice("Account created. Open the confirmation link we emailed you, then sign in here.");
+        }
       } else if (mode === "reset") {
-        const { error } = await auth.resetPasswordForEmail(email, { redirectTo: back() });
+        const { error } = await auth.resetPasswordForEmail(email, { redirectTo: back(), captchaToken });
         if (error) throw error;
         setNotice("If an account exists for this email, a reset link is on its way.");
       } else {
@@ -96,9 +331,10 @@ export function Account() {
         setNotice("Password updated.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setError(err instanceof Error ? err.message : tr("Something went wrong. Try again."));
     } finally {
       setBusy(false);
+      setCaptcha((c) => ({ token: "", tries: c.tries + 1 })); // a token works once
     }
   }
 
@@ -107,7 +343,7 @@ export function Account() {
       <article className="account">
         <h2>
           <UserRound />
-          Signed in
+          {tr("Signed in")}
         </h2>
         <p>{session.user.email}</p>
         {notice && <p role="status">{notice}</p>}
@@ -116,22 +352,22 @@ export function Account() {
             auth.signOut().then(({ error }) => error && auth.signOut({ scope: "local" }))
           }>
           <LogOut />
-          Sign out
+          {tr("Sign out")}
         </button>
       </article>
     );
 
   const titles: Record<Mode, string> = {
-    "sign-in": "Sign in",
-    "sign-up": "Create your student account",
-    reset: "Reset password",
-    "new-password": "Choose a new password",
+    "sign-in": tr("Sign in"),
+    "sign-up": tr("Create your student account"),
+    reset: tr("Reset password"),
+    "new-password": tr("Choose a new password"),
   };
   const actions: Record<Mode, string> = {
-    "sign-in": "Sign in",
-    "sign-up": "Create account",
-    reset: "Send reset link",
-    "new-password": "Save password",
+    "sign-in": tr("Sign in"),
+    "sign-up": tr("Create account"),
+    reset: tr("Send reset link"),
+    "new-password": tr("Save password"),
   };
   const needsEmail = mode !== "new-password",
     needsPassword = mode !== "reset",
@@ -145,13 +381,13 @@ export function Account() {
       <form onSubmit={submit} key={mode}>
         {needsEmail && (
           <label>
-            Email
+            {tr("Email")}
             <input name="email" type="email" autoComplete="email" required />
           </label>
         )}
         {needsPassword && (
           <label>
-            Password
+            {tr("Password")}
             <input
               name="password"
               type="password"
@@ -163,21 +399,44 @@ export function Account() {
         )}
         {newPassword && (
           <label>
-            Confirm password
+            {tr("Confirm password")}
             <input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
           </label>
+        )}
+        {captchaKey && needsEmail && (
+          <Captcha
+            key={captcha.tries}
+            onToken={(token) => setCaptcha((c) => ({ ...c, token }))}
+            onFail={() => setError("The security check could not load. Turn off your ad blocker or check your internet, then reload.")}
+          />
         )}
         {error && <p role="alert" className="account-error">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         <button className="account-primary" disabled={busy}>
-          {busy ? "Please wait…" : actions[mode]}
+          {busy ? tr("Please wait…") : actions[mode]}
         </button>
       </form>
-      <nav className="account-links" aria-label="Account options">
-        {mode !== "sign-in" && <button onClick={() => (setMode("sign-in"), setError(""))}>Have an account? Sign in</button>}
-        {mode !== "sign-up" && <button onClick={() => (setMode("sign-up"), setError(""))}>New student? Create an account</button>}
-        {mode === "sign-in" && <button onClick={() => (setMode("reset"), setError(""))}>Forgot password?</button>}
+      {(mode === "sign-in" || mode === "sign-up") && <p className="account-or">{tr("or")}</p>}
+      {(mode === "sign-in" || mode === "sign-up") && (
+        <button
+          className="account-google"
+          disabled={busy}
+          onClick={async () => {
+            setError("");
+            const { error } = await auth.signInWithOAuth({ provider: "google", options: { redirectTo: back() } });
+            if (error) setError(error.message);
+          }}
+        >
+          <GoogleLogo />
+          {tr("Continue with Google")}
+        </button>
+      )}
+      <nav className="account-links" aria-label={tr("Account options")}>
+        {mode !== "sign-in" && <button onClick={() => (setMode("sign-in"), setError(""))}>{tr("Have an account? Sign in")}</button>}
+        {mode !== "sign-up" && <button onClick={() => (setMode("sign-up"), setError(""))}>{tr("New student? Create an account")}</button>}
+        {mode === "sign-in" && <button onClick={() => (setMode("reset"), setError(""))}>{tr("Forgot password?")}</button>}
       </nav>
+      <p className="account-legal"><a href="#privacy-policy">{tr("Privacy Policy")}</a><a href="#terms">{tr("Terms of Service")}</a></p>
     </article>
   );
 }

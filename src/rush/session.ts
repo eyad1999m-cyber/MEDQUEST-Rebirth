@@ -20,15 +20,18 @@ export const rules = {
   comboScore: 10,
 };
 export const trackRules = {
-  baseSpeed: 0.095,
-  maxSpeed: 0.134,
+  baseSpeed: 0.125,
+  maxSpeed: 0.17,
   speedStep: 0.003,
   normalSpacing: 0.34,
   firstNormal: 0.3,
   gateDepth: 1,
   gateStop: 0.86,
-  slowStart: 0.745,
-  slowFloor: 0.24,
+  slowStart: 0.7,
+  slowFloor: 0.1,
+  // Pick-by-lane: the question shows from laneQuestionAt and slow motion starts earlier so there is time to read.
+  laneQuestionAt: 0.4,
+  laneSlowStart: 0.56,
   laneSpeed: 5,
 };
 export type NormalKind = "books" | "crate" | "ruler" | "desk";
@@ -95,6 +98,11 @@ export class Session {
   protectedHit = false;
   resolved = false;
   answers: number[] = [];
+  // Pick-by-lane mode: three choices (indices into the question's choices) shown over lanes -1, 0, 1.
+  laneMode = false;
+  // Mixed: every gate picks classic or pick-by-lane at random (the game sets this; tests keep it off).
+  mixed = false;
+  laneChoices = [0, 1, 2];
   normals: NormalRow[] = [];
   gate: QuestionGate = {
     kind: "Question Gate",
@@ -160,17 +168,24 @@ export class Session {
     this.gateLane = this.lane;
     const pick = (n: number) => Math.floor(Math.random() * n);
     const sides = [-1, 0, 1];
-    const types: NormalKind[] = ["books", "crate", "ruler", "desk"];
+    // Books stay on the side shelves only; they are not lane obstacles.
+    const types: NormalKind[] = ["crate", "ruler", "desk"];
     this.normals = [0, 1].map((_, i) => {
       const safe = sides[pick(3)],
         blocked = sides.filter((l) => l !== safe);
       return {
         at: trackRules.firstNormal + trackRules.normalSpacing * i,
         lanes: pick(2) ? blocked : [blocked[pick(2)]],
-        kind: types[pick(4)],
+        kind: types[pick(types.length)],
         passed: false,
       };
     });
+    if (this.mixed) this.laneMode = Math.random() < 0.5;
+    const q = this.deck[this.index];
+    if (q) {
+      const wrong = [0, 1, 2, 3].filter((i) => i !== q.correct).sort(() => Math.random() - 0.5).slice(0, 2);
+      this.laneChoices = [q.correct, ...wrong].sort(() => Math.random() - 0.5);
+    }
     const cycle = ["ruler", "desk", "barrier", "bar"] as const;
     this.gate = {
       kind: "Question Gate",
@@ -276,8 +291,9 @@ export class Session {
       this.elapsed += dt;
     if (this.phase === "question" || this.phase === "feedback") return;
     // Keep study time in real seconds. Slow the world, strides, footsteps and effects together.
-    if (this.phase === "running" && this.z > trackRules.slowStart) {
-      const t = Math.min(1, (this.z - trackRules.slowStart) / (trackRules.gateStop - trackRules.slowStart));
+    const slowStart = this.laneMode ? trackRules.laneSlowStart : trackRules.slowStart;
+    if (this.phase === "running" && this.z > slowStart) {
+      const t = Math.min(1, (this.z - slowStart) / (trackRules.gateStop - slowStart));
       dt *= 1 - (1 - trackRules.slowFloor) * t * t * (3 - 2 * t);
     }
     const before = this.age;
@@ -338,6 +354,8 @@ export class Session {
         this.obstacle = this.gate.lanes[this.lane + 1];
         this.set("question");
         this.animate("Rear Idle");
+        // Pick-by-lane: the lane you run through is your answer.
+        if (this.laneMode) this.answer(this.laneChoices[this.lane + 1]);
       }
     } else if (this.phase === "action") {
       const prev = this.z;

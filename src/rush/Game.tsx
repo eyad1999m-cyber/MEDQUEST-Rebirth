@@ -1,46 +1,70 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { recordAnswer } from "../stats";
+import { bump } from "../achievements/engine";
+import { setVolumes, volumes } from "../sound";
 import {
   Pause,
   Play,
   ArrowLeft,
   ArrowRight,
   X,
-  BookOpen,
+  Minus,
+  Plus,
   Flag,
   Volume2,
   Gamepad2,
 } from "lucide-react";
 import { loadArt, type Art } from "./assets";
-import { subjects, demo } from "./questions";
-import { Session, obstacles, pickups } from "./session";
+import { provider, type Order } from "./questions";
+import { allLectures, LecturePicker, NoQuestions, useHasQuestions } from "./LecturePicker";
+import { Session, obstacles, pickups, trackRules } from "./session";
 import { AudioBus } from "./audio";
 import { render } from "./render";
 import { rearStates, type RearState } from "../sprites/deskRush";
 import type { Character } from "../sprites/engine";
 import "./rush.css";
+import { Portrait } from "../avatar/Portrait";
+import { loadLook } from "../avatar/colors";
+import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 const developer =
   import.meta.env.DEV && new URLSearchParams(location.search).has("rushDev");
+const maxQuestions = 100;
+// How a question gate is answered; "both" picks one of the two at random for every gate.
+const answerStyles = {
+  lanes: { label: tr("Run into it"), about: tr("The question shows while you run: steer into the lane with the right answer.") },
+  stop: { label: tr("Stop and solve"), about: tr("The run stops at each question. Take your time, then run on.") },
+  both: { label: tr("Both"), about: tr("A mix: some questions stop the run, others you answer by running into a lane.") },
+};
+type Style = keyof typeof answerStyles;
 function Game({ exit }: { exit: () => void }) {
+  // The runner is the player's own doctor from Profile.
+  const [gender] = useState<Character>(() => loadLook(localStorage).gender === "female" ? "Female" : "Male");
   const [audio] = useState(() => new AudioBus()),
     [art, loaded] = useState<Art>(),
     [error, fail] = useState(false);
-  const [subject, setSubject] = useState<keyof typeof subjects>("Cardiology"),
-    [ids, lectures] = useState(subjects.Cardiology),
-    [count, amount] = useState(5),
-    [hard, difficulty] = useState(false);
-  const [gender, choose] = useState<Character>(
-      location.search.includes("Female") ? "Female" : "Male",
-    ),
-    [reduced, reduce] = useState(
-      matchMedia("(prefers-reduced-motion:reduce)").matches,
-    );
-  const make = () =>
-    new Session(demo.deck(ids, count, hard), (s, b) => {
-      // The session emits "correct"/"wrong" once per answered question: count it for Study statistics.
-      if (s === "correct" || s === "wrong") recordAnswer(localStorage, s === "correct");
+  const [ids, lectures] = useState(allLectures),
+    [count, setCount] = useState(10),
+    [order, setOrder] = useState<Order>("book"),
+    [style, setStyle] = useState<Style>("both");
+  const [reduced, reduce] = useState(
+    matchMedia("(prefers-reduced-motion:reduce)").matches,
+  );
+  const amount = (n: number) => setCount(Math.min(maxQuestions, Math.max(1, Math.round(n) || 1)));
+  const make = () => {
+    const session: Session = new Session(provider.deck(ids, count, order), (s, b) => {
+      // The session emits "correct"/"wrong" once per answered question: count it for Study statistics and Revenge Mode.
+      if (s === "correct" || s === "wrong") {
+        const c = session.deck[session.answers.length - 1]?.citations[0];
+        recordAnswer(localStorage, s === "correct", c && `${c.lectureId}:${c.passageId}`);
+        if (s === "correct") bump(localStorage, "rush.right");
+      }
       audio.play(s, b);
     });
+    session.mixed = style === "both";
+    session.laneMode = style === "lanes" || (session.mixed && Math.random() < 0.5);
+    return session;
+  };
   const [g, reset] = useState(make),
     [setup, configure] = useState(!developer),
     [review, mistakes] = useState(false),
@@ -105,7 +129,7 @@ function Game({ exit }: { exit: () => void }) {
       cancelAnimationFrame(id);
       window.removeEventListener("blur", blur);
     };
-  }, [art, g, gender, reduced, debug, setup]);
+  }, [art, g, reduced, debug, setup]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.code === "Escape") {
@@ -137,18 +161,18 @@ function Game({ exit }: { exit: () => void }) {
   const settings = (
     <details>
       <summary>
-        <Volume2 /> Sound & motion
+        <Volume2 /> {tr("Sound & motion")}
       </summary>
       {(["music", "sfx"] as const).map((k) => (
         <label key={k}>
-          {k === "music" ? "Music" : "Sound effects"}
+          {tr(k === "music" ? "Music" : "Sound effects")}
           <input
             type="range"
             min="0"
             max="1"
             step=".01"
-            defaultValue={audio[k]}
-            onChange={(e) => (audio[k] = +e.target.value)}
+            defaultValue={volumes()[k === "sfx" ? "effects" : "music"]}
+            onChange={(e) => setVolumes({ ...volumes(), [k === "sfx" ? "effects" : "music"]: +e.target.value })}
           />
         </label>
       ))}
@@ -158,23 +182,13 @@ function Game({ exit }: { exit: () => void }) {
           checked={reduced}
           onChange={(e) => reduce(e.target.checked)}
         />{" "}
-        Reduce motion
+        {tr("Reduce motion")}
       </label>
     </details>
   );
-  const doctor = (
-    <select
-      aria-label="Doctor"
-      value={gender}
-      onChange={(e) => choose(e.target.value as Character)}
-    >
-      <option>Male</option>
-      <option>Female</option>
-    </select>
-  );
   const source = (i: number) => {
     const s = g.deck[i].citations[0];
-    return "Sample · " + s.lectureId + " · p. " + s.page;
+    return s.lectureId;
   };
   function icon(name: string) {
     return <img data-token={name} src={art!.images[name].src} alt={name} />;
@@ -183,7 +197,7 @@ function Game({ exit }: { exit: () => void }) {
     <dialog
       ref={dialog}
       className={"rush " + (setup ? "config " : "") + (reduced ? "still" : "")}
-      aria-label="Desk Rush"
+      aria-label={tr("Desk Rush")}
       onCancel={(e) => {
         e.preventDefault();
         escape();
@@ -192,9 +206,9 @@ function Game({ exit }: { exit: () => void }) {
       {!art ? (
         <article>
           {error
-            ? "Could not preload artwork. Reopen to retry."
-            : "Preparing Desk Rush…"}
-          <button onClick={exit}>Close</button>
+            ? tr("Could not preload artwork. Reopen to retry.")
+            : tr("Preparing Desk Rush…")}
+          <button onClick={exit}>{tr("Close")}</button>
         </article>
       ) : (
         <>
@@ -232,15 +246,15 @@ function Game({ exit }: { exit: () => void }) {
             {setup ? (
               <div className="rush-logo">
                 <small>MEDQUEST ARCADE</small>
-                <h1>
-                  DESK <em>RUSH</em>
+                <h1 dir="ltr">
+                  {tr("DESK")} <em>{tr("RUSH")}</em>
                 </h1>
               </div>
             ) : (
               <>
                 <div className="hud">
                   <div>
-                    <div className="row hearts" aria-label={g.lives + " lives"}>
+                    <div className="row hearts" aria-label={trf("{n} lives", { n: g.lives })}>
                       {[1, 2, 3].map((i) => (
                         <span
                           key={i}
@@ -251,13 +265,12 @@ function Game({ exit }: { exit: () => void }) {
                       ))}
                     </div>
                     <b>
-                      {g.combo}× Combo · Best {g.best}
+                      {trf("{n}× Combo · Best {best}", { n: g.combo, best: g.best })}
                     </b>
                   </div>
                   <div className="route">
                     <b>
-                      {Math.floor(g.distance)} m · {g.index}/{count} answered ·{" "}
-                      {g.correct} correct
+                      {trf("{d} m · {i}/{count} answered · {c} correct", { d: Math.floor(g.distance), i: g.index, count, c: g.correct })}
                     </b>
                     <progress value={g.index} max={count} />
                   </div>
@@ -271,32 +284,32 @@ function Game({ exit }: { exit: () => void }) {
                         {icon("xp")}
                         {g.xp}
                       </b>
-                      <button title="Pause game" onClick={() => pause(true)}>
+                      <button title={tr("Pause game")} onClick={() => pause(true)}>
                         <Pause />
                       </button>
                     </div>
                     <b>
                       {g.shield && (
                         <span className="shield-live">
-                          {icon("shield")} Shield active{" "}
+                          {icon("shield")} {tr("Shield active")}{" "}
                         </span>
                       )}
-                      {g.boost > 0 ? "Boost " + g.boost.toFixed(1) + "s" : ""}
+                      {g.boost > 0 ? trf("Boost {n}s", { n: g.boost.toFixed(1) }) : ""}
                     </b>
                   </div>
                 </div>
                 {p === "running" && (
                   <div className="steer split">
                     <button
-                      title="Move left"
+                      title={tr("Move left")}
                       disabled={!g.changeLane || g.lane === -1}
                       onClick={() => g.move(-1)}
                     >
                       <ArrowLeft />
                     </button>
-                    {g.z >= 0.79 && <b>Question ahead</b>}
+                    {g.z >= 0.79 && <b>{g.laneMode ? tr("Run into your answer") : tr("Question ahead")}</b>}
                     <button
-                      title="Move right"
+                      title={tr("Move right")}
                       disabled={!g.changeLane || g.lane === 1}
                       onClick={() => g.move(1)}
                     >
@@ -309,92 +322,75 @@ function Game({ exit }: { exit: () => void }) {
           </div>
           {setup ? (
             <section className="setup">
-              <div className="split">
-                <small className="cyan">Session setup</small>
-                <button title="Close" onClick={exit}>
+              <div className="setup-head">
+                <Portrait className="setup-face" crop="face" />
+                <div>
+                  <small className="cyan">{tr("Session setup")}</small>
+                  <h2>{tr("Set up your run")}</h2>
+                  <p>{tr("You run as your own doctor")}</p>
+                </div>
+                <button title={tr("Close")} onClick={exit}>
                   <X />
                 </button>
               </div>
-              <h2>Choose your lectures</h2>
-              <p>Demo medical questions · No time limit</p>
-              <label>
-                Subject
-                <select
-                  value={subject}
-                  onChange={(e) => {
-                    const s = e.target.value as typeof subject;
-                    setSubject(s);
-                    lectures(subjects[s]);
-                  }}
-                >
-                  {Object.keys(subjects).map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
-              <div>
-                {subjects[subject].map((x) => (
-                  <label className="source-choice" key={x}>
-                    <input
-                      type="checkbox"
-                      checked={ids.includes(x)}
-                      onChange={() =>
-                        lectures(
-                          ids.includes(x)
-                            ? ids.filter((i) => i !== x)
-                            : [...ids, x],
-                        )
-                      }
-                    />
-                    <BookOpen />
-                    {x}
-                  </label>
-                ))}
-              </div>
-              <div className="row">
-                <label>
-                  Questions
-                  <select
-                    value={count}
-                    onChange={(e) => amount(+e.target.value)}
-                  >
-                    {[1, 3, 5, 7, 10].map((n) => (
-                      <option key={n}>{n}</option>
+              <div className="setup-body">
+                <fieldset className="setup-box">
+                  <legend>{tr("Questions")}</legend>
+                  <div className="setup-stepper">
+                    <button aria-label={tr("Fewer questions")} disabled={count <= 1} onClick={() => amount(count - 1)}><Minus /></button>
+                    <input type="number" min={1} max={maxQuestions} value={count} aria-label={tr("Number of questions")} onChange={(e) => amount(+e.target.value)} onFocus={(e) => e.target.select()} />
+                    <button aria-label={tr("More questions")} disabled={count >= maxQuestions} onClick={() => amount(count + 1)}><Plus /></button>
+                  </div>
+                  <input type="range" min={1} max={maxQuestions} value={count} aria-label={tr("Number of questions")} style={{ "--fill": `${((count - 1) / (maxQuestions - 1)) * 100}%` } as CSSProperties} onChange={(e) => amount(+e.target.value)} />
+                  <div className="setup-chips">
+                    {[5, 10, 20, 30, 50, 100].map((n) => (
+                      <button key={n} aria-pressed={count === n} onClick={() => amount(n)}>{n}</button>
                     ))}
-                  </select>
-                </label>
-                <label>
-                  Difficulty
-                  <select
-                    value={+hard}
-                    onChange={(e) => difficulty(!!+e.target.value)}
-                  >
-                    <option value="0">Recall first</option>
-                    <option value="1">Applied first</option>
-                  </select>
-                </label>
+                  </div>
+                </fieldset>
+                <LecturePicker picked={ids} pick={lectures} />
+                <fieldset className="setup-box">
+                  <legend>{tr("How you answer")}</legend>
+                  <div className="setup-chips three">
+                    {(Object.keys(answerStyles) as Style[]).map((k) => (
+                      <button key={k} aria-pressed={style === k} onClick={() => setStyle(k)}>{tr(answerStyles[k].label)}</button>
+                    ))}
+                  </div>
+                  <p className="setup-hint">{tr(answerStyles[style].about)}</p>
+                </fieldset>
+                <fieldset className="setup-box">
+                  <legend>{tr("Question order")}</legend>
+                  <div className="setup-chips two">
+                    <button aria-pressed={order === "book"} onClick={() => setOrder("book")}>{tr("Book order")}</button>
+                    <button aria-pressed={order === "random"} onClick={() => setOrder("random")}>{tr("Random")}</button>
+                  </div>
+                </fieldset>
+                <div className="setup-box">{settings}</div>
               </div>
-              <label>Doctor{doctor}</label>
-              {settings}
-              <p>
-                Temporary rear artwork. Short sample decks repeat. Rewards are
-                session-only.
-              </p>
-              <button className="action" disabled={!ids.length} onClick={again}>
-                Prepare run <ArrowRight />
-              </button>
+              <footer className="setup-foot">
+                <p>{tr("No time limit. Questions repeat if the lectures have fewer.")}</p>
+                <button className="action" disabled={!ids.length} onClick={again}>
+                  {tr("Prepare run")} <ArrowRight />
+                </button>
+              </footer>
             </section>
           ) : (
             <>
+              {g.laneMode && p === "running" && g.z >= trackRules.laneQuestionAt && g.deck[g.index] && (
+                <div className="lane-question" role="status">
+                  <small>{trf("Question {i} / {count} · steer into the right answer", { i: g.index + 1, count })}</small>
+                  <h2>{g.deck[g.index].stem}</h2>
+                </div>
+              )}
               {!g.paused && ["countdown", "victory", "defeat"].includes(p) && (
                 <div className="count">
                   {p === "countdown"
                     ? g.age >= 3
-                      ? "GO!"
+                      ? tr("GO!")
                       : 3 - Math.floor(g.age)
                     : g.won
-                      ? "Victory"
-                      : "Game Over"}
+                      ? tr("Victory")
+                      : tr("Game Over")}
                 </div>
               )}
               {(g.paused ||
@@ -403,29 +399,24 @@ function Game({ exit }: { exit: () => void }) {
                   <article key={g.paused ? "paused" : p}>
                     {g.paused ? (
                       <>
-                        <h2>Paused</h2>
+                        <h2>{tr("Paused")}</h2>
                         {settings}
                         <button className="action" onClick={() => pause(false)}>
-                          Resume
+                          {tr("Resume")}
                         </button>
                         <button onClick={exit}>
-                          End run & return to Game Arena
+                          {tr("End run & return to Game Arena")}
                         </button>
                       </>
                     ) : p === "ready" ? (
                       <>
-                        <small>Desk Rush · {count} gates</small>
-                        <h2>Ready to run?</h2>
+                        <small>{trf("Desk Rush · {count} gates", { count })}</small>
+                        <h2>{tr("Ready to run?")}</h2>
                         <p>
-                          Use A / D, arrow keys or swipe to collect items. Dodge
-                          desk obstacles and follow the coin trails. Gates
-                          marked ? pause all three lanes for a medical question.
-                          Answer correctly to clear it automatically.
+                          {tr("Use A / D, arrow keys or swipe to collect items. Dodge desk obstacles and follow the coin trails. Gates marked ? bring a medical question.")}{" "}
+                          {tr(answerStyles[style].about)}
                         </p>
-                        <p>
-                          Three hearts · One shield absorbs one hit · Esc to
-                          pause
-                        </p>
+                        <p>{tr("Three hearts · One shield absorbs one hit · Esc to pause")}</p>
                         <button
                           className="action"
                           onClick={() => {
@@ -434,27 +425,27 @@ function Game({ exit }: { exit: () => void }) {
                           }}
                         >
                           <Play />
-                          Start run
+                          {tr("Start run")}
                         </button>
                         <button onClick={() => configure(true)}>
-                          Edit setup
+                          {tr("Edit setup")}
                         </button>
                       </>
                     ) : p === "question" ? (
                       <>
                         <div className="split">
                           <small className="cyan">
-                            Question gate {g.index + 1} / {count}
+                            {trf("Question gate {i} / {count}", { i: g.index + 1, count })}
                           </small>
                           <button
-                            title="Pause question"
+                            title={tr("Pause question")}
                             onClick={() => pause(true)}
                           >
                             <Pause />
                           </button>
                         </div>
                         <h2>{q.stem}</h2>
-                        <p>{source(g.index)} · Take your time</p>
+                        <p>{source(g.index)} · {tr("Take your time")}</p>
                         <div className="answers">
                           {q.choices.map((s, i) => (
                             <button key={i} onClick={() => g.answer(i)}>
@@ -468,32 +459,33 @@ function Game({ exit }: { exit: () => void }) {
                       <>
                         <small className={g.ok ? "cyan" : "gold"}>
                           {g.ok
-                            ? "Correct · " + g.combo + "× combo"
+                            ? trf("Correct · {n}× combo", { n: g.combo })
                             : g.protectedHit
-                              ? "Shield absorbed the hit"
-                              : "One heart lost"}
+                              ? tr("Shield absorbed the hit")
+                              : tr("One heart lost")}
                         </small>
                         <h2>{q.choices[q.correct]}</h2>
                         <p>{q.explanation}</p>
                         <p>{source(g.index - 1)}</p>
                         <button className="action" onClick={() => g.next()}>
                           {!g.lives || g.index === count
-                            ? "Finish run"
-                            : "Continue"}
+                            ? tr("Finish run")
+                            : tr("Continue")}
                           <ArrowRight />
                         </button>
                       </>
                     ) : (
                       <>
-                        <small>Session results · Demo rewards</small>
+                        <Portrait />
+                        <small>{tr("Session results · Demo rewards")}</small>
                         <h2>
                           <Flag />
-                          {g.won ? "Desk cleared!" : "Game Over"}
+                          {g.won ? tr("Desk cleared!") : tr("Game Over")}
                         </h2>
                         <p>
                           {g.won
-                            ? "You reached the final gate."
-                            : "Review the explanations and try another run."}
+                            ? tr("You reached the final gate.")
+                            : tr("Review the explanations and try another run.")}
                         </p>
                         <div className="results">
                           {Object.entries({
@@ -512,14 +504,13 @@ function Game({ exit }: { exit: () => void }) {
                             Duration: Math.round(g.elapsed) + " s",
                           }).map(([k, v]) => (
                             <div key={k}>
-                              {k}
+                              {tr(k)}
                               <strong>{v}</strong>
                             </div>
                           ))}
                         </div>
                         <button onClick={() => mistakes(!review)}>
-                          {review ? "Hide" : "Review"} mistakes (
-                          {g.index - g.correct})
+                          {trf(review ? "Hide mistakes ({n})" : "Review mistakes ({n})", { n: g.index - g.correct })}
                         </button>
                         {review &&
                           g.answers.map((a, i) => {
@@ -527,7 +518,7 @@ function Game({ exit }: { exit: () => void }) {
                             return a === t.correct ? null : (
                               <div key={i}>
                                 <b>{t.stem}</b>
-                                <p>Your answer · {t.choices[a]}</p>
+                                <p>{tr("Your answer")} · {t.choices[a]}</p>
                                 <b className="cyan">{t.choices[t.correct]}</b>
                                 <p>
                                   {t.explanation} · {source(i)}
@@ -536,9 +527,9 @@ function Game({ exit }: { exit: () => void }) {
                             );
                           })}
                         <button className="action" onClick={again}>
-                          Play Again
+                          {tr("Play Again")}
                         </button>
-                        <button onClick={exit}>Return to Game Arena</button>
+                        <button onClick={exit}>{tr("Return to Game Arena")}</button>
                       </>
                     )}
                   </article>
@@ -547,9 +538,8 @@ function Game({ exit }: { exit: () => void }) {
               {developer && (
                 <details className="dev">
                   <summary>Developer · {Math.round(fps.current)} FPS</summary>
-                  {doctor}
                   <select
-                    aria-label="Test animation"
+                    aria-label={tr("Test animation")}
                     defaultValue=""
                     onChange={(e) => {
                       const pose = e.target.value as RearState;
@@ -563,14 +553,14 @@ function Game({ exit }: { exit: () => void }) {
                     }}
                   >
                     <option disabled value="">
-                      Test transition
+                      {tr("Test transition")}
                     </option>
                     {rearStates.map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </select>
                   <select
-                    aria-label="Spawn obstacle"
+                    aria-label={tr("Spawn obstacle")}
                     onChange={(e) => {
                       g.spawn();
                       const kind = e.target.value;
@@ -610,7 +600,7 @@ function Game({ exit }: { exit: () => void }) {
                     </button>
                   ))}
                   <label>
-                    Speed
+                    {tr("Speed")}
                     <input
                       type="range"
                       min=".5"
@@ -653,23 +643,23 @@ export default function Arena() {
       location.pathname === "/desk-rush" ||
       location.search.includes("play=desk-rush"),
   );
+  const has = useHasQuestions();
   return (
     <>
       <article className="arena">
-        <small className="cyan">Medical arcade · Playable demo</small>
-        <h2>
-          DESK <em>RUSH</em>
+        <small className="cyan">{tr("Medical arcade · Playable demo")}</small>
+        <h2 dir="ltr">
+          {tr("DESK")} <em>{tr("RUSH")}</em>
         </h2>
         <p>
-          Run across the study desk. Clear each obstacle with a medical
-          question.
+          {tr("Run across the study desk. Clear each obstacle with a medical question.")}
         </p>
-        <button className="action" onClick={() => show(true)}>
+        {open && !has ? <NoQuestions /> : <button className="action" onClick={() => show(true)}>
           <Gamepad2 />
-          Play Desk Rush
-        </button>
+          {tr("Play Desk Rush")}
+        </button>}
       </article>
-      {open && <Game exit={() => show(false)} />}
+      {open && has && <Game exit={() => show(false)} />}
     </>
   );
 }

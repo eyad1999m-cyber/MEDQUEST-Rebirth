@@ -1,0 +1,189 @@
+.my-studies { display: grid; gap: 14px; }
+.my-studies small { text-transform: none; letter-spacing: normal; font-weight: 400; color: var(--muted); font-size: 12px; }
+.ms-resume { display: grid; gap: 6px; justify-items: start; padding: 18px 20px; border: 1px solid #38dfef55; border-radius: var(--radius);
+  background: linear-gradient(135deg, #0f2a48 0%, #121b3a 55%, #1e1640 100%); box-shadow: 0 0 24px #38dfef1a; }
+.ms-resume h3 { font-size: 22px; }
+.ms-resume p { color: var(--muted); font-size: 13px; }
+.ms-resume progress { width: min(360px, 100%); }
+.ms-resume button { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 9px 18px; border-radius: 9px; background: var(--cyan); color: #04121f; font-weight: 700; }
+.ms-resume button svg { width: 17px; height: 17px; }
+.ms-subject { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.ms-subject summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; }
+.ms-book { margin-top: 12px; }
+.ms-book-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; padding: 6px 8px; border-radius: 8px; list-style: none; }
+.ms-book-head::-webkit-details-marker { display: none; }
+.ms-book-head:hover { background: #00d9ff10; }
+.ms-chev { transition: transform .15s; }
+.ms-book[open] > summary .ms-chev { transform: rotate(90deg); }
+.ms-open { margin: 6px 0 0 8px; padding: 4px 8px; border-radius: 7px; color: var(--cyan); font-size: 12px; }
+.ms-open:hover, .ms-open:focus-visible { background: #00d9ff14; color: var(--cyan); }
+.ms-book svg { flex: none; width: 16px; height: 16px; }
+.ms-book ol { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ms-lecture { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 160px) 56px; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 8px; text-align: left; }
+.ms-lecture span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-lecture progress { width: 100%; }
+.ms-lecture small { text-align: right; }
+.ms-lecture:hover, .ms-lecture:focus-visible { background: #00d9ff10; }
+.ms-lecture.new svg { color: var(--muted); }
+.ms-lecture.started svg { color: var(--cyan); }
+.ms-lecture.done svg { color: var(--mint); }
+.ms-empty-book { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0 8px; color: var(--muted); font-size: 13px; }
+.ms-empty-book button { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--cyan); }
+.ms-empty { color: var(--muted); padding: 24px; border: 1px dashed var(--line); border-radius: 12px; }
+.ms-empty a { color: var(--cyan); }
+@media (max-width: 640px) { .ms-lecture { grid-template-columns: auto minmax(0, 1fr) 56px; } .ms-lecture progress { display: none; } }
+.ms-lecture.mastered svg { color: var(--gold); }
+
+/* Knowledge Map: the book as a galaxy */
+.km { --exam-0: #ffcf5e; --exam-1: #bb9aff; --exam-2: #ff7eb6; --exam-3: #7cf0c6; --teal: #4fc3c3;
+  position: relative; overflow: hidden; isolation: isolate; margin: 10px 0 4px; padding: 16px 18px 14px; border-radius: 16px; border: 1px solid #9fb8ff1f;
+  background: radial-gradient(40% 35% at 18% 22%, #3b2d8a55 0%, transparent 70%), radial-gradient(45% 40% at 85% 70%, #0f5e8a55 0%, transparent 70%),
+    radial-gradient(30% 30% at 60% 15%, #8a2d6a33 0%, transparent 70%), radial-gradient(120% 100% at 50% 0%, #0a1330 0%, #050914 70%);
+  box-shadow: inset 0 1px 0 #ffffff0a, 0 10px 30px #0006; }
+.km::before, .km::after { content: ""; position: absolute; inset: -300px -520px; z-index: -1; pointer-events: none; background-repeat: repeat; }
+.km::before { background-image: radial-gradient(1px 1px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(1px 1px at 140px 90px, #cfe3ff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 260px 40px, #fff 50%, transparent 51%), radial-gradient(1px 1px at 330px 160px, #ffe9c4 50%, transparent 51%),
+    radial-gradient(1px 1px at 80px 200px, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 210px 240px, #bcd4ff 50%, transparent 51%);
+  background-size: 380px 280px; opacity: .55; }
+.km::after { background-image: radial-gradient(1px 1px at 60px 120px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 300px 60px, #e8f1ff 45%, transparent 55%),
+    radial-gradient(1px 1px at 180px 180px, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 420px 220px, #fff 50%, transparent 51%);
+  background-size: 520px 300px; animation: km-twinkle 6s ease-in-out infinite alternate; }
+@keyframes km-twinkle { from { opacity: .25; } to { opacity: .8; } }
+.km-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; color: #cfd8f0; }
+.km-head h4 { display: flex; align-items: center; gap: 8px; font-size: 16px; color: #eef2ff; }
+.km-head h4 em { font-style: normal; color: #c7b2ff; text-shadow: 0 0 12px #8f6bff99; }
+.km-head h4 svg { width: 17px; height: 17px; color: #c7b2ff; }
+.km-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
+.km-legend span { display: flex; align-items: center; gap: 6px; }
+.km-key { width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #9fb4e6, #141f3d); }
+.km-key.exam { background: none; border: 1.5px dashed var(--exam-0); }
+.km-key.viewed { background: radial-gradient(circle at 35% 30%, #a9d8ff, #2f6fd0 50%, #0f2350); box-shadow: 0 0 0 1.5px var(--cyan); }
+.km-key.studied { background: radial-gradient(circle at 35% 30%, #b7ffe6, #2fb38e 50%, #0b3a30); }
+.km-key.mastered { background: radial-gradient(circle at 35% 30%, #fff2c2, #e7a93a 50%, #5a3608); }
+.km-key.link { width: 18px; height: 2px; border-radius: 2px; background: #c9d4e6; }
+.km-hint { margin: 8px 0 0; font-size: 13px; color: var(--cyan); }
+.km-svg { display: block; width: 100% !important; height: auto !important; max-height: 900px; margin: 6px auto 0; overflow: hidden; border-radius: 12px; font-family: var(--font); }
+.km-space { display: grid; overflow: hidden; border-radius: 12px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.km-space.grabbing, .km-space.grabbing .km-node { cursor: grabbing; }
+/* Drawn past its edges, so sliding the map shows planets at once instead of a blank strip. */
+.km-space > svg { grid-area: 1 / 1; will-change: transform; overflow: visible; }
+.km-back { pointer-events: none; }
+.km-back .dim { opacity: .3; }
+.km-glow { pointer-events: none; }
+.km-nebula { opacity: .07; }
+.km-ring { fill: none; stroke: #a9c4ff; stroke-opacity: .22; stroke-width: 1.2; stroke-dasharray: 2 6; }
+.km-link { fill: none; stroke: #d9e4ff; stroke-opacity: .45; stroke-width: 1.8; stroke-linecap: round; transition: stroke-opacity .2s; }
+.km.has-pick .km-link { stroke-opacity: .12; }
+.km .km-link.on { stroke: var(--cyan); stroke-opacity: .95; filter: drop-shadow(0 0 5px #38dfef); }
+.km-sun-name { fill: #f1eaff; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-anchor: middle; text-transform: uppercase; paint-order: stroke; stroke: #050914; stroke-width: 5px; }
+.km-node { cursor: pointer; outline: none; transition: opacity .2s; }
+.km-node.dim { opacity: .3; }
+.km-hit { fill: transparent; }
+.km-body { transition: transform .15s; }
+.km-node:hover .km-body, .km-node:focus-visible .km-body, .km-node.picked .km-body { transform: scale(1.18); }
+.km-saturn { fill: none; stroke: #ffdc8a; stroke-width: 2; opacity: .9; pointer-events: none; }
+.km-read { fill: none; stroke: var(--cyan); stroke-width: 2; stroke-linecap: round; transform: rotate(-90deg); opacity: .9; }
+.km-exam-ring { fill: none; stroke-width: 1.6; stroke-dasharray: 4 4; animation: km-spin 30s linear infinite; }
+@keyframes km-spin { to { transform: rotate(360deg); } }
+.km-num { fill: #fff; font-size: 12px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; pointer-events: none; paint-order: stroke; stroke: #0008; stroke-width: 2px; }
+.km-label { fill: #b9c6de; font-size: 10.5px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #050914; stroke-width: 4px; pointer-events: none; }
+.km-node.viewed .km-label, .km-node.studied .km-label, .km-node.mastered .km-label, .km-node.picked .km-label { fill: #fff; }
+.km-card { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; margin-top: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid #8f6bff44; background: #0a1228e6; }
+.km-card h4 { margin: 2px 0 8px; font-size: 17px; }
+.km-states { display: flex; flex-wrap: wrap; gap: 6px; }
+.km-states span { display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.km-states svg, .km-actions svg, .km-chip svg { width: 13px !important; height: 13px !important; }
+.km-states .on { color: var(--cyan); border-color: #38dfef55; }
+.km-states .on.studied { color: var(--mint); border-color: #4be3ae66; }
+.km-states .on.mastered { color: var(--gold); border-color: #ffcf5e66; }
+.km-exam { margin-top: 8px; font-size: 12px; color: var(--exam); }
+.km-exam::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; border: 1.5px dashed var(--exam); }
+.km-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.km-chip { display: inline-flex; align-items: center; border: 1px solid #38dfef55; border-radius: 99px; font-size: 12px; overflow: hidden; }
+.km-chip button { padding: 3px 8px; color: var(--cyan); }
+.km-chip button + button { padding: 3px 6px; color: var(--muted); border-left: 1px solid #38dfef33; }
+.km-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.km-actions button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.km-actions button:first-child { background: linear-gradient(135deg, #8f6bff, #2fc6d6); border-color: transparent; color: #fff; }
+.km-actions button.on { color: var(--mint); border-color: #4be3ae77; background: #4be3ae14; }
+.km-actions button.on.gold { color: var(--gold); border-color: #ffcf5e77; background: #ffcf5e14; }
+.km.linking .km-node:not(.picked) { cursor: crosshair; }
+@media (prefers-reduced-motion: reduce) { .km-exam-ring, .km::after { animation: none; } }
+.ms-galaxy-btn { display: flex; align-items: center; gap: 7px; margin-left: auto; padding: 6px 13px; border-radius: 99px; font-size: 12.5px; font-weight: 700;
+  color: #e9dcff; border: 1px solid #a88bff66; background: linear-gradient(135deg, #2a1d5c, #142a52); box-shadow: 0 0 14px #8f6bff33; }
+.ms-galaxy-btn svg { width: 15px !important; height: 15px !important; }
+.ms-galaxy-btn:hover, .ms-galaxy-btn.on { border-color: #c7b2ff; box-shadow: 0 0 18px #8f6bff66; }
+.ms-lectures { margin-top: 6px; }
+.ms-lectures > summary { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; color: var(--muted); }
+.ms-lectures > summary::-webkit-details-marker { display: none; }
+.ms-lectures > summary:hover { background: #00d9ff10; }
+.ms-lectures[open] > summary .ms-chev { transform: rotate(90deg); }
+.ms-lectures > summary .ms-chev { width: 15px !important; height: 15px !important; transition: transform .15s; }
+.km-zoomout { position: absolute; z-index: 2; right: 18px; top: 58px; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px;
+  font-size: 12px; font-weight: 700; color: #e9dcff; border: 1px solid #a88bff66; background: #1a1440cc; backdrop-filter: blur(4px); }
+.km-zoomout svg { width: 14px !important; height: 14px !important; }
+.km-label { font-size: 12px; }
+
+/* Living background */
+.km::before { animation: km-drift 160s linear infinite; }
+.km::after { animation: km-drift-back 110s linear infinite, km-twinkle 6s ease-in-out infinite alternate; }
+@keyframes km-drift { to { transform: translate(-380px, 280px); } }
+@keyframes km-drift-back { to { transform: translate(520px, -300px); } }
+.km-nebula { transform-box: fill-box; transform-origin: center; animation: km-breathe 14s ease-in-out infinite alternate; }
+.km-system:nth-child(even) .km-nebula { animation-duration: 18s; animation-delay: -6s; }
+@keyframes km-breathe { from { opacity: .06; transform: scale(.92); } to { opacity: .15; transform: scale(1.08); } }
+.km-ring { animation: km-orbit 50s linear infinite; }
+.km-ring:nth-of-type(even) { animation-direction: reverse; animation-duration: 70s; }
+@keyframes km-orbit { to { stroke-dashoffset: -400; } }
+.km-halo { opacity: .4; transform-box: fill-box; transform-origin: center; animation: km-pulse 5s ease-in-out infinite; }
+@keyframes km-pulse { 0%, 100% { opacity: .35; transform: scale(.9); } 50% { opacity: .7; transform: scale(1.12); } }
+.km-shoot { position: absolute; z-index: 0; top: 12%; left: 70%; width: 130px; height: 1.5px; pointer-events: none; opacity: 0; border-radius: 2px;
+  background: linear-gradient(90deg, #fff, #bcd4ff88 30%, transparent); transform: rotate(-35deg); animation: km-shoot 11s ease-in infinite; }
+.km-shoot:nth-of-type(2) { top: 40%; left: 92%; animation-delay: 4.5s; animation-duration: 14s; }
+.km-shoot:nth-of-type(3) { top: 5%; left: 40%; animation-delay: 8s; animation-duration: 17s; }
+@keyframes km-shoot { 0%, 88% { opacity: 0; translate: 0 0; } 90% { opacity: 1; } 100% { opacity: 0; translate: -340px 240px; } }
+.km-svg, .km-head, .km-card, .km-hint { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .km::before, .km::after, .km-nebula, .km-ring, .km-halo, .km-shoot { animation: none; } }
+.km-reward { margin-top: 8px; font-size: 13px; font-weight: 800; color: var(--gold); animation: km-pop .6s cubic-bezier(.2, 1.4, .4, 1); text-shadow: 0 0 12px #ffcf5e88; }
+@keyframes km-pop { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: none; } }
+
+/* Review state: amber pulse when cards are due, green ring when all are done. */
+.km-review { fill: none; stroke-width: 2.2; pointer-events: none; }
+.rv-due .km-review { stroke: #ffb347; animation: km-due 1.8s ease-in-out infinite; }
+.rv-done .km-review { stroke: #5fe3a1; }
+.km-key.due { background: none; border: 2px solid #ffb347; }
+.km-key.cards { background: none; border: 2px solid #5fe3a1; }
+@keyframes km-due { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .rv-due .km-review { animation: none; } }
+
+/* Universe: every book is a galaxy. The sky and the planets share one starry stage, so flying between them never cuts. */
+.uv { display: grid; margin-bottom: 16px; padding: 14px; }
+.uv > * { grid-area: 1 / 1; min-width: 0; }
+.uv.moving > * { will-change: transform, opacity; pointer-events: none; }
+.uv.moving .km-svg *, .uv.moving .km-shoot { animation-play-state: paused; }
+.uv .km { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.uv .km::before, .uv .km::after { content: none; }
+.uv-hint { color: #9fb4e6; font-size: 12px; }
+.uv-map { position: relative; }
+.uv-galaxy { position: absolute; display: grid; justify-items: center; color: inherit; translate: -50% -50%; outline: none; }
+.uv .uv-galaxy, .uv .uv-galaxy:hover { background: none; box-shadow: none; }
+.uv-disc { width: 100%; aspect-ratio: 1; transition: scale .5s cubic-bezier(.2, .8, .2, 1); }
+.uv-galaxy:hover .uv-disc, .uv-galaxy:focus-visible .uv-disc { scale: 1.06; }
+.uv-galaxy:focus-visible .uv-name { text-decoration: underline; }
+.uv-disc canvas { display: block; width: 100%; height: 100%; will-change: transform; animation: uv-turn 120s linear infinite; }
+@keyframes uv-turn { to { transform: rotate(360deg); } }
+.uv-label { position: absolute; top: 88%; display: grid; justify-items: center; gap: 4px; width: 100%; text-align: center; }
+.uv-name { font-size: 14px; font-weight: 800; letter-spacing: .06em; color: #f1eaff; text-shadow: 0 0 6px #050914, 0 0 3px #050914; overflow-wrap: anywhere; }
+.uv-label small { font-size: 12px; color: #9fb4e6; text-shadow: 0 0 4px #050914; }
+.uv-label i { width: 110px; height: 3px; border-radius: 2px; background: #ffffff22; overflow: hidden; }
+.uv-label i b { display: block; height: 100%; }
+.uv-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 7px 14px; border-radius: 9px; font-weight: 700; color: #eef2ff; background: #1a1440cc; border: 1px solid #a88bff66; }
+.uv-back svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: reduce) { .uv-disc canvas { animation: none; } .uv-disc { transition: none; } }
+@media (max-width: 700px) {
+  .uv-map { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; aspect-ratio: auto !important; }
+  .uv-galaxy { position: relative; inset: auto !important; translate: none; width: auto !important; align-content: start; }
+  .uv-label { position: static; margin-top: -14%; }
+  .uv-name { font-size: 12px; }
+}

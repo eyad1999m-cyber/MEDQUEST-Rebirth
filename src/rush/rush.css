@@ -1,6 +1,6 @@
 .arena {
   background:
-    linear-gradient(90deg, #07162bf5, #07162b20),
+    linear-gradient(90deg, rgb(var(--s2) / .96), rgb(var(--s2) / .13)),
     url("../../assets/processed/environment/room.png") center/cover;
   padding: clamp(25px, 5vw, 80px);
   min-height: 280px;
@@ -35,7 +35,7 @@
   position: relative;
   overflow: hidden;
 }
-.rush canvas {
+.rush .world > canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -55,34 +55,97 @@
   text-shadow: 0 3px 16px black;
 }
 .setup {
-  width: min(380px, 40%);
-  overflow: auto;
+  width: min(440px, 46%);
   display: flex;
   flex-direction: column;
-  gap: 13px;
-  background: var(--panel);
-  padding: 22px;
+  min-height: 0;
+  background: radial-gradient(120% 40% at 100% 0, rgba(41, 223, 236, 0.16), transparent), var(--panel);
+  border-inline-start: 1px solid rgba(41, 223, 236, 0.25);
 }
+.setup-head {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 20px 22px 14px;
+}
+.setup-head h2, .setup-head p { margin: 0; }
+.setup-head p { font-size: 13px; opacity: 0.75; }
+.setup-head > button { align-self: start; }
+.setup-face {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 18px;
+  border: 2px solid #29dfec;
+  background: rgb(var(--s0) / 0.6);
+  box-shadow: 0 0 20px rgba(41, 223, 236, 0.35);
+}
+.setup-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 6px 22px 18px;
+}
+.setup .setup-box, .setup .setup-lectures {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid rgb(var(--veil) / 0.1);
+  border-radius: 16px;
+  background: rgb(var(--veil) / 0.035);
+}
+.setup legend { padding: 0 6px; font-weight: 700; }
+.setup .lp-list label { display: flex; }
+.setup .lp-list { grid-template-columns: 1fr; }
+.setup-stepper { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.setup-stepper button { width: 44px; height: 44px; justify-content: center; padding: 0; border-radius: 50%; }
+.setup-stepper input {
+  width: 110px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1;
+  font-family: inherit;
+  text-align: center;
+  appearance: textfield;
+}
+.setup-stepper input::-webkit-inner-spin-button { appearance: none; }
+.setup-box > input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  margin: 14px 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #29dfec, #7ff4ff) 0 / var(--fill) 100% no-repeat, rgb(var(--veil) / 0.14);
+  cursor: pointer;
+}
+:root[dir="rtl"] .setup-box > input[type="range"] { background-position: 100% 0; }
+.setup-box > input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border: 4px solid #29dfec;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 12px rgba(41, 223, 236, 0.6);
+}
+.setup-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.setup-chips.two { grid-template-columns: 1fr 1fr; }
+.setup-chips.three { grid-template-columns: repeat(3, 1fr); }
+.setup-hint { margin: 10px 0 0; font-size: 13px; opacity: 0.75; }
+.setup-chips button { justify-content: center; padding: 6px; border: 1px solid rgb(var(--veil) / 0.12); border-radius: 11px; background: rgb(var(--veil) / 0.04); font-weight: 700; }
+.setup-chips button[aria-pressed="true"] { border-color: #29dfec; background: rgba(41, 223, 236, 0.16); box-shadow: 0 0 14px rgba(41, 223, 236, 0.2); }
+.setup-foot { display: grid; gap: 10px; padding: 14px 22px 20px; border-top: 1px solid rgb(var(--veil) / 0.1); }
+.setup-foot p { margin: 0; font-size: 13px; opacity: 0.75; }
+.setup-foot .action { width: 100%; min-height: 52px; border-radius: 14px; font-size: 17px; font-weight: 800; box-shadow: 0 8px 26px rgba(41, 223, 236, 0.3); }
 .rush label {
   display: block;
-}
-.rush select {
-  display: block;
-  background: var(--rail);
-  color: var(--text);
-  padding: 8px;
-  border: 1px solid var(--line);
-  width: 100%;
-  border-radius: 6px;
-}
-.source-choice {
-  padding: 8px;
-  background: var(--rail);
-  margin: 4px 0;
-}
-.source-choice svg {
-  vertical-align: middle;
-  margin: 0 8px;
 }
 .rush summary {
   cursor: pointer;
@@ -111,7 +174,7 @@
 .hud > div,
 .steer button,
 .steer b {
-  background: #09142be8;
+  background: rgb(var(--s2) / .91);
   padding: 8px 12px;
   border-radius: 9px;
 }
@@ -138,7 +201,7 @@
 }
 .veil {
   inset: 0;
-  background: #0610218c;
+  background: rgb(var(--s1) / .55);
   display: grid;
   place-items: center;
   padding: 14px;
@@ -149,7 +212,10 @@
   overflow: auto;
   display: grid;
   gap: 13px;
-  background: #101d32f7;
+  background: rgb(var(--s2) / .97);
+  border: 1px solid rgba(41, 223, 236, 0.3);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5), 0 0 30px rgba(41, 223, 236, 0.12);
 }
 .count {
   top: 30%;
@@ -199,9 +265,7 @@
   }
   .setup {
     width: 100%;
-    max-height: 73%;
-    padding: 14px;
-    gap: 7px;
+    height: 80%;
   }
   .route {
     position: absolute;
@@ -230,7 +294,7 @@
 }
 .rush .steer button {
   pointer-events: auto;
-  background: #0b1939a3;
+  background: rgb(var(--s2) / .64);
 }
 .shield-live {
   display: inline-flex;
@@ -252,6 +316,7 @@
     flex-direction: row;
   }
   .rush .setup {
+    height: auto;
     max-height: 100%;
     width: 42%;
   }
@@ -269,3 +334,25 @@
     padding: 8px;
   }
 }
+/* Pick-by-lane: the question floats over the track while the world slows down. */
+.lane-question {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  translate: -50%;
+  width: min(92%, 640px);
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: rgb(var(--s0) / 0.88);
+  border: 1px solid rgba(127, 244, 255, 0.45);
+  box-shadow: 0 0 24px rgba(41, 223, 236, 0.25);
+  text-align: center;
+  pointer-events: none;
+  animation: lane-question-in 0.5s ease-out both;
+  z-index: 3;
+}
+.lane-question small { color: #7ff4ff; }
+.lane-question h2 { margin: 4px 0 0; font-size: clamp(15px, 2.4vw, 22px); }
+@keyframes lane-question-in { from { opacity: 0; translate: -50% -12px; } }
+@media (prefers-reduced-motion: reduce) { .lane-question { animation: none; } }
+:root[dir="rtl"] .setup-foot .action svg { transform: scaleX(-1); }

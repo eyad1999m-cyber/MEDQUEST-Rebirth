@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { Session, trackRules } from "../src/rush/session.ts";
-import { demo } from "../src/rush/questions.ts";
-const make = () => new Session(demo.deck(["Heart Valves"], 2, false), () => {});
+import { loadBooks, provider, question, subjects } from "../src/rush/questions.ts";
+// No built-in questions: an empty bank gives an empty deck; an uploaded question book fills the games.
+let bank = null;
+globalThis.localStorage = { getItem: () => bank };
+loadBooks();
+assert.deepEqual([subjects, provider.deck(["Heart Sounds"], 5), question("Heart Sounds:sample-0")], [{}, [], null]);
+const chapter = (title) => ({ title, questions: [0, 1, 2, 3].map((n) => ({ no: n + 1, stem: `${title} ${n}?`, choices: ["a", "b", "c", "d"], answer: 1, explanation: "" })) });
+bank = JSON.stringify({ book: { subject: "Cardiology", chapters: [chapter("Cardiac Cycle"), chapter("Heart Valves")] } });
+loadBooks();
+assert.equal(question("Heart Valves:sample-2").stem, "Heart Valves 2?");
+const make = () => new Session(provider.deck(["Heart Valves"], 2), () => {});
 for (let i = 0; i < 1000; i++) {
   const g = make();
   assert.equal(g.normals.length, 2);
@@ -11,7 +20,8 @@ for (let i = 0; i < 1000; i++) {
         r.at < trackRules.gateStop - 0.12,
     );
   assert(
-    (g.normals[1].at - g.normals[0].at) / (trackRules.maxSpeed * 1.25) > 2,
+    // at top boosted speed there is still 1.5 s between obstacle rows
+    (g.normals[1].at - g.normals[0].at) / (trackRules.maxSpeed * 1.25) > 1.5,
   );
 }
 for (const shield of [false, true]) {
@@ -73,7 +83,7 @@ const pace = make();
 pace.set("running");
 pace.items = [];
 pace.normals = [];
-for (const [position, min, max] of [[0.2, 0.99, 1.01], [0.8, 0.6, 0.7], [0.859, 0.24, 0.25]]) {
+for (const [position, min, max] of [[0.2, 0.99, 1.01], [0.8, 0.37, 0.4], [0.859, 0.1, 0.11]]) {
   pace.z = position;
   const before = pace.anim;
   pace.tick(0.01);
@@ -86,3 +96,26 @@ const stopped = pace.z;
 pace.tick(120);
 assert.equal(pace.phase, "question");
 assert.equal(pace.z, stopped);
+// Pick-by-lane: three choices including the correct one, and the lane run through is the answer.
+{
+  const g = make();
+  g.laneMode = true;
+  const q = g.deck[0];
+  assert.equal(new Set(g.laneChoices).size, 3);
+  assert(g.laneChoices.includes(q.correct));
+  g.set("running");
+  g.normals = [];
+  g.items = [];
+  g.lane = g.laneChoices.indexOf(q.correct) - 1;
+  g.x = g.lane;
+  while (g.phase === "running") g.tick(1 / 60);
+  assert.equal(g.answers[0], q.correct);
+  assert.equal(g.phase, "action");
+  console.log("pick-by-lane answers by lane");
+}
+
+// Setup order: book keeps lectures and questions as printed, whatever order they were ticked; random keeps every question once.
+const ids = (d) => d.map((q) => `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
+const book = ids(provider.deck(["Heart Valves", "Cardiac Cycle"], 8, "book"));
+assert.deepEqual(book, [..."0123"].map((n) => `Cardiac Cycle:sample-${n}`).concat([..."0123"].map((n) => `Heart Valves:sample-${n}`)));
+assert.deepEqual(ids(provider.deck(["Heart Valves", "Cardiac Cycle"], 8, "random")).sort(), [...book].sort());

@@ -1,0 +1,183 @@
+// Flashcards, saved on this device. Cards come from the Reader (select text, "Card front" / "Card back") or are typed in Practice.
+// Scheduling is Anki-like with four fixed answers; Practice gives no XP or coins.
+export type Card = {
+  id: string; subject: string; lecture: string; front: string; back: string;
+  /** Pictures (small JPEG data URLs) and the passages highlighted in the text, like Practice questions. */
+  frontImage?: string; backImage?: string; highlights: string[];
+  /** Where it came from, when made in the Reader. */
+  file?: string; page?: number;
+  /** When it is next due (ms) and the gap that was just scheduled (minutes). */
+  due: number; interval: number; reps: number; created: number;
+};
+export type Grade = "again" | "hard" | "good" | "easy";
+export const grades: Grade[] = ["again", "hard", "good", "easy"];
+type Store = Pick<Storage, "getItem" | "setItem">;
+const KEY = "medquest.flashcards.v1";
+/** Fired on window when cards change, so open Practice and Reader views stay in step. */
+export const CARDS_EVENT = "medquest:cards";
+const DAY = 1440;
+
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+export const newCardId = () => "C-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+/** A clean card, or null when it is not usable. */
+export function cleanCard(c: Partial<Card>, now = Date.now()): Card | null {
+  const front = text(c.front, 2000), back = text(c.back, 3000), subject = text(c.subject, 200);
+  const img = (v: unknown) => (typeof v === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 400_000 ? v : undefined);
+  const frontImage = img(c.frontImage), backImage = img(c.backImage);
+  if ((!front && !frontImage) || (!back && !backImage) || !subject) return null;
+  const highlights = Array.isArray(c.highlights) ? [...new Set(c.highlights.map(h => text(h, 300)).filter(Boolean))].slice(0, 30) : [];
+  const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d);
+  return {
+    id: text(c.id, 40) || newCardId(), subject, lecture: text(c.lecture, 120), front, back, highlights,
+    ...(frontImage ? { frontImage } : {}), ...(backImage ? { backImage } : {}),
+    ...(text(c.file, 200) ? { file: text(c.file, 200) } : {}), ...(Number.isInteger(c.page) && c.page! > 0 ? { page: c.page } : {}),
+    created: num(c.created, now), due: num(c.due, now), interval: num(c.interval, 0), reps: Math.floor(num(c.reps, 0)),
+  };
+}
+export function readCards(storage: Pick<Storage, "getItem">): Card[] {
+  try {
+    const raw = JSON.parse(storage.getItem(KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.flatMap(c => cleanCard(c) ?? []) : [];
+  } catch { return []; }
+}
+function save(storage: Store, cards: Card[]) {
+  try { storage.setItem(KEY, JSON.stringify(cards)); } catch { return false; }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CARDS_EVENT));
+  return true;
+}
+/** Adds a card (or replaces one with the same id). False when it is invalid or storage is full. */
+export function putCard(storage: Store, c: Partial<Card>) {
+  const card = cleanCard(c), all = readCards(storage), at = card ? all.findIndex(x => x.id === card.id) : -1;
+  if (!card) return false;
+  if (at < 0) all.push(card); else all[at] = card; // an edit keeps its place
+  return save(storage, all);
+}
+/** Adds many cards with one save (a received deck). False when storage is full. */
+export const putCards = (storage: Store, list: Card[]) => save(storage, [...readCards(storage), ...list]);
+export const removeCard = (storage: Store, id: string) => save(storage, readCards(storage).filter(c => c.id !== id));
+
+// A deck is a card's "subject" under a name the student picks. Empty decks are remembered here; decks with cards need no entry.
+const DECKS = "medquest.flashcards.decks.v1", LAST_DECK = "medquest.flashcards.lastdeck";
+export function readDeckNames(storage: Pick<Storage, "getItem">): string[] {
+  try { const raw = JSON.parse(storage.getItem(DECKS) ?? "[]"); return Array.isArray(raw) ? raw.flatMap(n => text(n, 200) || []) : []; } catch { return []; }
+}
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/** Decks nest with "::" like Anki ("endocrine::ADH"). A deck holds its own cards and those of its subdecks. */
+export const SEP = "::";
+const inDeck = (name: string, deck: string) => sameName(name, deck) || name.toLowerCase().startsWith(deck.toLowerCase() + SEP);
+function saveDecks(storage: Store, names: string[]) {
+  try { storage.setItem(DECKS, JSON.stringify(names)); } catch { return false; }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CARDS_EVENT));
+  return true;
+}
+/** Makes an empty deck. False when the name is empty or already used. */
+export function addDeck(storage: Store, name: string) {
+  const n = text(name, 200), names = readDeckNames(storage);
+  if (!n || names.some(x => sameName(x, n)) || readCards(storage).some(c => sameName(c.subject, n))) return false;
+  return saveDecks(storage, [...names, n]);
+}
+/** Renames a deck and its subdecks, moving their cards. Renaming onto another deck merges them. */
+export function renameDeck(storage: Store, from: string, to: string) {
+  const n = text(to, 200);
+  if (!n) return false;
+  const move = (x: string) => (inDeck(x, from) ? n + x.slice(from.length) : x);
+  const names = [...new Set(readDeckNames(storage).map(move).concat(n))];
+  const ok = save(storage, readCards(storage).map(c => ({ ...c, subject: move(c.subject) })));
+  const last = storage.getItem(LAST_DECK); // the Reader's next card follows the deck to its new name
+  if (ok && last && inDeck(last, from)) try { storage.setItem(LAST_DECK, move(last)); } catch { /* full: the Reader asks again */ }
+  return ok && saveDecks(storage, names);
+}
+/** A deck's last name and the group it sits in ("" = none). */
+export const leafOf = (path: string) => path.split(SEP).at(-1)!;
+export const groupOf = (path: string) => path.split(SEP).slice(0, -1).join(SEP);
+/** Every deck path in use, groups included. */
+const allPaths = (storage: Pick<Storage, "getItem">) => {
+  const list: string[] = [], walk = (n: DeckNode) => { list.push(n.path); n.children.forEach(walk); };
+  deckTree(readCards(storage), 0, readDeckNames(storage)).forEach(walk);
+  return list;
+};
+/** Puts a deck (with its subdecks) inside a group, or takes it out with "". Never merges: false when the name is taken there, it is its own group, or the browser is full. */
+export function moveDeck(storage: Store, path: string, group: string) {
+  const to = (group ? group + SEP : "") + leafOf(path), paths = allPaths(storage), from = groupOf(path);
+  if ((group && inDeck(group, path)) || paths.some(p => sameName(p, to))) return false;
+  if (paths.some(p => inDeck(p, path) && to.length + p.length - path.length > 200)) return false; // the length a card keeps
+  // Both groups stay in the list even with nothing left in them.
+  const names = readDeckNames(storage), keep = [group, from].filter(g => g && !names.some(n => sameName(n, g)));
+  return (!keep.length || saveDecks(storage, [...names, ...keep])) && renameDeck(storage, path, to);
+}
+/** The deck a book or the Study Plan means by a plain name: itself, or the one now inside a group. */
+export function findDeck(storage: Pick<Storage, "getItem">, name: string) {
+  const paths = allPaths(storage);
+  return paths.find(p => sameName(p, name)) ?? paths.find(p => sameName(leafOf(p), name)) ?? name;
+}
+/** Deletes a deck, its subdecks and their cards. */
+export function deleteDeck(storage: Store, name: string) {
+  const ok = save(storage, readCards(storage).filter(c => !inDeck(c.subject, name)));
+  return ok && saveDecks(storage, readDeckNames(storage).filter(x => !inDeck(x, name)));
+}
+
+/** Minutes until the card is due again after this answer. A card still in its first steps has interval below one day. */
+export function nextInterval(c: Pick<Card, "interval">, g: Grade): number {
+  const days = (x: number) => Math.max(1, Math.round(x / DAY)) * DAY;
+  if (g === "again") return 1;
+  if (g === "hard") return c.interval < DAY ? 10 : days(c.interval * 1.2);
+  if (g === "good") return c.interval < DAY ? DAY : days(c.interval * 2);
+  return c.interval < DAY ? 3 * DAY : Math.max(3 * DAY, days(c.interval * 3));
+}
+export function rate(c: Card, g: Grade, now = Date.now()): Card {
+  const interval = nextInterval(c, g);
+  return { ...c, interval, due: now + interval * 60_000, reps: c.reps + 1 };
+}
+export function intervalLabel(minutes: number) {
+  if (minutes < 60) return minutes + "m";
+  if (minutes < DAY) return Math.round(minutes / 60) + "h";
+  return Math.round(minutes / DAY) + "d";
+}
+export const isDue = (c: Card, now = Date.now()) => c.due <= now;
+export const isNew = (c: Card) => c.reps === 0;
+
+/** Subjects A–Z with their lectures A–Z (no lecture = ""), each with total and due counts. */
+export function decks(cards: Card[], now = Date.now(), empty: string[] = []) {
+  const subjects = new Map<string, { subject: string; total: number; due: number; lectures: Map<string, { lecture: string; total: number; due: number }> }>();
+  for (const c of cards) {
+    const s = subjects.get(c.subject.toLowerCase()) ?? { subject: c.subject, total: 0, due: 0, lectures: new Map() };
+    subjects.set(c.subject.toLowerCase(), s);
+    const l = s.lectures.get(c.lecture.toLowerCase()) ?? { lecture: c.lecture, total: 0, due: 0 };
+    s.lectures.set(c.lecture.toLowerCase(), l);
+    for (const x of [s, l]) { x.total++; if (isDue(c, now)) x.due++; }
+  }
+  for (const name of empty) if (!subjects.has(name.toLowerCase())) subjects.set(name.toLowerCase(), { subject: name, total: 0, due: 0, lectures: new Map() });
+  const az = (a: string, b: string) => a.localeCompare(b);
+  return [...subjects.values()].sort((a, b) => az(a.subject, b.subject)).map(s => ({ ...s, lectures: [...s.lectures.values()].sort((a, b) => az(a.lecture, b.lecture)) }));
+}
+const same = sameName;
+/** Cards of a deck (and its subdecks) ("" = all) and a lecture ("" = all lectures; "-" = cards with no lecture). */
+export const pick = (cards: Card[], subject: string, lecture = "") =>
+  cards.filter(c => (!subject || inDeck(c.subject, subject)) && (!lecture || (lecture === "-" ? !c.lecture : same(c.lecture, lecture))));
+
+/** Anki's three counts: New (never answered), Learn (answered, still under a day) and Due (reviews that are due). */
+export const kindOf = (c: Card, now = Date.now()): "new" | "learn" | "due" | "later" =>
+  c.reps === 0 ? "new" : c.due > now ? "later" : c.interval < DAY ? "learn" : "due";
+export const counts = (cards: Card[], now = Date.now()) => {
+  const n = { new: 0, learn: 0, due: 0, total: cards.length };
+  for (const c of cards) { const k = kindOf(c, now); if (k !== "later") n[k]++; }
+  return n;
+};
+export type DeckNode = { name: string; path: string; counts: ReturnType<typeof counts>; children: DeckNode[] };
+/** Decks as a tree for the deck table: parents add up their subdecks. */
+export function deckTree(cards: Card[], now = Date.now(), empty: string[] = []): DeckNode[] {
+  const paths = new Map<string, string>(); // lower-case path -> path as first written
+  for (const name of [...cards.map(c => c.subject), ...empty]) {
+    const parts = name.split(SEP).map(x => x.trim()).filter(Boolean);
+    for (let i = 1; i <= parts.length; i++) { const path = parts.slice(0, i).join(SEP); if (!paths.has(path.toLowerCase())) paths.set(path.toLowerCase(), path); }
+  }
+  const build = (parent: string): DeckNode[] =>
+    [...paths.values()]
+      .filter(p => (parent ? p.toLowerCase().startsWith(parent.toLowerCase() + SEP) : true) && p.split(SEP).length === (parent ? parent.split(SEP).length + 1 : 1))
+      .sort((a, b) => a.localeCompare(b))
+      .map(path => ({ name: path.split(SEP).at(-1)!, path, counts: counts(pick(cards, path), now), children: build(path) }));
+  return build("");
+}
+/** The cards to study now, in Anki's order: learning, then reviews, then new. */
+export const studyQueue = (cards: Card[], now = Date.now()) =>
+  cards.filter(c => kindOf(c, now) !== "later").sort((a, b) => "learn due new".indexOf(kindOf(a, now)) - "learn due new".indexOf(kindOf(b, now)) || a.due - b.due);

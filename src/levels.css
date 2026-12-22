@@ -1,0 +1,92 @@
+/* Level journey: a hero with your ring, a rank strip, then the road with medallions and glass cards. */
+.lv-hero, .lv-ranks { flex: none; }
+.lv-hero { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-items: center; padding: 16px; margin: 6px 0 10px; border-radius: 18px; background: radial-gradient(120% 140% at 0% 0%, #38dfef26, transparent 55%), radial-gradient(100% 120% at 100% 100%, #7c5cff2e, transparent 60%), rgb(var(--s2) / .55); border: 1px solid rgb(var(--veil) / .14); box-shadow: inset 0 1px 0 rgb(var(--veil) / .12); }
+.lv-ring { position: relative; width: 108px; height: 108px; display: grid; place-items: center; align-content: center; }
+.lv-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 8px #38dfef88); }
+.lv-ring circle { fill: none; stroke-width: 7; stroke-linecap: round; }
+.lv-ring-bg { stroke: rgb(var(--veil) / .12); }
+.lv-ring-fg { stroke: url(#lv-grad); transition: stroke-dashoffset .8s cubic-bezier(.2, .8, .2, 1); }
+.lv-ring b { font-size: 38px; line-height: 1; background: linear-gradient(#fff, #38dfef); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lv-ring small { font-size: 9px; letter-spacing: .3em; color: var(--cyan); font-weight: 700; margin-top: 2px; }
+.lv-hero-text { display: grid; gap: 6px; min-width: 0; }
+.lv-hero-text strong { font-size: 20px; letter-spacing: .02em; }
+.lv-hero-text small { color: var(--muted); }
+.lv-count { color: var(--gold) !important; font-weight: 600; }
+.lv-xp { height: 8px; border-radius: 99px; background: rgb(var(--veil) / .12); overflow: hidden; }
+.lv-xp i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #38dfef, #7c5cff); box-shadow: 0 0 12px #38dfef99; }
+.lv-next { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; font: inherit; color: inherit; text-align: start; cursor: pointer; background: linear-gradient(135deg, #ffcf5e22, rgb(var(--veil) / .04)); border: 1px solid #ffcf5e66; }
+.lv-next:hover { border-color: var(--gold); }
+.lv-next small { display: block; color: var(--gold); font-weight: 700; font-size: 11px; letter-spacing: .04em; }
+.lv-next b { font-size: 14px; }
+.lv-next-art { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 11px; background: rgb(var(--s2) / .7); }
+.lv-next-art img, .lv-next-art .drink-icon, .lv-next-art .lv-swatch { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; }
+.lv-next-art svg { width: 24px; height: 24px; color: var(--cyan); }
+.lv-ranks { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px; }
+.lv-ranks button { flex: none; display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 12px; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 700; color: var(--muted); background: rgb(var(--veil) / .05); border: 1px solid rgb(var(--veil) / .14); cursor: pointer; }
+.lv-ranks button small { font-size: 10px; opacity: .7; }
+.lv-ranks button.on { color: #04101e; background: linear-gradient(135deg, #38dfef, #7c5cff); border-color: transparent; }
+.lv-ranks .lv-me { margin-inline-start: auto; color: var(--cyan); border-color: #38dfef66; }
+.lv-scroll { overflow-y: auto; max-height: min(46vh, 430px); min-height: 180px; flex: 0 1 auto; padding-inline-end: 8px; mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 22px), transparent); -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 22px), transparent); }
+.lv-road { position: relative; padding: 12px 0; }
+.lv-row { position: relative; display: flex; align-items: center; gap: 12px; height: 34px; }
+.lv-row.mark { height: auto; min-height: 76px; padding: 8px 0; align-items: center; }
+/* The rail runs through the middle of the 40px marker column; inset-inline-start keeps it through the dots in right-to-left too. */
+.lv-row::before { content: ""; position: absolute; inset-inline-start: 17px; top: 0; bottom: 0; width: 6px; border-radius: 3px; background: rgb(var(--veil) / .08); }
+.lv-row.done::before { background: linear-gradient(#2a8bff, #1f7bff); box-shadow: 0 0 12px #20caff66; }
+.lv-row.here::before { background: linear-gradient(0deg, #38dfef var(--p), rgb(var(--veil) / .08) var(--p)); }
+.lv-dot, .lv-medal { flex: none; z-index: 1; width: 40px; display: grid; place-items: center; }
+.lv-dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: rgb(var(--s2)); border: 2px solid #2a3c5f; }
+.lv-row.done .lv-dot::after { background: #38dfef; border-color: #38dfef; }
+.lv-medal { height: 40px; border-radius: 50%; font-size: 14px; font-weight: 800; color: var(--muted); background: radial-gradient(circle at 35% 30%, rgb(var(--s2)), rgb(var(--s0))); border: 2px solid #2a3c5f; box-shadow: 0 0 0 4px rgb(var(--s0)); }
+.lv-row.done .lv-medal { color: #04101e; background: radial-gradient(circle at 35% 30%, #8cf3ff, #38dfef 60%, #1d93c9); border-color: #8cf3ff; }
+.lv-row.here .lv-medal, .lv-row.here .lv-dot::after { color: #04101e; background: #fff; border-color: #38dfef; box-shadow: 0 0 0 5px #38dfef55, 0 0 22px #38dfef; animation: lv-pulse 1.6s infinite; }
+.lv-row.here .lv-dot::after { width: 18px; height: 18px; }
+.lv-row.here .lv-medal { width: 40px; }
+.lv-row.top .lv-medal { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 4px rgb(var(--s0)), 0 0 18px #ffcf5e66; }
+.lv-num { width: 34px; flex: none; font-weight: 700; font-size: 12px; color: var(--muted); }
+.lv-row.done .lv-num, .lv-row.here .lv-num { color: var(--text); }
+.lv-here { font-size: 12px; font-weight: 800; color: #04101e; background: linear-gradient(135deg, #38dfef, #7c5cff); padding: 3px 12px; border-radius: 99px; box-shadow: 0 0 14px #38dfef66; align-self: flex-start; margin-top: 4px; }
+.lv-row.mark .lv-here { position: absolute; inset-inline-end: 4px; top: -2px; z-index: 2; }
+.lv-items { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; min-width: 0; }
+/* Glass cards: see-through so the road shows behind them. */
+.lv-item { display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 7px; border-radius: 14px; background: linear-gradient(135deg, rgb(var(--veil) / .11), rgb(var(--veil) / .03)); border: 1px solid rgb(var(--veil) / .18); backdrop-filter: blur(8px); box-shadow: inset 0 1px 0 rgb(var(--veil) / .15), 0 6px 18px #0006; color: var(--muted); transition: transform .15s, border-color .15s; }
+.lv-item > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.lv-item small { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.lv-item em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-item > img, .lv-item > .drink-icon, .lv-item > svg:first-child, .lv-swatch, .lv-aa { flex: none; width: 48px; height: 48px; border-radius: 11px; display: grid; place-items: center; background: rgb(var(--s2) / .67); object-fit: contain; }
+.lv-item > svg:first-child { padding: 11px; color: var(--cyan); }
+.lv-item > .drink-icon { transform: scale(.9); }
+.lv-item > svg:last-child { width: 15px; height: 15px; flex: none; opacity: .8; }
+.lv-aa { font-size: 20px; color: var(--text); }
+.lv-item.open { border-color: #ffcf5e88; background: linear-gradient(135deg, #ffcf5e22, rgb(var(--veil) / .03)); }
+.lv-item.open small, .lv-item.open > svg:last-child { color: var(--gold); opacity: 1; }
+.lv-item.rank { border-color: #ffcf5e55; background: linear-gradient(135deg, #7c5cff26, #ffcf5e1a); }
+.lv-item.rank > svg:first-child { color: var(--gold); }
+.lv-row.top .lv-item { border-color: var(--gold); box-shadow: inset 0 1px 0 rgb(var(--veil) / .15), 0 0 18px #ffcf5e44; }
+.lv-row:not(.done):not(.here):not(.mark) { opacity: .7; }
+@keyframes lv-pulse { 50% { box-shadow: 0 0 0 9px #38dfef22, 0 0 30px #38dfef; } }
+.drink-card.locked, .cosmetic-card.locked { opacity: .55; }
+.level-link { all: unset; display: contents; cursor: pointer; }
+.level-link > * { cursor: pointer; }
+.level-link:focus-visible > * { outline: 2px solid var(--cyan); outline-offset: 4px; border-radius: 8px; }
+.lv-up { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: rgb(var(--s0) / .85); animation: lv-in .3s; }
+.lv-card { position: relative; display: grid; justify-items: center; gap: 6px; padding: 32px 48px; border-radius: 20px; background: linear-gradient(rgb(var(--s2)), rgb(var(--s2))); border: 2px solid #38dfef; box-shadow: 0 0 60px #38dfef66; animation: lv-pop .5s cubic-bezier(.2, 1.6, .4, 1); text-align: center; }
+.lv-card > svg { width: 34px; height: 34px; color: var(--gold); }
+.lv-card small { letter-spacing: .3em; color: var(--cyan); font-weight: 700; }
+.lv-card strong { font-size: 96px; line-height: 1; background: linear-gradient(#fff, #38dfef); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px #38dfef); }
+.lv-card p { margin: 0; font-size: 18px; }
+.lv-open { color: var(--gold); display: flex; align-items: center; gap: 6px; font-size: 14px !important; }
+.lv-card { max-width: min(560px, 94vw); }
+.lv-card .gift-actions { margin-top: 14px; }
+.lv-unlocked { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+.lv-unlocked > span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; background: rgb(var(--s2) / .67); border: 1px solid #ffcf5e88; }
+.lv-unlocked img, .lv-unlocked .drink-icon, .lv-unlocked .lv-swatch { width: 40px; height: 40px; object-fit: contain; }
+.lv-unlocked svg { width: 26px; height: 26px; color: var(--cyan); }
+@keyframes lv-in { from { opacity: 0; } }
+@keyframes lv-pop { from { transform: scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lv-up, .lv-card { animation: none; } }
+dialog:has(.lv-scroll) { width: min(620px, 94vw); }
+button.level-badge { border: 0; cursor: pointer; font: inherit; color: inherit; }
+button.level-badge:hover { filter: brightness(1.2); }
+button.lv-item { font: inherit; text-align: start; cursor: pointer; width: 100%; }
+button.lv-item:hover, button.lv-item:focus-visible { border-color: var(--cyan); transform: translateY(-1px); outline: none; }

@@ -1,0 +1,36 @@
+/* Focus sound controls (header speaker button); loaded with the app shell, not with the lazy study room. */
+/* Sound panel */
+.snd { display: grid; gap: 12px; }
+.snd-vol { display: grid; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text); }
+.snd-vol span { display: flex; justify-content: space-between; align-items: baseline; }
+.snd-vol b { color: var(--cyan); font-variant-numeric: tabular-nums; }
+.snd-vol input[type="range"] { appearance: none; width: 100%; height: 6px; border-radius: 999px; outline-offset: 4px;
+  background: linear-gradient(90deg, var(--cyan) var(--fill), rgb(var(--s2)) var(--fill)); box-shadow: inset 0 0 0 1px var(--line); }
+.snd-vol input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #e8fbff; box-shadow: 0 0 10px var(--cyan); cursor: pointer; }
+.snd-vol input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #e8fbff; box-shadow: 0 0 10px var(--cyan); cursor: pointer; }
+.snd-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgb(var(--s2) / .40); border: 1px solid var(--line); cursor: pointer; }
+.snd-row span { display: grid; gap: 2px; font-size: 13px; font-weight: 700; }
+.snd-row small, .snd-link span, .snd-hint { font-size: 12px; font-weight: 500; color: var(--muted); }
+.snd-row input[type="checkbox"] { appearance: none; flex: none; width: 40px; height: 22px; border-radius: 999px; background: rgb(var(--s2)); box-shadow: inset 0 0 0 1px var(--line); position: relative; cursor: pointer; transition: background .2s; }
+.snd-row input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: translate .2s, background .2s; }
+.snd-row input[type="checkbox"]:checked { background: linear-gradient(135deg, color-mix(in srgb, rgb(var(--s1)) var(--mixk), #1b3a5c), #1a5f73); box-shadow: inset 0 0 0 1px rgb(56 223 239 / .5); }
+.snd-row input[type="checkbox"]:checked::after { translate: 18px 0; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.snd-link { display: grid; gap: 6px; }
+.snd-link input { box-sizing: border-box; width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgb(var(--s2)); color: var(--text); font: inherit; font-size: 13px; }
+.snd-test { justify-self: start; padding: 8px 14px; border-radius: 10px; border: 1px solid rgb(56 223 239 / .4); background: linear-gradient(135deg, color-mix(in srgb, rgb(var(--s1)) var(--mixk), #1b3a5c), rgb(var(--s2))); color: var(--text); font-weight: 700; cursor: pointer; }
+.snd-test:hover { box-shadow: 0 0 14px rgb(56 223 239 / .35); }
+.snd-hint { margin: 0; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) { .snd-row input[type="checkbox"], .snd-row input[type="checkbox"]::after { transition: none; } }
+
+/* Header speaker button and its popover (focus sound for the whole app). */
+.snd-menu { position: relative; }
+.snd-menu .bell.on { color: var(--cyan); }
+.snd-pop { position: absolute; top: calc(100% + 10px); inset-inline-end: 0; z-index: 30; width: 320px; max-width: calc(100vw - 24px); padding: 16px 18px; border-radius: 18px;
+  border: 1px solid var(--line); background: linear-gradient(160deg, rgb(var(--s2)), rgb(var(--s2))); box-shadow: 0 18px 50px #000a; }
+.snd-pop:not(.open) { position: fixed; left: -9999px; right: auto; top: 0; } /* off screen, not unmounted: the video keeps playing */
+.snd h3 { margin: 0; font-size: 15px; }
+.room-video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; margin: 6px 0; }
+.snd small, .snd-hint { text-transform: none; letter-spacing: 0; }
+
+/* Phone: the speaker button is not at the edge, so the panel takes the full width instead of hanging off one side. */
+@media (max-width: 740px) { .snd-pop.open { position: fixed; top: 56px; inset-inline: 12px; width: auto; } }

@@ -1,0 +1,1587 @@
+import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
+import { READER_EVENT } from "../guide/tour";
+import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import {
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
+  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+} from "lucide-react";
+import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
+import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
+import { languages, translateArea } from "./service";
+import { shrinkImage } from "../practice/cardImage";
+import { loadPiper, piperReady, piperSay } from "./piper";
+import "./reader.css";
+import {
+  annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
+  type Annotation, type Category, type Drawing, type Highlight, type Kind, type Level, type Quote, type ReaderContext,
+  type Rect, type Tool,
+} from "./annotations";
+import {
+  deleteAnnotation, deleteFile, listAnnotations, checkPdf, listFiles, loadFile, putAnnotation, readState, saveFile,
+  writeState, type FileInfo,
+} from "./readerStore";
+import {
+  addPageTime, findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
+  writeBook, indexGroups, indexName, type Book, type BookIndex, type BookTopic,
+} from "../bookTopics";
+import { tr as i18n } from "../i18n";
+
+const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older versions; may still be remembered as the last file
+const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
+const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
+const COVER_INK = "#ff5d73";
+const smoothing = [["Basic", 0], ["Soft", 0.35], ["Silky", 0.55], ["Fluid", 0.75]] as const; // share of the last point kept
+type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number };
+export const penStyles: [string, string][] = [["ball", "Ball pen"], ["felt", "Felt tip"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["outline", "Outline"], ["shadow", "Shadow"], ["glow", "Glow"]];
+const palette = ["#111111", "#444444", "#9aa3b2", "#ffffff", "#ff5d73", "#e8321f", "#ff9f43", "#ffd84a", "#f5c518", "#c9a227", "#4be6a0", "#2e9d4f", "#1f6b3a", "#38dfef", "#38a4ff", "#2563eb", "#1e2a8a", "#7c5cff", "#a855f7", "#ec4899", "#f9a8d4", "#8b5a2b", "#5b3a1a", "#0f766e"];
+/** One pen stroke in its pen type (also used for the little previews in the pen sheet). */
+function strokeEl(key: string, d: string, color: string, sw: number, style = "ball", opacity = 1, live = false) {
+  const common = { d, stroke: color, strokeWidth: sw, opacity: opacity === 1 ? undefined : opacity };
+  if (style === "outline") return <g key={key} className={live ? "live" : undefined}><path d={d} stroke="#111" strokeWidth={sw + Math.max(2, sw * 0.7)} opacity={opacity === 1 ? undefined : opacity} /><path {...common} strokeWidth={sw} /></g>;
+  const extra: React.CSSProperties = style === "dashed" ? { strokeDasharray: `${sw * 2.4} ${sw * 2}` } : style === "dotted" ? { strokeDasharray: `0 ${sw * 2.2}` }
+    : style === "shadow" ? { filter: "drop-shadow(2px 3px 2px #0009)" } : style === "glow" ? { filter: `drop-shadow(0 0 5px ${color}) drop-shadow(0 0 2px ${color})` }
+    : style === "felt" ? { opacity: (opacity === 1 ? 1 : opacity) * 0.78 } : {};
+  return <path key={key} {...common} style={extra} className={live ? "live" : undefined} />;
+}
+type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
+const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
+const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
+const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1 };
+const penKey = "medquest.reader.pen.v1";
+const readPen = (): PenHelp => { try { return { ...defaultPen, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return defaultPen; } };
+/** Distance from p to the segment a-b (units of page width; y is scaled by the page's height/width). */
+function segDist(p: [number, number], a: [number, number], b: [number, number], k: number) {
+  const [px, py, ax, ay, bx, by] = [p[0], p[1] * k, a[0], a[1] * k, b[0], b[1] * k], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+/** A quick back-and-forth scribble: five or more direction changes in a small area. */
+function isScribble(pts: [number, number][]) {
+  let turns = 0, dir = 0, len = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i][0] - pts[i - 1][0]; len += Math.hypot(dx, pts[i][1] - pts[i - 1][1]);
+    if (Math.abs(dx) < 0.002) continue;
+    if (dir && Math.sign(dx) !== dir) turns++;
+    dir = Math.sign(dx);
+  }
+  const xs = pts.map(q => q[0]), wide = Math.max(...xs) - Math.min(...xs);
+  return turns >= 5 && wide < 0.3 && len > 3 * wide;
+}
+const MARKER = 0.022; // bar height, as a share of the page width
+/** The list's sections: covers are drawings with their own section. */
+type Chip = Kind | "cover";
+const chipOf = (a: Annotation): Chip => (a.kind === "drawing" && a.tool === "cover" ? "cover" : a.kind);
+const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
+
+type Open = { id: string; name: string; doc: PDFDocumentProxy };
+type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number; image?: string };
+type TopicDraft = { title: string; from: string; to: string };
+const noDraft: TopicDraft = { title: "", from: "", to: "" };
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
+/** Page-relative rect of a dragged box, whichever corner it was dragged from. */
+const areaRect = (b: { x0: number; y0: number; x1: number; y1: number }): Rect => ({
+  x: round4(Math.max(0, Math.min(b.x0, b.x1))), y: round4(Math.max(0, Math.min(b.y0, b.y1))),
+  w: round4(Math.min(1, Math.abs(b.x1 - b.x0))), h: round4(Math.min(1, Math.abs(b.y1 - b.y0))),
+});
+
+
+/** Invisible words over a scanned page, so it can be selected like a normal PDF. Drawings misread as words are left out, and each word's box reaches
+ *  the next word and the lines around it, so a drag that passes between words keeps selecting instead of jumping or selecting a big block. */
+function paintWords(layer: HTMLElement, all: OcrWord[], w: number, h: number) {
+  layer.replaceChildren();
+  const words = columnOrder(cleanWords(all.filter(x => x.h < 0.06)), h / w); // stray tall marks read from pictures (also in pages read before this rule) are not words
+  const spans = words.map(x => {
+    const s = document.createElement("span"), line = x.h * h;
+    s.textContent = x.t;
+    s.className = "ocr-word";
+    s.style.cssText = `left:${x.x * w}px;top:${x.y * h - line * 0.15}px;font-size:${line * 0.85}px;line-height:${line * 1.3}px`;
+    layer.append(s, " ");
+    return [s, x.w * w] as const;
+  });
+  const fits = spans.map(([s, target]) => target / Math.max(1, s.getBoundingClientRect().width)); // read widths first
+  spans.forEach(([s], i) => {
+    const x = words[i], next = words[i + 1], gap = next && next.l === x.l ? (next.x - (x.x + x.w)) * w : 0;
+    s.style.transform = `scaleX(${fits[i]})`;
+    if (gap > 0 && gap < 3 * x.h * h) s.style.paddingRight = gap / fits[i] + "px"; // in unscaled px: the scale shrinks it to the real gap
+  });
+}
+
+/** The text position nearest to a point of the page: the spot under the pointer, or the closest word when the pointer is on white space. */
+function textPointAt(layer: HTMLElement, x: number, y: number): { node: Node; offset: number } | null {
+  const hit = document.caretRangeFromPoint?.(x, y);
+  if (hit && layer.contains(hit.startContainer) && hit.startContainer.nodeType === Node.TEXT_NODE) return { node: hit.startContainer, offset: hit.startOffset };
+  let best: { node: Node; offset: number } | null = null, near = Infinity;
+  for (const sp of layer.querySelectorAll<HTMLElement>("span")) {
+    const t = sp.firstChild;
+    if (t?.nodeType !== Node.TEXT_NODE) continue;
+    const r = sp.getBoundingClientRect(), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = dx * dx + 4 * dy * dy; // lines matter more than columns
+    if (d < near) { near = d; best = { node: t, offset: x < r.left + r.width / 2 ? 0 : (t.textContent ?? "").length }; }
+  }
+  return best;
+}
+
+/** The word on the same line as the pointer (it may be past the end of the line), or null between lines or outside the text. */
+function textOnLine(layer: HTMLElement, x: number, y: number): { node: Node; offset: number } | null {
+  let best: { node: Node; offset: number } | null = null, near = Infinity;
+  for (const sp of layer.querySelectorAll<HTMLElement>("span")) {
+    const t = sp.firstChild, r = sp.getBoundingClientRect();
+    if (t?.nodeType !== Node.TEXT_NODE || y < r.top || y > r.bottom) continue;
+    const dx = Math.max(r.left - x, 0, x - r.right);
+    if (dx < near) { near = dx; best = { node: t, offset: x < r.left + r.width / 2 ? 0 : (t.textContent ?? "").length }; }
+  }
+  return best;
+}
+
+/** A mouse or pen drag selects text up to the last word it reached: over white space the selection stays where it was until the button is released.
+ *  Starting on white space anchors at the nearest word, not at the top of the page. Touch and double or triple clicks keep the system behaviour. */
+function startSelect(e: React.PointerEvent<HTMLDivElement>) {
+  const layer = e.currentTarget;
+  layer.classList.add("selecting");
+  addEventListener("pointerup", () => layer.classList.remove("selecting"), { once: true });
+  if (e.pointerType === "touch" || e.detail > 1) return;
+  const from = textPointAt(layer, e.clientX, e.clientY);
+  if (!from) return;
+  e.preventDefault();
+  layer.addEventListener("mousedown", m => m.preventDefault(), { once: true }); // the browser's own drag-selection would fight ours
+  getSelection()?.setBaseAndExtent(from.node, from.offset, from.node, from.offset);
+  let focus: HTMLElement | null = from.node.parentElement;
+  const move = (m: PointerEvent) => {
+    const over = document.elementFromPoint(m.clientX, m.clientY), hit = over instanceof HTMLSpanElement && layer.contains(over) ? document.caretRangeFromPoint?.(m.clientX, m.clientY) : null; // the browser also reports the nearest text over white space
+    const to = hit && layer.contains(hit.startContainer) && hit.startContainer.nodeType === Node.TEXT_NODE ? { node: hit.startContainer, offset: hit.startOffset } : (() => { const r = focus?.getBoundingClientRect(); return r && m.clientY >= r.top && m.clientY <= r.bottom ? textOnLine(layer, m.clientX, m.clientY) : null; })(); // past the end of the line being selected still counts
+    if (to) focus = to.node.parentElement;
+    if (to) getSelection()?.setBaseAndExtent(from.node, from.offset, to.node, to.offset); // no word under the pointer: keep the last selection
+  };
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", () => removeEventListener("pointermove", move), { once: true });
+}
+
+/** One page's picture and text, drawn only while it is near the screen. */
+function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
+  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), text = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false), [reading, setReading] = useState(false), cb = useRef({ drawn, failed, found });
+  cb.current = { drawn, failed, found };
+  useEffect(() => {
+    const el = box.current!;
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: el.closest(".reader-scroll"), rootMargin: "100% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    const c = canvas.current!, t = text.current!;
+    if (!near) { c.width = c.height = 0; t.replaceChildren(); return; } // free the memory of pages far away
+    let cancelled = false, task: RenderTask | undefined, layer: { cancel(): void } | undefined;
+    (async () => {
+      const pdf = await pdfjs();
+      const p = await doc.getPage(n);
+      if (cancelled) return;
+      const viewport = p.getViewport({ scale: zoom }), ratio = window.devicePixelRatio || 1;
+      c.width = Math.floor(viewport.width * ratio);
+      c.height = Math.floor(viewport.height * ratio);
+      c.style.width = viewport.width + "px";
+      c.style.height = viewport.height + "px";
+      task = p.render({ canvas: c, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
+      t.replaceChildren();
+      const tl = new pdf.TextLayer({ textContentSource: p.streamTextContent(), container: t, viewport });
+      layer = tl;
+      await Promise.all([task.promise, tl.render()]);
+      if (!cancelled) cb.current.drawn();
+      // A scanned page has no text: read it on this device (once, then it is kept) and lay invisible words over the picture.
+      if (!cancelled && (t.textContent ?? "").trim().length < 3) {
+        setReading(true);
+        try {
+          let words = await cachedWords(ocrKey, n);
+          if (!words) {
+            words = (await readPicture(() => pictureOf(p), () => !cancelled)) ?? undefined;
+            if (words) cacheWords(ocrKey, n, words);
+          }
+          if (words && !cancelled) { paintWords(t, words, viewport.width, viewport.height); cb.current.found(n, ocrText(words)); }
+        } catch { /* the page stays a picture: Select an area still works */ }
+        setReading(false);
+      }
+    })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
+    return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
+  }, [near, doc, n, zoom, ocrKey]);
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={startSelect} />{reading && <small className="ocr-badge">{i18n("Reading the text…")}</small>}</div>;
+}
+
+export default function Reader({
+  side, swap, ask, level, jump, initialFile, initialPage, remember, chat, toggleChat, active = true, children,
+}: {
+  /** False while the Professor AI page is hidden: the first book is opened (and pdf.js downloaded) only once it is shown. */
+  active?: boolean;
+  side: "left" | "right";
+  swap: () => void;
+  ask: (c: ReaderContext) => void;
+  level: Level;
+  jump?: { page: number; n: number };
+  initialFile?: string;
+  initialPage?: number;
+  remember: (fileId: string, name: string) => void;
+  /** Whether the chat column is shown beside the book. */
+  chat: boolean;
+  toggleChat: () => void;
+  /** Floating Professor AI card drawn over the page. */
+  children?: React.ReactNode;
+}) {
+  const [file, setFile] = useState<Open | null>(null),
+    [files, setFiles] = useState<FileInfo[]>([]),
+    [page, setPage] = useState(1),
+    [zoom, setZoom] = useState(1),
+    [error, setError] = useState(""),
+    [notes, setNotes] = useState<Annotation[]>([]),
+    [shown, setShown] = useState<Set<Chip>>(() => new Set(kinds.map(k => k[0]))),
+    [panel, setPanel] = useState<"" | "files" | "search" | "list" | "topics">(""),
+    [query, setQuery] = useState(""),
+    [texts, setTexts] = useState<string[]>([]),
+    [hit, setHit] = useState(0),
+    [selection, setSelection] = useState<Selection | null>(null),
+    [queue, setQueue] = useState<Quote[]>([]),
+    [draw, setDraw] = useState(false),
+    [area, setArea] = useState(false),
+    [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
+    [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
+    [ink, setInk] = useState(inks[0]),
+    [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase" | "image">("pen"),
+    [pic, setPic] = useState<string | null>(null), // the uploaded picture being moved or resized
+    [picLive, setPicLive] = useState<{ id: string; points: [[number, number], [number, number]] } | null>(null),
+    [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr">(""),
+    [penTab, setPenTab] = useState<"basic" | "adv">("basic"),
+    [voicePct, setVoicePct] = useState<number | null>(null),
+    [tr, setTr] = useState(readTr), // page translator settings
+    [lasso, setLasso] = useState<{ n: number; pts: [number, number][] } | null>(null),
+    [result, setResult] = useState<{ n: number; r: Rect; text?: string; source?: string; error?: string; showSource?: boolean } | null>(null),
+    [areaTr, setAreaTr] = useState(false), // the area box translates instead of opening the selection menu // settings sheet under the draw strip
+    [pen, setPen] = useState(readPen), // pen helper: smoothing level, eraser mode and size, auto switch back, scribble to erase
+
+    [penW, setPenW] = useState(0.004),
+    [revealed, setRevealed] = useState<Set<string>>(new Set()), // covers the student has opened while studying (not saved: they close again on reload)
+    [openChapters, setOpenChapters] = useState<Set<string>>(new Set()), // contents chapters unfolded in the Book topics panel
+    [closedChapters, setClosedChapters] = useState<Set<string>>(new Set()), // ... and ones folded by hand even though the current page is inside
+    [openGroups, setOpenGroups] = useState<Set<string>>(new Set()), // folded topics and pages of the Covers list
+    [mark, setMark] = useState<{ id: string; n: number; x: number; y: number; text: string } | null>(null), // what a clicked marker covers
+    [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
+    [filter, setFilter] = useState<Chip | "all">("all"),
+    [colors, setColors] = useState<Set<Category>>(new Set()), // empty: every highlight colour
+    [menu, setMenu] = useState<"" | "tools" | "colors">(""),
+    [dragging, setDragging] = useState(false),
+    [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
+    [notice, setNotice] = useState(""),
+    [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number } | null>(null), // half-made flashcard
+    [cardPick, setCardPick] = useState(false), // the popup's Flashcard button is open (Front / Back)
+    [newDeck, setNewDeck] = useState(false), // typing a new deck name instead of picking one
+    [barOff, setBarOff] = useState(false), // full screen with the top bar hidden
+    [cardMeta, setCardMeta] = useState({ subject: "", lecture: "" }), // which subject and lecture the new card belongs to (filled in from the book, editable)
+    [book, setBook] = useState<Book | null>(null),
+    [outline, setOutline] = useState<{ title: string; page: number }[]>([]),
+    [topicDraft, setTopicDraft] = useState<TopicDraft>(noDraft),
+    [shownIndex, setShownIndex] = useState(0); // 0: all topics, otherwise an index page
+  const scroller = useRef<HTMLDivElement>(null),
+    stroke = useRef<Drawing | null>(null),
+    pendingGo = useRef<number | null>(null), // page to scroll to once every page's size is known
+    anchor = useRef({ page: 1, frac: 0 }), // where we are in the page, to stay put when the zoom changes
+    current = useRef<PDFDocumentProxy | null>(null),
+    needsFit = useRef(false);
+  const [live, setLive] = useState<[number, number][]>([]), [liveN, setLiveN] = useState(0);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => { if (!(e.target as Element).closest(".bar-menu")) setMenu(""); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menu]);
+
+  // ---- files ----
+  async function refreshFiles() {
+    try { setFiles(await listFiles()); } catch { setFiles([]); }
+  }
+  async function show(id: string, name: string, bytes: ArrayBuffer, at?: number) {
+    started.current = true;
+    setError("");
+    try {
+      const doc = await openPdf(bytes);
+      current.current?.loadingTask.destroy();
+      current.current = doc;
+      const state = readState(id);
+      setFile({ id, name, doc });
+      const start = Math.min(at ?? state?.page ?? 1, doc.numPages);
+      setPage(start);
+      setZoom(state?.zoom ?? 1);
+      setDims([]);
+      pendingGo.current = start;
+      if (scroller.current) scroller.current.scrollTop = 0;
+      needsFit.current = !state;
+      setSelection(null);
+      setQueue([]);
+      setPanel("");
+      remember(id, name);
+      pageTexts(doc).then(async t0 => {
+        let t = t0;
+        setTexts(t);
+        // A scanned book has no text to find its contents in: read its first pages on this device.
+        if (looksScanned(t) && !readBook(id)?.indexes) {
+          setNotice("This book is scanned. Reading its first pages to find the contents…");
+          t = await readFront(doc, id, t).catch(() => t0);
+          setTexts(t);
+          setNotice("");
+        }
+        // No topics yet (or only ones read automatically before indexes were named): use every index page in the book.
+        const b = readBook(id), found = findIndexPages(t);
+        const groups = indexGroups(found);
+        // indexes saved by an older version (one per page, never renamed) are grouped again
+        const stale = !!b?.indexes && b.indexes.length > groups.length && b.indexes.every(i => /^Index \d+$/.test(i.name));
+        if (found.length && (stale || (!b?.indexes && (b?.topics ?? []).every(x => x.id.startsWith("T-outline-")))))
+          saveBook({ fileId: id, fileName: name, read: b?.read ?? [], indexes: groups.map((g, n) => ({ page: g[0], name: indexName(t, g[0], `Index ${n + 1}`) })),
+            topics: [...(stale ? b!.topics.filter(x => !x.index && !x.id.startsWith("T-outline-")) : []), ...topicsFromIndexes(found, t)].sort((x, y) => x.from - y.from) });
+      }, () => setTexts([]));
+      const saved = readBook(id);
+      setBook(saved);
+      setTopicDraft(noDraft);
+      setShownIndex(0);
+      outlineEntries(doc).then(entries => {
+        setOutline(entries);
+        // First open of a book with its own contents: list them as topics straight away.
+        if (!readBook(id)?.topics.length && entries.length) saveBook({ fileId: id, fileName: name, read: saved?.read ?? [], topics: topicsFromOutline(entries, doc.numPages) });
+      }, () => setOutline([]));
+      setNotes(await listAnnotations(id).catch(() => []));
+    } catch (e) {
+      console.error("Reader: PDF open failed", e);
+      setError("This file could not be opened as a PDF." + (e instanceof Error && e.message ? ` (${e.message})` : ""));
+    }
+  }
+  async function openStored(id: string, at?: number) {
+    const f = await loadFile(id).catch(() => undefined);
+    if (f) await show(f.id, f.name, f.bytes, at);
+    else setError("That file is no longer saved in this browser.");
+  }
+  async function upload(f: File) {
+    if (f.type && f.type !== "application/pdf") { setError("Choose a PDF file."); return; }
+    try { await checkPdf(f); } catch (e) { setError((e as Error).message); return; }
+    try {
+      const saved = await saveFile(f);
+      // Every saved book is in the Library too (and so in Study Plan); the student can move it to a subject there.
+      try { if (!readShelf(localStorage)[saved.id]) shelve(localStorage, [saved.id], { subject: "Unsorted", shelf: "study" }); } catch { /* storage blocked */ }
+      await show(saved.id, saved.name, saved.bytes);
+      refreshFiles();
+    } catch {
+      // Storage can be full or blocked; still open it for this session.
+      await show(`${f.name}:${f.size}:${f.lastModified}`, f.name, await f.arrayBuffer());
+      setNotice("Opened for this session only: the browser refused to save it.");
+    }
+  }
+  const started = useRef(false);
+  useEffect(() => {
+    refreshFiles();
+    return () => { current.current?.loadingTask.destroy(); };
+  }, []);
+  useEffect(() => {
+    if (!active || started.current) return;
+    started.current = true;
+    if (initialFile && initialFile !== OLD_SAMPLE) openStored(initialFile, initialPage);
+  }, [active]);
+  useEffect(() => {
+    const open = (e: Event) => { const r = bookRequest((e as CustomEvent<OpenBook>).detail); openStored(r.id, r.page); refreshFiles(); };
+    window.addEventListener(OPEN_BOOK, open);
+    return () => window.removeEventListener(OPEN_BOOK, open);
+  });
+
+  // ---- pages ----
+  // Every page is laid out in one scrolling column. Sizes are read first so the scrollbar is right; pages are drawn only near the screen.
+  useEffect(() => {
+    if (!file) return;
+    let cancelled = false;
+    const out: [number, number][] = [];
+    (async () => {
+      for (let i = 1; i <= file.doc.numPages; i++) {
+        const v = (await file.doc.getPage(i)).getViewport({ scale: 1 });
+        if (cancelled) return;
+        out.push([v.width, v.height]);
+        if (i === 1 && needsFit.current) { needsFit.current = false; fit(); }
+        if (i === 1 || i % 40 === 0 || i === file.doc.numPages) setDims([...out]);
+      }
+    })().catch(() => { if (!cancelled) setError("This book's pages could not be read."); });
+    return () => { cancelled = true; };
+  }, [file]);
+  const sheetAt = (n: number) => scroller.current?.querySelector<HTMLElement>(`.sheet[data-page="${n}"]`);
+  function scrollToPage(n: number) {
+    const el = sheetAt(n);
+    if (el && scroller.current) scroller.current.scrollTop = el.offsetTop - 8;
+  }
+  useEffect(() => {
+    if (pendingGo.current === null || !file || dims.length < file.doc.numPages) return;
+    const n = pendingGo.current;
+    pendingGo.current = null;
+    requestAnimationFrame(() => scrollToPage(n));
+  }, [dims, file]);
+  // The page at the top of the screen is the current page.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !file) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (pendingGo.current !== null) return;
+        const sheets = el.querySelectorAll<HTMLElement>(".sheet");
+        if (!sheets.length) return;
+        const y = el.scrollTop + el.clientHeight * 0.3;
+        let lo = 0, hi = sheets.length - 1;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (sheets[mid].offsetTop <= y) lo = mid; else hi = mid - 1; }
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) lo = sheets.length - 1;
+        anchor.current = { page: lo + 1, frac: (el.scrollTop - sheets[lo].offsetTop) / Math.max(1, sheets[lo].offsetHeight) };
+        setPage(lo + 1);
+      });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => { cancelAnimationFrame(raf); el.removeEventListener("scroll", onScroll); };
+  }, [file]);
+  // Zoom changes every page's height: stay at the same place on the same page.
+  useLayoutEffect(() => {
+    const el = sheetAt(anchor.current.page);
+    if (el && scroller.current && pendingGo.current === null) scroller.current.scrollTop = el.offsetTop - 8 + anchor.current.frac * el.offsetHeight;
+  }, [zoom]);
+
+  // Remember page and zoom per file.
+  useEffect(() => {
+    if (file) writeState(file.id, { page, zoom, scroll: 0 });
+  }, [file, page, zoom]);
+
+  useEffect(() => { if (jump && file) go(jump.page); }, [jump]);
+
+  // ---- navigation ----
+  const pages = file?.doc.numPages ?? 0;
+  function go(n: number) {
+    if (!file) return;
+    const next = Math.min(Math.max(1, n), pages);
+    setSelection(null);
+    if (dims.length < pages) { pendingGo.current = next; setPage(next); return; } // sizes still loading: scroll when they are known
+    setPage(next);
+    anchor.current = { page: next, frac: 0 };
+    scrollToPage(next);
+  }
+  function zoomBy(f: number) { setZoom(z => Math.min(4, Math.max(0.4, Math.round(z * f * 100) / 100))); }
+  async function fit() {
+    if (!file || !scroller.current) return;
+    const p = await file.doc.getPage(page);
+    const w = p.getViewport({ scale: 1 }).width;
+    setZoom(Math.max(0.4, Math.min(4, Math.floor(((scroller.current.clientWidth - 32) / w) * 100) / 100)));
+  }
+
+  // ---- fullscreen ----
+  const section = useRef<HTMLElement>(null);
+  function toggleFull() {
+    if (full) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setFull(false); return; }
+    setFull(true);
+    // iPhone Safari has no element fullscreen: the CSS class alone fills the window there.
+    section.current?.requestFullscreen?.().catch(() => {});
+  }
+  useEffect(() => { if (!full) setBarOff(false); }, [full]);
+  useEffect(() => {
+    if (!full) return;
+    const onChange = () => { if (!document.fullscreenElement) setFull(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    document.addEventListener("fullscreenchange", onChange);
+    addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("fullscreenchange", onChange); removeEventListener("keydown", onKey); };
+  }, [full]);
+  const fullOnce = useRef(false);
+  useEffect(() => {
+    if (!fullOnce.current) { fullOnce.current = true; return; } // keep the remembered zoom on first render
+    const t = setTimeout(fit, 150); // refit the page to the new width
+    return () => clearTimeout(t);
+  }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- topics ----
+  function saveBook(b: Book) { setBook(b); writeBook(b); }
+  // A page that stays open READ_AFTER_MS counts as read (Focus Laboratory counts it for the session).
+  useEffect(() => {
+    if (!file || !active) return;
+    const t = setTimeout(() => {
+      if (document.visibilityState !== "visible" || !active) return;
+      markRead(file.id, file.name, page);
+      setBook(readBook(file.id));
+    }, READ_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [file, page, active]);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  // Time on each page (while the tab is visible) feeds the Study Plan's pace.
+  useEffect(() => {
+    if (!file) return;
+    // The clock stops the moment the student leaves (tab or Professor AI) and resumes on return.
+    // Away for more than 3 minutes: that unfinished visit to the page is dropped.
+    let secs = 0, away = 0;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible" && activeRef.current) { secs++; away = 0; } else if (++away === 181) secs = 0;
+    }, 1000);
+    return () => { clearInterval(t); addPageTime(file.id, page, secs); };
+  }, [file, page]);
+  const topics = book?.topics ?? [];
+  const lecture = (n: number) => topicAt(topics, n)?.title;
+  /** Where in the book a page is, from the contents: i18n("Chapter › Topic"), or "Front pages" before the first topic. */
+  const whereIs = (n: number) => { const t = topicAt(topics, n); return t ? (t.chapter ? `${t.chapter} › ${t.title}` : t.title) : topics.length && n < Math.min(...topics.map(x => x.from)) ? i18n("Front pages") : ""; };
+  useEffect(() => { try { localStorage.setItem(penKey, JSON.stringify(pen)); } catch { /* storage blocked */ } }, [pen]);
+  const indexes = book?.indexes ?? [];
+  /** Saves the book's indexes and rebuilds their topics; topics added by hand stay. */
+  function saveIndexes(list: BookIndex[], pages = texts) {
+    if (!file) return;
+    list = [...list].sort((a, b) => a.page - b.page);
+    const own = topics.filter(t => !t.index && !t.id.startsWith("T-outline-"));
+    saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], indexes: list,
+      topics: [...own, ...topicsFromIndexes(list.flatMap(i => { if (i.pages) return i.pages; const all = findIndexPages(pages), run = [i.page]; for (let n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3); n; n = all.find(p => p > run.at(-1)! && p - run.at(-1)! <= 3)) run.push(n); return run; }), pages)].sort((a, b) => a.from - b.from) });
+  }
+  /** Adds this page as one more index of the book, and shows its topics. */
+  async function readIndexPage(at: number) {
+    let t = texts;
+    if (file && looksScanned(t)) {
+      setNotice("Reading the pages after the index…");
+      t = await readAhead(file.doc, file.id, t, at).catch(() => texts);
+      setTexts(t);
+      setNotice("");
+    }
+    if (!indexes.some(i => i.page === at)) saveIndexes([...indexes, { page: at, name: indexName(t, at, `Index ${indexes.length + 1}`) }], t);
+    setShownIndex(at);
+  }
+  const [range, setRange] = useState({ from: "", to: "" });
+  /** The student names the pages of an index (one or more): they are read (OCR for a scanned book) and become one index. */
+  async function readRange() {
+    const total = file?.doc.numPages ?? 0, from = Number(range.from) || page, to = Math.min(Number(range.to) || from, from + 7, total);
+    if (!file || !from || from > total || to < from) return;
+    let t = texts;
+    if (looksScanned(t)) {
+      setNotice("Reading the index pages carefully… this takes a moment.");
+      t = await readAhead(file.doc, file.id, t, from - 1, to - from + 1, true).catch(() => texts);
+      setTexts(t);
+      setNotice("");
+    }
+    const pages = Array.from({ length: to - from + 1 }, (_, k) => from + k);
+    saveIndexes([...indexes.filter(i => !pages.includes(i.page)), { page: from, pages, name: indexName(t, from, `Index ${indexes.length + 1}`) }], t);
+    setShownIndex(from); setRange({ from: "", to: "" });
+  }
+  // index pages read so far (OCR reads scanned pages as they are seen) that are not saved yet: stay offered while scrolling
+  const newIndexes = indexGroups(findIndexPages(texts)).filter(g => !g.some(p => indexes.some(i => Math.abs(i.page - p) <= 3)));
+  const [topicQuery, setTopicQuery] = useState(""), [sureDel, setSureDel] = useState("");
+  const q = topicQuery.trim().toLowerCase();
+  const shownTopics = (shownIndex ? topics.filter(t => t.index === shownIndex) : topics)
+    .filter(t => !q || t.title.toLowerCase().includes(q) || (t.chapter ?? "").toLowerCase().includes(q));
+  const chosenIndex = indexes.find(i => i.page === shownIndex);
+  function addTopic(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    const title = topicDraft.title.trim(), from = Math.min(pages, Math.max(1, +topicDraft.from || 0));
+    if (!title || !from) return;
+    // No end page given: run until the next topic starts, or to the end of the book.
+    const next = topics.map(t => t.from).filter(p => p > from).sort((a, b) => a - b)[0];
+    const to = Math.min(pages, Math.max(from, +topicDraft.to || (next ? next - 1 : pages)));
+    const b = book ?? { fileId: file.id, fileName: file.name, topics: [], read: [] };
+    saveBook({ ...b, topics: [...b.topics, { id: topicId(), title, from, to }].sort((x, y) => x.from - y.from) });
+    setTopicDraft(noDraft);
+  }
+
+  // The panel width changes when the chat opens or closes: fit the page again.
+  const firstChat = useRef(true);
+  useEffect(() => {
+    if (firstChat.current) { firstChat.current = false; return; }
+    fit();
+  }, [chat]);
+
+  // ---- search ----
+  const matches = useMemo(() => searchPages(texts, query), [texts, query]);
+  function markHits() {
+    const q = query.trim().toLowerCase();
+    scroller.current?.querySelectorAll(".textLayer span").forEach(s => s.classList.toggle("search-hit", q.length > 1 && !!s.textContent?.toLowerCase().includes(q)));
+  }
+  useEffect(markHits, [query]);
+  function step(d: number) {
+    if (!matches.length) return;
+    const i = (hit + d + matches.length) % matches.length;
+    setHit(i);
+    go(matches[i].page);
+  }
+
+  /** A scanned page was read: its text joins search and the AI's page context. */
+  function foundText(n: number, text: string) { setTexts(l => (l[n - 1]?.trim() ? l : Object.assign([...l], { [n - 1]: text }))); }
+
+  // ---- selection ----
+  function captureSelection() {
+    const sel = getSelection();
+    if (draw || area || !sel || sel.isCollapsed || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0), node = range.commonAncestorContainer;
+    const t = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>(".textLayer"), s = t?.closest<HTMLElement>(".sheet");
+    if (!t || !s) return; // not inside one page's text
+    const n = +s.dataset.page!;
+    const text = sel.toString().replace(/\s+/g, " ").trim();
+    if (!text) return;
+    const box = s.getBoundingClientRect(), rects = [...range.getClientRects()];
+    const last = rects.filter(r => r.width > 0.5).at(-1); // a triple click ends in an empty rect at the next block: skip it
+    if (selection?.text !== text) setCardPick(false); // the same selection firing again must not close the Flashcard choice
+    setSelection({
+      text, page: n,
+      rects: normalizeRects(rects, box),
+      x: Math.max(8, Math.min((last?.right ?? box.left) - box.left - 140, box.width - 290)),
+      y: (last?.bottom ?? box.top) - box.top + 8,
+    });
+  }
+  function clearSelection() { setSelection(null); setCardPick(false); getSelection()?.removeAllRanges(); }
+  // Touch screens select by long-press and drag handles, with no pointerup at the end: follow selectionchange.
+  const capture = useRef(captureSelection);
+  capture.current = captureSelection;
+  useEffect(() => {
+    let timer = 0;
+    const onChange = () => { clearTimeout(timer); timer = window.setTimeout(() => capture.current(), 400); };
+    document.addEventListener("selectionchange", onChange);
+    return () => { clearTimeout(timer); document.removeEventListener("selectionchange", onChange); };
+  }, []);
+
+  // The first-run tour opens the panel or tool it is talking about.
+  useEffect(() => {
+    const show = (e: Event) => {
+      const { panel = "", tool } = (e as CustomEvent<{ panel?: "topics" | "list"; tool?: "pen" | "cover" }>).detail;
+      setPanel(panel); setDraw(!!tool); setArea(false); setMenu(""); setSheet("");
+      if (tool) setTool(tool);
+    };
+    addEventListener(READER_EVENT, show);
+    return () => removeEventListener(READER_EVENT, show);
+  }, []);
+
+  // ---- annotations ----
+  async function save(a: Annotation) {
+    setNotes(list => [...list.filter(x => x.id !== a.id), a]);
+    try { await putAnnotation(a); } catch { setNotice("Could not save to this browser. It will disappear on reload."); }
+  }
+  async function remove(id: string) {
+    setNotes(list => list.filter(x => x.id !== id));
+    try { await deleteAnnotation(id); } catch { /* already gone */ }
+  }
+  function base(pg = page) { return { id: annotationId(), fileId: file!.id, page: pg, created: Date.now() }; }
+  function highlight(category: Category) {
+    if (!selection || !file) return;
+    const { start, end } = textOffsets(texts[selection.page - 1] ?? "", selection.text);
+    save({ ...base(), page: selection.page, kind: "highlight", text: selection.text, category, rects: selection.rects, start, end, image: selection.image } as Highlight);
+    clearSelection();
+  }
+  function addNote(quote?: Selection) {
+    if (!file) return;
+    const a = { ...base(quote?.page), kind: "note" as const, body: "", quote: quote?.text, rects: quote?.rects };
+    save(a);
+    setEditing({ id: a.id, value: "" });
+    setPanel("list");
+    setFilter("note");
+    clearSelection();
+  }
+  function addBookmark() {
+    if (!file) return;
+    const a = { ...base(), kind: "bookmark" as const, title: i18n("Start studying from here") };
+    save(a);
+    setEditing({ id: a.id, value: a.title });
+    setPanel("list");
+    setFilter("bookmark");
+  }
+  function commitEdit() {
+    if (!editing) return;
+    const a = notes.find(x => x.id === editing.id);
+    if (a?.kind === "note") save({ ...a, body: editing.value.trim() });
+    if (a?.kind === "bookmark") save({ ...a, title: editing.value.trim() || "Bookmark" });
+    setEditing(null);
+  }
+  const onSheet = (n: number) => notes.filter(a => a.page === n && shown.has(chipOf(a)));
+  const listed = sortForList(notes.filter(a => (filter === "all" || chipOf(a) === filter) && !(a.kind === "highlight" && colors.size && !colors.has(a.category))));
+  const countOf = (c: Category) => notes.filter(a => a.kind === "highlight" && a.category === c).length;
+
+  // ---- drawing ----
+  function point(e: React.PointerEvent): [number, number] {
+    const r = (e.currentTarget as Element).closest(".sheet")!.getBoundingClientRect();
+    return [Math.round(((e.clientX - r.left) / r.width) * 10000) / 10000, Math.round(((e.clientY - r.top) / r.height) * 10000) / 10000];
+  }
+  function startStroke(e: React.PointerEvent, n: number) {
+    if (area && file) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const [x, y] = point(e);
+      setSelection(null);
+      setResult(null);
+      if (areaTr && tr.free) { setLasso({ n, pts: [[x, y]] }); return; }
+      setBox({ n, x0: x, y0: y, x1: x, y1: y });
+      return;
+    }
+    if (!draw || !file) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (tool === "image") { setPic(null); return; }
+    if (tool === "erase") { erasing.current = new Set(); eraseAt(n, point(e)); return; }
+    stroke.current = { ...base(n), kind: "drawing", tool, color: ink, width: tool === "pen" ? penW : MARKER, points: [point(e)], ...(tool === "pen" ? { style: pen.style, opacity: pen.opacity } : {}) };
+    setMark(null);
+    setLiveN(n);
+    setLive(stroke.current.points);
+  }
+  function moveStroke(e: React.PointerEvent) {
+    if (lasso) { setLasso({ ...lasso, pts: [...lasso.pts, point(e)] }); return; }
+    if (box) { const [x, y] = point(e); setBox({ ...box, x1: x, y1: y }); return; }
+    if (erasing.current) { const n = +(e.currentTarget.closest(".sheet") as HTMLElement).dataset.page!; eraseAt(n, point(e)); return; }
+    if (!stroke.current) return;
+    const raw = point(e), last = stroke.current.points.at(-1)!, f = stroke.current.tool === "pen" ? smoothing[pen.smooth][1] : 0;
+    stroke.current.points.push(f ? [Math.round((last[0] + (raw[0] - last[0]) * (1 - f)) * 1e4) / 1e4, Math.round((last[1] + (raw[1] - last[1]) * (1 - f)) * 1e4) / 1e4] : raw);
+    setLive([...stroke.current.points]);
+  }
+  function endStroke() {
+    if (lasso) { const xs = lasso.pts.map(q => q[0]), ys = lasso.pts.map(q => q[1]); pickArea({ n: lasso.n, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }); setLasso(null); return; }
+    if (box) { pickArea(box); setBox(null); return; }
+    if (erasing.current) { erasing.current = null; if (pen.back) setTool(before.current); return; }
+    const st = stroke.current;
+    if (st && st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points) && scribbleOut(st)) { stroke.current = null; setLive([]); return; }
+    if (st && st.tool !== "pen" && st.points.length > 1) {
+      const a = st.points[0], z = st.points.at(-1)!;
+      st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
+      if (st.points.length && st.tool === "cover") snapToLine(st);
+    }
+    if (st && st.points.length > 1) save(st);
+    stroke.current = null;
+    setLive([]);
+  }
+  /** Says the text aloud. Same voice on every device: Google's translate voice, played from the student's own browser (no server cost);
+   *  if that is blocked or fails it falls back to the voices installed on the device. shortcut: unofficial endpoint, 180 characters per piece, swap for a licensed TTS if it ever stops working. */
+  const voice = useRef<HTMLAudioElement | null>(null), stopVoice = useRef<() => void>(() => {});
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const load = () => setVoices(speechSynthesis.getVoices());
+    load(); speechSynthesis.addEventListener("voiceschanged", load);
+    return () => speechSynthesis.removeEventListener("voiceschanged", load);
+  }, []);
+  const voicesFor = (lang: string) => voices.filter(v => v.lang.toLowerCase().replace("_", "-").startsWith((lang === "auto" ? "en" : lang).split("-")[0].toLowerCase()));
+  /** Natural / online neural voices (Edge, Windows, Android) sound far better than the old robotic ones. */
+  const nice = (v: SpeechSynthesisVoice) => /natural|neural|online/i.test(v.name) ? 2 : /google/i.test(v.name) ? 1 : 0;
+  function speak(text: string, lang: string, noNatural = false) {
+    stopVoice.current(); voice.current?.pause();
+    speechSynthesis?.cancel?.();
+    if (!noNatural && (tr.voice === "piper" || (tr.voice === "auto" && piperReady())) && (lang === "auto" || lang.startsWith("en"))) {
+      setNotice("Preparing the voice…");
+      // Speak sentence by sentence: the next one is made while the current one plays, so it starts sooner.
+      // short pieces (at most ~80 characters, cut at commas) so the first sound arrives as early as possible
+      const parts = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?]+[.!?]*\s*/g) ?? [text]).flatMap(t => t.match(/.{1,80}(?:[,;:]\s|\s|$)/g) ?? [t]).map(t => t.trim()).filter(t => /\w/.test(t));
+      let alive = true; stopVoice.current = () => { alive = false; };
+      // a piece that takes too long (blocked download, slow device) gives up, and the Google voice takes over
+      const late = <T,>(p: Promise<T>, s: number) => Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error("timeout")), s * 1000))]);
+      const make = (i: number) => i < parts.length ? late(piperSay(parts[i]), i ? 30 : 60) : Promise.resolve("");
+      (async () => {
+        if (!piperReady()) await late(loadPiper(p => setNotice(`Downloading the voice… ${p}%`)), 180);
+        setNotice("Preparing the voice…");
+        let ready = make(0);
+        for (let i = 0; i < parts.length && alive; i++) {
+          const url = await ready; ready = make(i + 1);
+          if (!alive) return;
+          setNotice("");
+          const a = voice.current = new Audio(url);
+          await new Promise<void>((done, fail) => { a.onended = () => done(); a.onerror = () => fail(new Error("audio")); a.play().catch(fail); });
+          URL.revokeObjectURL(url);
+        }
+      })().catch(() => { setNotice("The natural voice did not respond, so the Google voice is used."); if (alive) speak(text, lang, true); });
+      return;
+    }
+    const pick = tr.voice === "google" ? undefined : voicesFor(lang).find(v => v.name === tr.voice) ?? (tr.voice === "auto" ? [...voicesFor(lang)].sort((a, b) => nice(b) - nice(a)).find(v => nice(v) === 2) : undefined);
+    const code = lang === "auto" ? "en" : lang.split("-")[0];
+    const pieces = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?؟۔:;\n]+[.!?؟۔:;]?\s*/g) ?? []).flatMap(t => t.match(/.{1,180}(\s|$)/g) ?? []).map(t => t.trim()).filter(Boolean);
+    const device = () => {
+      if (!("speechSynthesis" in window)) { setNotice("This browser cannot read aloud."); return; }
+      const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.lang = lang === "auto" ? "en-US" : lang; u.rate = tr.rate; speechSynthesis.speak(u);
+    };
+    if (pick) { try { const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.voice = pick; u.lang = pick.lang; u.rate = tr.rate; speechSynthesis.speak(u); return; } catch { /* voice gone: use the Google voice */ } }
+    const next = (i: number) => {
+      if (i >= pieces.length) return;
+      const a = voice.current = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code}&q=${encodeURIComponent(pieces[i])}`);
+      a.playbackRate = tr.rate;
+      a.onended = () => next(i + 1);
+      a.onerror = () => { if (i === 0) device(); };
+      a.play().catch(() => { if (i === 0) device(); });
+    };
+    next(0);
+  }
+  const trAbort = useRef<AbortController | null>(null);
+  /** Translates the picture of a box and shows the result over the page for a while; can read it aloud. */
+  async function translateBox(n: number, r: Rect, image?: string, text?: string) {
+    trAbort.current?.abort();
+    const ctl = trAbort.current = new AbortController();
+    setResult({ n, r });
+    try {
+      const out = await translateArea(image, tr.from, tr.to, ctl.signal, text);
+      if (ctl.signal.aborted) return;
+      if (!out) { setResult({ n, r, error: i18n("The translator is not available right now.") }); return; }
+      setResult({ n, r, ...out });
+      if (tr.read !== "off") tr.read === "to" ? speak(out.text, tr.to) : speak(out.source || out.text, tr.from);
+    } catch { if (!ctl.signal.aborted) setResult({ n, r, error: i18n("The translation did not finish. Try again.") }); }
+  }
+  useEffect(() => {
+    if (!result?.text || !tr.secs) return;
+    const t = window.setTimeout(() => setResult(null), tr.secs * 1000);
+    return () => clearTimeout(t);
+  }, [result?.text, tr.secs]);
+  useEffect(() => { try { localStorage.setItem(trKey, JSON.stringify(tr)); } catch { /* storage blocked */ } }, [tr]);
+  /** Crops the rendered page to the box and opens the selection menu for it. */
+  function pickArea(b: { n: number; x0: number; y0: number; x1: number; y1: number }) {
+    const s = sheetAt(b.n), c = s?.querySelector("canvas");
+    const r = areaRect(b);
+    if (!c || !s || r.w < 0.02 || r.h < 0.01) return; // a tap, not a box
+    const sw = r.w * c.width, sh = r.h * c.height, scale = Math.min(1, 1400 / Math.max(sw, sh));
+    const out = document.createElement("canvas");
+    out.width = Math.round(sw * scale);
+    out.height = Math.round(sh * scale);
+    out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
+    const w = s.clientWidth, h = s.clientHeight;
+    setCardPick(false);
+    if (areaTr) { const image = out.toDataURL("image/jpeg", 0.85).split(",")[1]; setResult({ n: b.n, r }); ocrCanvas(out).catch(() => "").then(t => translateBox(b.n, r, image, t)); return; }
+    setSelection({
+      text: `Area on page ${b.n}`, page: b.n, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
+      x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
+      y: (r.y + r.h) * h + 8,
+    });
+  }
+  /** Fits a cover to the text line where it was started: its height follows that line, and each end grows to the edge of the letter it touches, so no letter peeks out. */
+  function snapToLine(st: Drawing) {
+    const sheet = sheetAt(st.page);
+    if (!sheet) return;
+    const r = sheet.getBoundingClientRect(), x0 = r.left + st.points[0][0] * r.width, x1 = r.left + st.points[1][0] * r.width, y = r.top + st.points[0][1] * r.height;
+    // A text box can hold several lines: use its per-line rectangles, and take the line whose middle is nearest the pen.
+    let sp: HTMLElement | null = null, b: DOMRect | null = null, gap = Infinity;
+    const range = document.createRange();
+    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(el => {
+      if (el.firstChild?.nodeType !== 3) return;
+      range.selectNodeContents(el);
+      for (const c of range.getClientRects()) {
+        if (c.height < 2 || y < c.top || y > c.bottom) continue;
+        if ((x0 < c.left ? c.left - x0 : x0 > c.right ? x0 - c.right : 0) > 60) continue;
+        const off = Math.abs((c.top + c.bottom) / 2 - y);
+        if (off < gap) { gap = off; sp = el; b = c; }
+      }
+    });
+    if (!sp || !b) return; // no text here (a scanned page without OCR yet): keep the drawn height
+    const t = (sp as HTMLElement).firstChild, line = b as DOMRect;
+    // The letter's edge under a point: its left edge for the start, its right edge for the end.
+    const edge = (x: number, side: "left" | "right") => {
+      if (t?.nodeType !== 3) return x;
+      const n = (t.textContent ?? "").length;
+      for (let i = 0; i < n; i++) {
+        range.setStart(t, i); range.setEnd(t, i + 1);
+        const c = range.getBoundingClientRect();
+        if (x >= c.left && x <= c.right && y >= c.top && y <= c.bottom) return c[side];
+      }
+      return x;
+    };
+    const pad = 2, left = Math.min(edge(Math.min(x0, x1), "left"), Math.min(x0, x1)) - pad, right = Math.max(edge(Math.max(x0, x1), "right"), Math.max(x0, x1)) + pad;
+    const lh = line.bottom - line.top, yc = (line.top + line.bottom) / 2 + lh * 0.06, h = lh * 1.32; // letters sit a little low in their box, and some hang below it
+    const fy = Math.round(((yc - r.top) / r.height) * 10000) / 10000;
+    st.points = [[Math.round(((left - r.left) / r.width) * 10000) / 10000, fy], [Math.round(((right - r.left) / r.width) * 10000) / 10000, fy]];
+    st.width = Math.round((h / r.width) * 10000) / 10000;
+    // The words under the bar become its title in the list.
+    let hidden = "";
+    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(el => {
+      const tn = el.firstChild;
+      if (tn?.nodeType !== 3) return;
+      const eb = el.getBoundingClientRect();
+      if (eb.right < left || eb.left > right || eb.bottom < line.top || eb.top > line.bottom) return;
+      const txt = tn.textContent ?? "";
+      for (let i = 0; i < txt.length; i++) {
+        range.setStart(tn, i); range.setEnd(tn, i + 1);
+        const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+        if (cx >= left && cx <= right && cy >= line.top && cy <= line.bottom) hidden += txt[i];
+      }
+      hidden += " ";
+    });
+    hidden = hidden.replace(/\s+/g, " ").trim().slice(0, 160);
+    if (hidden) st.text = hidden;
+  }
+  /** Click on a marker: show the words under it. */
+  function showMarker(e: React.MouseEvent<SVGPathElement>, a: Drawing, n: number) {
+    e.stopPropagation();
+    const sheet = e.currentTarget.closest<HTMLElement>(".sheet")!, sr = sheet.getBoundingClientRect(), box = e.currentTarget.getBoundingClientRect(), half = (a.width * sr.width) / 2;
+    const bar = { left: box.left, right: box.right, top: box.top - half, bottom: box.bottom + half }; // a flat path has no height of its own
+    let text = "";
+    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
+      const t = sp.firstChild;
+      const r = sp.getBoundingClientRect();
+      if (t?.nodeType !== 3 || r.right < bar.left || r.left > bar.right || r.bottom < bar.top || r.top > bar.bottom) return;
+      const range = document.createRange(), s = t.textContent ?? "";
+      for (let i = 0; i < s.length; i++) {
+        range.setStart(t, i); range.setEnd(t, i + 1);
+        const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+        if (cx >= bar.left && cx <= bar.right && cy >= bar.top && cy <= bar.bottom) text += s[i];
+      }
+      text += " ";
+    });
+    setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: text.replace(/\s+/g, " ").trim() });
+  }
+  const erasing = useRef<Set<string> | null>(null), before = useRef<"pen" | "marker" | "cover" | "image">("pen");
+  /** Pen strokes of a page (covers and old markers are left alone). */
+  const penStrokes = (n: number) => notes.filter((a): a is Drawing => a.kind === "drawing" && a.page === n && (!a.tool || a.tool === "pen"));
+  const aspect = (n: number) => { const s = sheetAt(n); return s ? s.clientHeight / s.clientWidth : 1.4; };
+  /** Eraser at point p: Whole removes every stroke it touches, Partial cuts out just the touched part. */
+  function eraseAt(n: number, p: [number, number]) {
+    const k = aspect(n);
+    for (const a of penStrokes(n)) {
+      if (erasing.current?.has(a.id)) continue;
+      const r = pen.size + a.width / 2;
+      if (!a.points.some((q, i) => segDist(p, q, a.points[i + 1] ?? q, k) < r)) continue;
+      erasing.current?.add(a.id);
+      remove(a.id);
+      if (!pen.partial) continue;
+      const pieces: [number, number][][] = [[]];
+      for (const q of a.points) { if (segDist(p, q, q, k) < r) pieces.push([]); else pieces.at(-1)!.push(q); }
+      for (const piece of pieces) if (piece.length > 1) save({ ...a, id: annotationId(), points: piece });
+    }
+  }
+  /** A scribble over earlier strokes erases them (and is not kept). Returns false when it touched nothing. */
+  function scribbleOut(st: Drawing) {
+    const xs = st.points.map(q => q[0]), ys = st.points.map(q => q[1]), m = 0.01;
+    const hit = penStrokes(st.page).filter(a => a.points.some(q => q[0] > Math.min(...xs) - m && q[0] < Math.max(...xs) + m && q[1] > Math.min(...ys) - m && q[1] < Math.max(...ys) + m));
+    hit.forEach(a => remove(a.id));
+    return hit.length > 0;
+  }
+  const picDrag = useRef<{ id: string; mode: "move" | "size"; from: [number, number]; orig: [[number, number], [number, number]]; n: number; moved: boolean } | null>(null);
+  /** Puts an uploaded picture in the middle of the current page, ready to move and resize. */
+  async function addPicture(file: File) {
+    if (!file || !file.type.startsWith("image/") || !file.size || !fileRef()) return;
+    try {
+      const src = await shrinkImage(file, 1200, 0.85), img = new Image();
+      await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("Not a picture")); img.src = src; });
+      const k = aspect(page), w = 0.4, h = Math.min(0.6 / k, (w * img.height) / img.width / k); // as page shares
+      // centre it in the part of the page that is on screen
+      const sh = sheetAt(page)?.getBoundingClientRect(), sr = scroller.current?.getBoundingClientRect();
+      const cy = sh && sr ? Math.min(1 - h / 2, Math.max(h / 2, ((Math.max(sh.top, sr.top) + Math.min(sh.bottom, sr.bottom)) / 2 - sh.top) / sh.height)) : 0.5;
+      const a: Drawing = { ...base(), kind: "drawing", tool: "image", color: "#fff", width: 0, src, points: [[0.5 - w / 2, cy - h / 2], [0.5 + w / 2, cy + h / 2]] };
+      save(a); setPic(a.id); setTool("image"); setSheet("");
+    } catch { setNotice("That file is not a picture the browser can open."); }
+  }
+  const fileRef = () => file;
+  const pictures = (n: number) => notes.filter((a): a is Drawing => a.kind === "drawing" && a.tool === "image" && a.page === n);
+  function picDown(e: React.PointerEvent, a: Drawing, mode: "move" | "size", n: number) {
+    e.stopPropagation(); e.preventDefault();
+    (e.currentTarget as Element).closest("svg")!.setPointerCapture(e.pointerId);
+    setPic(a.id); picDrag.current = { id: a.id, mode, from: point(e), orig: a.points as [[number, number], [number, number]], n, moved: false };
+  }
+  function picMove(e: React.PointerEvent) {
+    const d = picDrag.current; if (!d) return false;
+    const [x, y] = point(e), dx = x - d.from[0], dy = y - d.from[1]; d.moved = true;
+    const [p0, p1] = d.orig;
+    setPicLive({ id: d.id, points: d.mode === "move" ? [[p0[0] + dx, p0[1] + dy], [p1[0] + dx, p1[1] + dy]] : [p0, [Math.max(p0[0] + 0.03, p1[0] + dx), Math.max(p0[1] + 0.03, p1[1] + dy)]] });
+    return true;
+  }
+  function picUp() {
+    const d = picDrag.current; picDrag.current = null;
+    const a = notes.find(x => x.id === d?.id);
+    if (d && picLive && a?.kind === "drawing") save({ ...a, points: picLive.points });
+    setPicLive(null);
+  }
+  function dupPicture(a: Drawing) { const c: Drawing = { ...a, id: annotationId(), created: Date.now(), points: [[a.points[0][0] + 0.03, a.points[0][1] + 0.03], [a.points[1][0] + 0.03, a.points[1][1] + 0.03]] }; save(c); setPic(c.id); }
+  /** Reads the words in a picture on the device and shows them in the result card. */
+  async function readPicture2(a: Drawing, n: number) {
+    const [p0, p1] = a.points, r: Rect = { x: p0[0], y: p0[1], w: p1[0] - p0[0], h: p1[1] - p0[1] };
+    setResult({ n, r });
+    try {
+      const img = new Image(); await new Promise<void>(ok => { img.onload = () => ok(); img.src = a.src!; });
+      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.getContext("2d")!.drawImage(img, 0, 0);
+      const text = await ocrCanvas(c);
+      setResult({ n, r, text: text || "No text found in this picture.", source: text });
+    } catch { setResult({ n, r, error: "The picture could not be read." }); }
+  }
+  function undoStroke() {
+    const mine = notes.filter(a => a.kind === "drawing" && a.page === page).sort((a, b) => b.created - a.created)[0];
+    if (mine) remove(mine.id);
+  }
+
+  // ---- flashcards ----
+  /** Select text and press Card front or Card back, in either order; the second half completes the card. */
+  function cardSide(side: "front" | "back") {
+    if (!selection || !file) return;
+    const half = { side, text: selection.text, page: selection.page };
+    if (!pending || pending.side === side) {
+      if (!pending) setNewDeck(false);
+      if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || findDeck(localStorage, readShelf(localStorage)[file.id]?.subject ?? i18n("Unsorted")), lecture: lecture(half.page) ?? "" });
+      setPending(half); clearSelection(); return;
+    }
+    const [front, back] = side === "back" ? [pending, half] : [half, pending];
+    const subject = cardMeta.subject.trim() || "Unsorted";
+    const ok = putCard(localStorage, { id: newCardId(), subject, lecture: cardMeta.lecture, front: front.text, back: back.text, file: file.name, page: front.page });
+    if (ok) localStorage.setItem("medquest.flashcards.lastdeck", subject); // the next card starts in the same deck
+    setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${cardMeta.lecture ? " · " + cardMeta.lecture : ""}).` : i18n("Could not save the card in this browser."));
+    setPending(null);
+    clearSelection();
+  }
+
+  // ---- AI ----
+  function send(tool: Tool, scope: ReaderContext["scope"], quotes: Quote[]) {
+    if (!file) return;
+    const pageText = texts[page - 1] ?? "";
+    ask({
+      fileName: file.name, scope, page: quotes[0]?.page ?? page, quotes, tool, level, lecture: lecture(quotes[0]?.page ?? page),
+      pageText: scope === "page" ? pageText.slice(0, 12000) : quotes[0] && !quotes[0].image ? surrounding(texts[quotes[0].page - 1] ?? "", quotes[0].text) : undefined,
+    });
+    clearSelection();
+  }
+  const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
+
+  const annItem = (a: Annotation) => (
+        <li key={a.id} className={a.kind}>
+          <div className="row">
+            {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
+            <button className="go" onClick={() => go(a.page)} title={whereIs(a.page)}>p. {a.page}</button>
+            <span className="reader-spacer" />
+            {a.kind === "highlight" && (
+              <>
+                <select aria-label={i18n("Category")} value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
+                  {Object.keys(categories).map(c => <option key={c}>{c}</option>)}
+                </select>
+                <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
+                <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
+              </>
+            )}
+            <button title={i18n("Delete")} onClick={() => remove(a.id)}><Trash2 /></button>
+          </div>
+          {whereIs(a.page) && <small className="ann-where" dir="auto"><ListTree /> {whereIs(a.page)}</small>}
+          {a.kind === "note" && a.quote && <blockquote>{a.quote}</blockquote>}
+          {editing?.id === a.id ? (
+            <form onSubmit={e => { e.preventDefault(); commitEdit(); }}>
+              {a.kind === "note"
+                ? <textarea autoFocus rows={3} aria-label={i18n("Note")} value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />
+                : <input autoFocus aria-label={i18n("Bookmark title")} value={editing.value} onChange={e => setEditing({ id: a.id, value: e.target.value })} />}
+              <div className="row"><button className="primary">{i18n("Save")}</button><button type="button" onClick={() => setEditing(null)}>{i18n("Cancel")}</button></div>
+            </form>
+          ) : (
+            <p dir="auto" onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
+              {label(a) || <em>{i18n("Empty note. Click to write.")}</em>}
+            </p>
+          )}
+        </li>
+  );
+  /** Everything in the list by topic (closed: how many highlights, covers… it holds), then by page (closed: how many on that page), then the items themselves. */
+  function groupedList() {
+    const groups = new Map<string, { name: string; range: string; pages: Map<number, Annotation[]>; all: Annotation[] }>();
+    for (const a of listed) {
+      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? i18n("Front pages") : i18n("Other pages")), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), all: [] as Annotation[] };
+      g.pages.set(a.page, [...(g.pages.get(a.page) ?? []), a]); g.all.push(a); groups.set(key, g);
+    }
+    const flip = (k: string) => setOpenGroups(o => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; });
+    const names: Record<Chip, [string, string]> = { highlight: ["highlight", "highlights"], note: ["note", "notes"], bookmark: ["bookmark", "bookmarks"], drawing: ["drawing", "drawings"], cover: ["cover", "covers"] };
+    const count = (items: Annotation[]) => (Object.keys(names) as Chip[]).map(k => [k, items.filter(a => chipOf(a) === k).length] as const).filter(x => x[1]).map(([k, n]) => `${n} ${names[k][n === 1 ? 0 : 1]}`).join(" · ");
+    return [...groups].map(([key, g]) => (
+      <li key={key} className="cgroup">
+        <button className="cgroup-head" aria-expanded={openGroups.has(key)} onClick={() => flip(key)}>
+          {openGroups.has(key) ? <ChevronDown /> : <ChevronRight />}<b dir="auto">{g.name}</b><small>{g.range && g.range + " · "}{count(g.all)}</small>
+        </button>
+        {openGroups.has(key) && (
+          <ul className="notes cgroup-pages">
+            {[...g.pages].sort((x, y) => x[0] - y[0]).map(([pg, items]) => (
+              <li key={pg} className="cpage">
+                <button className="cgroup-head" aria-expanded={openGroups.has(key + pg)} onClick={() => flip(key + pg)}>
+                  {openGroups.has(key + pg) ? <ChevronDown /> : <ChevronRight />}<b>p. {pg}</b><small>{count(items)}</small>
+                </button>
+                {openGroups.has(key + pg) && <ul className="notes">{items.map(annItem)}</ul>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+    ));
+  }
+
+  return (
+    <section ref={section} className={"reader " + side + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
+      {full && barOff && <button className="bar-peek" title={i18n("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
+      <div className="reader-bar">
+        <button title={i18n("Files")} aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
+        <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
+        <span className="reader-spacer" />
+        <div className="bar-group">
+          <button title={i18n("Previous page")} disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
+          <label className="page-box">
+            <input aria-label={i18n("Page")} inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
+            <span>/ {pages || "–"}</span>
+          </label>
+          <button title={i18n("Next page")} disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
+        </div>
+        <div className="bar-group">
+          <button title={i18n("Zoom out")} onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
+          <button className="zoom-label" title={i18n("Fit width")} onClick={fit}>{Math.round(zoom * 100)}%</button>
+          <button title={i18n("Zoom in")} onClick={() => zoomBy(1.2)}><ZoomIn /></button>
+        </div>
+        <div className="bar-group">
+          <button title={i18n("Search in file")} aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
+          <span className="bar-menu">
+            <button title={i18n("Page tools")} aria-haspopup="menu" aria-expanded={menu === "tools"} aria-pressed={draw} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><PencilRuler /><ChevronDown className="caret" /></button>
+            {menu === "tools" && (
+              <div className="menu-pop" role="menu">
+                <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> {i18n("Bookmark this page")}</button>
+                <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> {i18n("Add a page note")}</button>
+                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); setAreaTr(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? i18n("Stop drawing") : i18n("Draw on the page")}</button>
+                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setAreaTr(false); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? i18n("Stop selecting areas") : i18n("Select an area (scanned books)")}</button>
+              </div>
+            )}
+          </span>
+          <button data-tour="topics" title={i18n("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
+          <button data-tour="layers" title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
+        </div>
+        <div className="bar-group">
+          <button className="ai-btn" title={i18n("Ask Professor AI about this page")} onClick={() => send("Explain", "page", [])}><Sparkles /></button>
+          {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
+          <button title={chat ? i18n("Hide chat") : i18n("Show chat beside the book")} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
+          <button title={full ? i18n("Exit full screen (Esc)") : i18n("Full screen")} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
+          {full && <button title={i18n("Hide this bar")} onClick={() => setBarOff(true)}><ChevronUp /></button>}
+        </div>
+      </div>
+
+      {draw && (
+        <div className="reader-strip pen-strip">
+          <button data-tour="pen" aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> {i18n("Pen")}</button>
+          <button data-tour="cover" aria-pressed={tool === "cover"} title={i18n("A solid bar that hides text; click it later to peek")} onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> {i18n("Cover")}</button>
+          <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> {i18n("Eraser")}</button>
+          {tool === "cover" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
+          {tool === "cover" && <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />}
+          <button data-tour="translate" title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
+          <label className="upload-pic" title="Add a picture from your device to this page"><ImagePlus /> {i18n("Picture")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
+          <button aria-pressed={tool === "image"} title="Move, resize or delete pictures" onClick={() => { setTool("image"); setSheet(""); }}><Move /> {i18n("Select")}</button>
+          <button onClick={undoStroke}><Undo2 /> {i18n("Undo")}</button>
+          <button onClick={() => setDraw(false)}><X /> {i18n("Done")}</button>
+          {sheet && (
+            <div className="pen-sheet" role="dialog" aria-label={sheet === "pen" ? "Pen settings" : "Eraser settings"}>
+              {sheet === "erase" && (
+                <div className="pen-modes">
+                  {([["Whole", false, "Removes the whole stroke you touch"], ["Partial", true, "Cuts out only the part you touch"]] as const).map(([l, part, tip]) => (
+                    <button key={l} className="pen-mode" aria-pressed={pen.partial === part} title={tip} onClick={() => setPen({ ...pen, partial: part })}>
+                      <svg viewBox="0 0 120 56" className={"pen-demo " + (part ? "partial" : "whole")} aria-hidden="true">
+                        <path pathLength="100" d="M8 34 C 30 4, 50 4, 64 28 S 100 50, 112 20" />
+                        <circle className="pen-demo-eraser" cx="8" cy="30" r="8" />
+                      </svg>
+                      <b>{l}</b><small>{tip}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {sheet === "erase" && <label className="pen-row"><span>{i18n("Size")}</span><input type="range" min={0.004} max={0.04} step={0.002} value={pen.size} onChange={e => setPen({ ...pen, size: +e.target.value })} /><output>{Math.round(pen.size * 1000)}</output></label>}
+              {sheet === "pen" && <div className="pen-tabs"><button aria-pressed={penTab === "basic"} onClick={() => setPenTab("basic")}>{i18n("Basic")}</button><button aria-pressed={penTab === "adv"} onClick={() => setPenTab("adv")}>{i18n("Advanced settings")}</button></div>}
+              {sheet === "pen" && penTab === "basic" && <>
+                <div className="pen-types">{penStyles.map(([k, l]) => (
+                  <button key={k} className="pen-type" aria-pressed={pen.style === k} onClick={() => setPen({ ...pen, style: k })}>
+                    <svg viewBox="0 0 80 34" aria-hidden="true">{strokeEl(k, "M6 20 C 20 2, 32 2, 40 17 S 62 32, 74 12", ink, 5, k)}</svg><b>{l}</b>
+                  </button>))}</div>
+                <div className="pen-colors">
+                  {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
+                  <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />
+                </div>
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
+                <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
+              </>}
+              {sheet === "pen" && penTab === "adv" && <div className="pen-row col"><span>Smooth my writing<small>Steadies a shaky hand or a finger</small></span>
+                <div className="seg">{smoothing.map(([l], i) => <button key={l} aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{l}</button>)}</div></div>}
+              {(sheet === "erase" || penTab === "adv") && <><label className="pen-row"><span>{i18n("Auto switch back")}<small>When the eraser lifts, the pen comes back by itself</small></span>
+                <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
+              <label className="pen-row"><span>Scribble out to erase<small>Scribble over your writing with the pen to erase it</small></span>
+                <input type="checkbox" className="switch" checked={pen.scribble} onChange={() => setPen({ ...pen, scribble: !pen.scribble })} /></label></>}
+              <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
+            </div>
+          )}
+        </div>
+      )}
+      {area && (
+        <div className="reader-strip pen-strip">
+          {areaTr
+            ? <button aria-pressed={sheet === "tr"} title={i18n("Translate settings")} onClick={() => setSheet(sheet === "tr" ? "" : "tr")}><Languages /> Translate · {languages.find(l => l[0] === tr.to)?.[2]}</button>
+            : <span><Scan /> {i18n("Drag a box around the part you want")}</span>}
+          {areaTr && <span>{tr.free ? "Draw around the text" : "Drag a box around the text"}</span>}
+          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); setSheet(""); setResult(null); }}><X /> {i18n("Done")}</button>
+          {areaTr && sheet === "tr" && (
+            <div className="pen-sheet" role="dialog" aria-label={i18n("Translate settings")}>
+              <div className="pen-modes">
+                {([["Rectangle", false], ["Freehand", true]] as const).map(([l, free]) => (
+                  <button key={l} className="pen-mode" aria-pressed={tr.free === free} onClick={() => setTr({ ...tr, free })}>
+                    <svg viewBox="0 0 120 56" className={"pen-demo sel " + (free ? "free" : "rect")} aria-hidden="true">
+                      {free ? <path d="M30 34 C 20 14, 60 6, 84 18 S 96 46, 62 44 S 36 48, 30 34 Z" /> : <rect x="26" y="10" width="68" height="36" rx="3" />}
+                      <circle className="pen-demo-eraser" cx="26" cy="10" r="6" />
+                    </svg>
+                    <b>{l}</b>
+                  </button>
+                ))}
+              </div>
+              <div className="tr-langs">
+                <label><small>{i18n("From")}</small>
+                  <select aria-label={i18n("Translate from")} value={tr.from} onChange={e => setTr({ ...tr, from: e.target.value })}>
+                    <option value="auto">🌐 Detect</option>{languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
+                  </select></label>
+                <button className="tr-swap" title={i18n("Swap languages")} disabled={tr.from === "auto"} onClick={() => setTr({ ...tr, from: tr.to, to: tr.from })}><ArrowLeftRight /></button>
+                <label><small>To</small>
+                  <select aria-label={i18n("Translate to")} value={tr.to} onChange={e => setTr({ ...tr, to: e.target.value })}>
+                    {languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
+                  </select></label>
+              </div>
+              <div className="pen-row col"><span>{i18n("Read aloud")}<small>{tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud."}</small></span>
+                <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{l}</button>)}</div></div>
+              <div className="pen-row col"><span>{i18n("Voice")}<small>{voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used."}</small></span>
+                <select aria-label={i18n("Voice")} value={tr.voice} onChange={e => setTr({ ...tr, voice: e.target.value })}>
+                  <option value="auto">{i18n("Best available")}</option><option value="piper">Natural English (fast)</option><option value="google">{i18n("Google voice")}</option>
+                  {[...new Set([...voicesFor(tr.from), ...voicesFor(tr.to)])].map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
+                </select>
+                {!piperReady() && <button className="primary" disabled={voicePct !== null} onClick={() => { setVoicePct(0); loadPiper(setVoicePct).then(() => { setVoicePct(null); setTr(t => ({ ...t, voice: "piper" })); }).catch(() => { setVoicePct(null); setNotice("The natural voice could not be downloaded. Check the internet and try again."); }); }}>
+                  {voicePct === null ? "Download natural English voice (about 60 MB, once)" : voicePct >= 99 ? "Starting the voice…" : `Downloading… ${voicePct}%`}</button>}
+                <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label={i18n("Speaking speed")} onChange={e => setTr({ ...tr, rate: +e.target.value })} />
+                <div className="row"><small>Speed {tr.rate.toFixed(1)}×</small><button onClick={() => {
+                  // the sample is in the language of the chosen voice (the natural voice is English only)
+                  const lang = tr.voice === "piper" ? "en" : voices.find(v => v.name === tr.voice)?.lang ?? tr.to;
+                  speak(lang.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice. At a resting heart rate of seventy five beats per minute.", lang);
+                }}><Volume2 /> {i18n("Try")}</button></div></div>
+              <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
+                <input type="range" min={0} max={30} step={1} value={tr.secs} aria-label="Seconds on screen (0 = stays)" onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>
+              <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
+            </div>
+          )}
+        </div>
+      )}
+      {pending && (
+        <div className="reader-strip">
+          <span><SquareStack /> Card {pending.side}: “{pending.text.length > 40 ? pending.text.slice(0, 37) + "…" : pending.text}”. Now select the {pending.side === "front" ? "back" : "front"}.</span>
+          {newDeck ? (
+            <input aria-label={i18n("New deck name")} autoFocus className="card-meta" value={cardMeta.subject} onChange={e => setCardMeta({ ...cardMeta, subject: e.target.value })} placeholder={i18n("Name the new deck")} />
+          ) : (
+            <select aria-label={i18n("Card deck")} className="card-meta" value={cardMeta.subject}
+              onChange={e => { if (e.target.value === "\u0000new") { setNewDeck(true); setCardMeta({ ...cardMeta, subject: "" }); } else setCardMeta({ ...cardMeta, subject: e.target.value }); }}>
+              {[...new Set([cardMeta.subject, ...cardDecks(readCards(localStorage), Date.now(), readDeckNames(localStorage)).map(d => d.subject)].filter(Boolean))].map(d => <option key={d}>{d}</option>)}
+              <option value={"\u0000new"}>{i18n("+ New deck…")}</option>
+            </select>
+          )}
+          <select aria-label={i18n("Card lecture")} className="card-meta" value={cardMeta.lecture} onChange={e => setCardMeta({ ...cardMeta, lecture: e.target.value })}>
+            <option value="">{i18n("No lecture")}</option>
+            {[...new Set([...(cardMeta.lecture ? [cardMeta.lecture] : []), ...topics.map(t => t.title)])].map(t => <option key={t}>{t}</option>)}
+          </select>
+          <button onClick={() => setPending(null)}><X /> {i18n("Cancel")}</button>
+        </div>
+      )}
+      {queue.length > 0 && (
+        <div className="reader-strip queue">
+          <span>{queue.length} selected</span>
+          <button className="primary" onClick={() => { send("Explain", "selection", queue); setQueue([]); }}><Sparkles /> {i18n("Explain together")}</button>
+          <select aria-label={i18n("Tool for selected passages")} value="" onChange={e => { send(e.target.value as Tool, "selection", queue); setQueue([]); }}>
+            <option value="" disabled>{i18n("Other tool…")}</option>
+            {tools.slice(1).map(t => <option key={t}>{t}</option>)}
+          </select>
+          <button onClick={() => setQueue([])}><X /> {i18n("Clear")}</button>
+        </div>
+      )}
+
+      <div className="reader-body">
+        <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
+          onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null); }}>
+          {error && <p role="alert" className="reader-error">{error}</p>}
+          {!file && (
+            <div className="reader-empty">
+              <FolderOpen aria-hidden="true" />
+              <h3>{i18n("No book open")}</h3>
+              <p>{i18n("Open a PDF here, or add your books in the Library. Then select any words to explain or translate them.")}</p>
+              <div className="row">
+                <button className="primary" onClick={() => setPanel("files")}>{i18n("Open a PDF")}</button>
+                <a href="#library">{i18n("Go to the Library")}</a>
+              </div>
+            </div>
+          )}
+          {Array.from({ length: pages }, (_, i) => i + 1).map(n => {
+            const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
+            return (
+              <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
+                {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
+                <div className="hl-layer" aria-hidden="true">
+                  {here.flatMap(a => a.kind === "highlight"
+                    ? a.rects.map((r, i) => <i key={a.id + i} title={a.category} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: categories[a.category] }} />)
+                    : [])}
+                </div>
+                <svg className="ink-layer" width={w} height={h} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={() => { if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={() => { if (picDrag.current) picUp(); else endStroke(); }}>
+                  {pictures(n).map(a => {
+                    const [p0, p1] = (picLive?.id === a.id ? picLive.points : a.points), x = p0[0] * w, y = p0[1] * h, bw = (p1[0] - p0[0]) * w, bh = (p1[1] - p0[1]) * h, on = pic === a.id && draw && tool === "image";
+                    return (
+                      <g key={a.id}>
+                        <image href={a.src} x={x} y={y} width={bw} height={bh} preserveAspectRatio="none" className={"pic" + (draw && tool === "image" ? " editable" : "")} onPointerDown={e => draw && tool === "image" && picDown(e, a, "move", n)} />
+                        {on && <>
+                          <rect className="pic-frame" x={x} y={y} width={bw} height={bh} />
+                          <circle className="pic-handle" cx={x + bw} cy={y + bh} r={9} onPointerDown={e => picDown(e, a, "size", n)} />
+                        </>}
+                      </g>
+                    );
+                  })}
+                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && (a.tool === "cover" ? (() => {
+                      const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
+                      return (
+                        <g key={a.id}>
+                          <pattern id={"cg" + a.id} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="12" height="12" fill="#fff" /><rect width="6" height="12" fill={a.color} /></pattern>
+                          <rect className={"cover" + (open ? " open" : "")} x={x} y={y} width={bw} height={bh} rx={Math.min(5, bh / 4)} fill={open ? "transparent" : `url(#cg${a.id})`} style={{ "--cover": a.color } as React.CSSProperties}
+                            onClick={() => !draw && !area && setRevealed(r => { const n = new Set(r); n.has(a.id) ? n.delete(a.id) : n.add(a.id); return n; })} />
+                          {open && <g className="cover-x" onClick={() => remove(a.id)}><circle cx={x + bw} cy={y} r={9} /><text x={x + bw} y={y + 4} textAnchor="middle">×</text></g>}
+                        </g>
+                      );
+                    })()
+                    : a.tool === "marker"
+                    ? <path key={a.id} className="marker" d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
+                    : strokeEl(a.id, path(a.points, w, h), a.color, a.width * w, a.style, a.opacity)))}
+                  {liveN === n && live.length > 1 && (tool === "pen" ? strokeEl("live", path(live, w, h), ink, penW * w, pen.style, pen.opacity, true) : <path className={tool === "cover" ? "cover-live" : "marker"} d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={ink} strokeWidth={MARKER * w} />)}
+                  {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
+                  {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
+                  {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
+                </svg>
+                {draw && tool === "image" && pictures(n).filter(a => a.id === pic).map(a => {
+                  const [p0, p1] = picLive?.id === a.id ? picLive.points : a.points;
+                  return (
+                    <div key={a.id} className="pic-bar" style={{ left: Math.max(0, Math.min(p0[0], 0.55)) * 100 + "%", top: `calc(${Math.max(0, p0[1]) * 100}% - 40px)` }}>
+                      <button title={i18n("Remove this picture")} onClick={() => { remove(a.id); setPic(null); }}><Trash2 /> {i18n("Delete")}</button>
+                      <button onClick={() => dupPicture(a)}><SquareStack /> {i18n("Duplicate")}</button>
+                      <button title="Read the words in this picture" onClick={() => readPicture2(a, n)}><Scan /> {i18n("Read text")}</button>
+                    </div>
+                  );
+                })}
+                {result?.n === n && (
+                  <div className="tr-result" style={{ left: Math.max(0, Math.min(result.r.x, 0.5)) * 100 + "%", top: (result.r.y + result.r.h) * 100 + "%", maxWidth: "92%" }} dir="auto" role="status">
+                    <button className="tr-x" aria-label={i18n("Close translation")} onClick={() => { trAbort.current?.abort(); speechSynthesis?.cancel?.(); setResult(null); }}><X /></button>
+                    {result.text ? <>
+                      <p>{result.showSource ? result.source : result.text}</p>
+                      <button className="tr-src" onClick={() => speak(result.showSource ? result.source ?? "" : result.text!, result.showSource ? tr.from : tr.to)}><Volume2 /> {i18n("Listen")}</button>
+                      {result.source && <button className="tr-src" onClick={() => setResult({ ...result, showSource: !result.showSource })}>{result.showSource ? "Show translation" : "Show original"}</button>}
+                      {tr.secs > 0 && <i className="tr-timer" style={{ animationDuration: tr.secs + "s" }} key={result.text} />}
+                    </> : result.error ? <p>{result.error}</p> : <p className="tr-wait">{i18n("Translating…")}</p>}
+                  </div>
+                )}
+                {here.map((a, i) => a.kind === "note" || a.kind === "bookmark" ? (
+                  <button key={a.id} className={"pin " + a.kind} title={label(a) || "Empty note"}
+                    style={a.kind === "note" && a.rects?.[0] ? { left: `calc(${(a.rects[0].x + a.rects[0].w) * 100}% + 2px)`, top: a.rects[0].y * 100 + "%" } : { right: 6, top: 6 + i * 30 }}
+                    onClick={() => { setPanel("list"); setFilter(a.kind); setEditing({ id: a.id, value: label(a) }); }}>
+                    {a.kind === "note" ? <StickyNote /> : <Bookmark />}
+                  </button>
+                ) : null)}
+            {mark?.n === n && (
+              <div className="sel-pop mark-pop" style={{ left: mark.x, top: mark.y }} role="dialog" aria-label={i18n("Marked text")}>
+                <small className="sel-lecture">{i18n("Marked text")}</small>
+                <p dir="auto">{mark.text || "No text under this marker (a scanned page?)."}</p>
+                <div className="row">
+                  <button className="primary" onClick={() => { remove(mark.id); setMark(null); }}><Trash2 /> {i18n("Delete marker")}</button>
+                  <button onClick={() => setMark(null)}><X /> {i18n("Close")}</button>
+                </div>
+              </div>
+            )}
+            {selection?.page === n && (
+              <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label={i18n("Selected text")}>
+                {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
+                <div className="row">
+                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {i18n("Explain")}</button>
+                  <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate here, over the page"} disabled={!!selection.image}
+                    onClick={() => { const r = selection.rects.at(-1)!; translateBox(selection.page, r, undefined, selection.text.slice(0, 3000)); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
+                  <button title={selection.image ? "An area has no text to read" : "Read the selected text aloud"} disabled={!!selection.image} onClick={() => speak(selection.text, tr.from)}><Volume2 /> {i18n("Listen")}</button>
+                  <button title="Open Google Translate in a small window" disabled={!!selection.image}
+                    onClick={() => window.open(`https://translate.google.com/?sl=auto&tl=ar&op=translate&text=${encodeURIComponent(selection.text.slice(0, 1500))}`, "medquest-translate", "popup,width=460,height=640")}>Google</button>
+                  <select aria-label={i18n("Other AI tool")} value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
+                    <option value="" disabled>{i18n("Tools…")}</option>
+                    {tools.slice(1).map(t => <option key={t}>{t}</option>)}
+                  </select>
+                  <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
+                </div>
+                <div className="row">
+                  {(Object.keys(categories) as Category[]).map(c => (
+                    <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{c}</button>
+                  ))}
+                  <button className="cat" onClick={() => addNote(selection)}><StickyNote /> {i18n("Note")}</button>
+                  {!selection.image && (pending ? (
+                    <button className="cat card-go" onClick={() => cardSide(pending.side === "front" ? "back" : "front")}><SquareStack /> Save as card {pending.side === "front" ? "back" : "front"}</button>
+                  ) : cardPick ? (
+                    <>
+                      <button className="cat card-go" onClick={() => cardSide("front")}><SquareStack /> {i18n("Front")}</button>
+                      <button className="cat card-go" onClick={() => cardSide("back")}><SquareStack /> {i18n("Back")}</button>
+                    </>
+                  ) : (
+                    <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> {i18n("Flashcard")}</button>
+                  ))}
+                  <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> {i18n("Topic")}</button>
+                </div>
+              </div>
+            )}
+              </div>
+            );
+          })}
+        </div>
+
+        {panel === "files" && (
+          <aside className="reader-panel files-panel">
+            <div className="split"><h3>{i18n("Library files")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
+            <label className={"drop-zone" + (dragging ? " over" : "")}
+              onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+              onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) upload(f); }}>
+              <span className="drop-icon"><Upload /></span>
+              <b>{i18n("Open a PDF")}</b>
+              <small>{i18n("Click or drop a file here")}</small>
+              <input type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
+            </label>
+            <small className="private-note">{i18n("Files stay in this browser. Nothing is uploaded.")}</small>
+            {files.length > 0 && <h4>{i18n("Your books")}</h4>}
+            {files.map(f => {
+              const read = readBook(f.id)?.read.length ?? 0;
+              return (
+                <div key={f.id} className={"file-card" + (file?.id === f.id ? " chosen" : "")}>
+                  <button className="file-open" onClick={() => openStored(f.id)}>
+                    <span className="file-icon"><FileText /></span>
+                    <span className="file-info">
+                      <b title={f.name}>{f.name.replace(/\.pdf$/i, "")}</b>
+                      <small>{(f.size / 1048576).toFixed(1)} MB{read ? ` · ${read} page${read > 1 ? "s" : ""} read` : ""}</small>
+                    </span>
+                  </button>
+                  <button className="file-remove" title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
+                </div>
+              );
+            })}
+          </aside>
+        )}
+        {panel === "search" && (
+          <aside className="reader-panel">
+            <div className="split"><h3>{i18n("Search")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
+            <input type="search" autoFocus placeholder={i18n("Search this file")} aria-label={i18n("Search this file")} value={query}
+              onChange={e => { setQuery(e.target.value); setHit(0); }} onKeyDown={e => e.key === "Enter" && step(e.shiftKey ? -1 : 1)} />
+            <div className="row">
+              <small>{query.trim().length < 2 ? "Type 2+ letters" : `${matches.length} result${matches.length === 1 ? "" : "s"}`}</small>
+              <span className="reader-spacer" />
+              <button title={i18n("Previous result")} disabled={!matches.length} onClick={() => step(-1)}><ChevronLeft /></button>
+              <button title={i18n("Next result")} disabled={!matches.length} onClick={() => step(1)}><ChevronRight /></button>
+            </div>
+            <ol className="results">
+              {matches.map((m, i) => (
+                <li key={i}><button className={i === hit ? "chosen" : ""} onClick={() => { setHit(i); go(m.page); }}><b>p. {m.page}</b> {m.snippet}</button></li>
+              ))}
+            </ol>
+          </aside>
+        )}
+        {panel === "topics" && (
+          <aside className="reader-panel">
+            <div className="split"><h3>{i18n("Book topics")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
+            <div className="row" title="Choose which pages hold a contents list">
+              <label>Index pages from p.<input inputMode="numeric" value={range.from} placeholder={String(page)} onChange={e => /^\d*$/.test(e.target.value) && setRange({ ...range, from: e.target.value })} /></label>
+              <label>to p.<input inputMode="numeric" value={range.to} placeholder="same" onChange={e => /^\d*$/.test(e.target.value) && setRange({ ...range, to: e.target.value })} /></label>
+              <button className="primary" onClick={readRange}>Read these pages</button>
+            </div>
+            {newIndexes.map(g => (
+              <button key={g[0]} className="primary" onClick={() => readIndexPage(g[0])}>Add index on p. {g[0]} ({indexEntries(texts[g[0] - 1]).length} topics)</button>
+            ))}
+            {indexes.length > 0 && (
+              <div className="row index-pick">
+                <select aria-label={i18n("Index")} value={shownIndex} onChange={e => setShownIndex(+e.target.value)}>
+                  <option value={0}>All indexes ({topics.length})</option>
+                  {indexes.map(i => <option key={i.page} value={i.page}>{i.name} ({topics.filter(t => t.index === i.page).length})</option>)}
+                </select>
+                {chosenIndex && <>
+                  <input aria-label={i18n("Index name")} maxLength={40} value={chosenIndex.name}
+                    onChange={e => book && saveBook({ ...book, indexes: indexes.map(i => i.page === chosenIndex.page ? { ...i, name: e.target.value } : i) })} />
+                  <button title={i18n("Go to this index page")} onClick={() => go(chosenIndex.page)}><ListTree /></button>
+                  <button title={"Remove " + chosenIndex.name} onClick={() => { saveIndexes(indexes.filter(i => i.page !== chosenIndex.page)); setShownIndex(0); }}><Trash2 /></button>
+                </>}
+              </div>
+            )}
+            {outline.length > 0 && (
+              <button onClick={() => file && saveBook({ fileId: file.id, fileName: file.name, read: book?.read ?? [], topics: topicsFromOutline(outline, pages) })}>
+                Use this PDF's contents ({outline.length})
+              </button>
+            )}
+            <form className="topic-form" onSubmit={addTopic}>
+              <input aria-label={i18n("Topic name")} placeholder={i18n("Topic name (or select it on the page)")} maxLength={120} value={topicDraft.title}
+                onChange={e => setTopicDraft({ ...topicDraft, title: e.target.value })} />
+              <div className="row">
+                <label>{i18n("From p.")}<input inputMode="numeric" required value={topicDraft.from} placeholder={String(page)} onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, from: e.target.value })} /></label>
+                <label>{i18n("To p.")}<input inputMode="numeric" value={topicDraft.to} placeholder={i18n("auto")} onChange={e => /^\d*$/.test(e.target.value) && setTopicDraft({ ...topicDraft, to: e.target.value })} /></label>
+                <button className="primary" disabled={!topicDraft.title.trim() || !topicDraft.from}>{i18n("Add")}</button>
+              </div>
+            </form>
+            <small>{topics.length ? `Pages count as read after ${READ_AFTER_MS / 1000} seconds open.` : "No topics yet. On the contents page, select a topic name and press Topic, then type its first page."}</small>
+            {topics.length > 0 && <input className="topic-search" type="search" aria-label={i18n("Search topics")} placeholder={i18n("Search topics…")} value={topicQuery} onChange={e => setTopicQuery(e.target.value)} />}
+            {q && !shownTopics.length && <small>No topic matches "{topicQuery}".</small>}
+            <ul className="topics">
+              {(() => {
+                // Chapters (the blue headings of the contents) fold their lectures away; lectures without a chapter stay in the list.
+                const rows: ({ chapter: string; items: BookTopic[] } | { part: string } | BookTopic)[] = [];
+                let partOf: number | undefined = -1;
+                for (const t of shownTopics) {
+                  // a title line where a new index (part of the book) begins, when several indexes are shown together
+                  if (indexes.length > 1 && !shownIndex && t.index !== partOf) { partOf = t.index; const nm = indexes.find(i => i.page === t.index)?.name; if (nm) rows.push({ part: nm }); }
+                  const last = rows.at(-1);
+                  if (!t.chapter) rows.push(t);
+                  else if (last && "items" in last && last.chapter === t.chapter) last.items.push(t);
+                  else rows.push({ chapter: t.chapter, items: [t] });
+                }
+                const item = (t: BookTopic) => {
+                  const done = pagesRead(t, book?.read ?? []), total = topicPages(t);
+                  return (
+                    <li key={t.id} className={page >= t.from && page <= t.to ? "chosen" : ""}>
+                      <button className="go" onClick={() => go(t.from)}>
+                        <b dir="auto">{t.title}</b>
+                        <small>p. {t.from}–{t.to} · {done}/{total} pages read</small>
+                        <progress value={done} max={total} />
+                      </button>
+                      <button title={"Remove " + t.title} onClick={() => book && saveBook({ ...book, topics: book.topics.filter(x => x.id !== t.id) })}><Trash2 /></button>
+                    </li>
+                  );
+                };
+                return rows.map(r => {
+                  if ("part" in r) return <li key={"p-" + r.part} className="part-head"><b dir="auto">{r.part}</b></li>;
+                  if (!("items" in r)) return item(r);
+                  const here = r.items.some(t => page >= t.from && page <= t.to), isOpen = !!q || openChapters.has(r.chapter) || (here && !closedChapters.has(r.chapter));
+                  const read = r.items.reduce((n, t) => n + pagesRead(t, book?.read ?? []), 0), all = r.items.reduce((n, t) => n + topicPages(t), 0);
+                  return (
+                    <li key={"c-" + r.items[0].id} className="chapter">
+                      <button className="chapter-head" aria-expanded={isOpen} onClick={() => {
+                        const flip = (s: Set<string>) => { const n = new Set(s); n.has(r.chapter) ? n.delete(r.chapter) : n.add(r.chapter); return n; };
+                        if (isOpen) { setOpenChapters(s => { const n = new Set(s); n.delete(r.chapter); return n; }); setClosedChapters(s => new Set(s).add(r.chapter)); }
+                        else { setOpenChapters(flip); setClosedChapters(s => { const n = new Set(s); n.delete(r.chapter); return n; }); }
+                      }}>
+                        {isOpen ? <ChevronDown /> : <ChevronRight />}
+                        <b dir="auto">{r.chapter}</b>
+                        <small>{r.items.length} topics · {read}/{all} pages read</small>
+                      </button>
+                      <button className={"chapter-del" + (sureDel === r.chapter ? " sure" : "")} title={"Remove " + r.chapter + " and its topics"} onClick={() => {
+                        if (sureDel !== r.chapter) { setSureDel(r.chapter); setTimeout(() => setSureDel(c => (c === r.chapter ? "" : c)), 3000); return; }
+                        const ids = new Set(r.items.map(t => t.id)); book && saveBook({ ...book, topics: book.topics.filter(x => !ids.has(x.id)) }); setSureDel("");
+                      }}>{sureDel === r.chapter ? "Tap again to delete" : <Trash2 />}</button>
+                      {isOpen && <ul className="chapter-items">{r.items.map(item)}</ul>}
+                    </li>
+                  );
+                });
+              })()}
+            </ul>
+          </aside>
+        )}
+        {panel === "list" && (
+          <aside className="reader-panel">
+            <div className="split"><h3>{i18n("Annotations")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
+            <div className="chips">
+              <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>{i18n("All")}</button>
+              {kinds.map(([k, name]) => (
+                <span key={k} className="kind-chip bar-menu">
+                  <button aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                    {name}
+                    {k === "highlight" && [...colors].map(c => <i key={c} className="dot" style={{ background: categories[c] }} />)}
+                  </button>
+                  {k === "highlight" && (
+                    <button title={i18n("Filter by colour")} aria-haspopup="menu" aria-expanded={menu === "colors"} onClick={() => setMenu(menu === "colors" ? "" : "colors")}><ChevronDown /></button>
+                  )}
+                  {k === "highlight" && menu === "colors" && (
+                    <div className="menu-pop" role="menu">
+                      {(Object.keys(categories) as Category[]).map(c => (
+                        <button key={c} role="menuitemcheckbox" aria-checked={colors.has(c)}
+                          onClick={() => { setColors(s => { const n = new Set(s); n.has(c) ? n.delete(c) : n.add(c); return n; }); if (filter !== "all") setFilter("highlight"); }}>
+                          <i className="dot" style={{ background: categories[c] }} /> {c}<span className="reader-spacer" /><small>{countOf(c)}</small>
+                        </button>
+                      ))}
+                      {colors.size > 0 && <button className="menu-clear" onClick={() => { setColors(new Set()); setMenu(""); }}>{i18n("Show every colour")}</button>}
+                    </div>
+                  )}
+                  <button title={(shown.has(k) ? "Hide " : "Show ") + name.toLowerCase()} aria-pressed={!shown.has(k)}
+                    onClick={() => setShown(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })}>
+                    {shown.has(k) ? <Eye /> : <EyeOff />}
+                  </button>
+                </span>
+              ))}
+            </div>
+            {!listed.length && <small>{i18n("Nothing yet. Select text on the page to highlight it or add a note.")}</small>}
+            <ul className="notes">
+              {groupedList()}
+            </ul>
+          </aside>
+        )}
+      </div>
+      {notice && <p className="reader-notice" role="status" onClick={() => setNotice("")}>{notice}</p>}
+      {children}
+    </section>
+  );
+}

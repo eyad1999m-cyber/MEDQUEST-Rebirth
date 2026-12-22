@@ -1,0 +1,99 @@
+/* Premium defaults for every plain form control. :where() keeps specificity at zero, so any page's own rule still wins. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), select, textarea) {
+  min-height: 38px;
+  padding: 8px 12px;
+  color: var(--text);
+  font: inherit;
+  border: 1px solid rgb(var(--veil) / .16);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgb(var(--veil) / .05), rgb(var(--veil) / .02)), rgb(var(--s1) / .7);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / .18);
+  transition: border-color .18s, box-shadow .18s, background .18s;
+}
+:where(textarea) { min-height: 76px; line-height: 1.5; resize: vertical; }
+:where(input, select, textarea)::placeholder { color: var(--text-3); opacity: .8; }
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):hover:not(:disabled) { border-color: rgb(var(--veil) / .3); }
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 28%, transparent), inset 0 1px 2px rgb(0 0 0 / .12);
+}
+:where(input, select, textarea):disabled { opacity: .55; cursor: not-allowed; }
+:where(select) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2338dfef' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E"), linear-gradient(180deg, rgb(var(--veil) / .05), rgb(var(--veil) / .02));
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 11px center, 0 0;
+  background-size: 16px, auto;
+  background-color: rgb(var(--s1) / .7);
+}
+:root[dir="rtl"] :where(select) { background-position: left 11px center, 0 0; padding-inline-end: 12px; padding-inline-start: 34px; }
+:where(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--cyan); }
+:where(input[type="number"]) { font-variant-numeric: tabular-nums; }
+:where(input[type="date"], input[type="time"]) { color-scheme: inherit; }
+/* Dialogs and cards get a soft entrance and lift on hover where they are interactive. */
+/* No filter on the dialog itself: it would pin fixed layers inside it (tour card, book close button, confetti) to the dialog, not the screen. */
+dialog { box-shadow: inset 0 1px 0 rgb(var(--veil) / .08), 0 30px 70px -10px #000a; }
+dialog::backdrop { background: rgb(0 0 0 / .55); backdrop-filter: blur(4px); }
+a[href]:not(.action):hover > article, article:is(a, button):hover { border-color: rgb(var(--veil) / .28); }
+@media (prefers-reduced-motion: reduce) { :where(input, select, textarea) { transition: none; } }
+.settings-sound ~ article { margin-top: 14px; }
+:where(input[type="file"]) { max-width: 100%; padding: 6px; color: var(--text-2); border: 1px dashed rgb(var(--veil) / .25); border-radius: 10px; background: rgb(var(--s1) / .5); }
+:where(input[type="file"])::file-selector-button { margin-inline-end: 10px; padding: 6px 12px; font: inherit; font-weight: 700; color: var(--on-accent); border: 0; border-radius: 8px; background: linear-gradient(135deg, #38dfef, #418fff); cursor: pointer; }
+/* Pages that kept their own flat field styles: same premium look, one level more specific. */
+:is(.fl-panel, .lib-add, .lab, .label-editor, .card-field, .settings-sound, .side-feedback, .planner) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+  border-color: rgb(var(--veil) / .16);
+  border-radius: 10px;
+  background-color: rgb(var(--s1) / .7);
+  background-image: linear-gradient(180deg, rgb(var(--veil) / .05), rgb(var(--veil) / .02));
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / .18);
+}
+:is(.fl-panel, .lib-add, .lab, .label-editor, .card-field, .settings-sound, .side-feedback, .planner) :is(input, select, textarea):focus-visible {
+  outline: none; border-color: var(--cyan);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 28%, transparent), inset 0 1px 2px rgb(0 0 0 / .12);
+}
+/* Settings: a two-column board instead of one narrow strip. */
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(380px, 50% - 8px)), 1fr)); gap: 16px; }
+.settings-stack { display: grid; gap: 16px; align-content: start; }
+.settings-grid .settings-sound { align-content: start; max-width: none; margin: 0; }
+.settings-grid > article { max-width: none; margin: 0; }
+.settings-grid > .set-theme { grid-column: 1 / -1; }
+/* Support card: its own plum and rose art, the same in every theme. */
+.settings-grid > .donate { grid-column: 1 / -1; position: relative; overflow: hidden; display: flex; align-items: center; gap: 28px; padding: 28px; color: #fff; border-color: #ff8fab55; background: radial-gradient(circle at var(--glow, 12%) 50%, #a3265c, transparent 46%), linear-gradient(120deg, #4a1238, #24103a 62%, #1a1036); box-shadow: 0 18px 40px -22px #c0306e; }
+.donate > div { position: relative; display: grid; gap: 14px; justify-items: start; max-width: 460px; }
+.donate h3 { font-size: 24px; color: #fff; }
+.donate p { margin: 0; color: #f3d9e6; line-height: 1.7; }
+.settings-grid .donate a.action { align-items: center; gap: 10px; padding: 13px 26px; border-radius: 99px; color: #3a0a20 !important; background: linear-gradient(100deg, #ff8fab, #ffc078); box-shadow: 0 10px 24px -10px #ff8fab; transition: transform .18s, filter .18s; }
+.donate .action:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.donate .action svg, .donate-heart svg { fill: currentColor; }
+.donate-heart { position: relative; flex: none; display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; color: #ff8fab; background: #ffffff14; border: 1px solid #ffffff2e; }
+.donate .donate-heart svg { width: 52px; height: 52px; filter: drop-shadow(0 4px 14px #ff4f7e99); animation: donate-beat 1.6s ease-in-out infinite; }
+.donate .donate-ecg { position: absolute; inset-block: 0; inset-inline-end: 0; width: calc(100% - 650px); height: 100%; opacity: .85; filter: drop-shadow(0 0 6px #ff5f8f); animation: donate-ecg 4.8s linear infinite; }
+[dir="rtl"] .donate { --glow: 88%; }
+[dir="rtl"] .donate .donate-ecg { transform: scaleX(-1); }
+.donate-ecg path { fill: none; stroke: #ff8fab; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+@media (min-width: 701px) and (max-width: 1000px) { .donate .donate-ecg { display: none; } }
+.donate-heart::before, .donate-heart::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ff8fab; opacity: 0; animation: donate-ring 1.6s ease-out infinite; }
+.donate-heart::after { animation-delay: .32s; }
+@keyframes donate-ring { 0%, 12% { transform: scale(.9); opacity: .7; } 90%, 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes donate-beat { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.28); } 24% { transform: scale(1.02); } 32% { transform: scale(1.16); } }
+@keyframes donate-ecg { 0% { clip-path: inset(0 100% 0 0); } 60%, 85% { clip-path: inset(0); opacity: .85; } 100% { clip-path: inset(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .donate-heart svg, .donate-heart::before, .donate-heart::after, .donate-ecg { animation: none !important; } }
+@media (max-width: 700px) {
+  .settings-grid > .donate { flex-direction: column; gap: 18px; padding: 24px 20px; text-align: center; background: radial-gradient(circle at 50% 16%, #a3265c, transparent 52%), linear-gradient(160deg, #4a1238, #24103a 62%, #1a1036); }
+  .donate > div { justify-items: center; }
+  .donate .donate-ecg { inset-block: 16px auto; width: 100%; height: 120px; }
+}
+.theme-tile { position: relative; display: grid; gap: 8px; justify-items: start; min-width: 140px; flex: 1 1 140px; padding: 12px; border-radius: 14px; border: 1px solid rgb(var(--veil) / .16); background: rgb(var(--veil) / .04); transition: transform .18s, border-color .18s; }
+.theme-tile:hover { transform: translateY(-2px); }
+.settings-sound .theme-pick button.theme-tile { padding: 12px; border-radius: 14px; }
+.theme-tile.on { border-color: var(--cyan); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 22%, transparent); }
+.theme-swatch { display: flex; gap: 4px; width: 100%; height: 44px; padding: 6px; border-radius: 9px; }
+.theme-swatch i { flex: 1; border-radius: 5px; }
+.th-default .theme-swatch { background: #080f20; } .th-default i:nth-child(1) { background: #111d34; } .th-default i:nth-child(2) { background: #38dfef; } .th-default i:nth-child(3) { background: #bb9aff; }
+.th-dark .theme-swatch { background: #0a0b0f; } .th-dark i:nth-child(1) { background: #14161c; } .th-dark i:nth-child(2) { background: #5fb6c2; } .th-dark i:nth-child(3) { background: #9a8ac9; }
+.th-light .theme-swatch { background: #f2f5fa; } .th-light i:nth-child(1) { background: #fff; } .th-light i:nth-child(2) { background: #0e8fa0; } .th-light i:nth-child(3) { background: #6b4fd1; }
+.theme-tile.locked .theme-swatch { filter: grayscale(.8) brightness(.7); }
+.theme-tile small { color: var(--gold); font-weight: 700; }

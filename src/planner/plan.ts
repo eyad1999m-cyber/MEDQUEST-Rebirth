@@ -1,0 +1,251 @@
+// Study planner: an exam date, the topics to cover and the time per day, turned into daily tasks.
+// Pure functions plus localStorage, so the algorithm runs in node tests.
+
+/** fileId/ref/from/to link a topic to a book topic in the reader (ref is its id; pages read count as progress). */
+export type PlanTopic = { id: string; title: string; minutes: number; fileId?: string; ref?: string; from?: number; to?: number };
+export type TaskKind = "study" | "review" | "revision";
+/** day: local date "YYYY-MM-DD". */
+/** pinned: the student placed or changed it by hand, so Replan keeps it where it is. */
+export type Task = { id: string; topicId: string; day: string; kind: TaskKind; minutes: number; done?: boolean; pinned?: boolean };
+/** offDays: weekdays without study, 0 = Sunday. mode "manual": the student places every task. */
+export type Plan = {
+  id: string; exam: string; examDate: string; start: string; dailyMinutes: number; offDays: number[];
+  revisionShare: number; mode: "auto" | "manual"; topics: PlanTopic[]; tasks: Task[];
+  /** Days after a lecture is finished on which it is reviewed (when the day has time); missing means REVIEW_AFTER. */
+  reviewAfter?: number[];
+  /** How fast the student studies: 1 = the book's minutes, 0.75 = faster, 1.4 = slower. Scales study time; missing means 1. */
+  pace?: number;
+};
+/** short: study minutes that did not fit before the revision days; need: minutes per day that would fit them. */
+export type Built = { tasks: Task[]; short: number; need: number };
+
+/** Fired on window to set Focus Lab to a planned task. */
+export const PLAN_FOCUS = "medquest:plan-focus";
+export type PlanFocus = { subject: string; topic: string; minutes: number; fileId?: string; ref?: string };
+
+export const MINUTES_PER_PAGE = 3;
+export const REVIEW_AFTER = [3];
+/** "1, 3, 7" → [1, 3, 7]: whole days 1–60, at most 5, sorted; anything else is dropped. */
+export function parseReviewDays(text: string) {
+  return [...new Set(text.split(/[^0-9]+/).filter(Boolean).map(Number).filter(n => n >= 1 && n <= 60))].sort((a, b) => a - b).slice(0, 5);
+}
+const KEY = "medquest.planner.v1";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const parseDay = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+export const addDays = (s: string, n: number) => { const d = parseDay(s); d.setDate(d.getDate() + n); return dayKey(d); };
+export const daysBetween = (a: string, b: string) => Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / 864e5);
+export const today = () => dayKey(new Date());
+export const newId = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/** Study days from start up to the day before the exam, skipping days off. */
+export function studyDays(start: string, examDate: string, offDays: number[]) {
+  const out: string[] = [];
+  for (let d = start; d < examDate && out.length < 1000; d = addDays(d, 1)) if (!offDays.includes(parseDay(d).getDay())) out.push(d);
+  return out;
+}
+
+/** Fills days in order with items, splitting an item across days when it does not fit. Returns what was left over. */
+function pack(items: { topicId: string; minutes: number }[], days: string[], room: Map<string, number>, kind: TaskKind, out: Task[]) {
+  let i = 0, left = items[0]?.minutes ?? 0;
+  for (const day of days) {
+    while (i < items.length && (room.get(day) ?? 0) >= 1) {
+      const m = Math.min(left, room.get(day)!);
+      out.push({ id: newId("K-"), topicId: items[i].topicId, day, kind, minutes: m });
+      room.set(day, room.get(day)! - m);
+      left -= m;
+      if (left <= 0) { i++; left = items[i]?.minutes ?? 0; }
+    }
+  }
+  return items.slice(i).reduce((s, it, k) => s + (k ? it.minutes : left), 0);
+}
+
+/** The "best plan": new topics in order, a short review some days after a topic is finished
+ *  (reviewAfter, default 3 days; a review that finds no time before the revision days is left out),
+ *  one lighter day a week with no new topic, and the last revisionShare of days for revising everything.
+ *  remaining: study minutes still to do per topic (for replanning); missing topics are skipped for study. */
+export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | "offDays" | "revisionShare" | "topics" | "reviewAfter" | "pace">, remaining?: Record<string, number>, fixed: Task[] = []): Built {
+  const days = studyDays(p.start, p.examDate, p.offDays), daily = Math.max(1, Math.round(p.dailyMinutes));
+  const revisionCount = days.length < 2 || p.revisionShare <= 0 ? 0 : Math.max(1, Math.round(days.length * p.revisionShare));
+  const learn = days.slice(0, days.length - revisionCount), revise = days.slice(learn.length);
+  // Tasks kept as they are (done or placed by hand) take their time from their day first.
+  const room = new Map(days.map(d => [d, Math.max(0, daily - fixed.filter(t => t.day === d).reduce((a, t) => a + t.minutes, 0))]));
+  const tasks: Task[] = [];
+  // Reviews are reserved first on their day (or the next learning day with room), so new study fits around them.
+  const reviews: { topicId: string; from: string; minutes: number }[] = [];
+  const study = p.topics.map(t => ({ topicId: t.id, minutes: Math.round(remaining ? remaining[t.id] ?? 0 : t.minutes * (p.pace ?? 1)) })).filter(t => t.minutes > 0);
+  // Every 7th learning day is a lighter buffer day: reviews only.
+  const newDays = learn.filter((_, i) => i % 7 !== 6 || learn.length < 7);
+  // Walk day by day: place due reviews, then new study in the room left.
+  let s = 0, left = study[0]?.minutes ?? 0, todo = study.reduce((a, t) => a + t.minutes, 0);
+  for (const day of learn) {
+    for (const r of reviews.filter(r => r.from <= day && r.minutes > 0)) {
+      const m = Math.min(r.minutes, room.get(day)!);
+      if (m < 1) break;
+      tasks.push({ id: newId("K-"), topicId: r.topicId, day, kind: "review", minutes: m });
+      room.set(day, room.get(day)! - m);
+      r.minutes -= m;
+    }
+    if (!newDays.includes(day)) continue;
+    // Even pace: today's share is what is left to study divided by the learning days left; dailyMinutes is only the ceiling.
+    let budget = Math.min(room.get(day)!, Math.ceil(todo / newDays.filter(d => d >= day).length));
+    while (s < study.length && budget >= 1) {
+      const m = Math.min(left, budget);
+      tasks.push({ id: newId("K-"), topicId: study[s].topicId, day, kind: "study", minutes: m });
+      room.set(day, room.get(day)! - m);
+      budget -= m; todo -= m;
+      left -= m;
+      if (left <= 0) {
+        const review = Math.max(10, Math.round(study[s].minutes * 0.1));
+        for (const n of p.reviewAfter ?? REVIEW_AFTER) reviews.push({ topicId: study[s].topicId, from: addDays(day, n), minutes: review });
+        s++; left = study[s]?.minutes ?? 0;
+      }
+    }
+  }
+  const short = s >= study.length ? 0 : left + study.slice(s + 1).reduce((a, t) => a + t.minutes, 0);
+  // Revision covers every topic, in proportion to its size.
+  const total = p.topics.reduce((a, t) => a + t.minutes, 0);
+  // Half of the study time, spread evenly over the revision days (never past the daily time).
+  const capacity = Math.min(revise.length * daily, Math.ceil(total * 0.5));
+  const share = Math.ceil(capacity / Math.max(1, revise.length));
+  const reviseRoom = new Map(revise.map(d => [d, Math.min(room.get(d)!, share)]));
+  if (total > 0) pack(p.topics.map(t => ({ topicId: t.id, minutes: Math.max(1, Math.floor(capacity * t.minutes / total)) })), revise, reviseRoom, "revision", tasks);
+  const studyTotal = study.reduce((a, t) => a + t.minutes, 0);
+  const need = short ? Math.ceil(studyTotal / Math.max(1, newDays.length)) : 0;
+  return { tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)), short, need };
+}
+
+/** Study minutes done per topic: ticked study tasks. */
+export function studied(plan: Plan) {
+  const out: Record<string, number> = {};
+  for (const t of plan.tasks) if (t.done && t.kind === "study") out[t.topicId] = (out[t.topicId] ?? 0) + t.minutes;
+  return out;
+}
+
+/** Rebuilds from `from` (today): finished tasks and tasks placed by hand stay; the rest is dropped and what is left of each topic is planned again around them. */
+export function replan(plan: Plan, from: string): Built {
+  const kept = plan.tasks.filter(t => t.done || t.pinned), placed: Record<string, number> = {};
+  for (const t of kept) if (t.kind === "study") placed[t.topicId] = (placed[t.topicId] ?? 0) + t.minutes;
+  const remaining = Object.fromEntries(plan.topics.map(t => [t.id, Math.max(0, t.minutes * (plan.pace ?? 1) - (placed[t.id] ?? 0))]));
+  const built = buildPlan({ ...plan, start: from > plan.start ? from : plan.start }, remaining, kept);
+  return { ...built, tasks: [...kept, ...built.tasks].sort((a, b) => a.day.localeCompare(b.day)) };
+}
+
+/** Share of study minutes ticked, 0–1. */
+export function covered(plan: Plan) {
+  const k = plan.pace ?? 1, total = plan.topics.reduce((a, t) => a + t.minutes * k, 0), done = studied(plan);
+  return total ? Math.min(1, plan.topics.reduce((a, t) => a + Math.min(t.minutes * k, done[t.id] ?? 0), 0) / total) : 0;
+}
+
+const isDay = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const num = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0;
+/** Unfinished tasks from days before `from`: the backlog. */
+export const backlog = (plan: Plan, from: string) => plan.tasks.filter(t => !t.done && t.day < from);
+
+/** Study minutes of a topic not yet placed on any day. */
+export const unplaced = (plan: Plan, topicId: string) =>
+  Math.max(0, (plan.topics.find(t => t.id === topicId)?.minutes ?? 0) - plan.tasks.filter(t => t.topicId === topicId && t.kind === "study").reduce((a, t) => a + t.minutes, 0));
+
+/** Puts what is left of a topic on a day (by hand): as much as that day has room for under the daily time, at least 15 minutes. */
+export function placeTopic(plan: Plan, topicId: string, day: string): Plan {
+  const left = unplaced(plan, topicId);
+  if (!left || !plan.topics.some(t => t.id === topicId)) return plan;
+  const used = plan.tasks.filter(t => t.day === day).reduce((a, t) => a + t.minutes, 0);
+  const minutes = Math.min(left, Math.max(15, plan.dailyMinutes - used));
+  return { ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId, day, kind: "study" as const, minutes, pinned: true }].sort((a, b) => a.day.localeCompare(b.day)) };
+}
+
+export type Move = { taskId: string; day: string; minutes: number };
+/** Proposes where the backlog could go: free time on study days from `from` to the exam, never past the daily time.
+ *  A task is split across days when needed, in parts of at least 15 minutes. `left` is what found no room. */
+export function spreadBacklog(plan: Plan, from: string): { moves: Move[]; left: number } {
+  const days = studyDays(from > plan.start ? from : plan.start, plan.examDate, plan.offDays);
+  const room = new Map(days.map(d => [d, plan.dailyMinutes - plan.tasks.filter(t => t.day === d).reduce((a, t) => a + t.minutes, 0)]));
+  const moves: Move[] = [];
+  let left = 0;
+  for (const t of backlog(plan, from)) {
+    let need = t.minutes;
+    for (const d of days) {
+      const r = room.get(d)!;
+      if (need <= 0) break;
+      if (r < Math.min(15, need)) continue;
+      const m = Math.min(need, r);
+      moves.push({ taskId: t.id, day: d, minutes: m });
+      room.set(d, r - m);
+      need -= m;
+    }
+    left += need;
+  }
+  return { moves, left };
+}
+
+/** Moves part (or all) of tasks to other days; what is not moved stays where it was. */
+export function applyMoves(plan: Plan, moves: Move[]): Plan {
+  let tasks = [...plan.tasks];
+  for (const mv of moves) {
+    const t = tasks.find(x => x.id === mv.taskId), m = Math.round(Math.min(mv.minutes, t?.minutes ?? 0));
+    if (!t || m < 1) continue;
+    tasks = tasks.filter(x => x !== t);
+    if (t.minutes - m > 0) tasks.push({ ...t, minutes: t.minutes - m });
+    const same = tasks.find(x => x.day === mv.day && x.topicId === t.topicId && x.kind === t.kind && !x.done);
+    tasks = same ? tasks.map(x => (x === same ? { ...x, minutes: x.minutes + m, pinned: true } : x)) : [...tasks, { ...t, id: newId("K-"), day: mv.day, minutes: m, pinned: true }];
+  }
+  return { ...plan, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
+}
+
+function valid(p: any): p is Plan {
+  return p && typeof p.id === "string" && typeof p.exam === "string" && isDay(p.examDate) && isDay(p.start) && num(p.dailyMinutes) &&
+    Array.isArray(p.offDays) && p.offDays.every((d: any) => Number.isInteger(d) && d >= 0 && d <= 6) && num(p.revisionShare) &&
+    (p.mode === "auto" || p.mode === "manual") &&
+    (p.pace === undefined || (num(p.pace) && p.pace >= 0.5 && p.pace <= 2.5)) &&
+    (p.reviewAfter === undefined || (Array.isArray(p.reviewAfter) && p.reviewAfter.every((n: any) => Number.isInteger(n) && n >= 1 && n <= 60))) &&
+    Array.isArray(p.topics) && p.topics.every((t: any) => t && typeof t.id === "string" && typeof t.title === "string" && num(t.minutes)) &&
+    Array.isArray(p.tasks) && p.tasks.every((t: any) => t && typeof t.id === "string" && typeof t.topicId === "string" && isDay(t.day) &&
+      ["study", "review", "revision"].includes(t.kind) && num(t.minutes));
+}
+/** Damaged plans are skipped, not thrown away: the rest still load. */
+export function readPlans(storage: Pick<Storage, "getItem"> = localStorage): Plan[] {
+  try { const a = JSON.parse(storage.getItem(KEY) ?? "[]"); return Array.isArray(a) ? a.filter(valid) : []; } catch { return []; }
+}
+export function writePlans(plans: Plan[], storage: Pick<Storage, "setItem"> = localStorage) {
+  try { storage.setItem(KEY, JSON.stringify(plans)); return true; } catch { return false; }
+}
+
+/** Ticks the first open task of the same topic on the day a Focus Lab session on that topic was finished. */
+export function tickFromSessions(plan: Plan, sessions: { topic: string; completedAt: number }[]): Plan {
+  const tasks = plan.tasks.map(t => ({ ...t }));
+  let changed = false;
+  for (const s of sessions) {
+    const day = dayKey(new Date(s.completedAt)), ids = plan.topics.filter(t => t.title.trim().toLowerCase() === s.topic.trim().toLowerCase()).map(t => t.id);
+    const task = tasks.find(t => !t.done && t.day === day && ids.includes(t.topicId));
+    if (task) { task.done = true; changed = true; }
+  }
+  return changed ? { ...plan, tasks } : plan;
+}
+
+/** Pace the student's own reading points to: seconds kept on pages of the plan's lectures against the minutes the book's
+ *  size gives those pages. times: fileId -> page -> seconds. null until 10 pages are measured (too little to learn from). */
+export function learnedPace(plan: Plan, times: Record<string, Record<number, number>>) {
+  let pages = 0, planned = 0, real = 0;
+  for (const t of plan.topics) {
+    if (!t.fileId || !t.from || !t.to) continue;
+    const size = t.to - t.from + 1, perPage = t.minutes / size;
+    for (let n = t.from; n <= t.to; n++) { const s = times[t.fileId]?.[n]; if (s) { pages++; planned += perPage; real += s / 60; } }
+  }
+  if (pages < 10 || planned <= 0) return null;
+  return Math.round(Math.min(2.5, Math.max(0.5, real / planned)) * 20) / 20;
+}
+
+/** Focus Lab minutes spent on the plan's lectures (session topic = lecture title), per day and per lecture. */
+export function focused(plan: Plan, sessions: { topic: string; minutes: number; completedAt: number }[]) {
+  const byDay: Record<string, number> = {}, byTopic: Record<string, number> = {};
+  const ids = new Map(plan.topics.map(t => [t.title.trim().toLowerCase(), t.id]));
+  for (const s of sessions) {
+    const id = ids.get(s.topic.trim().toLowerCase()), day = dayKey(new Date(s.completedAt));
+    if (!id || day < plan.start || day > plan.examDate || !(s.minutes > 0)) continue;
+    byDay[day] = (byDay[day] ?? 0) + s.minutes;
+    byTopic[id] = (byTopic[id] ?? 0) + s.minutes;
+  }
+  return { byDay, byTopic };
+}

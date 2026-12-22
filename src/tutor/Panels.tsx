@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Modal } from "../ui";
 import { type Chat, type Preferences, type Source } from "./model";
+import { tr } from "../i18n";
 
 export function HistoryPanel({
   chats,
@@ -41,8 +42,8 @@ export function HistoryPanel({
   return (
     <section className="side history">
       <div className="split">
-        <h2>Conversations</h2>
-        <button title="Close history" onClick={close}>
+        <h2>{tr("Conversations")}</h2>
+        <button title={tr("Close history")} onClick={close}>
           <X />
         </button>
       </div>
@@ -55,23 +56,23 @@ export function HistoryPanel({
         }}
       >
         <Plus />
-        New conversation
+        {tr("New conversation")}
       </button>
       <label className="row search">
         <Search />
         <input
           type="search"
-          placeholder="Search chats"
-          aria-label="Search conversations"
+          placeholder={tr("Search chats")}
+          aria-label={tr("Search conversations")}
           value={query}
           onChange={(e) => set(e.target.value)}
         />
       </label>
       <div className="split">
-        <small>{archived ? "Archived" : "Recent"}</small>
+        <small>{archived ? tr("Archived") : tr("Recent")}</small>
         <button aria-pressed={archived} onClick={() => archive(!archived)}>
           <Archive />
-          {archived ? "Recent" : "Archive"}
+          {archived ? tr("Recent") : tr("Archive")}
         </button>
       </div>
       {visible.map((c) => (
@@ -88,8 +89,8 @@ export function HistoryPanel({
           </button>
         </div>
       ))}
-      {!visible.length && <p>No conversations here.</p>}
-      <p className="session">Session only · Reload clears chats.</p>
+      {!visible.length && <p>{tr("No conversations here.")}</p>}
+      <p className="session">{tr("Session only · Reload clears chats.")}</p>
     </section>
   );
 }
@@ -104,7 +105,7 @@ export function PreferencePanel({
 }) {
   const [draft, set] = useState(prefs);
   return (
-    <Modal title="Learning preferences" close={close}>
+    <Modal title={tr("Learning preferences")} close={close}>
       <form
         className="preferences"
         onSubmit={(e) => {
@@ -114,7 +115,7 @@ export function PreferencePanel({
         }}
       >
         <p>
-          Session settings for future tutoring. Scripted replies stay the same.
+          {tr("Session settings for future tutoring. Scripted replies stay the same.")}
         </p>
         {Object.entries(draft).map(([key, value]) => (
           <label key={key}>
@@ -128,14 +129,14 @@ export function PreferencePanel({
             ) : (
               <input
                 value={value}
-                placeholder="Optional"
+                placeholder={tr("Optional")}
                 onChange={(e) => set({ ...draft, [key]: e.target.value })}
               />
             )}
           </label>
         ))}
-        <p>English medical terminology, MCQs and flashcards.</p>
-        <button className="primary">Save preferences</button>
+        <p>{tr("English medical terminology, MCQs and flashcards.")}</p>
+        <button className="primary">{tr("Save preferences")}</button>
       </form>
     </Modal>
   );
@@ -145,27 +146,25 @@ export function Sources({
   selected,
   toggle,
   add,
-  inspect,
   close,
 }: {
   items: Source[];
   selected: Source[];
   toggle: (s: Source) => void;
   add: (s: Source[]) => void;
-  inspect: (s: Source) => void;
   close: () => void;
 }) {
   const [kind, set] = useState("PDF");
   return (
     <section className="side sources">
       <div className="split">
-        <h2>Study sources</h2>
-        <button title="Close sources" onClick={close}>
+        <h2>{tr("Study sources")}</h2>
+        <button title={tr("Close sources")} onClick={close}>
           <X />
         </button>
       </div>
       <p>
-        Choose sources for the next response. Only sample pages have content.
+        {tr("Choose sources for the next response.")}
       </p>
       {items.map((s) => (
         <div className="source" key={s.id}>
@@ -178,18 +177,12 @@ export function Sources({
             {s.name}
           </label>
           <p>
-            {s.kind} · {s.text ? "Sample" : "Name only"}
+            {s.kind} · {tr("Name only")}
           </p>
-          {s.text && (
-            <button onClick={() => inspect(s)}>
-              <FileText />
-              Page {s.page}
-            </button>
-          )}
         </div>
       ))}
       <label>
-        Attachment type
+        {tr("Attachment type")}
         <select value={kind} onChange={(e) => set(e.target.value)}>
           {[
             "PDF",
@@ -205,11 +198,11 @@ export function Sources({
       </label>
       <label className="file primary row">
         <Paperclip />
-        Choose files
+        {tr("Choose files")}
         <input
           type="file"
           multiple
-          aria-label="Choose files"
+          aria-label={tr("Choose files")}
           onChange={(e) => {
             add(
               Array.from(e.target.files ?? [], (f) => ({
@@ -222,7 +215,7 @@ export function Sources({
           }}
         />
       </label>
-      <p>Names only. Files are never uploaded or read. Use sample data only.</p>
+      <p>{tr("Names only. Files are never uploaded or read.")}</p>
     </section>
   );
 }

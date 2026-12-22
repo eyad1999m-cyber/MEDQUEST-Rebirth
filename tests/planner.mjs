@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+const { parseReviewDays, buildPlan, replan, studyDays, covered, readPlans, writePlans, addDays, learnedPace } = await import("../src/planner/plan.ts");
+
+const sum = (ts, f = () => true) => ts.filter(f).reduce((a, t) => a + t.minutes, 0);
+// 2027-01-04 is a Monday; exam on Monday 2027-02-01 → 28 days, Fridays off → 24 study days.
+const base = { start: "2027-01-04", examDate: "2027-02-01", dailyMinutes: 180, offDays: [5], revisionShare: 0.15 };
+const days = studyDays(base.start, base.examDate, base.offDays);
+assert.equal(days.length, 24);
+assert.ok(!days.includes("2027-01-08") && !days.includes("2027-02-01"));
+
+const topics = [{ id: "a", title: "A", minutes: 300 }, { id: "b", title: "B", minutes: 200 }, { id: "c", title: "C", minutes: 400 }];
+assert.deepEqual(parseReviewDays("7, 1,3 , 3, 0, 99, x"), [1, 3, 7]);
+assert.deepEqual(parseReviewDays(""), []);
+const plan = buildPlan({ ...base, topics, reviewAfter: [1, 3, 7] });
+assert.equal(plan.short, 0);
+for (const t of topics) assert.equal(sum(plan.tasks, k => k.kind === "study" && k.topicId === t.id), t.minutes, "every topic fully planned");
+for (const d of days) assert.ok(sum(plan.tasks, k => k.day === d) <= 180, "never over the daily time");
+assert.ok(plan.tasks.every(k => days.includes(k.day)), "no tasks on days off or the exam day");
+// Last 15% of days (4 of 24) are revision only, covering every topic.
+const revise = days.slice(-4);
+assert.ok(plan.tasks.filter(k => revise.includes(k.day)).every(k => k.kind === "revision"));
+assert.deepEqual([...new Set(plan.tasks.filter(k => k.kind === "revision").map(k => k.topicId))].sort(), ["a", "b", "c"]);
+// Topic A (300 min) ends on day 2; reviews follow 1, 3 and 7 days later (or the next study day).
+const aEnd = plan.tasks.filter(k => k.topicId === "a" && k.kind === "study").at(-1).day;
+const reviewsA = plan.tasks.filter(k => k.topicId === "a" && k.kind === "review");
+assert.equal(reviewsA.length, 3);
+assert.ok(reviewsA[0].day >= addDays(aEnd, 1) && reviewsA[2].day >= addDays(aEnd, 7));
+// Default: one review 3 days after; an empty list plans none.
+const def = buildPlan({ ...base, topics });
+const defA = def.tasks.filter(k => k.topicId === "a" && k.kind === "review");
+assert.equal(defA.length, 1);
+assert.ok(defA[0].day >= addDays(def.tasks.filter(k => k.topicId === "a" && k.kind === "study").at(-1).day, 3));
+assert.equal(buildPlan({ ...base, topics, reviewAfter: [] }).tasks.filter(k => k.kind === "review").length, 0);
+// The 7th learning day is a buffer: no new study.
+assert.ok(!plan.tasks.some(k => k.day === days[6] && k.kind === "study"));
+
+// Too much content: reports how much does not fit and the time per day that would.
+const big = buildPlan({ ...base, topics: [{ id: "x", title: "X", minutes: 10000 }] });
+assert.ok(big.short > 0 && big.need > 180);
+assert.ok(sum(big.tasks, k => k.kind === "study") + big.short === 10000);
+
+// Replan: finished work stays, the rest is spread from the new day.
+const full = { id: "p", exam: "Final", mode: "auto", ...base, topics, tasks: plan.tasks };
+full.tasks = full.tasks.map(k => k.topicId === "a" && k.kind === "study" ? { ...k, done: true } : k);
+const re = replan(full, "2027-01-11");
+assert.equal(sum(re.tasks, k => k.kind === "study" && k.topicId === "a"), 300);
+assert.equal(sum(re.tasks, k => k.kind === "study" && !k.done && k.topicId === "a"), 0, "a finished topic is not studied again");
+assert.equal(sum(re.tasks, k => k.kind === "study" && k.topicId === "b"), 200);
+assert.ok(re.tasks.filter(k => !k.done).every(k => k.day >= "2027-01-11"));
+assert.equal(Math.round(covered(full) * 100), 33);
+
+// Exam tomorrow: one day, no revision split, still plans.
+assert.equal(buildPlan({ ...base, examDate: "2027-01-05", topics }).tasks.length > 0, true);
+// Exam in the past: nothing to plan, everything short.
+assert.equal(buildPlan({ ...base, examDate: "2027-01-01", topics }).short, 900);
+
+// Storage keeps valid plans and skips damaged ones.
+const m = new Map(), store = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+assert.deepEqual(readPlans(store), []);
+writePlans([full, { id: 1 }], store);
+assert.deepEqual(readPlans(store).map(p => p.id), ["p"]);
+m.set("medquest.planner.v1", "{bad");
+assert.deepEqual(readPlans(store), []);
+const { tickFromSessions } = await import("../src/planner/plan.ts");
+{
+  const p = { ...full, tasks: [{ id: "1", topicId: "b", day: "2027-01-05", kind: "study", minutes: 60 }, { id: "2", topicId: "b", day: "2027-01-05", kind: "review", minutes: 10 }] };
+  const at = new Date(2027, 0, 5, 14).getTime();
+  const ticked = tickFromSessions(p, [{ topic: " b ", completedAt: at }, { topic: "Other", completedAt: at }]);
+  assert.deepEqual(ticked.tasks.map(t => !!t.done), [true, false]);
+  assert.equal(tickFromSessions(p, [{ topic: "B", completedAt: at + 864e5 }]), p, "another day ticks nothing");
+}
+{
+  const { focused } = await import("../src/planner/plan.ts");
+  const at = (d, h = 10) => new Date(2027, 0, d, h).getTime();
+  const f = focused(full, [{ topic: "A", minutes: 50, completedAt: at(5) }, { topic: " a ", minutes: 25, completedAt: at(5, 20) },
+    { topic: "B", minutes: 30, completedAt: at(6) }, { topic: "Other", minutes: 90, completedAt: at(6) }, { topic: "A", minutes: 40, completedAt: at(2) }]);
+  assert.deepEqual(f.byDay, { "2027-01-05": 75, "2027-01-06": 30 });
+  assert.deepEqual(f.byTopic, { a: 75, b: 30 });
+}
+{
+  const { backlog, spreadBacklog, applyMoves } = await import("../src/planner/plan.ts");
+  // Mon 4 .. exam Mon 11, Fridays off, 120 min a day. Today is Wed 6: 90 min missed on Tue 5, Thu 7 already has 100 min.
+  const p = { id: "p", exam: "X", start: "2027-01-04", examDate: "2027-01-11", dailyMinutes: 120, offDays: [5], revisionShare: 0, mode: "auto", topics: [{ id: "a", title: "A", minutes: 300 }],
+    tasks: [{ id: "m", topicId: "a", day: "2027-01-05", kind: "study", minutes: 90 }, { id: "d", topicId: "a", day: "2027-01-05", kind: "study", minutes: 30, done: true },
+      { id: "w", topicId: "a", day: "2027-01-06", kind: "study", minutes: 60 }, { id: "t", topicId: "a", day: "2027-01-07", kind: "study", minutes: 100 }] };
+  assert.deepEqual(backlog(p, "2027-01-06").map(t => t.id), ["m"]);
+  const s = spreadBacklog(p, "2027-01-06");
+  assert.deepEqual(s.moves.map(m => [m.day, m.minutes]), [["2027-01-06", 60], ["2027-01-07", 20], ["2027-01-09", 10]], "fills free time in order, last part may be small");
+  assert.equal(s.left, 0);
+  const after = applyMoves(p, s.moves);
+  assert.equal(backlog(after, "2027-01-06").length, 0);
+  for (const d of ["2027-01-06", "2027-01-07", "2027-01-09"]) assert.ok(sum(after.tasks, k => k.day === d) <= 120, "never past the daily time");
+  assert.equal(sum(after.tasks, k => !k.done), 90 + 60 + 100, "no minutes lost");
+  assert.equal(after.tasks.filter(k => k.day === "2027-01-06").length, 1, "joins the same topic's task on that day");
+  // Manual split: 30 of 90 minutes to Sat 9, the rest stays in the backlog.
+  const half = applyMoves(p, [{ taskId: "m", day: "2027-01-09", minutes: 30 }]);
+  assert.deepEqual(backlog(half, "2027-01-06").map(t => t.minutes), [60]);
+  assert.equal(sum(half.tasks, k => k.day === "2027-01-09"), 30);
+  // Full days: nothing fits, all left.
+  const full = spreadBacklog({ ...p, tasks: [p.tasks[0], { id: "z", topicId: "a", day: "2027-01-10", kind: "study", minutes: 120 }] }, "2027-01-10");
+  assert.deepEqual(full.moves, []);
+  assert.equal(full.left, 90);
+}
+{
+  const { parsePages, topicsFromAi } = await import("../src/planner/scanTopics.ts");
+  assert.deepEqual(parsePages("1-3, 9, 99", 10), [1, 2, 3, 9]);
+  assert.deepEqual(parsePages("2-20", 50), [2, 3, 4, 5], "at most 4 pages");
+  assert.deepEqual(parsePages("x", 5), []);
+  const reply = '```json\n{"topics":[{"title":"Cardiology","page":3},{"title":" Nephrology ","page":20},{"title":"Endocrine","page":41},{"title":"","page":5}]}\n```';
+  assert.deepEqual(topicsFromAi(reply, 60).map(t => [t.title, t.from, t.to]), [["Cardiology", 3, 19], ["Nephrology", 20, 40], ["Endocrine", 41, 60]]);
+  assert.deepEqual(topicsFromAi('{"topics":[{"title":"A","page":null},{"title":"B"}]}', 60), [{ title: "A" }, { title: "B" }], "titles only when pages are unknown");
+  assert.deepEqual(topicsFromAi('{"topics":[{"title":"A","page":999}]}', 60), [{ title: "A" }], "a page past the end is dropped");
+  assert.deepEqual(topicsFromAi("Sorry, I can't read it.", 60), []);
+}
+{
+  // 6 hours of content over 12 learning days with a 3 h ceiling: about 30 min a day, not 2 full days then nothing.
+  const even = buildPlan({ start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 180, offDays: [5], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 360 }] });
+  const per = {};
+  for (const t of even.tasks) per[t.day] = (per[t.day] ?? 0) + t.minutes;
+  const loads = Object.values(per);
+  assert.equal(sum(even.tasks), 360);
+  assert.ok(Math.max(...loads) - Math.min(...loads) <= 1, "even share per day: " + loads);
+  assert.ok(loads.length >= 12, "uses all the learning days");
+  // More hours a day does not front-load: the same content still spreads the same way.
+  const more = buildPlan({ start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 480, offDays: [5], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 360 }] });
+  assert.equal(Math.max(...Object.values(more.tasks.reduce((m, t) => ({ ...m, [t.day]: (m[t.day] ?? 0) + t.minutes }), {}))), Math.max(...loads));
+  // Content that needs the full ceiling still gets it, and says what does not fit.
+  const tight = buildPlan({ start: "2027-01-04", examDate: "2027-01-08", dailyMinutes: 60, offDays: [], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 400 }] });
+  assert.deepEqual(tight.tasks.map(t => t.minutes), [60, 60, 60, 60]);
+  assert.equal(tight.short, 160);
+}
+{
+  const { placeTopic, unplaced } = await import("../src/planner/plan.ts");
+  const own = { id: "p", exam: "X", start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 120, offDays: [], revisionShare: 0, mode: "manual",
+    topics: [{ id: "a", title: "A", minutes: 200 }], tasks: [{ id: "x", topicId: "a", day: "2027-01-05", kind: "study", minutes: 30 }] };
+  assert.equal(unplaced(own, "a"), 170);
+  const one = placeTopic(own, "a", "2027-01-06");
+  assert.deepEqual(one.tasks.map(t => [t.day, t.minutes]), [["2027-01-05", 30], ["2027-01-06", 120]], "an empty day takes up to the daily time");
+  const two = placeTopic(one, "a", "2027-01-06");
+  assert.equal(unplaced(two, "a"), 35, "a full day still takes 15 minutes, the rest waits");
+  const three = placeTopic(two, "a", "2027-01-07");
+  assert.deepEqual(three.tasks.at(-1), { ...three.tasks.at(-1), day: "2027-01-07", minutes: 35 });
+  assert.equal(unplaced(three, "a"), 0);
+  assert.equal(placeTopic(three, "a", "2027-01-09"), three, "nothing left to place");
+  const busy = placeTopic({ ...own, tasks: [{ id: "y", topicId: "a", day: "2027-01-08", kind: "study", minutes: 115 }] }, "a", "2027-01-08");
+  assert.equal(busy.tasks.at(-1).minutes, 15, "a nearly full day still takes at least 15 minutes");
+}
+{
+  // Replan keeps what the student placed by hand and plans the rest around it.
+  const { buildPlan, replan } = await import("../src/planner/plan.ts");
+  const b = { start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 180, offDays: [], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 400 }, { id: "b", title: "B", minutes: 200 }] };
+  const plan = { id: "p", exam: "X", mode: "auto", ...b, tasks: buildPlan(b).tasks };
+  const mine = { id: "mine", topicId: "b", day: "2027-01-10", kind: "study", minutes: 150, pinned: true };
+  const edited = { ...plan, tasks: [...plan.tasks.filter(t => t.topicId !== "b"), mine] };
+  const again = replan(edited, "2027-01-04").tasks;
+  assert.ok(again.some(t => t.id === "mine" && t.day === "2027-01-10" && t.minutes === 150), "the hand-placed task stays");
+  assert.equal(sum(again, t => t.topicId === "b" && t.kind === "study"), 200, "only what is left of B is planned around it");
+  assert.equal(sum(again, t => t.topicId === "a" && t.kind === "study"), 400);
+  const load = {};
+  for (const t of again) load[t.day] = (load[t.day] ?? 0) + t.minutes;
+  assert.ok(Math.max(...Object.values(load)) <= 180, "still never past the daily time");
+}
+console.log("planner ok");
+
+// pace scales study time; learnedPace reads real focus time
+{
+  const base = { start: "2030-01-01", examDate: "2030-01-20", dailyMinutes: 600, offDays: [], revisionShare: 0, topics: [{ id: "a", title: "A", minutes: 100 }] };
+  const sum = p => buildPlan(p).tasks.filter(t => t.kind === "study").reduce((a, t) => a + t.minutes, 0);
+  assert.equal(sum({ ...base, pace: 1 }), 100);
+  assert.equal(sum({ ...base, pace: 1.5 }), 150);
+  const topic = { id: "a", title: "A", minutes: 60, fileId: "f", from: 1, to: 20 }; // 3 min a page
+  const plan = { ...base, id: "x", exam: "E", mode: "auto", topics: [topic], tasks: [] };
+  const secs = s => Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, s]));
+  assert.equal(learnedPace(plan, { f: secs(270) }), 1.5); // 4.5 min a page against 3
+  assert.equal(learnedPace(plan, { f: secs(90) }), 0.5);
+  assert.equal(learnedPace(plan, { f: { 1: 400, 2: 400 } }), null);
+}

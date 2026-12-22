@@ -21,16 +21,16 @@
   border-radius: 12px;
   border: 1px solid #6655a0;
   flex: none;
-  background: #251e49;
+  background: rgb(var(--s2));
 }
 .tutor-avatar img {
   width: 100%;
   object-fit: cover;
 }
 .sample {
-  color: #cdbaff;
+  color: var(--text-2);
   font-size: 12px;
-  background: #282344;
+  background: rgb(var(--s2));
   border-radius: 6px;
   padding: 4px 9px;
 }
@@ -45,7 +45,7 @@
   flex: 1;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #0c1629;
+  background: rgb(var(--s2));
   overflow: hidden;
 }
 .side,
@@ -120,8 +120,8 @@
 }
 .chosen,
 .mode-option[aria-pressed="true"] {
-  background: #302957;
-  color: #ddcdff;
+  background: color-mix(in srgb, rgb(var(--s1)) var(--mixk), #302957);
+  color: var(--text);
 }
 .thread button:first-child {
   flex: 1;
@@ -154,8 +154,6 @@
 .feed,
 .side,
 .tutor dialog {
-  scrollbar-width: thin;
-  scrollbar-color: #37496a transparent;
 }
 .feed {
   overflow: auto;
@@ -170,7 +168,7 @@
 .student {
   white-space: pre-wrap;
   margin: 24px 0 22px auto;
-  background: #233358;
+  background: color-mix(in srgb, rgb(var(--s1)) var(--mixk), #233358);
   border: 1px solid #354974;
   border-radius: 15px 15px 4px 15px;
   padding: 12px 17px;
@@ -189,7 +187,7 @@
 }
 .response p {
   margin: 10px 0;
-  color: #dbe5f5;
+  color: var(--text);
 }
 .response p:dir(rtl) {
   font-family: Tahoma, sans-serif;
@@ -227,8 +225,8 @@
   text-align: start;
 }
 .response th {
-  background: #1d2d48;
-  color: #c9defa;
+  background: rgb(var(--s2));
+  color: var(--text);
 }
 .response td {
   border-top: 1px solid var(--line);
@@ -242,7 +240,7 @@
 }
 .chips button,
 .mode {
-  color: #ccbbff;
+  color: var(--text-2);
   border: 1px solid #423866;
   font-size: 13px;
   padding: 5px 10px;
@@ -251,28 +249,12 @@
   color: var(--muted);
   border: none;
 }
-.checkpoint {
-  margin-top: 20px;
-  padding: 16px;
-  background: var(--panel);
-  border-radius: 12px;
-  border: 1px solid var(--line);
-}
-.checkpoint small {
-  color: var(--cyan);
-}
-.checkpoint h4 {
-  margin: 8px 0 12px;
-}
-.checkpoint button {
-  min-height: 42px;
-}
 .dock {
   padding-block: 10px;
 }
 .composer {
   padding: 12px;
-  background: #16223b;
+  background: rgb(var(--s2));
   border: 1px solid #435176;
   border-radius: 14px;
 }
@@ -289,7 +271,7 @@
   max-height: 24dvh;
 }
 .tutor ::placeholder {
-  color: #a8b7cf;
+  color: var(--text-2);
 }
 .mode {
   margin-inline-end: auto;
@@ -391,7 +373,7 @@
     padding: 7px;
   }
   .dock > p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .composer {
     padding: 8px;
@@ -417,9 +399,6 @@
   }
   .response {
     font-size: 15px;
-  }
-  .checkpoint {
-    padding: 11px;
   }
 }
 @media (max-height: 550px) {
@@ -452,3 +431,6 @@
     padding-inline: 8px;
   }
 }
+.deep { display: inline-flex; align-items: center; gap: 4px; }
+.deep.on { color: #fff; background: linear-gradient(135deg, #5b8cff, #7a5bff); border-radius: 10px; }
+.partial { overflow-wrap: anywhere; }

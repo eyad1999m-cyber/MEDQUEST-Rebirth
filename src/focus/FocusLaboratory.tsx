@@ -1,12 +1,16 @@
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
-import { FlaskConical, Pause, Play, Square } from "lucide-react";
+import { PetBuddy } from "../shop/Pet";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, DoorClosed, DoorOpen, FlaskConical, Pause, Play, Square } from "lucide-react";
 import { useTimer } from "../demo";
 import {
-  milestones,
   cabinetSamples,
+  formatLabelDate,
+  readSamples,
+  readUsed,
   moveCabinetSample,
   storeSample,
+  holdSample,
   sampleLabel,
   updateSample,
   code39,
@@ -15,13 +19,25 @@ import {
   type StudySession,
 } from "./samples";
 import { machineLayers } from "./calibration";
+import { listBooks, PAGE_READ, type Book } from "../bookTopics";
+import { labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
+import { playChime, roomStatusKey, SESSION_DONE } from "../cloud/requests";
+import { readSound, startAlarm } from "../cloud/roomSound";
+import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import "./focus.css";
+import { tr } from "../i18n";
 
 const art = (name: string) => "/focus/" + name + ".webp";
+// Where a sample was studied: in the lab (teal cap), alone in a study room (gold cap) or with friends in one (purple cap).
+const origin = (s: Sample) => s.friends ? "friends" : s.id.startsWith("room-") ? "room" : "";
+const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
-  const [subject, subjectSet] = useState("Cardiology"),
-    [topic, topicSet] = useState("Cardiac Cycle"),
-    [minutes, duration] = useState("90");
+  const [subject, subjectSet] = useState(tr("General")),
+    [topic, topicSet] = useState(tr("Focus session")),
+    [minutes, duration] = useState("90"),
+    [breakMinutes, breakSet] = useState("20"),
+    [autoBreak, autoBreakSet] = useState(() => localStorage.getItem("medquest.lab.autobreak") === "1"),
+    [autoNext, autoNextSet] = useState(() => localStorage.getItem("medquest.lab.autonext") === "1"); // start the next focus session when a break ends
   const [session, setSession] = useState<StudySession | null>(null),
     [samples, list] = useState<ReturnType<typeof cabinetSamples>>([]),
     [last, completed] = useState<Sample | null>(null),
@@ -38,14 +54,26 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const detailDialog = useRef<HTMLDialogElement>(null);
   const rpm = useRef<HTMLOutputElement>(null);
   const chamber = useRef<HTMLDivElement>(null);
+  const progressPanel = useRef<HTMLElement>(null), progressOpenHeight = useRef(0);
   const rotor = useRef<HTMLDivElement>(null);
   const speed = useRef(0),
     angle = useRef(0);
   const [preferred, reserve] = useState<{ page: number; shelf: number; slot: number } | null>(null);
   const [activeShelf, setActiveShelf] = useState(0);
   const [moving, move] = useState<string | null>(null);
+  const [autoTransfer, autoTransferSet] = useState(true),
+    [picked, pick] = useState(false),
+    [progressOpen, progressOpenSet] = useState(true);
   const [draft, setDraft] = useState<{ name: string; subject: string; topic: string } | null>(null);
-  const [pageMotion, setPageMotion] = useState<{ from: number; to: number; direction: "next" | "previous" } | null>(null);
+  // Book topic studied in this session ("fileId|topicId"), and the pages read while it runs.
+  const [books, setBooks] = useState<Book[]>([]),
+    [bookId, setBookId] = useState(""), // "" means a subject typed by hand
+    [topicId, setTopicId] = useState(""), // "" means a topic typed by hand
+    [note, setNote] = useState(""),
+    [pagesDraft, setPagesDraft] = useState("");
+  const sessionPages = useRef(new Set<string>()), linked = useRef<{ fileId: string; from: number; to: number } | null>(null),
+    counting = useRef(false); // only during a focus period, not breaks
+  const [pageMotion, setPageMotion] = useState<{ from: number; to: number; fromShelf: number; toShelf: number; direction: "next" | "previous" | "swap" } | null>(null);
   const pageTransition = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const doorTouched = useRef(false);
   const landing = useRef<HTMLButtonElement>(null);
@@ -53,7 +81,11 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     doorTouched.current = true;
     doorSet(open => !open);
   }
+  function shelfCount(pageNumber: number, shelf: number) {
+    return samples.filter(s => s.page === pageNumber && s.shelf === shelf).length;
+  }
   function refresh() {
+    setBooks(listBooks());
     try {
       list(cabinetSamples(localStorage));
     } catch {
@@ -72,21 +104,164 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       notify("Local storage unavailable. Retry before closing this tab.");
     }
   }
+  // A collapsed panel keeps its open footprint as margin, so the page height, background and machine stay put.
+  useLayoutEffect(() => {
+    const panel = progressPanel.current;
+    if (!panel) return;
+    panel.style.marginBottom = progressOpen ? "" : Math.max(0, progressOpenHeight.current - panel.offsetHeight) + "px";
+  }, [progressOpen]);
+  const breakValid = Number.isInteger(+breakMinutes) && +breakMinutes >= 1 && +breakMinutes <= 120;
+  const [petHappy, setPetHappy] = useState(0), [rang, setRang] = useState(false);
   const timer = useTimer((phase, date) => {
+    if (!phase) setPetHappy(Date.now());
+    setRang(true); setTimeout(() => setRang(false), 6000); // flash the header clock so the student notices it finished
+    if (phase === 1 && autoNext && valid && !pending && !localStorage.getItem(roomStatusKey)) setTimeout(start, 0); // not while in a study room: the room starts the next round
     if (!phase && session) {
-      const sample = { ...session, completedAt: date };
+      counting.current = false;
+      const read = sessionPages.current.size;
+      const sample: Sample = { ...session, completedAt: date, ...(linked.current || read ? { pages: read } : {}) };
+      setPagesDraft(sample.pages === undefined ? "" : String(sample.pages));
       completed(sample);
-      save(sample);
+      setTimeout(() => window.dispatchEvent(new Event(SESSION_DONE)), 0); // after the sample below is stored
+      if (sample.friends) { holdSample(localStorage, sample); notify("Studied with friends: store this sample from the study room."); } else save(sample);
+      // The study room page rings by itself (its sound depends on the timer), so the lab stays quiet while it is open.
+      if (!document.querySelector("[data-study-room]")) {
+        playChime();
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Focus session finished", { body: `${sample.subject} · ${sample.topic}` });
+      }
       doorTouched.current = false;
       stageSet("braking");
+      // Runs after useTimer has switched to the break phase.
+      if (autoBreak) setTimeout(() => timer.start((breakValid ? +breakMinutes : 20) * 60000, 1));
 
     }
     setSession(null);
-  });
+  }, breakValid ? +breakMinutes * 60000 : 1200000);
+  // Topics are added in Professor AI while this stays mounted: reload them whenever the lab page shows.
+  useEffect(() => { if (target) setBooks(listBooks()); }, [target]);
+  useEffect(() => {
+    const onRead = (e: Event) => {
+      const { fileId, page: n } = (e as CustomEvent<{ fileId: string; page: number }>).detail;
+      const l = linked.current;
+      if (!counting.current) return;
+      if (l && (fileId !== l.fileId || n < l.from || n > l.to)) return;
+      sessionPages.current.add(fileId + ":" + n);
+    };
+    window.addEventListener(PAGE_READ, onRead);
+    return () => window.removeEventListener(PAGE_READ, onRead);
+  }, []);
+  // Start on a study planner task: set the book, topic and duration (never while a session runs).
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
+  useEffect(() => {
+    const onPlan = (e: Event) => {
+      if (sessionRef.current) return;
+      const p = (e as CustomEvent<PlanFocus>).detail, all = listBooks(), b = all.find(x => x.fileId === p.fileId);
+      setBooks(all);
+      setBookId(b ? b.fileId : "");
+      setTopicId(b?.topics.some(t => t.id === p.ref) ? p.ref! : "");
+      subjectSet(p.subject.slice(0, 80));
+      topicSet(p.topic.slice(0, 120));
+      duration(String(Math.min(720, Math.max(1, Math.round(p.minutes)))));
+    };
+    window.addEventListener(PLAN_FOCUS, onPlan);
+    return () => window.removeEventListener(PLAN_FOCUS, onPlan);
+  }, []);
+  // Leaving the page during a focus session: alarm at once, session cancelled (no sample) after 60 s. Switch it off in the header speaker panel.
+  useEffect(() => {
+    if (!(session && timer.running && timer.phase === 0)) return;
+    let at = 0, stopAlarm: (() => void) | undefined, warn = 0, drop = 0;
+    const clear = () => { clearTimeout(warn); clearTimeout(drop); stopAlarm?.(); stopAlarm = undefined; at = 0; };
+    const cancel = () => {
+      clear();
+      if (localStorage.getItem(roomStatusKey)) localStorage.setItem(roomStatusKey, "break"); // the room heartbeat reads this
+      const t = timerRef.current; t.reset(0); counting.current = false; setSession(null); completed(null); stageSet("idle");
+      notify("Session cancelled: you left the page.");
+    };
+    const onVisible = () => {
+      if (document.hidden) {
+        if (!readSound().away) return;
+        at = Date.now();
+        stopAlarm = startAlarm();
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Come back to your session", { body: "Your focus session will be cancelled in 60 seconds." });
+        drop = window.setTimeout(cancel, 60000);
+      } else if (at && Date.now() - at >= 60000) cancel();
+      else clear();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { document.removeEventListener("visibilitychange", onVisible); clear(); };
+  }, [!!session, timer.running, timer.phase]);
+  // Keep the running session in storage and pick it up again after a refresh; the study room can start one too.
+  useEffect(() => {
+    if (!session || timer.phase !== 0) { localStorage.removeItem(labRunKey); return; }
+    localStorage.setItem(labRunKey, JSON.stringify(timer.running ? { session, end: Date.now() + timer.remaining } : { session, left: timer.remaining }));
+  }, [session, timer.running, timer.phase]);
+  // shortcut: a session paused before the refresh comes back running; keep the pause state if students complain.
+  const savedRun = useRef(readLabRun(localStorage)); // read before the effects below clear the key
+  function resume(s: StudySession, ms: number) {
+    subjectSet(s.subject); topicSet(s.topic); duration(String(s.minutes)); setNote(s.note ?? "");
+    setBookId(""); setTopicId(""); linked.current = null; sessionPages.current = new Set(); counting.current = true;
+    setSession(s); completed(null); stageSet("running"); angle.current = 0;
+    timer.start(ms, 0);
+  }
+  useEffect(() => {
+    const saved = savedRun.current;
+    if (saved && !sessionRef.current) {
+      const left = saved.end !== undefined ? saved.end - Date.now() : saved.left!;
+      if (left > 0) resume(saved.session, left);
+      else if (saved.end !== undefined) {
+        // It finished while the page was closed: store the sample with its real finishing time.
+        const sample: Sample = { ...saved.session, completedAt: saved.end };
+        if (sample.friends) holdSample(localStorage, sample); else storeSample(localStorage, sample);
+        localStorage.removeItem(labRunKey);
+        window.dispatchEvent(new Event(SESSION_DONE));
+      }
+    }
+    const onRoom = (e: Event) => {
+      const { ms, session: s } = (e as CustomEvent<LabStart>).detail, cur = sessionRef.current, t = timerRef.current;
+      // A room round gets a new id after the host resumes it, so another room round here is the same one or an old one: follow the room.
+      if (!cur || (cur.id !== s.id && cur.id.startsWith("room-"))) { if (ms > 0) resume(s, ms); }
+      // Same room round already running here: only fix the clock when it drifted or was paused (never touch the student's own session).
+      else if (cur.id === s.id && (!t.running || Math.abs(t.remaining - ms) > 2000)) t.start(ms, 0);
+    };
+    const onSync = (e: Event) => {
+      const { action, ms } = (e as CustomEvent<LabSync>).detail, cur = sessionRef.current, t = timerRef.current, mine = !cur || cur.id.startsWith("room-");
+      if (!mine) return;
+      if (action === "pause") { if (t.running && (cur || t.phase === 1)) t.toggle(); }
+      // The room can reach the break a moment before this clock hits zero: let the round finish and store its sample first.
+      else if (action === "break" && cur && ms && t.running && t.remaining < 2000) setTimeout(() => dispatchEvent(new CustomEvent(labSync, { detail: { action, ms: ms - 2500 } })), 2500);
+      else if (action === "break") { if (!cur && ms && (!t.running || t.phase !== 1 || Math.abs(t.remaining - ms) > 2000)) t.start(ms, 1); }
+      else if (cur) { t.reset(0); counting.current = false; setSession(null); completed(null); stageSet("idle"); }
+    };
+    addEventListener(labStart, onRoom); addEventListener(labSync, onSync);
+    return () => { removeEventListener(labStart, onRoom); removeEventListener(labSync, onSync); };
+  }, []);
   useEffect(() => {
     refresh();
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
+  }, []);
+  // Seat the centrifuge on the counter painted in room.webp (background: cover, counter at ~71% of the image height).
+  useEffect(() => {
+    const machine = chamber.current?.closest<HTMLElement>(".bl-machine"), lab = machine?.closest<HTMLElement>(".benchlab");
+    if (!machine || !lab) return;
+    const seat = () => {
+      if (!chamber.current) return; // the page was left while a resize was on its way
+      const room = lab.getBoundingClientRect(), body = chamber.current!.getBoundingClientRect();
+      const height = Math.max(room.height, room.width * 732 / 1300);
+      const counter = room.top + (room.height - height) / 2 + height * .71;
+      const current = parseFloat(machine.style.getPropertyValue("--table-shift")) || 0;
+      // Narrower layouts stack panels under the machine, so it stays in flow there.
+      const shift = matchMedia("(min-width: 1151px)").matches ? Math.min(Math.max(0, counter - (body.bottom - current)), body.height * .6) : 0;
+      machine.style.setProperty("--table-shift", shift + "px");
+    };
+    const observer = new ResizeObserver(seat);
+    observer.observe(lab);
+    // The panels beside it change height (e.g. picking a book hides the Subject field) and move it within its row.
+    for (const panel of machine.parentElement!.children) observer.observe(panel);
+    return () => observer.disconnect();
   }, []);
   useEffect(() => {
     return () => {
@@ -94,6 +269,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       clearTimeout(pageTransition.current);
     };
   }, []);
+  const book = books.find(b => b.fileId === bookId),
+    chosenTopic = book?.topics.find(t => t.id === topicId);
   const active = !!session,
     progress = active
       ? Math.min(1, Math.max(0, 1 - timer.remaining / timer.total))
@@ -103,10 +280,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const status = active
     ? timer.running
       ? "Separating"
-      : "Paused"
+      : tr("Paused")
     : last
-      ? "Sample complete"
-      : "Ready";
+      ? tr("Sample complete")
+      : tr("Ready");
   const valid =
     subject.trim() &&
     topic.trim() &&
@@ -122,11 +299,16 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       )
         .join("")
         .toUpperCase();
+    // Count pages of the chosen topic, or of the whole chosen book when the topic is typed by hand.
+    linked.current = chosenTopic ? { fileId: bookId, from: chosenTopic.from, to: chosenTopic.to } : book ? { fileId: bookId, from: 1, to: Infinity } : null;
+    sessionPages.current = new Set();
+    counting.current = true;
     setSession({
       id,
       subject: subject.trim(),
       topic: topic.trim(),
       minutes: +minutes,
+      ...(note.trim() ? { note: note.trim() } : {}),
     });
     completed(null);
     notify("");
@@ -153,6 +335,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     stageSet("braking");
 
     timer.reset(0);
+    counting.current = false;
     setSession(null);
     completed(null);
     notify("Session stopped.");
@@ -160,7 +343,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const time =
     (!active || stage === "loading" || (stage === "closing" && !timer.running && timer.remaining === timer.total)) && timer.phase === 0 && valid
       ? String(+minutes).padStart(2, "0") + ":00"
-      : timer.time;
+      : timer.phase === 1 && !timer.running && timer.remaining === timer.total && breakValid
+        ? String(+breakMinutes).padStart(2, "0") + ":00"
+        : timer.time;
   useEffect(() => {
 
     let id = 0,
@@ -188,6 +373,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           else if (last) {
             stageSet("reveal");
             transition.current = setTimeout(() => {
+              if (!autoTransfer) {
+                if (!doorTouched.current) doorSet(true);
+                stageSet("waiting");
+                notify("Tap the sample in the centrifuge, then an empty cabinet slot.");
+                return;
+              }
               const index = samples.findIndex(s => s.id === last.id);
               if (index < 0) { stageSet("idle"); return; }
               pageSet(samples[index].page);
@@ -203,7 +394,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     }
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
-  }, [target, active, timer.running, stage, last]);
+  }, [target, active, timer.running, stage, last, autoTransfer]);
   useEffect(() => {
     if (stage !== "transfer") return;
     const src = target?.querySelector<HTMLElement>(".specimen .rotor-vial");
@@ -216,7 +407,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     };
     if (!src || !dest || !rack) { finish(); return; }
     const flight = document.createElement("img");
-    flight.src = art("sample");
+    flight.src = art(last && origin(last) ? "sample-" + origin(last) : "sample");
     flight.alt = "";
     flight.className = "sample-flight";
     rack.insertBefore(flight, dest);
@@ -264,7 +455,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       ))}
     </span>
   );
-  const arriving = last && ["braking", "opening", "reveal", "transfer"].includes(stage) ? last.id : null;
+  const arriving = last && ["braking", "opening", "reveal", "transfer"].includes(stage) ? last.id : null,
+    // A finished sample waiting in the centrifuge for a manual move; its saved slot shows as empty meanwhile.
+    held = last && stage === "waiting" ? last.id : null;
   const selected = samples.find(s => s.id === selectedId) ?? null;
   function saveLabel(event: React.FormEvent) {
     event.preventDefault();
@@ -277,23 +470,49 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       notify("Label updated.");
     } catch { notify("Could not save this label. Try again."); }
   }
-  const count = samples.filter(s => s.id !== arriving).length;
-  const pageCount = Math.max(4, samples.reduce((max, s) => Math.max(max, s.page + 1), 0));
-  const pageNumbers = pageCount <= 7
-    ? Array.from({ length: pageCount }, (_, index) => index)
-    : [...new Set([0, Math.max(1, page - 1), page, Math.min(pageCount - 2, page + 1), pageCount - 1])].sort((a, b) => a - b);
-  function goToPage(nextPage: number) {
-    if (nextPage < 0 || nextPage >= pageCount || nextPage === page || arriving || pageMotion) return;
-    const direction = nextPage > page ? "next" : "previous";
-    setPageDirection(direction);
-    setPageMotion({ from: page, to: nextPage, direction });
+  // Once the front rack fills, it returns to the rear row and the next rack with space comes forward.
+  const seenWithSpace = useRef("");
+  useEffect(() => {
+    const key = page + ":" + activeShelf;
+    if (shelfCount(page, activeShelf) < 6) { seenWithSpace.current = key; return; }
+    if (seenWithSpace.current !== key || !door || arriving || held || moving || pageMotion) return;
+    seenWithSpace.current = "";
+    let to = { page, shelf: 0 };
+    while (shelfCount(to.page, to.shelf) >= 6) to = to.shelf < 2 ? { ...to, shelf: to.shelf + 1 } : { page: to.page + 1, shelf: 0 };
+    const from = { page, shelf: activeShelf };
+    pageTransition.current = setTimeout(() => swapRack(from, to), 500);
+  }, [samples, page, activeShelf, door, arriving, held, moving, pageMotion]);
+  function swapRack(from: { page: number; shelf: number }, to: { page: number; shelf: number }) {
+    setPageMotion({ from: from.page, to: to.page, fromShelf: from.shelf, toShelf: to.shelf, direction: "swap" });
     pageTransition.current = setTimeout(() => {
-      pageSet(nextPage);
+      pageSet(to.page);
+      setActiveShelf(to.shelf);
       setPageMotion(null);
-    }, 620);
+    }, 820);
+  }
+  const count = samples.filter(s => s.id !== arriving && s.id !== held).length;
+  const rackFill: Record<string, number> = {};
+  for (const s of samples) rackFill[s.page + ":" + s.shelf] = (rackFill[s.page + ":" + s.shelf] ?? 0) + 1;
+  const fullRacks = Object.values(rackFill).filter(n => n >= 6).length;
+  // Tubes given as a blood transfusion in My Hospital: out of the cabinet, still part of the study record.
+  const transfused = useMemo(() => {
+    const given = readUsed(localStorage);
+    return readSamples(localStorage).filter(s => given[s.id]).map(s => ({ ...s, ...given[s.id] }));
+  }, [samples]);
+  const studyHours = [...samples, ...transfused].reduce((sum, s) => sum + s.minutes, 0) / 60;
+  // Pages are open-ended: the bar shows five page numbers around the current one.
+  // Each visible page is one rack; storage keeps (page, shelf), so rack n is shelf n % 3 of storage page n / 3.
+  // The rear row previews the next three racks.
+  const rack = page * 3 + activeShelf;
+  const pageNumbers = Array.from({ length: 5 }, (_, i) => Math.max(0, rack - 2) + i);
+  function goToPage(next: number) {
+    if (next < 0 || next === rack || arriving || pageMotion) return;
+    setPageDirection(next > rack ? "next" : "previous");
+    swapRack({ page, shelf: activeShelf }, { page: Math.floor(next / 3), shelf: next % 3 });
   }
   async function chooseSlot(shelf: number, slot: number, pageNumber = page) {
     const destination = { page: pageNumber, shelf, slot };
+    if (held) { placeHeld(destination); return; }
     if (!moving) { reserve(preferred && preferred.page === pageNumber && preferred.shelf === shelf && preferred.slot === slot ? null : destination); return; }
     const source = samples.find(s => s.id === moving);
     try {
@@ -319,6 +538,20 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       });
     } catch { notify("Could not save this move. Try again."); }
   }
+  function placeHeld(destination: { page: number; shelf: number; slot: number }) {
+    const current = samples.find(s => s.id === held);
+    if (!held || !current) return;
+    if (!picked) { notify("Tap the sample in the centrifuge first."); return; }
+    const same = current.page === destination.page && current.shelf === destination.shelf && current.slot === destination.slot;
+    try {
+      if (!same && !moveCabinetSample(localStorage, held, destination)) { notify("Slot unavailable. Choose another."); return; }
+    } catch { notify("Could not save this move. Try again."); return; }
+    refresh();
+    pick(false);
+    pageSet(destination.page);
+    setActiveShelf(destination.shelf);
+    stageSet("transfer");
+  }
   function addSample() {
     if (!valid) return;
     const firstFree = Array.from({ length: 6 }, (_, i) => i).find(slot => !samples.some(s => s.page === page && s.shelf === activeShelf && s.slot === slot));
@@ -335,12 +568,14 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   }
   function toggle() {
     if (active) pauseOrResume();
-    else if (!locked && timer.phase === 1)
-      timer.toggle();
+    // A break may start while the centrifuge is still winding down after the session (the animation takes several seconds).
+    else if (!active && timer.phase === 1)
+      // A fresh break picks up the latest Break (minutes) value.
+      !timer.running && timer.remaining === timer.total && breakValid ? timer.start(+breakMinutes * 60000, 1) : timer.toggle();
     else if (!locked && !active) start();
   }
   function renderStand(pageNumber: number, shelfNumber: number, className: string) {
-    const stand = Array.from({ length: 6 }, (_, i) => samples.find(s => s.page === pageNumber && s.shelf === shelfNumber && s.slot === i));
+    const stand = Array.from({ length: 6 }, (_, i) => samples.find(s => s.page === pageNumber && s.shelf === shelfNumber && s.slot === i && s.id !== held));
     return (
       <div data-cabinet-page={pageNumber} data-cabinet-shelf={shelfNumber} className={`rack stand ${className}`}>
         <img className="rack-frame" src={art("rack")} alt="" />
@@ -356,12 +591,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
             style={{ "--slot": i } as React.CSSProperties}
             onClick={() => { select(s.id); setDraft(null); detailDialog.current?.showModal(); }}
           >
-            <img src={art("sample")} alt="" />
+            <img src={art(origin(s) ? "sample-" + origin(s) : "sample")} alt="" />
             <PaperLabel sample={s} inTransfer={s.id === arriving} compact />
           </button>
         ) : (
           <button key={i} type="button" className="empty-slot" style={{ "--slot": i } as React.CSSProperties}
-            aria-label={`Empty slot ${i + 1}, shelf ${shelfNumber + 1}, page ${pageNumber + 1}`}
+            aria-label={`Empty slot ${i + 1}, page ${pageNumber * 3 + shelfNumber + 1}`}
             aria-pressed={!!preferred && preferred.page === pageNumber && preferred.shelf === shelfNumber && preferred.slot === i}
             disabled={!door || !!arriving || !!pageMotion} onClick={() => chooseSlot(shelfNumber, i, pageNumber)} />
         ))}
@@ -370,73 +605,97 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   }
   return (
     <>
-      <div className="clock row">
-        <a href="#focus-lab" title="Focus Lab">
+      <div className={"clock row" + (rang ? " rang" : "") + (timer.running ? " running" : "")}>
+        <a href="#focus-lab" title={tr("Focus Lab")}>
           <FlaskConical />
         </a>
         <select
-          aria-label="Timer mode"
+          aria-label={tr("Timer mode")}
           disabled={locked || active}
           value={timer.phase}
           onChange={(e) => timer.reset(+e.target.value)}
         >
-          <option value={0}>Focus</option>
-          <option value={1}>Break</option>
+          <option value={0}>{tr("Focus")}</option>
+          <option value={1}>{tr("Break")}</option>
         </select>
         <b role="timer">{time}</b>
         <button
-          aria-label={timer.running ? "Pause timer" : "Start or resume timer"}
+          aria-label={timer.running ? tr("Pause timer") : "Start or resume timer"}
           onClick={toggle}
         >
           {timer.running ? <Pause /> : <Play />}
         </button>
         <button
-          aria-label="Reset timer"
+          aria-label={tr("Reset timer")}
           disabled={stage === "transfer" || stage === "braking"}
           onClick={stop}
         >
           <Square />
         </button>
+        <PetBuddy sleeping={timer.phase === 1} happyAt={petHappy} />
       </div>
       {target &&
         createPortal(
           <section className="benchlab">
             <div className="bl-title">
               <FlaskConical />
-              <h2>Focus Laboratory</h2>
-              <small>Study simulation</small>
+              <h2>{tr("Focus Laboratory")}</h2>
+              <small>{tr("Study simulation")}</small>
             </div>
             <div className="bl-grid">
               <section className="fl-panel">
-                <h3>Study session</h3>
+                <h3>{tr("Study session")}</h3>
                 <label>
-                  Subject
-                  <input
-                    list="focus-subjects"
-                    maxLength={80}
-                    disabled={active}
-                    value={subject}
-                    onChange={(e) => subjectSet(e.target.value)}
-                  />
+                  {tr("Book")}
+                  <select disabled={active} value={bookId} onChange={(e) => {
+                    const b = books.find(x => x.fileId === e.target.value);
+                    setBookId(e.target.value);
+                    setTopicId("");
+                    if (b) { subjectSet(bookName(b)); topicSet(""); }
+                  }}>
+                    <option value="">{tr("Other (type a subject)")}</option>
+                    {books.map(b => <option key={b.fileId} value={b.fileId}>{bookName(b)}</option>)}
+                  </select>
                 </label>
-                <datalist id="focus-subjects">
-                  {["Cardiology", "Anatomy", "Pharmacology", "Pathology"].map(
-                    (x) => (
-                      <option key={x}>{x}</option>
-                    ),
-                  )}
-                </datalist>
+                {!book && <>
+                  <label>
+                    {tr("Subject")}
+                    <input list="focus-subjects" maxLength={80} disabled={active} value={subject} onChange={(e) => subjectSet(e.target.value)} />
+                  </label>
+                  <datalist id="focus-subjects">
+                    {["Cardiology", "Anatomy", "Pharmacology", "Pathology"].map((x) => <option key={x}>{x}</option>)}
+                  </datalist>
+                </>}
                 <label>
                   Topic
-                  <input
-                    maxLength={120}
-                    disabled={active}
-                    value={topic}
-                    onChange={(e) => topicSet(e.target.value)}
-                  />
+                  {book && (
+                    <select disabled={active} value={topicId} onChange={(e) => {
+                      setTopicId(e.target.value);
+                      const t = book.topics.find(x => x.id === e.target.value);
+                      topicSet(t ? t.title.slice(0, 120) : "");
+                    }}>
+                      <option value="">{book.topics.length ? "Other (type a topic)" : "Type a topic · add topics in Professor AI"}</option>
+                      {[
+                        // One group per index of the book (e.g. Obstetrics, Gynecology), then topics added by hand.
+                        ...(book.indexes ?? []).map(i => ({ key: i.page, label: i.name, topics: book.topics.filter(t => t.index === i.page) })),
+                        { key: 0, label: "Other topics", topics: book.topics.filter(t => !book.indexes?.some(i => i.page === t.index)) },
+                      ].filter(g => g.topics.length).map(g => (
+                        <optgroup key={g.key} label={g.label}>
+                          {g.topics.map(t => <option key={t.id} value={t.id}>{t.title} · p. {t.from}–{t.to}</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                  )}
+                  {!chosenTopic && <input maxLength={120} disabled={active} value={topic} placeholder={book ? tr("Topic name") : undefined}
+                    aria-label={book ? tr("Topic name") : undefined} onChange={(e) => topicSet(e.target.value)} />}
                 </label>
+                <details className="fl-note">
+                  <summary>Note{note.trim() ? " ✓" : ""}</summary>
+                  <textarea aria-label={tr("Session note")} maxLength={500} rows={3} disabled={active} value={note}
+                    placeholder="e.g. First time studying this topic, or a quick review" onChange={(e) => setNote(e.target.value)} />
+                </details>
                 <label>
-                  Duration (minutes)
+                  {tr("Duration (minutes)")}
                   <input
                     type="number"
                     min="1"
@@ -447,28 +706,70 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     onChange={(e) => duration(e.target.value)}
                   />
                 </label>
+                <label>
+                  {tr("Break (minutes)")}
+                  <input
+                    type="number"
+                    min="1"
+                    max="120"
+                    step="1"
+                    disabled={timer.phase === 1 && timer.running}
+                    value={breakMinutes}
+                    onChange={(e) => breakSet(e.target.value)}
+                  />
+                </label>
+                {last && last.pages !== undefined && !active && (
+                  <form className="fl-pages" onSubmit={(e) => {
+                    e.preventDefault();
+                    const n = +pagesDraft;
+                    if (!Number.isSafeInteger(n) || n < 0) return;
+                    try {
+                      if (updateSample(localStorage, last.id, { name: last.name ?? "", subject: last.subject, topic: last.topic, pages: n })) {
+                        completed({ ...last, pages: n });
+                        refresh();
+                        notify("Pages saved.");
+                      }
+                    } catch { notify("Could not save pages. Try again."); }
+                  }}>
+                    <label>
+                      {tr("Pages studied this session")}
+                      <input type="number" min="0" max="2000" step="1" value={pagesDraft} onChange={(e) => setPagesDraft(e.target.value)} />
+                    </label>
+                    <button type="submit" disabled={pagesDraft === String(last.pages)}>{tr("Save")}</button>
+                  </form>
+                )}
+                <label className="fl-check">
+                  <input type="checkbox" checked={autoBreak} onChange={(e) => { autoBreakSet(e.target.checked); localStorage.setItem("medquest.lab.autobreak", e.target.checked ? "1" : "0"); }} />
+                  {tr("Start break automatically")}
+                </label>
+                <label className="fl-check">
+                  <input type="checkbox" checked={autoNext} onChange={(e) => { autoNextSet(e.target.checked); localStorage.setItem("medquest.lab.autonext", e.target.checked ? "1" : "0"); }} />
+                  {tr("Start the next session after the break")}
+                </label>
               </section>
               <div
                 className={"bl-machine " + stage + (active ? " occupied" : "")}
               >
                 <div ref={chamber} className="bl-body" data-spinning={active && timer.running}>
-                  <img className="base" src={art("body")} alt="Centrifuge" />
+                  <img className="base" src={art("body")} alt={tr("Centrifuge")} />
                   <div className="bl-ellipse" style={machineLayers.rotor}>
                     <div ref={rotor} className="bl-wheel">
                       <img src={art("rotor")} alt="" />
                     </div>
                   </div>
-                  {(active || last || ["braking", "opening", "reveal", "transfer"].includes(stage)) &&
-                    (last && stage === "idle" ? [-1] : [1, -1]).map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance")} style={{ "--side": side } as React.CSSProperties}>
+                  {(active || last || ["braking", "opening", "reveal", "transfer", "waiting"].includes(stage)) &&
+                    (last && stage === "idle" ? [-1] : [1, -1]).map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance") + (side === 1 && picked ? " picked" : "")} style={{ "--side": side } as React.CSSProperties}
+                      {...(side === 1 && held ? { role: "button", tabIndex: 0, "aria-pressed": picked, "aria-label": "Pick up the finished sample",
+                        onClick: () => pick(p => !p), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(p => !p); } } } : {})}>
                       <span className="rotor-vial">
-                        <img src={side === -1 ? art("tube") : last ? art("sample") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
+                        <img src={side === -1 ? art("tube") : last ? art(origin(last) ? "sample-" + origin(last) : "sample") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
                         {side === 1 && !last && progress > 0 && <img className="plasma-layer" src="/focus/tube_whole_blood_v2.png" alt="" style={{clipPath: `inset(36% 0 ${64 - 33 * progress}% 0)`}} />}
                       </span>
                     </div>)}
                   <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
                   <div className="screen" style={machineLayers.clock} title={status}><b>{time}</b></div>
                   <span className="lcd-mode" style={machineLayers.mode}>{timer.phase ? "BREAK TIME" : "FOCUS TIME"}</span>
-                  <output ref={rpm} aria-label="Simulated RPM" aria-live="off" className="machine-rpm" style={machineLayers.rpm}>0</output>
+                  <output ref={rpm} aria-label={tr("Simulated RPM")} aria-live="off" className="machine-rpm" style={machineLayers.rpm}>0</output>
                   <div className="keys" style={machineLayers.controls}>
                     {["Start", "Pause / Resume", "Stop"].map((n, i) => (
                       <button
@@ -488,20 +789,29 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   </div>
                 </div>
               </div>
-              <section className="bl-progress">
-                <h3>Separation progress</h3>
+              <section ref={progressPanel} className={"bl-progress" + (progressOpen ? "" : " collapsed")}>
+                <h3>
+                  <button type="button" className="panel-toggle" aria-expanded={progressOpen} onClick={() => {
+                    if (progressOpen) progressOpenHeight.current = progressPanel.current?.offsetHeight ?? 0;
+                    progressOpenSet(o => !o);
+                  }}>
+                    Separation progress
+                    {!progressOpen && <small>{Math.floor(progress * 100)}%</small>}
+                    <ChevronDown />
+                  </button>
+                </h3>
                 <div className="bl-tube">
                   {active || last ? (
                     tube
                   ) : (
-                    <img src={art("tube")} alt="Empty sample tube" />
+                    <img src={art("tube")} alt={tr("Empty sample tube")} />
                   )}
                   <div>
-                    <b>Plasma</b>
+                    <b>{tr("Plasma")}</b>
                     <p>≈ 55%</p>
-                    <b>Buffy coat</b>
+                    <b>{tr("Buffy coat")}</b>
                     <p>&lt; 1%</p>
-                    <b>Red blood cells</b>
+                    <b>{tr("Red blood cells")}</b>
                     <p>≈ 45%</p>
                   </div>
                 </div>
@@ -509,105 +819,140 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 <strong>{Math.floor(progress * 100)}%</strong>
               </section>
               <section className="bl-store">
-                <h3>Sample cabinet · {count}</h3>
+                <div className="cab-head">
+                  <h3>Sample cabinet · {count}</h3>
+                  <details className="cab-stats">
+                    <summary aria-label={tr("Cabinet stats")}><CircleHelp /></summary>
+                    <dl>
+                      <dt>{tr("Samples stored")}</dt><dd>{count}</dd>
+                      <dt>{tr("Full racks")}</dt><dd>{fullRacks}</dd>
+                      <dt>{tr("Used for transfusion")}</dt><dd>{transfused.length}</dd>
+                      <dt>{tr("Total study time")}</dt><dd>{studyHours.toFixed(1)} h</dd>
+                    </dl>
+                  </details>
+                </div>
                 <div className={`cab ${door ? "opened" : ""} shelf-${activeShelf}`}>
-                  <div className="background-shelves" aria-label="Storage shelves">
-                    {[0, 1, 2].map(shelf => (
-                      <button key={shelf} type="button" className={activeShelf === shelf ? "selected" : ""}
-                        aria-label={`Open shelf ${shelf + 1}`} aria-pressed={activeShelf === shelf}
-                        disabled={!door || !!arriving || !!pageMotion} onClick={() => setActiveShelf(shelf)} />
+                  <div className="background-shelves" aria-label={tr("Storage shelves")}>
+                    {[1, 2, 3].map(ahead => rack + ahead).map(next => (
+                      <button key={next} type="button" aria-label={`Page ${next + 1}`}
+                        disabled={!door || !!arriving || !!pageMotion} onClick={() => goToPage(next)}>
+                        <b className="rear-number">{next + 1}</b>
+                        <span className="rear-rack">
+                          <img src={art("rack")} alt="" />
+                          {samples.filter(s => s.page * 3 + s.shelf === next && s.id !== held).map(s => (
+                            <img key={s.id} className="rear-tube" src={art(origin(s) ? "sample-" + origin(s) : "sample")} alt="" style={{ "--slot": s.slot } as React.CSSProperties} />
+                          ))}
+                        </span>
+                      </button>
                     ))}
                   </div>
                   <div className="rack-stage">
                     {pageMotion ? <>
-                      {renderStand(pageMotion.from, activeShelf, `outgoing ${pageMotion.direction}`)}
-                      {renderStand(pageMotion.to, activeShelf, `incoming ${pageMotion.direction}`)}
+                      {renderStand(pageMotion.from, pageMotion.fromShelf, `outgoing ${pageMotion.direction}`)}
+                      {renderStand(pageMotion.to, pageMotion.toShelf, `incoming ${pageMotion.direction}`)}
                     </> : renderStand(page, activeShelf, `active ${pageDirection}`)}
                   </div>
                   <div className="cab-door">
-                    <img src={art("door")} alt="" onClick={toggleDoor} />
                     {["left", "right"].map(side => (
-                      <button key={side} type="button" className={"cab-handle " + side}
-                        aria-label={`${door ? "Close" : "Open"} cabinet (${side} handle)`}
-                        aria-expanded={door} onClick={event => { event.stopPropagation(); toggleDoor(); }} />
+                      <div key={side} className={"cab-leaf " + side}>
+                        <img src={art("door")} alt="" />
+                        <button type="button" className={"cab-handle " + side}
+                          aria-label={`${door ? tr("Close") : tr("Open")} cabinet (${side} handle)`}
+                          aria-expanded={door} onClick={event => { event.stopPropagation(); toggleDoor(); }} />
+                      </div>
                     ))}
                   </div>
                 </div>
-                <div className="split">
-                  <button disabled={!!arriving || !!pageMotion || !page} onClick={() => goToPage(page - 1)}>
-                    Previous
-                  </button>
-                  <button type="button" onClick={toggleDoor} aria-expanded={door}>
-                    {door ? "Close cabinet" : "Open cabinet"}
-                  </button>
-                  <button
-                    disabled={!!arriving || !!pageMotion || page >= pageCount - 1}
-                    onClick={() => goToPage(page + 1)}
-                  >
-                    Next
-                  </button>
-                </div>
-                <nav className="cab-pagination" aria-label="Cabinet pages">
-                  <span className="pagination-orbit" aria-hidden="true">✦</span>
-                  {pageNumbers.map((number, index) => (
-                    <span className="cab-page-item" key={number}>
-                      {index > 0 && number - pageNumbers[index - 1] > 1 && <span className="cab-page-gap" aria-hidden="true">…</span>}
-                      <button type="button" className={page === number ? "active" : ""}
-                        aria-current={page === number ? "page" : undefined}
-                        aria-label={`Page ${number + 1}`} disabled={!!arriving || !!pageMotion}
-                        onClick={() => goToPage(number)}>{number + 1}</button>
-                    </span>
+                <button type="button" className="cab-door-toggle" onClick={toggleDoor} aria-expanded={door}>
+                  {door ? <DoorClosed /> : <DoorOpen />} {door ? tr("Close cabinet") : tr("Open cabinet")}
+                </button>
+                <nav className="cab-pagination" aria-label={tr("Cabinet pages")}>
+                  <button type="button" className="cab-arrow" aria-label={tr("Previous page")}
+                    disabled={!!arriving || !!pageMotion || !rack} onClick={() => goToPage(rack - 1)}><ChevronLeft /></button>
+                  {pageNumbers.map(number => (
+                    <button key={number} type="button" className={rack === number ? "active" : ""}
+                      aria-current={rack === number ? "page" : undefined}
+                      aria-label={`Page ${number + 1}`} disabled={!!arriving || !!pageMotion}
+                      onClick={() => goToPage(number)}>
+                      {number + 1}
+                      <i style={{ "--fill": samples.filter(s => s.page * 3 + s.shelf === number).length / 6 } as React.CSSProperties} />
+                    </button>
                   ))}
+                  <button type="button" className="cab-arrow" aria-label={tr("Next page")}
+                    disabled={!!arriving || !!pageMotion} onClick={() => goToPage(rack + 1)}><ChevronRight /></button>
                 </nav>
-                <small>Page {page + 1} · {pageCount} storage pages</small>
-                <button type="button" onClick={addSample} disabled={!door || !!arriving || !!moving || !!pageMotion || !valid}>Add Sample</button>
-                {moving && <div>Choose an empty slot. <button onClick={() => move(null)}>Cancel move</button></div>}
+                <small className="cab-page-caption">Page {rack + 1}</small>
+                <button type="button" onClick={addSample} disabled={!door || !!arriving || !!held || !!moving || !!pageMotion || !valid}>{tr("Add Sample")}</button>
+                <details className="cab-options">
+                  <summary>{tr("Options")} <ChevronDown /></summary>
+                  <label className="fl-check">
+                    <input type="checkbox" checked={autoTransfer} onChange={(e) => autoTransferSet(e.target.checked)} />
+                    {tr("Move finished samples automatically")}
+                  </label>
+                </details>
+                {transfused.length > 0 && (
+                  <details className="cab-used">
+                    <summary>Used for transfusion · {transfused.length} <ChevronDown /></summary>
+                    <ul>
+                      {transfused.map(s => (
+                        <li key={s.id}>
+                          <b>{s.name?.trim() || s.topic}</b>
+                          <span>{s.subject} · {s.topic}</span>
+                          <small>{s.minutes} min · {formatLabelDate(s.completedAt)} · given to {s.patient}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {moving && <div>{tr("Choose an empty slot.")} <button onClick={() => move(null)}>{tr("Cancel move")}</button></div>}
                 <dialog ref={detailDialog} className="sample-details" aria-labelledby="sample-detail-title" onClose={() => setDraft(null)}>
-                  <h2 id="sample-detail-title">Sample details</h2>
+                  <h2 id="sample-detail-title">{tr("Sample details")}</h2>
                   {selected && <PaperLabel sample={selected} inTransfer={selected.id === arriving} />}
                   {selected && draft && <form className="label-editor" onSubmit={saveLabel}>
-                    <label>Sample name / type<input value={draft.name} maxLength={60} placeholder="Unnamed Sample" onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-                    <label>Subject<input value={draft.subject} maxLength={60} required onChange={e => setDraft({ ...draft, subject: e.target.value })} /></label>
-                    <label>Topic<input value={draft.topic} maxLength={80} required onChange={e => setDraft({ ...draft, topic: e.target.value })} /></label>
-                    <div><button type="submit" disabled={!draft.subject.trim() || !draft.topic.trim()}>Save label</button>
-                      <button type="button" onClick={() => setDraft(null)}>Cancel</button></div>
+                    <label>{tr("Sample name / type")}<input value={draft.name} maxLength={60} placeholder={tr("Unnamed Sample")} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
+                    <label>{tr("Subject")}<input value={draft.subject} maxLength={60} required onChange={e => setDraft({ ...draft, subject: e.target.value })} /></label>
+                    <label>{tr("Topic")}<input value={draft.topic} maxLength={80} required onChange={e => setDraft({ ...draft, topic: e.target.value })} /></label>
+                    <div><button type="submit" disabled={!draft.subject.trim() || !draft.topic.trim()}>{tr("Save label")}</button>
+                      <button type="button" onClick={() => setDraft(null)}>{tr("Cancel")}</button></div>
                   </form>}
                   {selected && <div className="sample-record">
-                    <img src="/focus/tube_whole_blood_v2.png" alt="Blood sample tube" />
+                    <img src={origin(selected) ? `/focus/tube-${origin(selected)}.webp` : "/focus/tube_whole_blood_v2.png"} alt={tr("Blood sample tube")} />
+                    <div>
+                    <p className="sample-origin">{{ "": "Studied in the Focus Lab", room: "Studied in a study room", friends: `Studied with ${selected.friends} friend${selected.friends! > 1 ? "s" : ""} in a study room` }[origin(selected)]} · {selected.minutes} min</p>
+                    <details className="sample-more"><summary>{tr("More details")} <ChevronDown /></summary>
                     <dl>
-                      <dt>Sample ID</dt><dd>{selected.id}</dd>
-                      <dt>Sample name / type</dt><dd>{selected.name?.trim() || "Unnamed Sample"}</dd>
-                      <dt>Subject</dt><dd>{selected.subject}</dd>
-                      <dt>Topic</dt><dd>{selected.topic}</dd>
-                      <dt>Completed focus duration</dt><dd>{selected.minutes} min</dd>
-                      <dt>Completed on</dt><dd>{selected.completedAt != null && Number.isFinite(new Date(selected.completedAt).getTime())
-                        ? new Date(selected.completedAt).toLocaleString() : "Not recorded"}</dd>
-                      <dt>Status</dt><dd>Completed · {sampleLabel(selected, selected.id === arriving).status}</dd>
-                      <dt>Storage location</dt><dd>{sampleLabel(selected).location}</dd>
-                      <dt>Separation progress</dt><dd>100%</dd>
+                      <dt>{tr("Sample ID")}</dt><dd>{selected.id}</dd>
+                      <dt>{tr("Sample name / type")}</dt><dd>{selected.name?.trim() || "Unnamed Sample"}</dd>
+                      <dt>{tr("Subject")}</dt><dd>{selected.subject}</dd>
+                      <dt>{tr("Topic")}</dt><dd>{selected.topic}</dd>
+                      <dt>{tr("Completed focus duration")}</dt><dd>{selected.minutes} min</dd>
+                      {selected.pages !== undefined && <><dt>{tr("Pages studied")}</dt><dd>{selected.pages}</dd></>}
+                      {selected.note && <><dt>{tr("Note")}</dt><dd>{selected.note}</dd></>}
+                      <dt>{tr("Completed on")}</dt><dd>{selected.completedAt != null && Number.isFinite(new Date(selected.completedAt).getTime())
+                        ? new Date(selected.completedAt).toLocaleString() : tr("Not recorded")}</dd>
+                      <dt>{tr("Status")}</dt><dd>Completed · {sampleLabel(selected, selected.id === arriving).status}</dd>
+                      <dt>{tr("Storage location")}</dt><dd>{sampleLabel(selected).location}</dd>
+                      <dt>{tr("Separation progress")}</dt><dd>100%</dd>
                     </dl>
+                    </details>
+                    </div>
                   </div>}
                   <button type="button" disabled={!selected || !!arriving} onClick={() => {
                     if (selected) move(selected.id);
                     detailDialog.current?.close();
-                  }}>Move Sample</button>
+                  }}>{tr("Move Sample")}</button>
                   <button type="button" disabled={!selected || !!draft || selected.id === arriving} onClick={() => {
                     if (selected) setDraft({ name: selected.name ?? "", subject: selected.subject, topic: selected.topic });
-                  }}>Edit label</button>
-                  <button type="button" onClick={() => detailDialog.current?.close()}>Close details</button>
+                  }}>{tr("Edit label")}</button>
+                  <button type="button" onClick={() => detailDialog.current?.close()}>{tr("Close details")}</button>
                 </dialog>
               </section>
             </div>
             <div className="bl-foot">
-              <p role="status">{notice || "Laboratory achievements"}</p>
+              <p role="status">{notice}</p>
               {pending && (
-                <button onClick={() => save(pending)}>Retry save</button>
+                <button onClick={() => save(pending)}>{tr("Retry save")}</button>
               )}
-              {milestones.map((n) => (
-                <span key={n}>
-                  {samples.length >= n ? "✓" : "◇"} {n} samples
-                </span>
-              ))}
             </div>
           </section>,
           target,
@@ -646,15 +991,15 @@ function PaperLabel({ sample, inTransfer = false, compact = false }: { sample: S
       </span>
     );
   return (
-    <figure className="paper-label" aria-label="Sample label">
+    <figure className="paper-label" aria-label={tr("Sample label")}>
       <div className="label-head"><b>MEDQUEST FOCUS LAB</b><span>{label.status}</span></div>
       <strong className="label-name">{label.name}</strong>
       <dl>
-        <dt>ID</dt><dd>{label.id}</dd>
-        <dt>Subject</dt><dd>{label.subject}</dd>
-        <dt>Topic</dt><dd>{label.topic} · {label.minutes}</dd>
-        <dt>Created</dt><dd>{label.dateTime}</dd>
-        <dt>Location</dt><dd>{label.location}</dd>
+        <dt>{tr("ID")}</dt><dd>{label.id}</dd>
+        <dt>{tr("Subject")}</dt><dd>{label.subject}</dd>
+        <dt>{tr("Topic")}</dt><dd>{label.topic} · {label.minutes}</dd>
+        <dt>{tr("Created")}</dt><dd>{label.dateTime}</dd>
+        <dt>{tr("Location")}</dt><dd>{label.location}</dd>
       </dl>
       <Barcode id={label.id} />
     </figure>
