@@ -25,6 +25,7 @@ for (let i = 1; i <= 500; i++) {
     assert.equal(records[0].minutes, 45);
   }
 }
+assert.equal(JSON.parse(m.get("medquest.rewards.v1")).xp, 500 * 45); // 1 XP a minute, paid once per session
 console.log("Sample persistence, replay and milestones passed");
 
 const cabinetMap = new Map();

@@ -36,7 +36,7 @@ export const sections: Section[] = [
     ["Rate each flashcard honestly: Again comes back in a minute, Easy after three days.", "قيّم كل بطاقة بصراحة: Again بترجع بعد دقيقة، وEasy بعد تلات أيام."],
     ["The bell at the top has a line for each deck with cards due. Press it to open that deck.", "الجرس اللي فوق فيه إشعار لكل مجموعة بطاقات عليها مراجعة. اضغط عليه تفتح المجموعة دي."] ] },
   { page: "Focus Lab", what: ["A study timer that turns your time into samples and coins.", "تايمر مذاكرة بيحوّل وقتك لعينات وكوينز."], tips: [
-    ["Every minute you focus is a coin.", "كل دقيقة تركيز بكوين."],
+    ["Every minute you focus is a coin and 1 XP.", "كل دقيقة تركيز بكوين و1 XP."],
     ["Write the subject and topic before you start, so your statistics mean something later.", "اكتب المادة والموضوع قبل ما تبدأ عشان إحصائياتك تفيدك بعدين."],
     ["The timer stays at the top of every page: start it and go read.", "التايمر بيفضل فوق في كل الصفحات: شغّله وروح ذاكر."] ] },
   { page: "Study Plan", what: ["Your exam date and lectures become a day-by-day plan.", "ميعاد امتحانك ومحاضراتك بيبقوا خطة يوم بيوم."], tips: [

@@ -1,3 +1,4 @@
+import { grant } from "../wallet.ts";
 export type StudySession = {
   id: string;
   subject: string;
@@ -13,10 +14,13 @@ export type Sample = StudySession & { completedAt: number; name?: string; pages?
 export type StoredSample = Sample & { page: number; shelf: number; slot: number };
 const prefix = "medquest.focus.sample.v1.";
 export const milestones = [1, 100, 500] as const;
+export const XP_PER_MINUTE = 1;
+/** Stores a finished session once and pays its XP. Its coins are worked out from the stored sample (economy/wallet.ts). */
 export function storeSample(storage: Storage, sample: Sample) {
   const key = prefix + sample.id;
-  if (storage.getItem(key) === null)
-    storage.setItem(key, JSON.stringify(sample));
+  if (storage.getItem(key) !== null) return;
+  storage.setItem(key, JSON.stringify(sample));
+  grant(storage, { xp: Math.max(0, Math.floor(sample.minutes)) * XP_PER_MINUTE, coins: 0 });
 }
 const heldKey = "medquest.room.held.v1";
 /** Samples studied with friends wait here, outside the cabinet, until the student stores them by hand. */
