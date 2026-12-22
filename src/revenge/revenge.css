@@ -80,3 +80,15 @@
 .cue{background:none;color:#fff6c7;text-shadow:0 0 10px rgba(255,214,107,.7);background-image:linear-gradient(90deg,#ffd36b,#ffefa8);background-repeat:no-repeat;background-position:0 100%;background-size:100% 3px;padding-bottom:2px;border-radius:2px;animation:cue-draw .9s ease-out both,cue-glow 2.4s ease-in-out 1s infinite alternate}
 @keyframes cue-draw{from{background-size:0 3px}}
 @keyframes cue-glow{to{text-shadow:0 0 16px rgba(255,214,107,1);filter:brightness(1.15)}}
+
+.revenge-setup{grid-template-columns:minmax(0,1fr);padding:26px;border-radius:24px;background:radial-gradient(ellipse at 50% -10%,rgba(120,200,255,.2),transparent 55%),rgb(var(--veil) / .04);border-color:rgba(127,219,255,.25);box-shadow:0 22px 50px rgb(var(--s0) / .4),inset 0 1px 0 rgb(var(--veil) / .08)}
+.revenge-setup>.battle-leave,.revenge-review .row .battle-leave{justify-self:start;margin:0;text-decoration:none}
+.revenge-setup h2{font-size:26px;justify-self:center}
+.revenge-setup h2::after{content:"";display:block;width:90px;height:3px;margin:10px auto 0;border-radius:3px;background:linear-gradient(90deg,transparent,#7fdbff,transparent)}
+.revenge-setup .setup-note{margin:0;text-align:center}
+.revenge-paths button{justify-items:center;text-align:center;padding:22px 16px;border-radius:18px;transition:transform .15s,box-shadow .15s}
+.revenge-paths button:not(:disabled):hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(127,219,255,.25)}
+.revenge-paths button svg{width:40px;height:40px}
+.revenge-paths button b{font-size:18px}
+.revenge-paths button small{text-transform:none;letter-spacing:0;line-height:1.5}
+@media (prefers-reduced-motion:reduce){.revenge-paths button{transition:none}}

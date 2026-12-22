@@ -86,7 +86,7 @@
 @media (prefers-reduced-motion:reduce){.battle-result>*,.stars .on,.confetti i{animation:none}}
 /* Setup screen */
 .battle-setup{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:26px;border-radius:24px;background:radial-gradient(ellipse at 50% -10%,rgba(47,211,230,.16),transparent 55%),rgb(var(--veil) / .04);border:1px solid rgba(47,211,230,.22);box-shadow:0 22px 50px rgb(var(--s0) / .4),inset 0 1px 0 rgb(var(--veil) / .08)}
-.battle-setup h2{margin:0;font-size:26px;text-align:center}
+.battle-setup h2{margin:0;font-size:26px;justify-self:center}
 .battle-setup h2::after{content:"";display:block;width:90px;height:3px;margin:10px auto 0;border-radius:3px;background:linear-gradient(90deg,transparent,#ffd36b,transparent)}
 .setup-count{display:grid;grid-template-columns:auto 1fr 80px;gap:14px;align-items:center}
 .setup-count input[type=range]{accent-color:#2fd3e6;width:100%}

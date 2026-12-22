@@ -180,7 +180,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
 
   const leave = () => { if (!fight.answered && !missed || confirm(tr("Leave this battle? Your progress in it is lost."))) change(); };
   return (
-    <section className="battle" aria-label={`Battle with ${monster.name}`}>
+    <section className="battle" aria-label={trf("Battle with {name}", { name: monster.name })}>
       {!fight.result && <button className="battle-leave" onClick={leave}><ArrowLeft /> {tr("Back")}</button>}
       <div className={`battle-stage ${fx}`} style={{ "--hit": rig.glow } as CSSProperties}>
         <div className="battle-bg" style={{ backgroundImage: `url(./battle/${monster.background}.webp)` }} />
@@ -189,15 +189,15 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
         </div>
         {!ready && <div className="battle-result" role="status"><p>{tr("Loading the battle…")}</p></div>}
         <div className="battle-bar foe-bar">
-          <b>{monster.name}</b> <small>{monster.rank}</small>
+          <b>{monster.name}</b> <small>{tr(monster.rank)}</small>
           <span className="hp" role="meter" aria-label={tr("Monster health")} aria-valuemin={0} aria-valuemax={fight.hp} aria-valuenow={fight.monsterHp}>
             <i style={{ width: `${(100 * Math.max(0, fight.monsterHp)) / fight.hp}%` }} />
           </span>
         </div>
-        <button className="battle-bar battle-sound" aria-pressed={!muted} aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => { setMuted(!muted); mute(!muted); }}>
+        <button className="battle-bar battle-sound" aria-pressed={!muted} aria-label={tr(muted ? "Turn sound on" : "Turn sound off")} onClick={() => { setMuted(!muted); mute(!muted); }}>
           {muted ? <VolumeX /> : <Volume2 />}
         </button>
-        <div className={`battle-bar you-bar${fight.shield ? " shielded" : ""}`} aria-label={`${fight.hearts} of ${fight.maxHearts} hearts left${fight.shield ? ", shield on" : ""}`}>
+        <div className={`battle-bar you-bar${fight.shield ? " shielded" : ""}`} aria-label={trf("{n} of {max} hearts left", { n: fight.hearts, max: fight.maxHearts }) + (fight.shield ? tr(", shield on") : "")}>
           {fight.maxHearts <= 6
             ? Array.from({ length: fight.maxHearts }, (_, i) => <span key={i} className={i < fight.hearts ? "heart" : "heart lost"}>♥</span>)
             : <><span className="heart">♥</span><b>{fight.hearts}/{fight.maxHearts}</b></>}
@@ -214,9 +214,9 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
             <div className={`battle-result ${won ? "victory" : "defeat"}`} role="status">
               {won && <div className="confetti" aria-hidden="true">{sparks.map((p, i) => <i key={i} style={{ left: `${p.left}%`, animationDelay: `${(i % 8) * 0.08}s` }} />)}</div>}
               <Portrait />
-              <small className="result-kicker">{won ? "Victory" : "Defeat"}</small>
-              <h2>{won ? `${monster.name} defeated!` : tr("You fainted…")}</h2>
-              <div className="stars" aria-label={`${sc.stars} of 3 stars`}>
+              <small className="result-kicker">{tr(won ? "Victory" : "Defeat")}</small>
+              <h2>{won ? trf("{name} defeated!", { name: monster.name }) : tr("You fainted…")}</h2>
+              <div className="stars" aria-label={trf("{n} of 3 stars", { n: sc.stars })}>
                 {[1, 2, 3].map((n) => <span key={n} className={n <= sc.stars ? "on" : ""} style={{ animationDelay: `${0.25 + n * 0.18}s` }}>★</span>)}
               </div>
               <dl className="result-stats">
@@ -225,17 +225,17 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
                 <div><dt>{tr("Hearts left")}</dt><dd>{Math.max(0, fight.hearts)}/{fight.maxHearts}</dd></div>
               </dl>
               <p className="result-reward">
-                {fresh ? <>+{fresh * xpPerQuestion} XP{won && <> · <span className="gold">+{fresh * coinsPerFreshWin} coins</span></>}</> : "No XP: you solved all these questions before"}
+                {fresh ? <>+{fresh * xpPerQuestion} XP{won && <> · <span className="gold">{trf("+{n} coins", { n: fresh * coinsPerFreshWin })}</span></>}</> : tr("No XP: you solved all these questions before")}
               </p>
               {won && (
                 <div className="result-medal">
-                  <span><b className={got?.toLowerCase()}>{got ? `${got} medal` : "No medal yet"}</b> · {wins} {wins === 1 ? "win" : "wins"}</span>
+                  <span><b className={got?.toLowerCase()}>{got ? trf("{medal} medal", { medal: tr(got) }) : tr("No medal yet")}</b> · {trf(wins === 1 ? "{n} win" : "{n} wins", { n: wins })}</span>
                   {next && <span className="beast-next"><i style={{ width: `${(100 * wins) / next[1]}%` }} /></span>}
-                  <small>{next ? `${next[1] - wins} more for ${next[0]}` : tr("All medals earned")}</small>
+                  <small>{next ? trf("{n} more for {medal}", { n: next[1] - wins, medal: tr(next[0]) }) : tr("All medals earned")}</small>
                 </div>
               )}
               <div className="result-actions">
-                <button className="action" onClick={again}>{won ? "Fight again" : "Try again"}</button>
+                <button className="action" onClick={again}>{tr(won ? "Fight again" : "Try again")}</button>
                 <button className="result-back" onClick={change}>{tr("Change battle")}</button>
                 <a className="result-back" href="#game-arena">{tr("Back to Game Arena")}</a>
               </div>
@@ -266,8 +266,8 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
             {items.map((it) => {
               const n = owned[it.id];
               return (
-                <button key={it.id} disabled={!n || busy || !ready} title={n ? it.about : `${it.about}. Buy it in the Shop.`} onClick={() => use(it.id)}>
-                  <img src={`./shop/${it.id}.webp`} alt="" /> <span>{it.name}</span> <b>{n}</b>
+                <button key={it.id} disabled={!n || busy || !ready} title={n ? tr(it.about) : `${tr(it.about)}. ${tr("Buy it in the Shop.")}`} onClick={() => use(it.id)}>
+                  <img src={`./shop/${it.id}.webp`} alt="" /> <span>{tr(it.name)}</span> <b>{n}</b>
                 </button>
               );
             })}

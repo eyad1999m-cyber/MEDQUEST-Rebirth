@@ -26,6 +26,7 @@ import "./rush.css";
 import { Portrait } from "../avatar/Portrait";
 import { loadLook } from "../avatar/colors";
 import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 const developer =
   import.meta.env.DEV && new URLSearchParams(location.search).has("rushDev");
 const maxQuestions = 100;
@@ -164,7 +165,7 @@ function Game({ exit }: { exit: () => void }) {
       </summary>
       {(["music", "sfx"] as const).map((k) => (
         <label key={k}>
-          {k === "music" ? "Music" : "Sound effects"}
+          {tr(k === "music" ? "Music" : "Sound effects")}
           <input
             type="range"
             min="0"
@@ -181,13 +182,13 @@ function Game({ exit }: { exit: () => void }) {
           checked={reduced}
           onChange={(e) => reduce(e.target.checked)}
         />{" "}
-        Reduce motion
+        {tr("Reduce motion")}
       </label>
     </details>
   );
   const source = (i: number) => {
     const s = g.deck[i].citations[0];
-    return "Sample · " + s.lectureId + " · p. " + s.page;
+    return tr("Sample") + " · " + s.lectureId + " · p. " + s.page;
   };
   function icon(name: string) {
     return <img data-token={name} src={art!.images[name].src} alt={name} />;
@@ -205,7 +206,7 @@ function Game({ exit }: { exit: () => void }) {
       {!art ? (
         <article>
           {error
-            ? "Could not preload artwork. Reopen to retry."
+            ? tr("Could not preload artwork. Reopen to retry.")
             : tr("Preparing Desk Rush…")}
           <button onClick={exit}>{tr("Close")}</button>
         </article>
@@ -253,7 +254,7 @@ function Game({ exit }: { exit: () => void }) {
               <>
                 <div className="hud">
                   <div>
-                    <div className="row hearts" aria-label={g.lives + " lives"}>
+                    <div className="row hearts" aria-label={trf("{n} lives", { n: g.lives })}>
                       {[1, 2, 3].map((i) => (
                         <span
                           key={i}
@@ -264,13 +265,12 @@ function Game({ exit }: { exit: () => void }) {
                       ))}
                     </div>
                     <b>
-                      {g.combo}× Combo · Best {g.best}
+                      {trf("{n}× Combo · Best {best}", { n: g.combo, best: g.best })}
                     </b>
                   </div>
                   <div className="route">
                     <b>
-                      {Math.floor(g.distance)} m · {g.index}/{count} answered ·{" "}
-                      {g.correct} correct
+                      {trf("{d} m · {i}/{count} answered · {c} correct", { d: Math.floor(g.distance), i: g.index, count, c: g.correct })}
                     </b>
                     <progress value={g.index} max={count} />
                   </div>
@@ -291,10 +291,10 @@ function Game({ exit }: { exit: () => void }) {
                     <b>
                       {g.shield && (
                         <span className="shield-live">
-                          {icon("shield")} Shield active{" "}
+                          {icon("shield")} {tr("Shield active")}{" "}
                         </span>
                       )}
-                      {g.boost > 0 ? "Boost " + g.boost.toFixed(1) + "s" : ""}
+                      {g.boost > 0 ? trf("Boost {n}s", { n: g.boost.toFixed(1) }) : ""}
                     </b>
                   </div>
                 </div>
@@ -378,7 +378,7 @@ function Game({ exit }: { exit: () => void }) {
             <>
               {g.laneMode && p === "running" && g.z >= trackRules.laneQuestionAt && g.deck[g.index] && (
                 <div className="lane-question" role="status">
-                  <small>Question {g.index + 1} / {count} · steer into the right answer</small>
+                  <small>{trf("Question {i} / {count} · steer into the right answer", { i: g.index + 1, count })}</small>
                   <h2>{g.deck[g.index].stem}</h2>
                 </div>
               )}
@@ -386,7 +386,7 @@ function Game({ exit }: { exit: () => void }) {
                 <div className="count">
                   {p === "countdown"
                     ? g.age >= 3
-                      ? "GO!"
+                      ? tr("GO!")
                       : 3 - Math.floor(g.age)
                     : g.won
                       ? tr("Victory")
@@ -405,21 +405,18 @@ function Game({ exit }: { exit: () => void }) {
                           {tr("Resume")}
                         </button>
                         <button onClick={exit}>
-                          End run & return to Game Arena
+                          {tr("End run & return to Game Arena")}
                         </button>
                       </>
                     ) : p === "ready" ? (
                       <>
-                        <small>Desk Rush · {count} gates</small>
+                        <small>{trf("Desk Rush · {count} gates", { count })}</small>
                         <h2>{tr("Ready to run?")}</h2>
                         <p>
                           {tr("Use A / D, arrow keys or swipe to collect items. Dodge desk obstacles and follow the coin trails. Gates marked ? bring a medical question.")}{" "}
                           {tr(answerStyles[style].about)}
                         </p>
-                        <p>
-                          Three hearts · One shield absorbs one hit · Esc to
-                          pause
-                        </p>
+                        <p>{tr("Three hearts · One shield absorbs one hit · Esc to pause")}</p>
                         <button
                           className="action"
                           onClick={() => {
@@ -438,7 +435,7 @@ function Game({ exit }: { exit: () => void }) {
                       <>
                         <div className="split">
                           <small className="cyan">
-                            Question gate {g.index + 1} / {count}
+                            {trf("Question gate {i} / {count}", { i: g.index + 1, count })}
                           </small>
                           <button
                             title={tr("Pause question")}
@@ -448,7 +445,7 @@ function Game({ exit }: { exit: () => void }) {
                           </button>
                         </div>
                         <h2>{q.stem}</h2>
-                        <p>{source(g.index)} · Take your time</p>
+                        <p>{source(g.index)} · {tr("Take your time")}</p>
                         <div className="answers">
                           {q.choices.map((s, i) => (
                             <button key={i} onClick={() => g.answer(i)}>
@@ -462,7 +459,7 @@ function Game({ exit }: { exit: () => void }) {
                       <>
                         <small className={g.ok ? "cyan" : "gold"}>
                           {g.ok
-                            ? "Correct · " + g.combo + "× combo"
+                            ? trf("Correct · {n}× combo", { n: g.combo })
                             : g.protectedHit
                               ? tr("Shield absorbed the hit")
                               : tr("One heart lost")}
@@ -488,7 +485,7 @@ function Game({ exit }: { exit: () => void }) {
                         <p>
                           {g.won
                             ? tr("You reached the final gate.")
-                            : "Review the explanations and try another run."}
+                            : tr("Review the explanations and try another run.")}
                         </p>
                         <div className="results">
                           {Object.entries({
@@ -507,14 +504,13 @@ function Game({ exit }: { exit: () => void }) {
                             Duration: Math.round(g.elapsed) + " s",
                           }).map(([k, v]) => (
                             <div key={k}>
-                              {k}
+                              {tr(k)}
                               <strong>{v}</strong>
                             </div>
                           ))}
                         </div>
                         <button onClick={() => mistakes(!review)}>
-                          {review ? tr("Hide") : tr("Review")} mistakes (
-                          {g.index - g.correct})
+                          {trf(review ? "Hide mistakes ({n})" : "Review mistakes ({n})", { n: g.index - g.correct })}
                         </button>
                         {review &&
                           g.answers.map((a, i) => {
@@ -522,7 +518,7 @@ function Game({ exit }: { exit: () => void }) {
                             return a === t.correct ? null : (
                               <div key={i}>
                                 <b>{t.stem}</b>
-                                <p>Your answer · {t.choices[a]}</p>
+                                <p>{tr("Your answer")} · {t.choices[a]}</p>
                                 <b className="cyan">{t.choices[t.correct]}</b>
                                 <p>
                                   {t.explanation} · {source(i)}

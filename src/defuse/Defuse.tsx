@@ -108,20 +108,20 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
         )}
         {!bomb.result && <div className="lcd" role="timer" aria-label={tr("Bomb timer")}>{clock(bombLeft)}</div>}
         <div className="defuse-bar">{tr("Defused wires")} <bdi>{bomb.right}/{bomb.goal}</bdi></div>
-        <button className="defuse-bar defuse-sound" aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>
+        <button className="defuse-bar defuse-sound" aria-label={tr(muted ? "Turn sound on" : "Turn sound off")} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>
         {bomb.result && (
           <div className={`defuse-result ${defused ? "won" : "lost"}`} role="status">
             <Portrait />
-            {defused ? <h2>{tr("Bomb defused!")}</h2> : <h2 className="sr-only">Boom! {bomb.cause === "fuse" ? "The question fuse ran out" : "The bomb timer ran out"}</h2>}
-            {boom && <p>{bomb.cause === "fuse" ? `You took longer than ${questionSeconds} s on one question.` : "The bomb timer hit zero."}</p>}
+            {defused ? <h2>{tr("Bomb defused!")}</h2> : <h2 className="sr-only">{tr(bomb.cause === "fuse" ? "The question fuse ran out" : "The bomb timer ran out")}</h2>}
+            {boom && <p>{bomb.cause === "fuse" ? trf("You took longer than {q} s on one question.", { q: questionSeconds }) : tr("The bomb timer hit zero.")}</p>}
             <dl className="result-stats">
               <div><dt>{tr("Right")}</dt><dd>{bomb.right}/{bomb.goal}</dd></div>
               <div><dt>{tr("Wrong")}</dt><dd>{bomb.wrong}</dd></div>
               <div><dt>{tr("Time left")}</dt><dd>{defused ? clock(bombLeft) : "00:00"}</dd></div>
             </dl>
-            {bomb.right > 0 && <p className="result-reward">{fresh ? <>+{fresh * xpPerQuestion} XP{defused && <> · <span className="gold">+{fresh * coinsPerFreshWin} coins</span></>}</> : "No XP: you solved all these questions before"}</p>}
+            {bomb.right > 0 && <p className="result-reward">{fresh ? <>+{fresh * xpPerQuestion} XP{defused && <> · <span className="gold">{trf("+{n} coins", { n: fresh * coinsPerFreshWin })}</span></>}</> : tr("No XP: you solved all these questions before")}</p>}
             <div className="result-actions">
-              <button className="action" onClick={again}>{defused ? "Play again" : "Try again"}</button>
+              <button className="action" onClick={again}>{tr(defused ? "Play again" : "Try again")}</button>
               <button className="result-back" onClick={change}>{tr("Change timer")}</button>
               <a className="result-back" href="#game-arena">{tr("Back to Game Arena")}</a>
             </div>
@@ -131,7 +131,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
       {!bomb.result && (
         <div className="battle-question">
           <div className="fuse" role="meter" aria-label={tr("Question fuse")} aria-valuemin={0} aria-valuemax={questionSeconds} aria-valuenow={Math.ceil(fuseLeft / 1000)}>
-            <i style={{ width: `${(100 * fuseLeft) / (questionSeconds * 1000)}%` }} /><span>{Math.ceil(fuseLeft / 1000)} s</span>
+            <i style={{ width: `${(100 * fuseLeft) / (questionSeconds * 1000)}%` }} /><span>{trf("{n} s", { n: Math.ceil(fuseLeft / 1000) })}</span>
           </div>
           <p dir="auto">{q.stem}</p>
           <div className="battle-choices">

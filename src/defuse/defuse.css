@@ -39,7 +39,7 @@
 .fuse span{position:relative;display:block;text-align:center;font-weight:800;font-size:13px;line-height:22px}
 .defuse-setup{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:26px;border-radius:24px;background:radial-gradient(ellipse at 50% -10%,rgba(255,59,48,.18),transparent 55%),rgb(var(--veil) / .04);border:1px solid rgba(255,59,48,.25);box-shadow:0 22px 50px rgb(var(--s0) / .4),inset 0 1px 0 rgb(var(--veil) / .08)}
 .defuse-setup>.battle-leave{justify-self:start;margin:0;text-decoration:none}
-.defuse-setup h2{margin:0;font-size:26px;text-align:center}
+.defuse-setup h2{margin:0;font-size:26px;justify-self:center}
 .defuse-setup h2::after{content:"";display:block;width:90px;height:3px;margin:10px auto 0;border-radius:3px;background:linear-gradient(90deg,transparent,#ff6a3d,transparent)}
 .defuse-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .defuse-modes button{display:grid;justify-items:center;gap:8px;padding:20px 10px;border-radius:18px;border:2px solid rgb(var(--veil) / .1);background:radial-gradient(ellipse at 50% 0,rgba(255,59,48,.16),transparent 70%),color-mix(in srgb, rgb(var(--s1)) var(--mixk), #160406);color:#ff3b30;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}

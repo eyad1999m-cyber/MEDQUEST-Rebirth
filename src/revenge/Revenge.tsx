@@ -1,6 +1,6 @@
 import { LecturePicker } from "../rush/LecturePicker";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { BookOpenCheck, Check, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, BookOpenCheck, Check, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { question, subjects } from "../rush/questions";
 import { logActivity, readMisses, recordAnswer } from "../stats";
 import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
@@ -11,6 +11,7 @@ import type { LectureMCQ } from "../sprites/deskRush";
 import "../battle/battle.css";
 import "./revenge.css";
 import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 
 type Setup = { mode: "review" | "solve"; questions: LectureMCQ[] };
 const shuffled = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map(([, x]) => x);
@@ -37,22 +38,23 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
   const chosen = () => misses.filter((m) => picked.some((l) => m.startsWith(l + ":"))).map(question).filter((q): q is LectureMCQ => !!q);
   if (!misses.length) return (
     <section className="revenge-setup" aria-labelledby="revenge-title">
+      <a className="battle-leave" href="#game-arena"><ArrowLeft /> {tr("Back")}</a>
       <h2 id="revenge-title">{tr("Revenge Mode")}</h2>
       <p className="setup-note">{tr("No wrong answers yet. Every question you miss in Desk Rush, Monster Battle or Bomb Defusal lands here, ready for revenge.")}</p>
-      <a className="result-back" href="#game-arena">{tr("Back to Game Arena")}</a>
     </section>
   );
   return (
     <section className="revenge-setup" aria-labelledby="revenge-title">
+      <a className="battle-leave" href="#game-arena"><ArrowLeft /> {tr("Back")}</a>
       <h2 id="revenge-title">{tr("Revenge Mode")}</h2>
-      <p className="setup-note">{misses.length} question{misses.length > 1 ? "s" : ""} you got wrong. Answer one right anywhere and it leaves this list.</p>
+      <p className="setup-note">{trf("{n} questions you got wrong. Answer one right anywhere and it leaves this list.", { n: misses.length })}</p>
       <LecturePicker picked={picked} pick={pick} count={lectures} />
       <div className="revenge-paths">
         <button disabled={!picked.length} onClick={() => start({ mode: "review", questions: chosen() })}>
           <BookOpenCheck /><b>{tr("Review the answers")}</b><small>{tr("Each question solved, with the answer key marked and the explanation.")}</small>
         </button>
         <button disabled={!picked.length} onClick={() => start({ mode: "solve", questions: chosen() })}>
-          <Sparkles /><b>{tr("Memory Fragments")}</b><small>Solve them yourself. Every right answer puts one of {shardCount} glass shards back. {hearts} hearts.</small>
+          <Sparkles /><b>{tr("Memory Fragments")}</b><small>{trf("Solve them yourself. Every right answer puts one of {n} glass shards back. {h} hearts.", { n: shardCount, h: hearts })}</small>
         </button>
       </div>
     </section>
@@ -62,7 +64,7 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
 function Review({ questions, back }: { questions: LectureMCQ[]; back: () => void }) {
   return (
     <section className="revenge-review" aria-labelledby="review-title">
-      <div className="row"><h2 id="review-title">{tr("Answer review")}</h2><button className="result-back" onClick={back}>{tr("Back")}</button></div>
+      <div className="row"><h2 id="review-title">{tr("Answer review")}</h2><button className="battle-leave" onClick={back}><ArrowLeft /> {tr("Back")}</button></div>
       {questions.map((q, n) => (
         <article key={idOf(q)} className="battle-question">
           <small>{q.citations[0].lectureId}</small>
@@ -116,6 +118,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
   const restored = run.result === "restored", shattered = run.result === "shattered";
   return (
     <section className="revenge" aria-label={tr("Memory Fragments")}>
+      {!run.result && <button className="battle-leave" onClick={() => { if (!(run.right + run.wrong) || confirm(tr("Leave this round? Your progress in it is lost."))) change(); }}><ArrowLeft /> {tr("Back")}</button>}
       <div className={`revenge-stage${shattered ? " shattered" : ""}${restored ? " restored" : ""}`} style={{ backgroundImage: "url(./revenge/bg.webp)" }}>
         <div className="motes" aria-hidden="true">{motes.map((m, i) => <i key={i} style={{ left: `${m.x}%`, animationDuration: `${m.t}s`, animationDelay: `-${m.d}s`, width: m.s, height: m.s }} />)}</div>
         <div className="mirror" ref={mirror}>
@@ -139,23 +142,23 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
           {crack > 0 && !shattered && <div key={crack} className="mirror-crack" style={{ backgroundImage: "url(./revenge/shatter.webp)" }} />}
           {shattered && run.placed > 0 && <div className="mirror-shatter" style={{ backgroundImage: "url(./revenge/shatter.webp)" }} />}
         </div>
-        <div className="revenge-bar">Shards {run.placed}/{shardCount}</div>
-        <div className="revenge-hearts" aria-label={`${run.hearts} of ${hearts} hearts`}>
+        <div className="revenge-bar">{tr("Shards")} <bdi>{run.placed}/{shardCount}</bdi></div>
+        <div className="revenge-hearts" aria-label={trf("{n} of {max} hearts left", { n: run.hearts, max: hearts })}>
           {Array.from({ length: hearts }, (_, i) => <img key={i} alt="" src={i < run.hearts ? "./revenge/heart.webp" : "./revenge/heart-cracked.webp"} className={i < run.hearts ? "" : "lost"} />)}
         </div>
-        <button className="revenge-bar revenge-sound" aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>
+        <button className="revenge-bar revenge-sound" aria-label={tr(muted ? "Turn sound on" : "Turn sound off")} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>
         {shown && (
           <div className={`revenge-result ${restored ? "won" : "lost"}`} role="status">
             <h2>{restored ? tr("Memory restored") : tr("You lost")}</h2>
-            <p>{restored ? tr("Every shard is back in place.") : "The memory shattered. Your shards are gone."}</p>
+            <p>{restored ? tr("Every shard is back in place.") : tr("The memory shattered. Your shards are gone.")}</p>
             <dl className="result-stats">
               <div><dt>{tr("Shards")}</dt><dd>{run.placed}/{shardCount}</dd></div>
               <div><dt>{tr("Right")}</dt><dd>{run.right}</dd></div>
               <div><dt>{tr("Wrong")}</dt><dd>{run.wrong}</dd></div>
             </dl>
-            {run.right > 0 && <p className="result-reward">{fresh ? <>+{fresh * xpPerQuestion} XP{restored && <> · <span className="gold">+{fresh * coinsPerFreshWin} coins</span></>}</> : "No XP: you solved these questions before"}</p>}
+            {run.right > 0 && <p className="result-reward">{fresh ? <>+{fresh * xpPerQuestion} XP{restored && <> · <span className="gold">{trf("+{n} coins", { n: fresh * coinsPerFreshWin })}</span></>}</> : tr("No XP: you solved these questions before")}</p>}
             <div className="result-actions">
-              <button className="action" onClick={again}>{restored ? "Restore another" : "Try again"}</button>
+              <button className="action" onClick={again}>{tr(restored ? "Restore another" : "Try again")}</button>
               <button className="result-back" onClick={change}>{tr("Change lectures")}</button>
               <a className="result-back" href="#game-arena">{tr("Back to Game Arena")}</a>
             </div>
@@ -165,10 +168,10 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
       {!run.result && (
         <div className="battle-question">
           <small>{q.citations[0].lectureId}</small>
-          <p>{q.stem}</p>
+          <p dir="auto">{q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => (
-              <button key={`${index}-${i}`} disabled={picked !== null} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>{c}</button>
+              <button key={`${index}-${i}`} dir="auto" disabled={picked !== null} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>{c}</button>
             ))}
           </div>
         </div>

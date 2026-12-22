@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { subjects } from "./questions";
 import "./lecturePicker.css";
 import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 
 const titled = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : t);
 
@@ -17,7 +18,7 @@ export function LecturePicker({ picked, pick, count }: { picked: string[]; pick:
         return (
           <details key={subject} className="lp-subject">
             <summary>
-              <AllBox state={on.length === ls.length ? "all" : on.length ? "some" : "none"} label={`All of ${subject}`}
+              <AllBox state={on.length === ls.length ? "all" : on.length ? "some" : "none"} label={trf("All of {name}", { name: subject })}
                 onChange={(v) => pick(v ? [...new Set([...picked, ...ls])] : picked.filter((l) => !ls.includes(l)))} />
               <b>{titled(subject)}</b>
               <small>{on.length}/{ls.length}</small>
