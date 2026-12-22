@@ -76,6 +76,7 @@ export const ar: Record<string, string> = {
   Ponytail: "ديل حصان", "Long straight": "طويل ناعم", "Long wavy": "طويل مموج", Bob: "كاريه", Curly: "كيرلي", Hair: "الشعر", "Two braids": "ضفيرتين", "High bun": "كحكة عالية", Hijab: "حجاب",
   "Face style": "ستايل الوش", "Women's face style": "ستايل وش للبنات", Glasses: "نضارة", Makeup: "ميكب", "Round glasses": "نضارة مدورة", "Square glasses": "نضارة مربعة", Eyeliner: "آيلاينر", Lipstick: "روج",
   "Preview only: it opens at that level, with no coins.": "معاينة بس: بيتفتح لما توصل للمستوى ده، من غير كوينز.", "Face styles open by level, with no coins.": "ستايل الوش بيتفتح بالمستوى، من غير كوينز.",
+  Soon: "قريبًا", "For next update": "في التحديث الجاي",
   "Women only": "للبنات بس", "Men only": "للولاد بس", "Burgundy scrubs": "سكراب نبيتي", "Only the front view is drawn for the female doctor so far.": "الدكتورة مرسومة من قدام بس لحد دلوقتي.",
   // Desk Rush setup
   "How you answer": "طريقة الإجابة", "Run into it": "اجري على الإجابة", "Stop and solve": "اقف وحل", Both: "الاتنين", "Question order": "ترتيب الأسئلة", "Book order": "بترتيب الكتاب", Random: "عشوائي",

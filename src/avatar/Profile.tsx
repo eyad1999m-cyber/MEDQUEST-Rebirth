@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, outfitsFor, bodyMaskAt, outfitUnlocked, girlHair, glasses, makeup, original, originalSwatch, gradientMap, loadLook, saveLook, playerLook, LOOK_EVENT, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit, type Gender, type GirlHair } from "./colors";
+import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, outfitsFor, bodyMaskAt, outfitUnlocked, comingSoon, girlHair, glasses, makeup, original, originalSwatch, gradientMap, loadLook, saveLook, playerLook, LOOK_EVENT, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit, type Gender, type GirlHair } from "./colors";
 import { gateLevel } from "../levels";
 import { unlocked } from "../wallet";
 import { StudentCard } from "./StudentCard";
@@ -103,6 +103,8 @@ export function drawDoctor(c: HTMLCanvasElement, look: Look, shown: View, live =
     });
 }
 
+type Entry = [id: string, label: string, color?: string, locked?: boolean, soon?: boolean];
+
 export function Profile() {
   const account = useContext(CardContext),
     // The account's saved doctor wins over this browser's copy.
@@ -134,6 +136,7 @@ export function Profile() {
   }, [shown, female]);
   const update = (next: Look) => { setLook(next); setSaved(saveLook(localStorage, next)); account?.saveAvatar(next); dispatchEvent(new Event(LOOK_EVENT)); };
   const pickOutfit = (id: Outfit) => {
+    if (comingSoon.includes(id)) return;
     if (outfitUnlocked(localStorage, id)) { setTrying(null); update({ ...look, outfit: id }); } else setTrying({ outfit: id });
   };
   const faceRow = (legend: string, part: "glasses" | "makeup", list: Record<string, string>) => {
@@ -141,15 +144,15 @@ export function Profile() {
     return row(legend, Object.entries(list).map(([id, name]) => [id, open(id) ? name : `${tr(name)} · ${trf("Level {n}", { n: gateLevel("face", id) })}`, undefined, !open(id)]), trying?.[part] ?? look[part],
       (id) => { if (open(id)) { setTrying(null); update({ ...look, [part]: id }); } else setTrying({ [part]: id }); });
   };
-  const buttons = (entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, disabled?: boolean) =>
-    entries.map(([id, label, color, locked]) => (
-      <button key={id} className={current === id ? "swatch on" : "swatch"} aria-pressed={current === id} disabled={disabled} onClick={() => pick(id)}>
+  const buttons = (entries: Entry[], current: string, pick: (id: string) => void, disabled?: boolean) =>
+    entries.map(([id, label, color, locked, soon]) => (
+      <button key={id} title={soon ? tr("For next update") : undefined} aria-disabled={soon || undefined} className={current === id ? "swatch on" : "swatch"} aria-pressed={current === id} disabled={disabled} onClick={() => pick(id)}>
         {color && <i style={{ background: color }} />}
         {label}
-        {locked && <span className="lock" aria-label={tr("locked")}> 🔒</span>}
+        {soon ? <small> · {tr("Soon")}</small> : locked && <span className="lock" aria-label={tr("locked")}> 🔒</span>}
       </button>
     ));
-  const row = (legend: string, entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, note?: string, disabled?: boolean) => (
+  const row = (legend: string, entries: Entry[], current: string, pick: (id: string) => void, note?: string, disabled?: boolean) => (
     <fieldset>
       <legend>{legend}</legend>
       {buttons(entries, current, pick, disabled)}
@@ -186,7 +189,7 @@ export function Profile() {
           ))}
         </div>
         <div className="avatar-panel" role="tabpanel">
-          {tab === "outfit" && row("Outfit", outfitsFor(look.gender).map((id) => [id, outfits[id].label, undefined, !outfitUnlocked(localStorage, id)]), outfit, (o) => pickOutfit(o as Outfit),
+          {tab === "outfit" && row("Outfit", outfitsFor(look.gender).map((id) => [id, outfits[id].label, undefined, !outfitUnlocked(localStorage, id), comingSoon.includes(id)]), outfit, (o) => pickOutfit(o as Outfit),
             trying?.outfit ? "Preview only: reach the level and buy this outfit in the Shop (Student skins)." : undefined)}
           {tab === "hair" && <>
             {female ? row("Style", Object.entries(girlHair), look.girlHair, (s) => update({ ...look, girlHair: s as GirlHair }), outfit === "surgeon" ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)

@@ -6,7 +6,7 @@ import { CardContext } from "../cloud/card";
 import { PillIcon } from "../missions/Drinks";
 import { level, useWallet } from "../wallet";
 import { Portrait } from "../avatar/Portrait";
-import { loadLook, original, outfitsFor, outfitUnlocked, outfits, type Gender } from "../avatar/colors";
+import { loadLook, original, outfitsFor, outfitUnlocked, comingSoon, outfits, type Gender } from "../avatar/colors";
 import { backgroundArt, backgrounds, buyCosmetic, buyOutfit, frameArt, frames, nameColors, nameFonts, nameStyle, outfitShop, owns, petArt, pets, starterWeapon, titles, useCosmetics, weapons, wear, type Background, type Frame, type NameColor, type NameFont, type Pet, type Rarity, type Title, type Weapon } from "./cosmetics";
 import { Shop as DrinkShop } from "../missions/Drinks";
 import { WeaponArt } from "../battle/WeaponArt";
@@ -203,11 +203,12 @@ function Skins() {
             <article key={o} className={`cosmetic-card skin${open ? " on" : ""}`}>
               <Portrait className="skin-art" look={{ ...base, outfit: o }} />
               <b>{outfits[o].label}</b>
-              {open ? <a className="shop-wear" href={href("Inventory")}><Check /> {tr("Yours · wear in Inventory")}</a>
+              {comingSoon.includes(o) ? <span className="shop-wear locked" title={tr("For next update")}><Lock /> {tr("Soon")}</span>
+                : open ? <a className="shop-wear" href={href("Inventory")}><Check /> {tr("Yours · wear in Inventory")}</a>
                 : rule && lvl < rule.level ? <span className="shop-wear locked"><Lock /> Level {rule.level}</span>
                 : rule ? <button className="mp-claim" disabled={wallet < rule.price} onClick={() => setNotice(buyOutfit(localStorage, o) ? `${outfits[o].label} is yours. Wear it from your Inventory.` : `You need ${(rule.price - wallet).toLocaleString("en-US")} more coins.`)}>{wallet < rule.price ? <Lock /> : <Coins />} {rule.price.toLocaleString("en-US")}</button>
                 : <span className="shop-wear locked"><Lock /> {tr("Locked")}</span>}
-              {rule && !open && lvl < rule.level && <small className="skin-price"><Coins /> {rule.price.toLocaleString("en-US")}</small>}
+              {rule && !comingSoon.includes(o) && !open && lvl < rule.level && <small className="skin-price"><Coins /> {rule.price.toLocaleString("en-US")}</small>}
             </article>
           );
         })}
@@ -219,7 +220,7 @@ function Skins() {
           <article key={o} className="cosmetic-card skin">
             <Portrait className="skin-art" look={{ ...original, gender: other, outfit: o }} />
             <b>{outfits[o].label}</b>
-            <span className="shop-wear locked"><Lock /> {tr(other === "female" ? "Women only" : "Men only")}</span>
+            {comingSoon.includes(o) ? <span className="shop-wear locked" title={tr("For next update")}><Lock /> {tr("Soon")}</span> : <span className="shop-wear locked"><Lock /> {tr(other === "female" ? "Women only" : "Men only")}</span>}
           </article>
         ))}
       </div>

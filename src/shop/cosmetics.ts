@@ -3,7 +3,7 @@ import { bump } from "../achievements/engine.ts";
 import { spend, WALLET_EVENT } from "../economy/wallet.ts";
 import { readSamples } from "../focus/samples.ts";
 import { level, readWallet, unlocked } from "../wallet.ts";
-import type { Outfit } from "../avatar/colors.ts";
+import { comingSoon, type Outfit } from "../avatar/colors.ts";
 
 // Avatar frames and profile backgrounds: owner art in public/shop (frames keyed from magenta), bought with coins, one of each worn.
 // shortcut: prices are a first guess until the owner sets the economy; owned items live on this device until the server wallet phase.
@@ -119,7 +119,7 @@ export const buyCosmetic = (s: Storage, kind: Worn, id: string) => pay(s, kind, 
 // Skins also need the level; the outfit is then worn from the Profile editor.
 export function buyOutfit(s: Storage, id: string) {
   const need = Object.hasOwn(outfitShop, id) ? outfitShop[id as Outfit] : null;
-  return !!need && level(readWallet(s).xp) >= need.level && pay(s, "outfit", id);
+  return !!need && !comingSoon.includes(id as Outfit) && level(readWallet(s).xp) >= need.level && pay(s, "outfit", id);
 }
 // Wears an owned item, or takes it off with null.
 export function wear(s: Storage, kind: Worn, id: string | null) {

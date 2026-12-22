@@ -19,7 +19,7 @@ saveLook(st,{beard:'handlebar'});assert.deepEqual([loadLook(st).beard,loadLook(s
 saveLook(st,{style:'mohawk'});assert.equal(loadLook(st).style,'classic')
 const all={getItem:k=>k==='medquest.cosmetics.v1'?JSON.stringify({owned:['outfit:burgundy']}):mem.get(k)??null}
 saveLook(st,{outfit:'burgundy'});assert.equal(loadLook(all).outfit,'student','women-only outfit is not worn by the male doctor')
-saveGender(st,'female');assert.deepEqual([loadLook(all).gender,loadLook(all).outfit],['female','burgundy'])
+saveGender(st,'female');assert.deepEqual([loadLook(all).gender,loadLook(all).outfit],['female','student'],'a coming-soon outfit is not worn, even if bought')
 assert.ok(!outfitsFor('male').includes('burgundy'))
 mem.set('medquest.avatar.v1','{bad');assert.deepEqual(loadLook(st),original)
 console.log('avatar ok')
@@ -39,7 +39,8 @@ for(const [sheet,frames] of Object.entries(heads.frames)){art(`f-game/${sheet}`)
 saveLook(st,{gender:'female',girlHair:'hijab',glasses:'round',makeup:'lipstick'});assert.deepEqual([loadLook(st).girlHair,loadLook(st).glasses,loadLook(st).makeup],['hijab','round','lipstick'])
 console.log('avatar art ok')
 // Another student's bought outfit shows as saved, though it is not bought on this device; and a new student's card decides the doctor.
-assert.equal(studentLook({outfit:'legendary'}).outfit,'legendary')
-assert.deepEqual([studentLook({outfit:'burgundy'},'female').outfit,studentLook({outfit:'burgundy'},'male').outfit],['burgundy','student'])
+assert.equal(studentLook({outfit:'navy'}).outfit,'navy')
+assert.equal(studentLook({outfit:'legendary'}).outfit,'student')
+assert.deepEqual([studentLook({outfit:'burgundy'},'female').outfit,studentLook({outfit:'burgundy'},'male').outfit],['student','student'])
 globalThis.localStorage??={getItem:()=>null}
 assert.equal(playerLook({avatar:{},gender:'female'}).gender,'female')

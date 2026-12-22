@@ -1,7 +1,7 @@
 import { useContext, type CSSProperties, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { CardContext } from "../cloud/card";
-import { loadLook, LOOK_EVENT, outfits, outfitsFor, outfitUnlocked, playerLook, saveLook, type Outfit } from "../avatar/colors";
+import { loadLook, LOOK_EVENT, outfits, outfitsFor, outfitUnlocked, comingSoon, playerLook, saveLook, type Outfit } from "../avatar/colors";
 import { Portrait } from "../avatar/Portrait";
 import { WeaponArt } from "../battle/WeaponArt";
 import { items, readItems } from "../battle/fight";
@@ -84,6 +84,13 @@ export default function MyStuff({ tab }: { tab: "weapons" | "helpers" | "looks" 
               </article>
             );
           })}
+          {outfitsFor(look.gender).filter((o) => comingSoon.includes(o)).map((o) => (
+            <article key={o} className="cosmetic-card skin">
+              <div className="cosmetic-art"><Portrait className="skin-art" look={{ ...look, outfit: o }} /></div>
+              <b>{outfits[o].label}</b>
+              <span className="shop-wear locked" title={tr("For next update")}><Lock /> {tr("Soon")}</span>
+            </article>
+          ))}
         </div>
       </>}
       {tab === "looks" && <>

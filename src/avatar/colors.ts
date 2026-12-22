@@ -66,8 +66,10 @@ export const outfitsFor = (g: Gender) => (Object.keys(outfits) as Outfit[]).filt
 export const bodyMaskAt = [315, 391] as const;
 // shortcut: only the default is unlocked; the rest unlock with XP once the owner sets the XP goals.
 export const unlockedOutfits: readonly Outfit[] = ["student"];
+// Not drawn for the games yet: shown as "Soon" everywhere, for both doctors. Purchases stay saved and come back when removed from here.
+export const comingSoon: readonly Outfit[] = ["burgundy", "surgeon", "emergency", "researcher", "legendary"];
 /** Free outfits plus the ones bought in the Shop (src/shop/cosmetics.ts). */
-export const outfitUnlocked = (storage: Pick<Storage, "getItem">, id: Outfit) => unlockedOutfits.includes(id) || readCosmetics(storage).owned.includes(`outfit:${id}`);
+export const outfitUnlocked = (storage: Pick<Storage, "getItem">, id: Outfit) => !comingSoon.includes(id) && (unlockedOutfits.includes(id) || readCosmetics(storage).owned.includes(`outfit:${id}`));
 export const views = { front: "Front", left: "Left", right: "Right", back: "Back" } as const;
 export type View = keyof typeof views;
 export type Look = Record<Part, string> & { style: Style; beard: Beard; mustache: Mustache; outfit: Outfit; gender: Gender; girlHair: GirlHair; glasses: keyof typeof glasses; makeup: keyof typeof makeup };
@@ -110,7 +112,7 @@ export function loadLook(storage: Pick<Storage, "getItem">, owned: Pick<Storage,
     if (!(typeof saved.facial === "string" && saved.facial in hairRamps)) look.facial = look.hair; // saved when beards followed the hair
     if (typeof saved.mustache === "string" && saved.mustache in mustaches) look.mustache = saved.mustache;
     else if (typeof saved.beard === "string" && saved.beard in mustaches) look.mustache = saved.beard; // saved before the split
-    if ((!owned || outfitUnlocked(owned, saved.outfit)) && outfitsFor(look.gender).includes(saved.outfit)) look.outfit = saved.outfit;
+    if (!comingSoon.includes(saved.outfit) && (!owned || outfitUnlocked(owned, saved.outfit)) && outfitsFor(look.gender).includes(saved.outfit)) look.outfit = saved.outfit;
     return look;
   } catch {
     return { ...original };
