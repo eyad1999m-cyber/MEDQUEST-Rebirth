@@ -19,11 +19,8 @@ do $$ begin
     raise exception 'wrote as another student';
   exception when insufficient_privilege then null;
   end;
-  begin
-    update public.player_daily set correct = 99;
-    raise exception 'correct above questions accepted';
-  exception when check_violation then null;
-  end;
+  update public.player_daily set correct = 99;
+  assert (select correct <= questions from public.player_daily), 'correct never passes questions (capped since 0023)';
   begin
     update public.profiles set show_activity = 'everyone';
     raise exception 'activity cannot be public';

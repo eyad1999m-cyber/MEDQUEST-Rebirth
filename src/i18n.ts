@@ -49,6 +49,9 @@ export const ar: Record<string, string> = {
   "Tap to open it": "اضغط لفتحها", "Almost there": "قربت", "Halfway to your gift": "نص الطريق للهدية", "A gift is waiting for you": "في هدية مستنياك",
   "A new gift is waiting tomorrow": "هدية جديدة بكرة", "Gift opened": "الهدية اتفتحت", "Added to your coins. A new gift is waiting tomorrow.": "اتضافت لكوينزك. هدية جديدة بكرة.",
   "You studied here for 5 minutes. Take 15 coins.": "ذاكرت هنا ٥ دقايق. خد ١٥ كوين.",
+  // file checks and limits
+  "Choose a PDF file.": "اختار ملف PDF.", "This file is not a PDF.": "الملف ده مش PDF.", "This file is over 300 MB.": "الملف أكبر من 300 ميجا.",
+  "Too many requests for now. Wait a few minutes, or cancel some that are waiting.": "طلبات كتير دلوقتي. استنى كام دقيقة، أو الغي طلبات لسه مستنية.",
   // settings and feedback
   Sound: "الصوت", "Sound effects": "المؤثرات الصوتية", "Background music": "موسيقى الخلفية", "Contact us": "تواصل معنا", Language: "اللغة",
   "Questions, ideas or a problem? Message us on WhatsApp.": "عندك سؤال أو فكرة أو مشكلة؟ ابعتلنا على واتساب.", Send: "إرسال",

@@ -18,7 +18,7 @@ import {
   type Rect, type Tool,
 } from "./annotations";
 import {
-  deleteAnnotation, deleteFile, listAnnotations, listFiles, loadFile, putAnnotation, readState, saveFile,
+  deleteAnnotation, deleteFile, listAnnotations, checkPdf, listFiles, loadFile, putAnnotation, readState, saveFile,
   writeState, type FileInfo,
 } from "./readerStore";
 import {
@@ -363,6 +363,7 @@ export default function Reader({
   }
   async function upload(f: File) {
     if (f.type && f.type !== "application/pdf") { setError("Choose a PDF file."); return; }
+    try { await checkPdf(f); } catch (e) { setError((e as Error).message); return; }
     try {
       const saved = await saveFile(f);
       // Every saved book is in the Library too (and so in Study Plan); the student can move it to a subject there.
