@@ -41,7 +41,14 @@ export type Beard = keyof typeof beards;
 // Resident is the white coat every hairstyle is drawn in, so it is the only outfit with side and back views.
 type OutfitArt = { label: string; only?: Gender; body?: readonly [number, number]; gear?: readonly [number, number]; ownHead?: boolean; noBeard?: boolean };
 export type Gender = "male" | "female";
-// The female doctor is drawn whole in every outfit (public/avatar/f-<id>.webp, scripts/avatar-female.py): one hairstyle, front view.
+// The female doctor is drawn whole, with a ponytail, in every outfit (public/avatar/f-<id>.webp, scripts/avatar-female.py), front view.
+// Her other hairstyles are heads (f-hair-<id>) put on the outfit without its head (f-body-<outfit>); scripts/female-hair.py cuts both.
+// The surgeon's cap and mask keep the head drawn with them.
+export const girlHair = { ponytail: "Ponytail", straight: "Long straight", wavy: "Long wavy", bob: "Bob", curly: "Curly", braids: "Two braids", bun: "High bun", hijab: "Hijab" } as const;
+export type GirlHair = keyof typeof girlHair;
+// Her face styles (f-face-<id>) open by level alone: gates of kind "face" in src/levels.ts.
+export const glasses = { none: "None", round: "Round glasses", square: "Square glasses" } as const;
+export const makeup = { none: "None", eyeliner: "Eyeliner", lipstick: "Lipstick" } as const;
 export const outfits = {
   student: { label: "Medical student", body: [321, 375] },
   resident: { label: "Resident" },
@@ -63,8 +70,8 @@ export const unlockedOutfits: readonly Outfit[] = ["student"];
 export const outfitUnlocked = (storage: Pick<Storage, "getItem">, id: Outfit) => unlockedOutfits.includes(id) || readCosmetics(storage).owned.includes(`outfit:${id}`);
 export const views = { front: "Front", left: "Left", right: "Right", back: "Back" } as const;
 export type View = keyof typeof views;
-export type Look = Record<Part, string> & { style: Style; beard: Beard; mustache: Mustache; outfit: Outfit; gender: Gender };
-export const original: Look = { gender: "male", outfit: "student", style: "classic", beard: "none", mustache: "none", skin: "Original", iris: "Brown", hair: "Brown", facial: "Brown" };
+export type Look = Record<Part, string> & { style: Style; beard: Beard; mustache: Mustache; outfit: Outfit; gender: Gender; girlHair: GirlHair; glasses: keyof typeof glasses; makeup: keyof typeof makeup };
+export const original: Look = { gender: "male", outfit: "student", style: "classic", beard: "none", mustache: "none", skin: "Original", iris: "Brown", hair: "Brown", facial: "Brown", girlHair: "ponytail", glasses: "none", makeup: "none" };
 // Swatch colors for the unchanged options, sampled from the master art.
 export const originalSwatch: Record<Part, string> = { skin: "#ffcca2", iris: "#8a4a44", hair: "#6e3540", facial: "#6e3540" };
 
@@ -96,6 +103,9 @@ export function loadLook(storage: Pick<Storage, "getItem">, owned: Pick<Storage,
     for (const p of Object.keys(parts) as Part[])
       if (typeof saved[p] === "string" && saved[p] in parts[p].options) look[p] = saved[p];
     if (typeof saved.style === "string" && saved.style in styles) look.style = saved.style;
+    if (typeof saved.girlHair === "string" && saved.girlHair in girlHair) look.girlHair = saved.girlHair;
+    if (typeof saved.glasses === "string" && saved.glasses in glasses) look.glasses = saved.glasses;
+    if (typeof saved.makeup === "string" && saved.makeup in makeup) look.makeup = saved.makeup;
     if (typeof saved.beard === "string" && saved.beard in beards) look.beard = saved.beard;
     if (!(typeof saved.facial === "string" && saved.facial in hairRamps)) look.facial = look.hair; // saved when beards followed the hair
     if (typeof saved.mustache === "string" && saved.mustache in mustaches) look.mustache = saved.mustache;

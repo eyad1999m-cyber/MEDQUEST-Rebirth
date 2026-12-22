@@ -9,6 +9,7 @@ import { isMuted, play, setMuted, startTheme } from "./sfx";
 import { minQuestions, recordWin } from "./achievements";
 import { loadLook } from "../avatar/colors";
 import { recolored } from "../avatar/recolor";
+import { withHair } from "../avatar/girlHair";
 import { Portrait } from "../avatar/Portrait";
 import "./battle.css";
 import { tr } from "../i18n";
@@ -50,7 +51,7 @@ const dressed: Record<string, string> = {};
 const preload = (names: string[], weapon: AnyWeapon) => {
   const look = loadLook(localStorage), body = bodyOf(look), woman = look.gender === "female";
   return Promise.all(names.map((n) => {
-    if (n.startsWith("doctor-")) return recolored(`./battle/${body}${n.slice(6)}.webp`, woman ? { ...look, style: "classic" } : look, [343, 420])
+    if (n.startsWith("doctor-")) return withHair(`./battle/${body}${n.slice(6)}.webp`, `${body.slice(9)}${n.slice(6)}`, look, 430, 420).then((u) => recolored(u, woman ? { ...look, style: "classic" } : look, [343, 420]))
       .then((u) => arm(u, n.slice(7) as "idle", body, weapon)).then((u) => { dressed[n] = u; const i = new Image(); i.src = u; return i.decode().catch(() => {}); });
     const i = new Image(); i.src = `./battle/${n}.webp`; return i.decode().catch(() => {});
   }));

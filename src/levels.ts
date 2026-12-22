@@ -16,7 +16,7 @@ export const ranks = [[1, "Student"], [10, "Intern"], [25, "Resident"], [50, "Sp
 export const rankAt = (lvl: number) => [...ranks].reverse().find(([from]) => lvl >= from)![1];
 /** Shop goods and card looks, by the level that opens them. Drinks and battle helpers open early on purpose; the rest spread to level 85.
  *  shortcut: names repeat the Shop catalogs (tests/levels.mjs checks they still match); a new Shop item needs a line here. */
-export type GateKind = "drink" | "helper" | "frame" | "background" | "pet" | "card" | "outfit" | "title" | "color" | "font" | "weapon" | "room" | "desk" | "chair";
+export type GateKind = "drink" | "helper" | "frame" | "background" | "pet" | "card" | "outfit" | "title" | "color" | "font" | "weapon" | "room" | "desk" | "chair" | "face";
 export const gates: { kind: GateKind; id: string; level: number; name: string }[] = [
   { kind: "drink", id: "tea", level: 1, name: "Tea" }, { kind: "drink", id: "coffee", level: 2, name: "Coffee" },
   { kind: "drink", id: "nescafe", level: 4, name: "Nescafé 3in1" }, { kind: "drink", id: "redbull", level: 6, name: "Red Cell" },
@@ -54,6 +54,9 @@ export const gates: { kind: GateKind; id: string; level: number; name: string }[
   { kind: "room", id: "lab", level: 42, name: "Anatomy lab" }, { kind: "desk", id: "books-premium", level: 42, name: "Ancient anatomy books" },
   { kind: "chair", id: "lab", level: 46, name: "Lab stool" }, { kind: "desk", id: "tablet-premium", level: 55, name: "Neon iPad" },
   { kind: "desk", id: "laptop-premium", level: 68, name: "Gold laptop" },
+  // Face styles of the female doctor (Profile editor): free, opened by level alone.
+  { kind: "face", id: "lipstick", level: 8, name: "Lipstick" }, { kind: "face", id: "eyeliner", level: 12, name: "Eyeliner" },
+  { kind: "face", id: "round", level: 18, name: "Round glasses" }, { kind: "face", id: "square", level: 25, name: "Square glasses" },
   // Name styling (Names tab): cheap ones early, premium fonts and gradients late.
   { kind: "title", id: "rookie", level: 3, name: "Rookie Doctor" }, { kind: "color", id: "cyan", level: 4, name: "Cyan" },
   { kind: "color", id: "rose", level: 5, name: "Rose" }, { kind: "title", id: "owl", level: 7, name: "Night Owl" },
@@ -69,7 +72,7 @@ export const gates: { kind: GateKind; id: string; level: number; name: string }[
 ];
 /** The level that opens a Shop item (1 when it is not listed). */
 export const gateLevel = (kind: string, id: string) => gates.find((g) => g.kind === kind && g.id === id)?.level ?? 1;
-const label: Record<GateKind, string> = { drink: "Drink", helper: "Helper", frame: "Frame", background: "Background", pet: "Pet", card: "", outfit: "Student skin", title: "Title", color: "Name color", font: "Name font", weapon: "Weapon", room: "Study room", desk: "Desk item", chair: "Chair" };
+const label: Record<GateKind, string> = { drink: "Drink", helper: "Helper", frame: "Frame", background: "Background", pet: "Pet", card: "", outfit: "Student skin", title: "Title", color: "Name color", font: "Name font", weapon: "Weapon", room: "Study room", desk: "Desk item", chair: "Chair", face: "Women's face style" };
 /** Everything that opens at a level (rank titles and Shop goods), by level. */
 export const milestones = new Map<number, string[]>();
 const add = (lvl: number, text: string) => milestones.set(lvl, [...(milestones.get(lvl) ?? []), text]);

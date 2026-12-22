@@ -25,15 +25,20 @@ function counts(raw: Uint8Array, w: number, h: number) {
 /** 0 = other, 1 = skin, 2 = hair, per pixel of RGBA data. */
 export function classify(data: Uint8ClampedArray, w: number, h: number) {
   // 1 skin, 2 hair, 3 unsure: a hair highlight or a skin shadow, settled by its neighbors.
-  const raw = new Uint8Array(w * h);
+  const raw = new Uint8Array(w * h), pink: number[] = [];
+  let warm = 0;
   for (let p = 0; p < raw.length; p++) {
     const i = p * 4;
     if (data[i + 3] < 128) continue;
     const [hu, s, v] = hsv(data[i], data[i + 1], data[i + 2]);
     if (!((hu >= 285 || hu <= 40) && s > 0.22 && v > 0.12)) continue;
+    warm++;
+    if (v > 0.72 && data[i + 2] >= data[i + 1]) pink.push(p);
     const peach = hu >= 4 && hu <= 40 && s < 0.62;
     raw[p] = peach && v > 0.84 ? 1 : peach && v > 0.62 ? 3 : 2;
   }
+  // A lot of light pink is the woman's hoodie, not hair; a few such pixels are only hair highlights.
+  if (pink.length > warm / 10) for (const p of pink) raw[p] = 0;
   let n = counts(raw, w, h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) if (raw[y * w + x] === 3) raw[y * w + x] = n(0, x, y) > n(1, x, y) ? 1 : 2;

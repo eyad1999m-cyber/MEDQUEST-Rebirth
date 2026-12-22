@@ -19,7 +19,7 @@ const cache = new Map<string, Promise<string>>();
 /** URL of the image dressed for the look; the original URL when the look keeps the default look.
  * cell is one frame's [width, height], needed to put the hairstyle on each frame. */
 export function recolored(url: string, look: Look, cell?: [number, number]): Promise<string> {
-  const skin = ramp(look, "skin"), hair = ramp(look, "hair"), style = cell ? look.style : "classic";
+  const skin = ramp(look, "skin"), hair = look.gender === "female" && look.girlHair === "hijab" ? null : ramp(look, "hair"), style = cell ? look.style : "classic";
   if (!skin && !hair && style === "classic") return Promise.resolve(url);
   const key = `${url}|${look.skin}|${look.hair}|${style}`;
   if (!cache.has(key)) {

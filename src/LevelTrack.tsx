@@ -35,12 +35,13 @@ function Thumb({ g }: { g: Gate }) {
     case "chair": return img(`./study-room/${g.id === "night" ? "chair" : `chair-${g.id}`}.webp`);
     case "title": return <Award />;
     case "card": return <IdCard />;
+    case "face": return <Sparkles />;
     default: return <Shirt />;
   }
 }
 
 const shopTab: Partial<Record<Gate["kind"], string>> = { drink: "drinks", helper: "helpers", frame: "looks", background: "looks", pet: "pets", outfit: "skins", title: "names", color: "names", font: "names", weapon: "weapons", room: "room", desk: "room", chair: "room" };
-const where = (g: Gate) => (g.kind === "card" ? { page: "Profile" } : shopTab[g.kind] ? { page: "Shop", tab: shopTab[g.kind] } : null);
+const where = (g: Gate) => (g.kind === "card" || g.kind === "face" ? { page: "Profile" } : shopTab[g.kind] ? { page: "Shop", tab: shopTab[g.kind] } : null);
 function go(to: { page: string; tab?: string }) {
   if (to.tab) { sessionStorage.setItem(SHOP_TAB, to.tab); dispatchEvent(new CustomEvent(SHOP_TAB, { detail: to.tab })); }
   location.hash = href(to.page);

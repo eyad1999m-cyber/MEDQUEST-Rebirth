@@ -616,7 +616,7 @@ function Seat({ person, phase, left, x }: { person: Person; phase: string; left:
         {person.online && person.activity && <small className="room-doing">{person.activity}</small>}
       </div>
       <canvas ref={bust} className="room-doctor" aria-label={`${person.full_name}'s doctor`} />
-      <img src={art(`legs-${look.gender === "female" && (look.outfit === "student" || look.outfit === "burgundy") ? "f-" : ""}${look.outfit}`)} className="room-legs" alt="" />
+      <img src={art(`legs-${look.gender === "female" && ["student", "resident", "blue", "navy", "burgundy"].includes(look.outfit) ? "f-" : ""}${look.outfit}`)} className="room-legs" alt="" />
     </div>
   );
 }

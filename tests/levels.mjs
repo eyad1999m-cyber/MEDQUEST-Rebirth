@@ -17,7 +17,7 @@ assert.equal(rankAt(25), "Resident");
 // Every Shop item has a gate with the same name, and the owner's easy rules hold.
 import { gates, gateLevel } from "../src/levels.ts";
 import { frames, backgrounds, pets, titles, nameColors, nameFonts, outfitShop, weapons } from "../src/shop/cosmetics.ts";
-import { outfits } from "../src/avatar/colors.ts";
+import { outfits, glasses, makeup } from "../src/avatar/colors.ts";
 import { items } from "../src/battle/fight.ts";
 import { items as desk, chairs, themes } from "../src/cloud/roomArt.ts";
 import { drinks, buy, unlocked } from "../src/wallet.ts";
@@ -25,11 +25,13 @@ for (const [id, v] of Object.entries(desk)) assert.equal(gates.find((g) => g.kin
 for (const [id, v] of Object.entries(chairs)) assert.equal(gates.find((g) => g.kind === "chair" && g.id === id)?.name, v.name, id);
 for (const [id, v] of Object.entries(themes)) if (id !== "night") assert.equal(gates.find((g) => g.kind === "room" && g.id === id)?.name, v, id);
 const cats = { frame: frames, background: backgrounds, pet: pets, title: titles, color: nameColors, font: nameFonts, weapon: weapons };
+const faces = Object.entries({ ...glasses, ...makeup }).filter(([id]) => id !== 'none');
+for (const [id, name] of faces) assert.equal(gates.find((g) => g.kind === 'face' && g.id === id)?.name, name, id);
 for (const [kind, cat] of Object.entries(cats)) for (const [id, v] of Object.entries(cat)) assert.equal(gates.find((g) => g.kind === kind && g.id === id)?.name, v.name, `${kind}:${id}`);
 for (const [id, o] of Object.entries(outfitShop)) { const g = gates.find((x) => x.kind === "outfit" && x.id === id); assert.equal(g?.level, o.level, id); assert.equal(g?.name, outfits[id].label); }
 for (const it of items) assert.equal(gates.find((g) => g.kind === "helper" && g.id === it.id)?.name, it.name);
 for (const [id, d] of Object.entries(drinks)) assert.equal(gates.find((g) => g.kind === "drink" && g.id === id)?.name, d.name);
-assert.equal(gates.length, Object.keys(cats).reduce((n, k) => n + Object.keys(cats[k]).length, 0) + Object.keys(outfitShop).length + items.length + Object.keys(drinks).length + 2 + Object.keys(desk).length + Object.keys(chairs).length + Object.keys(themes).length - 1);
+assert.equal(gates.length, Object.keys(cats).reduce((n, k) => n + Object.keys(cats[k]).length, 0) + Object.keys(outfitShop).length + faces.length + items.length + Object.keys(drinks).length + 2 + Object.keys(desk).length + Object.keys(chairs).length + Object.keys(themes).length - 1);
 assert.ok(items.every((it) => gateLevel("helper", it.id) <= 5) && Object.keys(drinks).every((id) => gateLevel("drink", id) <= 7));
 assert.ok(gates.every((g) => g.level <= MAX_LEVEL));
 // Buying is refused below the level, even with the pills.

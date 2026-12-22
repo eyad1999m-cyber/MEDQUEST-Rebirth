@@ -51,11 +51,11 @@ def battle(folder):
   idle,_=figures(find(folder,'idle'),4);unit=402/(box(idle[0])[3]-box(idle[0])[1])
   for anim,n in {'idle':4,'attack':4,'hurt':2,'win':4}.items():
     path=find(folder,anim);fs,cx=figures(path,n);s=unit*1024/(fs[0].height)
-    if anim=='hurt': s*=.92  # drawn a little larger than the others
+    if anim=='hurt' and outfit=='student': s*=.92  # drawn a little larger than the others
     ground=max(box(f)[3] for f in fs);strip=Image.new('RGBA',(W*n,H))
     for i,f in enumerate(fs):
       size=(round(f.width*s),round(f.height*s));f=f.resize(size,Image.LANCZOS)
-      cell=Image.new('RGBA',(W,H));cell.paste(f,(round(180-cx[i]*s),round(H-4-ground*s)),f)
+      cell=Image.new('RGBA',(W,H));cell.paste(f,(round(180-cx[i]*s),max(round(H-4-ground*s),2-box(f)[1])),f)  # a high jump stays inside the cell
       p=PEN.get(outfit,{}).get(anim)
       if p: cell=unpen(cell,*p[i],teal_sleeve=False)
       strip.paste(cell,(i*W,0))

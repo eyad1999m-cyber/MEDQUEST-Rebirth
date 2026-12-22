@@ -1,5 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, outfitsFor, bodyMaskAt, outfitUnlocked, original, originalSwatch, gradientMap, loadLook, saveLook, playerLook, LOOK_EVENT, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit, type Gender } from "./colors";
+import { parts, styles, views, beards, mustaches, facialArt, frontOnly, outfits, outfitArt, outfitsFor, bodyMaskAt, outfitUnlocked, girlHair, glasses, makeup, original, originalSwatch, gradientMap, loadLook, saveLook, playerLook, LOOK_EVENT, type Part, type Look, type Ramp, type Style, type View, type Beard, type Mustache, type Outfit, type Gender, type GirlHair } from "./colors";
+import { gateLevel } from "../levels";
+import { unlocked } from "../wallet";
 import { StudentCard } from "./StudentCard";
 import { StudyStats } from "./StudyStats";
 import { Action } from "../ui";
@@ -7,8 +9,9 @@ import { Bestiary } from "../battle/Bestiary";
 import { CardContext } from "../cloud/card";
 import "./profile.css";
 import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 
-const tabs = { outfit: tr("Outfit"), hair: tr("Hair"), beard: tr("Beard"), mustache: tr("Mustache"), skin: tr("Skin tone"), eyes: tr("Eyes") } as const;
+const tabs = { outfit: tr("Outfit"), hair: tr("Hair"), beard: tr("Beard"), mustache: tr("Mustache"), face: tr("Face style"), skin: tr("Skin tone"), eyes: tr("Eyes") } as const;
 type Tab = keyof typeof tabs;
 const order = ["base", "skin", "eyes", "iris", "hair"] as const;
 const cache = new Map<string, Promise<HTMLImageElement>>();
@@ -56,14 +59,21 @@ export function drawDoctor(c: HTMLCanvasElement, look: Look, shown: View, live =
     if (look.beard !== "none") facial.push({ ...b, name: shave ? `beard-${look.beard}-shaved` : `beard-${look.beard}`, at: shave || b.at, alpha: b.alpha ?? 1 });
     if (mustache) facial.push({ ...m, name: `beard-${look.mustache}`, alpha: 1 });
   }
+  // Her picked hairstyle goes on the outfit without its head; the ponytail is part of the outfit's own drawing.
+  const head = female && look.girlHair !== "ponytail" && outfit !== "surgeon";
+  const layers: [string, readonly string[]][] = head
+    ? [[`f-body-${outfit}`, ["base", "skin"]], [`f-hair-${look.girlHair}`, order], ...(outfit === "researcher" ? [["f-gear-researcher", ["base"]] as [string, string[]]] : [])]
+    : [[female ? `f-${outfit}` : art.ownHead ? `outfit-${outfit}-head` : `${look.style}-${shown}`, order]];
+  if (female && look.makeup !== "none" && !(outfit === "surgeon" && look.makeup === "lipstick")) layers.push([`f-face-${look.makeup}`, ["base"]]);
+  if (female && look.glasses !== "none") layers.push([`f-face-${look.glasses}`, ["base"]]);
   const opt = (on: unknown, name: string) => (on ? sheet(name) : null);
   return Promise.all([
-      sheet(female ? `f-${outfit}` : art.ownHead ? `outfit-${outfit}-head` : `${look.style}-${shown}`),
+      Promise.all(layers.map(([name]) => sheet(name))),
       opt(art.body, "body-mask"), opt(art.body, `outfit-${outfit}`), opt(art.gear, `outfit-${outfit}-gear`),
       Promise.all(facial.map((f) => sheet(f.name))),
-    ]).then(([im, mask, body, gear, faces]) => {
+    ]).then(([sheets, mask, body, gear, faces]) => {
       if (!live()) return;
-      const w = im.naturalWidth / order.length, h = im.naturalHeight;
+      const w = sheets[0].naturalWidth / layers[0][1].length, h = sheets[0].naturalHeight;
       c.width = w; c.height = h;
       const ctx = c.getContext("2d")!;
       // Draw one cell of a layer sheet at (x, y), gradient-mapped when a ramp is picked.
@@ -72,9 +82,9 @@ export function drawDoctor(c: HTMLCanvasElement, look: Look, shown: View, live =
         ctx.drawImage(tint(src, i, cw, ramp), x, y);
       };
       const ramp = (p: string) => (parts[p as Part]?.options as Record<string, Ramp | null> | undefined)?.[look[p as Part]];
-      const cells = (src: HTMLImageElement, names: string[], [x, y]: readonly [number, number]) =>
+      const cells = (src: HTMLImageElement, names: readonly string[], [x, y]: readonly [number, number]) =>
         names.forEach((name, i) => draw(src, i, src.naturalWidth / names.length, ramp(name), x, y));
-      order.forEach((name, i) => draw(im, i, w, ramp(name)));
+      sheets.forEach((src, i) => cells(src, layers[i][1], [0, 0]));
       if (mask && body && art.body) {
         ctx.globalCompositeOperation = "destination-out"; // remove the hairstyle's white coat
         ctx.drawImage(mask, ...bodyMaskAt);
@@ -101,30 +111,35 @@ export function Profile() {
     [view, setView] = useState<View>("front"),
     [saved, setSaved] = useState(true),
     [failed, setFailed] = useState(false),
-    [trying, setTrying] = useState<Outfit | null>(null), // a locked outfit shown but not saved
+    [trying, setTrying] = useState<Partial<Look> | null>(null), // a locked outfit or face style, shown but not saved
     [tab, setTab] = useState<Tab>("outfit"),
 
     canvas = useRef<HTMLCanvasElement>(null);
-  const outfit = trying ?? look.outfit, art = outfitArt[outfit], female = look.gender === "female";
+  const outfit = trying?.outfit ?? look.outfit, art = outfitArt[outfit], female = look.gender === "female";
   // Only the resident's white coat has side and back art; other outfits and front-only hairstyles show the front.
   const shown: View = female || outfit !== "resident" || frontOnly.includes(look.style) ? "front" : view;
   useEffect(() => {
     let live = true;
     const c = canvas.current;
-    if (c) drawDoctor(c, { ...look, outfit }, shown, () => live).then(() => live && setFailed(false), () => live && setFailed(true));
+    if (c) drawDoctor(c, { ...look, ...trying }, shown, () => live).then(() => live && setFailed(false), () => live && setFailed(true));
     return () => { live = false; };
-  }, [look, shown, outfit, editing]);
+  }, [look, shown, trying, editing]);
   // Fetch the other hairstyles and beards for this view in the background, so the first pick of each is instant.
   useEffect(() => {
     // Download only (fetch, no decode): decoding every 5120px sheet up front would cost ~20 MB of memory each.
-    const names = female ? outfitsFor("female").map((o) => `f-${o}`) : [...Object.keys(styles).filter((s) => shown === "front" || !frontOnly.includes(s as Style)).map((s) => `${s}-${shown}`),
+    const names = female ? [...outfitsFor("female").flatMap((o) => o === "surgeon" ? [`f-${o}`] : [`f-${o}`, `f-body-${o}`]), ...Object.keys(girlHair).filter((s) => s !== "ponytail").map((s) => `f-hair-${s}`), "f-gear-researcher", ...[glasses, makeup].flatMap((g) => Object.keys(g).filter((id) => id !== "none").map((id) => `f-face-${id}`))] : [...Object.keys(styles).filter((s) => shown === "front" || !frontOnly.includes(s as Style)).map((s) => `${s}-${shown}`),
       ...(shown === "front" ? Object.entries(facialArt).flatMap(([id, f]) => id === "none" ? [] : [`beard-${id}`, ...(f.shaved ? [`beard-${id}-shaved`] : [])]) : []),
       ...Object.entries(outfitArt).flatMap(([id, o]) => [o.ownHead && `outfit-${id}-head`, o.body && `outfit-${id}`, o.gear && `outfit-${id}-gear`]).filter((n): n is string => !!n)];
     names.forEach((n) => fetch(`./avatar/${n}.webp`).catch(() => {}));
   }, [shown, female]);
   const update = (next: Look) => { setLook(next); setSaved(saveLook(localStorage, next)); account?.saveAvatar(next); dispatchEvent(new Event(LOOK_EVENT)); };
   const pickOutfit = (id: Outfit) => {
-    if (outfitUnlocked(localStorage, id)) { setTrying(null); update({ ...look, outfit: id }); } else setTrying(id);
+    if (outfitUnlocked(localStorage, id)) { setTrying(null); update({ ...look, outfit: id }); } else setTrying({ outfit: id });
+  };
+  const faceRow = (legend: string, part: "glasses" | "makeup", list: Record<string, string>) => {
+    const open = (id: string) => id === "none" || unlocked(localStorage, "face", id);
+    return row(legend, Object.entries(list).map(([id, name]) => [id, open(id) ? name : `${tr(name)} · ${trf("Level {n}", { n: gateLevel("face", id) })}`, undefined, !open(id)]), trying?.[part] ?? look[part],
+      (id) => { if (open(id)) { setTrying(null); update({ ...look, [part]: id }); } else setTrying({ [part]: id }); });
   };
   const buttons = (entries: [string, string, string?, boolean?][], current: string, pick: (id: string) => void, disabled?: boolean) =>
     entries.map(([id, label, color, locked]) => (
@@ -166,15 +181,16 @@ export function Profile() {
         <h2>{tr("Customize your doctor")}</h2>
         {!account && row(tr("Doctor"), [["male", tr("Male")], ["female", tr("Female")]], look.gender, (g) => { setTrying(null); setTab("outfit"); update({ ...look, gender: g as Gender, outfit: outfitsFor(g as Gender).includes(look.outfit) ? look.outfit : "student" }); })}
         <div className="avatar-tabs" role="tablist">
-          {Object.entries(tabs).filter(([id]) => !female || (id !== "beard" && id !== "mustache")).map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id as Tab)}>{label}</button>
+          {Object.entries(tabs).filter(([id]) => female ? id !== "beard" && id !== "mustache" : id !== "face").map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => { setTrying(null); setTab(id as Tab); }}>{label}</button>
           ))}
         </div>
         <div className="avatar-panel" role="tabpanel">
           {tab === "outfit" && row("Outfit", outfitsFor(look.gender).map((id) => [id, outfits[id].label, undefined, !outfitUnlocked(localStorage, id)]), outfit, (o) => pickOutfit(o as Outfit),
-            trying ? "Preview only: reach the level and buy this outfit in the Shop (Student skins)." : undefined)}
+            trying?.outfit ? "Preview only: reach the level and buy this outfit in the Shop (Student skins)." : undefined)}
           {tab === "hair" && <>
-            {!female && row("Style", Object.entries(styles), look.style, (s) => update({ ...look, style: s as Style }), art.ownHead ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)}
+            {female ? row("Style", Object.entries(girlHair), look.girlHair, (s) => update({ ...look, girlHair: s as GirlHair }), outfit === "surgeon" ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)
+              : row("Style", Object.entries(styles), look.style, (s) => update({ ...look, style: s as Style }), art.ownHead ? "This outfit has its own head gear, so the hairstyle is hidden." : undefined)}
             {color("hair")}
           </>}
           {tab === "beard" && <>
@@ -187,6 +203,11 @@ export function Profile() {
             {row("Style", Object.entries(mustaches).map(([id, m]) => [id, m.label]), look.mustache, (m) => update({ ...look, mustache: m as Mustache }),
               facialArt[look.beard].ownMustache ? `${facialArt[look.beard].label} has its own mustache.` : undefined, facialArt[look.beard].ownMustache)}
             {color("facial", "Color (beard and mustache)")}
+          </>}
+          {tab === "face" && <>
+            {faceRow("Glasses", "glasses", glasses)}
+            {faceRow("Makeup", "makeup", makeup)}
+            <p className="avatar-note">{trying ? "Preview only: it opens at that level, with no coins." : "Face styles open by level, with no coins."}</p>
           </>}
           {tab === "skin" && color("skin", "Skin tone")}
           {tab === "eyes" && color("iris", "Eye color")}

@@ -10,16 +10,13 @@ def load(name):
   spec=importlib.util.spec_from_file_location(name.replace('-','_'),Path(__file__).with_name(name+'.py'))
   m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 fr,views=load('avatar-fronts'),load('avatar-views')
-src,out=Path(sys.argv[1]),Path(sys.argv[2])
 names=['student','resident','blue','navy','burgundy','surgeon','emergency','researcher','legendary']
 def webp(o,name): Image.fromarray(o,'RGBA').save(out/f'{name}.webp',lossless=True)
 # All nine share one frame: chin at y 430, eyes at x 420-610 and y 270-360. bare = where each outfit's bare arms start.
 bare={'blue':480,'navy':480,'burgundy':480,'surgeon':480,'emergency':645,'legendary':645}
-def cut(job):
-  i,name=job
-  im=Image.open(src/f'{i}.jpeg').convert('RGB')
-  if im.size!=(1024,1024): im=im.resize((1024,1024),Image.LANCZOS)
-  a=np.array(im).astype(int);fg=fr.magenta_fg(a);base,skin,eyes,iris,hair=views.layers(a,fg,'front',4)
+def split(a,fg,name):
+  """base, skin, eyes, iris, hair masks of a front picture."""
+  base,skin,eyes,iris,hair=views.layers(a,fg,'front',4)
   yy,xx=np.mgrid[:1024,:1024];R,G,B=a[...,0],a[...,1],a[...,2]
   tan=(R>170)&(G>.58*R)&(G<.88*R)&(B>.38*R)&(B<.74*R)&(B<G-10)  # skin color, not pink cloth, red cloth or bright trim
   arm=(yy>=bare.get(name,610))&(yy<780)&(np.abs(xx-512)>90)
@@ -30,6 +27,13 @@ def cut(job):
   eyes&=spot;iris&=spot;base=fg&~keep&~eyes&~iris&~hair
   L=[base,keep,eyes,iris,hair]
   assert (np.logical_or.reduce(L)==fg).all()
+  return L
+def frame(path):
+  im=Image.open(path).convert('RGB')
+  return np.array(im if im.size==(1024,1024) else im.resize((1024,1024),Image.LANCZOS)).astype(int)
+def cut(job):
+  i,name=job
+  a=frame(src/f'{i}.jpeg');fg=fr.magenta_fg(a);L=split(a,fg,name)
   row=np.zeros((1024,5*1024,4),np.uint8)
   for k,m in enumerate(L): row[:,k*1024:(k+1)*1024,:3][m]=a[m];row[:,k*1024:(k+1)*1024,3]=m*255
   webp(row,f'f-{name}');print(name,[int(m.sum()) for m in L])
@@ -47,6 +51,7 @@ def stand_ins():  # until the owner draws them: seated legs from the men's trous
     o=a.copy();t=np.clip((lum-.2)/.5,0,1)[...,None];o[...,:3]=np.where(cloth[...,None],np.array(dark)*(1-t)+np.array(light)*t,o[...,:3])
     Image.fromarray(o.astype(np.uint8),'RGBA').save(root/f'public/study-room/legs-f-{name}.webp',lossless=True)
 if __name__=='__main__':
+  src,out=Path(sys.argv[1]),Path(sys.argv[2])  # the pool's workers are forks, so they see these too
   from multiprocessing import Pool
   with Pool(4) as p: p.map(cut,list(enumerate(names,1)),1)
   stand_ins()
