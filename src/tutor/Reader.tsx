@@ -501,21 +501,21 @@ export default function Reader({
   function saveBook(b: Book) { setBook(b); writeBook(b); }
   // A page that stays open READ_AFTER_MS counts as read (Focus Laboratory counts it for the session).
   useEffect(() => {
-    if (!file) return;
+    if (!file || !active) return;
     const t = setTimeout(() => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || !active) return;
       markRead(file.id, file.name, page);
       setBook(readBook(file.id));
     }, READ_AFTER_MS);
     return () => clearTimeout(t);
-  }, [file, page]);
+  }, [file, page, active]);
   // Time on each page (while the tab is visible) feeds the Study Plan's pace.
   useEffect(() => {
-    if (!file) return;
+    if (!file || !active) return;
     let secs = 0;
     const t = setInterval(() => { if (document.visibilityState === "visible") secs++; }, 1000);
     return () => { clearInterval(t); addPageTime(file.id, page, secs); };
-  }, [file, page]);
+  }, [file, page, active]);
   const topics = book?.topics ?? [];
   const lecture = (n: number) => topicAt(topics, n)?.title;
   /** Where in the book a page is, from the contents: "Chapter › Topic", or "Front pages" before the first topic. */
