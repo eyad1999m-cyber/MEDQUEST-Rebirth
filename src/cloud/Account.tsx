@@ -15,6 +15,7 @@ import { grant } from "../wallet";
 import { RequestsContext, roomStatusKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import { packBooks, SHARE_BOOKS } from "./sharedBooks";
+import { packTrophies } from "../battle/trophies";
 import { keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital, type CareState, type HospitalState } from "../hospital/share";
 import { finishCoins, linkedUser, prepareCoins } from "../economy/accountCoins";
 import { WALLET_EVENT } from "../economy/wallet";
@@ -151,8 +152,11 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       const share = localStorage.getItem(SHARE_BOOKS), books = share && share !== "me" ? JSON.stringify(packBooks(localStorage)) : null;
       const extra = books && books !== sentBooks ? { books: JSON.parse(books) } : {};
       supabase.from("profiles").update({ last_active: new Date().toISOString(), ...extra }).eq("id", userId).then(({ error }) => { if (!error && books) sentBooks = books; });
+      // Bestiary and Timer book for other students (migration 0032); its own update so a missing column can't stop last_active.
+      const trophies = JSON.stringify(packTrophies(localStorage));
+      if (trophies !== sentTrophies) supabase.from("profiles").update({ trophies: JSON.parse(trophies) }).eq("id", userId).then(({ error }) => { if (!error) sentTrophies = trophies; });
     };
-    let sentBooks = "";
+    let sentBooks = "", sentTrophies = "";
     tick();
     // Prizes of the last finished week and month, once per app open (migration 0011).
     supabase?.rpc("claim_leaderboard_awards").then(({ data }) => {

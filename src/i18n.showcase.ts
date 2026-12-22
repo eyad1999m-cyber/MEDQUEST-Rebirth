@@ -1,7 +1,7 @@
 // Arabic for student cards opened from leaderboards and their sharing settings (migration 0031).
 export const arShowcase: Record<string, string> = {
   "Student card": "كارت الطالب", "Open student card": "افتح كارت الطالب", "Could not open this student card. Try again.": "مقدرناش نفتح كارت الطالب ده. جرّب تاني.",
-  "Loading…": "بيحمّل…", Books: "الكتب", "Patient archive": "أرشيف المرضى", Patients: "المرضى", "Books and archive": "الكتب والأرشيف",
+  "Loading…": "بيحمّل…", Books: "الكتب", "Patient archive": "أرشيف المرضى", Patients: "المرضى", "Books and archive": "الكتب والأرشيف", "Bestiary and Timer book": "كتاب الوحوش وكتاب التايمرات", "Look only.": "للفرجة بس.",
   "No books on the shelf yet.": "مفيش كتب على الرف لسه.", "No patients in the archive yet.": "مفيش مرضى في الأرشيف لسه.",
   "This student keeps their hospital, books and archive private.": "الطالب ده مخلّي المستشفى والكتب والأرشيف خاصين بيه.",
   Everyone: "الكل", "Battle record": "سجل المعارك", Activity: "النشاط", "Online status": "حالة الاتصال",

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BookOpen, Hospital, ScrollText } from "lucide-react";
+import { ArrowLeft, BookOpen, Hospital, ScrollText, Skull } from "lucide-react";
 import { Empty, Modal } from "../ui";
 import { supabase } from "./client";
 import { type Card } from "./card";
@@ -12,15 +12,17 @@ import { hospitalStorage, type HospitalState } from "../hospital/share";
 import { checkHistory } from "../hospital/care";
 import type { DepartmentId } from "../hospital/departments";
 import { tr } from "../i18n";
+import { Bestiary } from "../battle/Bestiary";
+import { checkTrophies } from "../battle/trophies";
 
 // Another student's card, opened from a leaderboard, plus what they chose to share (migration 0031). Look only.
 type Found = Omit<Card, "created_at" | "is_admin"> & { id: string; member_since: string };
 export type SharedBook = { title: string; subject?: string; topics?: string[] };
-type Showcase = { hospital: HospitalState | null; books: SharedBook[] | null; archive: unknown[] | null };
+type Showcase = { hospital: HospitalState | null; books: SharedBook[] | null; archive: unknown[] | null; trophies?: unknown };
 
 export function StudentView({ id, studentNo, name, close }: { id: string; studentNo: number; name: string; close: () => void }) {
   const [student, setStudent] = useState<Found | null>(null), [shared, setShared] = useState<Showcase | null>(null), [failed, setFailed] = useState(false);
-  const [view, setView] = useState<"card" | "hospital" | "books" | "archive">("card"), [door, setDoor] = useState<DepartmentId>();
+  const [view, setView] = useState<"card" | "hospital" | "books" | "archive" | "trophies">("card"), [door, setDoor] = useState<DepartmentId>();
   useEffect(() => {
     supabase?.rpc("friend_lookup", { code: studentNo }).then(({ data, error }) => {
       if (error || !Array.isArray(data) || !data[0]) setFailed(true); else setStudent(data[0] as Found);
@@ -45,6 +47,8 @@ export function StudentView({ id, studentNo, name, close }: { id: string; studen
                 {!!b.topics?.length && <ul>{b.topics.map((t, j) => <li key={j}>{t}</li>)}</ul>}</article>
             )) : <Empty>{tr("No books on the shelf yet.")}</Empty>}
           </section>
+        ) : view === "trophies" && shared?.trophies ? (
+          <section className="sv-wide">{back}<Bestiary shared={checkTrophies(shared.trophies)} /></section>
         ) : view === "archive" && shared?.archive ? (
           <section className="sv-wide">{back}{history.length ? <Archive visiting={history} /> : <Empty>{tr("No patients in the archive yet.")}</Empty>}</section>
         ) : (
@@ -54,6 +58,7 @@ export function StudentView({ id, studentNo, name, close }: { id: string; studen
               <button disabled={!storage} onClick={() => setView("hospital")}><Hospital /> {tr("Hospital")}</button>
               <button disabled={!shared?.books} onClick={() => setView("books")}><BookOpen /> {tr("Books")}</button>
               <button disabled={!shared?.archive} onClick={() => setView("archive")}><ScrollText /> {tr("Patient archive")}</button>
+              <button disabled={!shared?.trophies} onClick={() => setView("trophies")}><Skull /> {tr("Bestiary and Timer book")}</button>
             </div>
             {shared && !storage && !shared.books && !shared.archive && <small className="sv-note">{tr("This student keeps their hospital, books and archive private.")}</small>}
           </>
