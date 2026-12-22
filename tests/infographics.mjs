@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { buildPrompt, styles } from "../src/infographics/prompts.ts";
 
 assert.equal(new Set(styles.map(s => s.id)).size, styles.length);
-for (const s of styles) {
+for (const s of styles.filter(s => !s.recommended)) {
   const p = buildPrompt("  Ectopic Pregnancy ", s);
   assert.match(p, /about "Ectopic Pregnancy", for a medical student/);
   assert.match(p, /Generate it as an image/);
   assert.match(buildPrompt(" ", s), /about the topic in the book text or screenshot I send/);
 }
+const rec = JSON.parse(buildPrompt(" Ectopic ", styles[0]));
+assert.match(rec.lecture_content, /Topic: Ectopic/);
+assert.equal(rec.accuracy_rules.length, 8);
+assert.match(JSON.parse(buildPrompt("", styles[0])).lecture_content, /book text or screenshot/);
 console.log("infographics ok");
 
 const { grouped, linkTo } = await import("../src/infographics/store.ts");

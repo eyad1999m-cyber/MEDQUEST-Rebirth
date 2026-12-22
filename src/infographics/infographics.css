@@ -105,3 +105,9 @@
 .ig-hand { position: absolute; inset: 0; z-index: 20; cursor: grab; touch-action: none; }
 .ig-hand:active { cursor: grabbing; }
 .ig-actions button[aria-pressed="true"], .ig-vbar button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
+
+.ig-styles .ig-premium { grid-column: 1 / -1; position: relative; padding: 14px 16px; border: 1px solid #f5c25a; background: linear-gradient(135deg, #f5c25a1f, #b78cff1f 55%, #00d9ff14); box-shadow: 0 0 18px #f5c25a33; }
+.ig-styles .ig-premium em { font-style: normal; justify-self: start; padding: 2px 9px; border-radius: 999px; background: linear-gradient(90deg, #f5c25a, #ffdf8f); color: #3a2600; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.ig-styles .ig-premium b { font-size: 16px; }
+.ig-styles .ig-premium:hover:not(:disabled) { background: linear-gradient(135deg, #f5c25a2e, #b78cff2e 55%, #00d9ff1f); }
+.ig-styles .ig-premium[aria-checked="true"] { border-color: #ffdf8f; background: linear-gradient(135deg, #f5c25a33, #b78cff2e 55%, #00d9ff1f); color: inherit; box-shadow: 0 0 24px #f5c25a66; }

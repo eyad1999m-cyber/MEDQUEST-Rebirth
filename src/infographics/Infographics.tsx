@@ -130,7 +130,8 @@ export default function Infographics() {
   }
   function open(site: (typeof sites)[number]) {
     openIn(site, prompt);
-    setNotice(site === "Gemini" ? "Prompt copied. Paste it in Gemini (Ctrl+V)." : `Opened ${site} with the prompt. It is also copied.`);
+    const long = site !== "Gemini" && encodeURIComponent(prompt).length >= 6000;
+    setNotice(long ? `Prompt copied. It is too long for a link: ${site} opened empty, paste it (Ctrl+V).` : site === "Gemini" ? "Prompt copied. Paste it in Gemini (Ctrl+V)." : `Opened ${site} with the prompt. It is also copied.`);
   }
 
   return (
@@ -161,8 +162,9 @@ export default function Infographics() {
         <h3><span>2</span> {tr("Choose a style")}</h3>
         <div className="ig-styles" role="radiogroup" aria-label={tr("Infographic style")}>
           {styles.map(s => (
-            <button key={s.id} role="radio" aria-checked={s === style} onClick={() => reset(() => setStyle(s))}>
-              <b>{s.name}</b><small>{s.hint}</small>
+            <button key={s.id} role="radio" aria-checked={s === style} className={s.recommended ? "ig-premium" : undefined} onClick={() => reset(() => setStyle(s))}>
+              {s.recommended && <em>★ {tr("Recommended")}</em>}
+              <b>{s.recommended ? tr("Premium medical poster") : s.name}</b><small>{s.recommended ? tr("Mechanisms, drugs, comparisons and exam points in one poster") : s.hint}</small>
             </button>
           ))}
         </div>
