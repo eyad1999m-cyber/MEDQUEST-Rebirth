@@ -11,7 +11,7 @@ const start = new Date(2026, 11, 1, 9).getTime();
 const at = (d, h = 10) => { const t = new Date(start); t.setDate(t.getDate() + d); t.setHours(h, 0, 0, 0); return t.getTime(); };
 const midnight = d => { const t = new Date(start); t.setDate(t.getDate() + d); t.setHours(0, 0, 0, 0); return t.getTime(); };
 assert.equal(DEFAULT_LENGTH, 7);
-assert.deepEqual([0, 24, 25, 50, 75, 100].map(stayDays), [7, 7, 6, 5, 4, 3]);
+assert.deepEqual([0, 29, 30, 60, 89, 90, 100].map(stayDays), [7, 7, 6, 5, 5, 4, 4]);
 
 // Arrival: blood 100%, the arrival counts as today's visit, so the drop is two midnights away.
 let c = care(null, [], start);
@@ -213,7 +213,7 @@ console.log("Room equipment rules passed");
   mergeCare(phone, packCare(pc)); assert.equal(readWard(phone).patient, 1);
   const cured = store({}); writeWard(cured, { patient: 0, since: start, who: 9, length: 3 });
   assert.equal(keepWard(cured, [at(0), at(1), at(2)], at(3)).ward.patient, 1);
-  assert.deepEqual(readHistory(cured), [{ patient: 0, since: start, end: midnight(2), died: false, who: 9, cares: 3, absent: 0 }]);
+  assert.deepEqual(readHistory(cured), [{ patient: 0, since: start, end: midnight(2), died: false, who: 9, cares: 3, absent: 0 }]); // a stay of 3 days from the older rule is kept
   mergeCare(pc, packCare(cured)); mergeCare(pc, packCare(cured)); assert.equal(readHistory(pc).length, 1);
   mergeCare(pc, { ward: "x", history: [1, null] }); assert.equal(readWard(pc).patient, 1); // damaged copies change nothing
   const people = Array.from({ length: 200 }, (_, i) => person({ patient: i, who: i * 7919 }));
