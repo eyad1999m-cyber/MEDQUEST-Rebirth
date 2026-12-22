@@ -82,6 +82,8 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
     let r = await call(primary);
     if (r.status === 400) r = await call(primary, false); // a model that cannot switch thinking off
     // Busy (503) or out of quota (429): go straight to the lighter model, which answers in about a second when the main one is overloaded.
+    // In Fast the spare is the slow main model, so a busy light model gets one more try first.
+    if (r.status === 503 && !deep) { await new Promise((ok) => setTimeout(ok, 700)); r = await call(primary); }
     if (r.status === 503 || r.status === 429) {
       r = await call(spare);
       if (r.status === 400) r = await call(spare, false);

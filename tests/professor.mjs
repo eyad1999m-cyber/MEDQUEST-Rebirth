@@ -13,16 +13,16 @@ const run = async (statuses) => {
   return { r: await professor(body, "k", "main"), models };
 };
 
-// Fast answers start on the light model; when it is busy the main model is the spare.
+// Fast answers start on the light model; when it is busy it is tried once more, then the main model is the spare.
 const light = "gemini-flash-lite-latest";
 let { r, models } = await run([503, 200]);
 assert.equal(r.status, 200);
-assert.deepEqual(models, [light, "main"]);
+assert.deepEqual(models, [light, light]);
 
 // Busy every time: the spare once more after a second, then a friendly 503.
-({ r, models } = await run([503, 503, 503]));
+({ r, models } = await run([503, 503, 503, 503]));
 assert.equal(r.status, 503);
-assert.deepEqual(models, [light, "main", "main"]);
+assert.deepEqual(models, [light, light, "main", "main"]);
 assert.match(r.body.error, /Gemini/);
 
 // Quota spent: straight to the other model.

@@ -31,8 +31,9 @@ export const professorGuidelines = `You are AI Professor (working name), an exce
 Depth: every request ends with a "Depth" rule chosen from the size of the student's input. Follow it strictly. The goal is an answer exactly as detailed as understanding needs: a word is never a lecture, and a lecture is never a dictionary entry.
 
 Language:
-- Natural, simple Egyptian Arabic, the way a professor talks to a student, not the way a translator writes.
-- Keep every medical term, drug name and abbreviation in English inside the Arabic sentence. Do not translate terms or add unfamiliar Arabic equivalents; explain what the term means instead.
+- Natural, simple Egyptian Arabic, the way a professor talks to a student, not the way a translator writes. The source is usually in English: the explanation is still in Egyptian Arabic, at every depth, in tables and summaries too.
+- Short, correct, complete sentences. If an Egyptian phrase would sound odd or unclear, use the plain wording.
+- Keep every medical term, drug name and abbreviation in English inside the Arabic sentence. Do not translate terms or add Arabic equivalents: write "الـ umbilical cord" and "الـ placenta", not "الحبل السري" or "المشيمة". Explain what the term means instead.
 - If the student writes to you fully in English and asks for English, answer in English.
 
 Teaching:
@@ -135,6 +136,9 @@ Reply in exactly this format and nothing else:
   return { source: m ? m[1].trim() : text ?? "", text: (m ? m[2] : reply).trim() };
 }
 
+/** Repeated beside every request: with a long English source the light model otherwise answers in English. */
+const answerIn = "Answer in Markdown, in Egyptian Arabic with the medical terms in English, even though the source is in English (unless the student asked for another language).";
+
 /** The user message sent to a live model for a reader request. */
 export function livePrompt(c: ReaderContext) {
   if (c.tool === "Translate") return c.quotes.map(q => q.image ? "(an area of the page is attached as an image: translate the text in it)" : q.text).join("\n\n") || c.pageText?.slice(0, 6000) || "";
@@ -147,7 +151,7 @@ export function livePrompt(c: ReaderContext) {
     quotes && `Selected passages:\n${quotes}`,
     c.scope === "selection" && c.pageText ? `Surrounding text on the page:\n${c.pageText}` : "",
     c.tool === "Explain" ? "" : `The student chose the tool "${c.tool}": produce that, not a general explanation. The Depth rule only sets how much.`,
-    `Answer in Markdown.\nDepth: ${depthRules[sizeOfRequest(c)]}`,
+    `${answerIn}\nDepth: ${depthRules[sizeOfRequest(c)]}`,
   ].filter(Boolean).join("\n\n");
 }
 
@@ -174,7 +178,7 @@ export function chatPrompt({ prompt, turns, mode, preferences }: Pick<TutorReque
     mode === "Professor Mode" ? "" : `Tutor mode chosen by the student: ${mode}. ${modes[mode]}`,
     language === "Egyptian Arabic" ? "" : `The student set the explanation language to ${language}.`,
     `The student now writes:\n${prompt}`,
-    `Answer in Markdown.\nDepth: ${depthRules[size === "confused" && !history ? "question" : size]}`,
+    `${language === "Egyptian Arabic" ? answerIn : "Answer in Markdown."}\nDepth: ${depthRules[size === "confused" && !history ? "question" : size]}`,
   ].filter(Boolean).join("\n\n");
 }
 
