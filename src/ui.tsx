@@ -81,3 +81,12 @@ export function Loading() {
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }
+
+// Loading placeholder: grey rows in the final list layout instead of a bare "Loading…" line.
+export function Skeleton({ label, rows = 4 }: { label: string; rows?: number }) {
+  return (
+    <div className="skel" role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => <i key={i} style={{ width: `${92 - (i % 3) * 14}%` }} />)}
+    </div>
+  );
+}

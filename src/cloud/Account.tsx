@@ -2,7 +2,7 @@ import { creditAwards, month, titleText, type Award } from "./awards";
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { LogOut, UserRound } from "lucide-react";
-import { Empty } from "../ui";
+import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { Captcha, captchaKey } from "./captcha";
 import { leaked } from "./leaked";
@@ -58,7 +58,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{ session, mode, setMode }}>
       {!ready ? (
         <main className="auth-gate">
-          <Empty>{tr("Loading MEDQUEST…")}</Empty>
+          <Skeleton label={tr("Loading MEDQUEST…")} />
         </main>
       ) : session && mode !== "new-password" ? (
         <Requests key={session.user.id} userId={session.user.id}>

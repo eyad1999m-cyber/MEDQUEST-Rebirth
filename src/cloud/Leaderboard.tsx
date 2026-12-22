@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Empty } from "../ui";
+import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { playerId } from "./card";
 import { useBust } from "../avatar/StudentCard";
@@ -68,7 +68,7 @@ export function Leaderboard({ team }: { team?: string }) {
           {rows.length < 2 && <small>{tr("No friends to choose yet.")}</small>}
         </div>
       )}
-      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Empty>{tr("Loading leaderboard…")}</Empty> : (
+      {error ? <p className="account-error" role="alert">{error}</p> : !rows ? <Skeleton label={tr("Loading leaderboard…")} /> : (
         <>
           <ol className="board-list" aria-label={`${label}, ${periods[period].toLowerCase()}`}>
             {sorted.map((r, i) => <Place key={r.id} row={r} rank={i + 1} value={show(value(r))} title={titles[r.id]} share={Math.max(0, value(r)) / Math.max(1, value(sorted[0]))} />)}

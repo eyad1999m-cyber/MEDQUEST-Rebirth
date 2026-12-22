@@ -933,3 +933,7 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 /* Arabic / RTL: mirror the sidebar and keep numbers readable */
 :root[dir="rtl"] body { font-family: "Segoe UI", Tahoma, system-ui, sans-serif; }
 :root[dir="rtl"] .gift-rain { direction: ltr; }
+.skel { display: grid; gap: 12px; padding: 18px; }
+.skel i { display: block; height: 46px; border-radius: 12px; background: linear-gradient(90deg, rgb(var(--veil, 255 255 255) / .06) 25%, rgb(var(--veil, 255 255 255) / .14) 50%, rgb(var(--veil, 255 255 255) / .06) 75%) 0 0 / 300% 100%; animation: skel-shimmer 1.3s linear infinite; }
+@keyframes skel-shimmer { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }

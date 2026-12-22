@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Ban } from "lucide-react";
-import { Empty } from "../ui";
+import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { playerId } from "./card";
 import { tr } from "../i18n";
@@ -44,7 +44,7 @@ export function Privacy({ changed }: { changed: () => void }) {
 
   if (!supabase) return null;
   const db = supabase;
-  if (!settings) return note ? <p className="account-error" role="alert">{note}</p> : <Empty>{tr("Loading privacy…")}</Empty>;
+  if (!settings) return note ? <p className="account-error" role="alert">{note}</p> : <Skeleton label={tr("Loading privacy…")} />;
 
   async function save(next: Partial<Settings>) {
     const before = settings!;

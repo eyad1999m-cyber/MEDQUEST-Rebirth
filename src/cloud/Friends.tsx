@@ -6,7 +6,7 @@ import { useTitles } from "./awards";
 import { Teams } from "./Teams";
 import { friendsTabKey } from "./requests";
 import { Privacy } from "./Privacy";
-import { Empty, Modal } from "../ui";
+import { Empty, Modal, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { CardContext, playerId, type Card } from "./card";
 import { RequestsContext } from "./requests";
@@ -183,7 +183,7 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
       ) : tab === "privacy" ? (
         <Privacy changed={load} />
       ) : !list ? (
-        !error && <Empty>{tr("Loading friends…")}</Empty>
+        !error && <Skeleton label={tr("Loading friends…")} />
       ) : tab === "friends" ? (
         friends.length ? (
           <div className="friends-grid" role="tabpanel">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { Empty } from "../ui";
+import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { playerId } from "./card";
 import HospitalMap from "../hospital/HospitalMap";
@@ -20,7 +20,7 @@ export function FriendHospitals() {
     supabase?.rpc("friend_hospitals").then(({ data, error }) => { if (error) setFailed(true); else setRows(data as Row[]); });
   }, []);
   if (failed) return <Empty>Could not load your friends' hospitals. Check your connection and try again.</Empty>;
-  if (!rows) return <Empty>Loading hospitals…</Empty>;
+  if (!rows) return <Skeleton label={"Loading hospitals…"} />;
 
   const friend = rows.find(r => r.id === open);
   if (friend) {

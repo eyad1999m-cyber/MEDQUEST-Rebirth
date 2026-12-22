@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Armchair, Check, ChevronDown, ChevronRight, Clock, Dices, Flame, Info, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
-import { Empty, Modal } from "../ui";
+import { Empty, Modal, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
@@ -92,7 +92,7 @@ export function StudyRoom() {
   }, [load]);
 
   if (!supabase || !account) return <Empty>Study rooms need a student account. Sign in to study with friends.</Empty>;
-  if (room === undefined) return error ? <Empty>{error}</Empty> : <Empty>Loading study rooms…</Empty>;
+  if (room === undefined) return error ? <Empty>{error}</Empty> : <Skeleton label={"Loading study rooms…"} />;
   if (!room) return <Lobby onEnter={() => { load(); badges.refresh(); }} />;
   return <InRoom room={room} people={people} now={Date.now() + skew} reload={load} owned={owned} today={today} />;
 }
