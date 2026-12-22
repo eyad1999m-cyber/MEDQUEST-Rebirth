@@ -37,14 +37,20 @@
 .fuse{position:relative;height:22px;border-radius:11px;background:rgb(var(--veil) / .08);overflow:hidden;margin-bottom:12px}
 .fuse i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ff3b30,#ffb347);transition:width .2s linear}
 .fuse span{position:relative;display:block;text-align:center;font-weight:800;font-size:13px;line-height:22px}
-.defuse-setup{display:grid;gap:16px;padding:20px;border-radius:18px;background:rgb(var(--veil) / .04);border:1px solid rgb(var(--veil) / .08)}
-.defuse-setup h2{margin:0}
-.defuse-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.defuse-modes button{display:grid;gap:4px;padding:14px;border-radius:14px;border:2px solid rgb(var(--veil) / .1);background:color-mix(in srgb, rgb(var(--s1)) var(--mixk), #160406);color:#ff3b30;cursor:pointer}
-.defuse-modes button b{font:700 32px/1 ui-monospace,Consolas,monospace;text-shadow:0 0 8px rgba(255,59,48,.7)}
-.defuse-modes button small{color:var(--text);opacity:.75;text-transform:none}
-.defuse-modes .on{border-color:#ff3b30;box-shadow:0 0 18px rgba(255,59,48,.35)}
-.defuse-setup .action{justify-self:start}
+.defuse-setup{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:26px;border-radius:24px;background:radial-gradient(ellipse at 50% -10%,rgba(255,59,48,.18),transparent 55%),rgb(var(--veil) / .04);border:1px solid rgba(255,59,48,.25);box-shadow:0 22px 50px rgb(var(--s0) / .4),inset 0 1px 0 rgb(var(--veil) / .08)}
+.defuse-setup>.battle-leave{justify-self:start;margin:0;text-decoration:none}
+.defuse-setup h2{margin:0;font-size:26px;text-align:center}
+.defuse-setup h2::after{content:"";display:block;width:90px;height:3px;margin:10px auto 0;border-radius:3px;background:linear-gradient(90deg,transparent,#ff6a3d,transparent)}
+.defuse-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.defuse-modes button{display:grid;justify-items:center;gap:8px;padding:20px 10px;border-radius:18px;border:2px solid rgb(var(--veil) / .1);background:radial-gradient(ellipse at 50% 0,rgba(255,59,48,.16),transparent 70%),color-mix(in srgb, rgb(var(--s1)) var(--mixk), #160406);color:#ff3b30;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
+.defuse-modes button:hover{transform:translateY(-3px);border-color:rgba(255,59,48,.55)}
+.defuse-modes button b{font:700 38px/1 ui-monospace,Consolas,monospace;text-shadow:0 0 10px rgba(255,59,48,.75)}
+.defuse-modes button small{color:var(--text);opacity:.75;text-transform:none;letter-spacing:0}
+.defuse-modes .on{border-color:#ff3b30;box-shadow:0 0 26px rgba(255,59,48,.45),inset 0 0 18px rgba(255,59,48,.18)}
+.defuse-setup .setup-note{margin:0;text-align:center}
+.defuse-setup .action{justify-self:stretch;justify-content:center;padding:16px;font-size:18px;border-radius:16px;border:0;color:#fff;background:linear-gradient(135deg,#ff5a3d,#d61f14);box-shadow:0 12px 28px rgba(255,59,48,.35)}
+.defuse-setup .action:disabled{opacity:.45;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.defuse-modes button{transition:none}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:640px){.defuse-stage:has(.defuse-result){aspect-ratio:auto;min-height:480px}.defuse-modes button b{font-size:22px}}
 @media (prefers-reduced-motion:reduce){.urgent,.exploded,.urgent .lcd,.blast>*{animation:none}.blast>:not(.blast-scene){display:none}}

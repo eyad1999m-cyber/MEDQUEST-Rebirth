@@ -1,6 +1,6 @@
 import { LecturePicker } from "../rush/LecturePicker";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Bomb as BombIcon, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Bomb as BombIcon, Volume2, VolumeX } from "lucide-react";
 import { demo, subjects } from "../rush/questions";
 import { logActivity, recordAnswer } from "../stats";
 import { bump } from "../achievements/engine";
@@ -11,6 +11,7 @@ import { Portrait } from "../avatar/Portrait";
 import "../battle/battle.css";
 import "./defuse.css";
 import { tr } from "../i18n";
+import { trf } from "../hospital/words";
 
 const allLectures = Object.values(subjects).flat();
 type Setup = { minutes: number; lectures: string[] };
@@ -31,16 +32,17 @@ function SetupScreen({ start }: { start: (s: Setup) => void }) {
   const [minutes, setMinutes] = useState<number>(2), [picked, pick] = useState<string[]>(allLectures);
   return (
     <section className="defuse defuse-setup" aria-labelledby="defuse-title">
+      <a className="battle-leave" href="#game-arena"><ArrowLeft /> {tr("Back")}</a>
       <h2 id="defuse-title">{tr("Arm the bomb")}</h2>
       <div className="defuse-modes" role="radiogroup" aria-label={tr("Bomb timer")}>
         {modes.map((m) => (
           <button key={m} role="radio" aria-checked={minutes === m} className={minutes === m ? "on" : ""} onClick={() => setMinutes(m)}>
-            <b>{clock(m * 60000)}</b><small>{goalFor(m)} right answers to defuse</small>
+            <b>{clock(m * 60000)}</b><small>{trf("{n} right answers to defuse", { n: goalFor(m) })}</small>
           </button>
         ))}
       </div>
       <LecturePicker picked={picked} pick={pick} />
-      <p className="setup-note">Every question has a {questionSeconds} s fuse: run out and it blows. A wrong answer burns {penaltySeconds} s off the bomb. Questions come in random order.</p>
+      <p className="setup-note">{trf("Every question has a {q} s fuse: run out and it blows. A wrong answer burns {p} s off the bomb. Questions come in random order.", { q: questionSeconds, p: penaltySeconds })}</p>
       <button className="action" disabled={!picked.length} onClick={() => start({ minutes, lectures: picked })}><BombIcon /> {tr("Start the timer")}</button>
     </section>
   );
@@ -83,9 +85,14 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
     setBomb(next); setNow(t);
   }
 
+  function leave() {
+    if (!(bomb.right + bomb.wrong) || confirm(tr("Leave this round? Your progress in it is lost."))) change();
+  }
+
   const boom = bomb.result === "boom", defused = bomb.result === "defused";
   return (
     <section className="defuse" aria-label={tr("Bomb Defusal")}>
+      {!bomb.result && <button className="battle-leave" onClick={leave}><ArrowLeft /> {tr("Back")}</button>}
       <div className={`defuse-stage${boom ? " exploded" : ""}${!bomb.result && fuseLeft < 10000 ? " urgent" : ""}`} style={{ backgroundImage: "url(./defuse/bomb.webp)" }}>
         {boom && (
           <div className="blast" aria-hidden="true">
@@ -100,7 +107,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
           </div>
         )}
         {!bomb.result && <div className="lcd" role="timer" aria-label={tr("Bomb timer")}>{clock(bombLeft)}</div>}
-        <div className="defuse-bar">Defused wires {bomb.right}/{bomb.goal}</div>
+        <div className="defuse-bar">{tr("Defused wires")} <bdi>{bomb.right}/{bomb.goal}</bdi></div>
         <button className="defuse-bar defuse-sound" aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>
         {bomb.result && (
           <div className={`defuse-result ${defused ? "won" : "lost"}`} role="status">
@@ -126,10 +133,10 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
           <div className="fuse" role="meter" aria-label={tr("Question fuse")} aria-valuemin={0} aria-valuemax={questionSeconds} aria-valuenow={Math.ceil(fuseLeft / 1000)}>
             <i style={{ width: `${(100 * fuseLeft) / (questionSeconds * 1000)}%` }} /><span>{Math.ceil(fuseLeft / 1000)} s</span>
           </div>
-          <p>{q.stem}</p>
+          <p dir="auto">{q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => (
-              <button key={`${index}-${i}`} disabled={picked !== null} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>{c}</button>
+              <button key={`${index}-${i}`} dir="auto" disabled={picked !== null} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>{c}</button>
             ))}
           </div>
         </div>
