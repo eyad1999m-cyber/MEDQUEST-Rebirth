@@ -1036,3 +1036,16 @@ header .clock button:nth-of-type(1), header .clock button:nth-of-type(1):hover:n
 header .clock button:nth-of-type(1) svg { fill: currentColor; width: 15px; height: 15px; }
 header .clock button:nth-of-type(2) svg { width: 14px; height: 14px; }
 @media (max-width: 740px) { header .clock b { font-size: 17px; } header .clock button { width: 30px; height: 30px; } }
+
+/* Top bar icons: sound and bell as round glass buttons, a gradient count badge, the avatar in a capsule with a gradient ring. */
+header .bell { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; color: var(--muted); background: linear-gradient(135deg, rgb(var(--veil) / .09), rgb(var(--veil) / .02)); border: 1px solid rgb(var(--veil) / .16); box-shadow: inset 0 1px 0 rgb(var(--veil) / .12); transition: transform .12s, border-color .12s, color .12s, box-shadow .12s; }
+header .bell:hover { color: var(--text); border-color: #38dfef88; transform: translateY(-1px); }
+header .bell svg { display: block; width: 18px; height: 18px; }
+header .bell.on { color: var(--cyan); border-color: #38dfef88; box-shadow: inset 0 1px 0 rgb(var(--veil) / .12), 0 0 14px #38dfef44; }
+header .bell-dot { top: -5px; right: auto; inset-inline-end: -5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; color: #fff; background: linear-gradient(135deg, #ff5f7a, #ff3d6a); box-shadow: 0 0 0 2px rgb(var(--s1)), 0 0 10px #ff5f7a88; font-size: 10px; font-weight: 800; }
+header .user-menu summary { display: flex; align-items: center; gap: 2px; padding: 3px 8px 3px 3px; padding-inline: 3px 8px; border-radius: 99px; background: linear-gradient(135deg, rgb(var(--veil) / .09), rgb(var(--veil) / .02)); border: 1px solid rgb(var(--veil) / .16); box-shadow: inset 0 1px 0 rgb(var(--veil) / .12); transition: border-color .12s; }
+header .user-menu summary:hover, header .user-menu[open] summary { border-color: #38dfef88; }
+header .user-menu summary > svg { width: 16px; height: 16px; color: var(--muted); transition: transform .15s; }
+header .user-menu[open] summary > svg { transform: rotate(180deg); }
+header .user-menu canvas.avatar { width: 38px; height: 38px; border: 2px solid transparent; background: linear-gradient(rgb(var(--s2)), rgb(var(--s2))) padding-box, linear-gradient(135deg, #38dfef, #7c5cff) border-box; box-shadow: 0 0 12px #38dfef55; }
+@media (max-width: 740px) { header .bell { width: 34px; height: 34px; } header .user-menu canvas.avatar { width: 32px; height: 32px; } }
