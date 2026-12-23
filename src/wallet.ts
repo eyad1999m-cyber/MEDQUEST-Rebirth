@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { gateLevel, level } from "./levels.ts";
 
 // The student's XP and coins on this device, plus the questions already answered right.
-// A question pays XP only the first time it is answered right, so replaying the same questions earns nothing.
+// A question pays XP and coins only the first time it is answered right, so replaying the same questions earns nothing.
 const key = "medquest.rewards.v1", changed = "medquest:wallet"; // same event as the Focus Lab coin wallet (src/economy/wallet.ts, PR 8)
-export const xpPerQuestion = 10, coinsPerFreshWin = 5;
+export const xpPerQuestion = 4, coinsPerQuestion = 2;
+// While this runs, the header's full-screen gain burst stays away: a game or a gift card is showing the reward itself.
+export const quiet = { until: 0 };
 // Boost drinks: won from mission set bonuses, kept in the inventory, drunk when the student chooses. One drink at a time.
 export const drinks = {
   tea: { name: "Tea", xp: 1.5, coins: 1, minutes: 60 },
@@ -45,14 +47,14 @@ function save(storage: Store, w: Wallet) {
   try { storage.setItem(key, JSON.stringify({ ...w, xp: Math.max(0, w.xp - studyXP(storage)) })); } catch { /* storage blocked */ }
   if (typeof window !== "undefined") window.dispatchEvent(new Event(changed));
 }
-// Records a right answer; returns the XP it earned (0 when the question was solved before).
-// Double XP doubles question XP until boostUntil.
+// Records a right answer and pays it at once, whether the round is won or lost; null when the question was solved before.
 export function solve(storage: Store, question: string, now = Date.now()) {
   const w = readWallet(storage);
-  if (w.solved.includes(question)) return 0;
-  const xp = Math.round(xpPerQuestion * multiplier(w, "xp", now));
-  save(storage, { ...w, xp: w.xp + xp, solved: [...w.solved, question] });
-  return xp;
+  if (w.solved.includes(question)) return null;
+  const xp = Math.round(xpPerQuestion * multiplier(w, "xp", now)), coins = Math.round(coinsPerQuestion * multiplier(w, "coins", now));
+  quiet.until = Date.now() + 1500;
+  save(storage, { ...w, xp: w.xp + xp, coins: w.coins + coins, solved: [...w.solved, question] });
+  return { xp, coins };
 }
 // Strongest running boost wins; boosts never stack (Double XP from achievements, or the active drink).
 export function multiplier(w: Wallet, kind: "xp" | "coins", now = Date.now()) {
@@ -79,7 +81,7 @@ export function grant(storage: Store, r: { xp: number; coins: number; boost?: bo
   const w = readWallet(storage), d = r.drink;
   save(storage, { ...w, xp: w.xp + r.xp, coins: w.coins + r.coins, boostUntil: r.boost ? Math.max(now, w.boostUntil) + boostMinutes * 60000 : w.boostUntil, pills: w.pills + (r.pills ?? 0), drinks: d ? { ...w.drinks, [d]: (w.drinks[d] ?? 0) + 1 } : w.drinks });
 }
-// Game coins (battle, bomb, revenge wins), multiplied by a running coin drink.
+// Coins of the daily gift, multiplied by a running coin drink.
 export function addCoins(storage: Store, coins: number, now = Date.now()) {
   if (coins <= 0) return;
   const w = readWallet(storage);

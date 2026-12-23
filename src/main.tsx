@@ -341,6 +341,7 @@ if (import.meta.env.DEV && location.pathname === "/character-lab") {
   );
 } else root.render(<LegalGate><App /></LegalGate>);
 import "./dashboard.css";
+import "./rewardPop"; // small and shared by the four games: kept in the page's own chunk, not a fifth lazy file
 
 
 

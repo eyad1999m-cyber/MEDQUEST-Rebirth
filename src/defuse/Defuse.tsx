@@ -4,7 +4,8 @@ import { ArrowLeft, Bomb as BombIcon, Volume2, VolumeX } from "lucide-react";
 import { provider } from "../rush/questions";
 import { logActivity, recordAnswer } from "../stats";
 import { bump } from "../achievements/engine";
-import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
+import { solve } from "../wallet";
+import { popReward } from "../rewardPop";
 import { isMuted, play, setMuted, startTension } from "../battle/sfx";
 import { answer, arm, clock, goalFor, modes, penaltySeconds, questionSeconds, tick, type Bomb } from "./bomb";
 import { Portrait } from "../avatar/Portrait";
@@ -54,7 +55,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
     [now, setNow] = useState(Date.now),
     [index, setIndex] = useState(0),
     [picked, setPicked] = useState<number | null>(null),
-    [fresh, setFresh] = useState(0),
+    [paid, setPaid] = useState({ xp: 0, coins: 0 }),
     [muted, mute] = useState(isMuted);
   const bombRef = useRef(bomb); bombRef.current = bomb;
   const lastSecond = useRef(-1);
@@ -71,14 +72,15 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
     }, 200);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => { if (bomb.result === "defused") { addCoins(localStorage, fresh * coinsPerFreshWin); logActivity(localStorage, ["defused"]); bump(localStorage, "bomb.defused"); if (bomb.wrong === 0) bump(localStorage, "bomb.clean"); } }, [bomb.result]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (bomb.result === "defused") { logActivity(localStorage, ["defused"]); bump(localStorage, "bomb.defused"); if (bomb.wrong === 0) bump(localStorage, "bomb.clean"); } }, [bomb.result]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = bomb.stoppedAt ?? now, q = deck[index % deck.length], fuseLeft = Math.max(0, bomb.fuseAt - at), bombLeft = bomb.endsAt - at;
 
-  function choose(i: number) {
+  function choose(i: number, button: Element) {
     if (bomb.result || picked !== null) return;
     const ok = i === q.correct, t = Date.now(), next = answer(bomb, ok, t);
     recordAnswer(localStorage, ok, `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
-    if (ok && solve(localStorage, `${q.citations[0].lectureId}:${q.citations[0].passageId}`)) setFresh((f) => f + 1);
+    const won = ok && solve(localStorage, `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
+    if (won) { setPaid((p) => ({ xp: p.xp + won.xp, coins: p.coins + won.coins })); popReward(won, button.getBoundingClientRect()); }
     setPicked(i);
     play(next.result === "boom" ? "boom" : next.result === "defused" ? "defused" : ok ? "snip" : "alarm");
     setTimeout(() => { setPicked(null); setIndex((n) => n + 1); }, 350);
@@ -119,7 +121,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
               <div><dt>{tr("Wrong")}</dt><dd>{bomb.wrong}</dd></div>
               <div><dt>{tr("Time left")}</dt><dd>{defused ? clock(bombLeft) : "00:00"}</dd></div>
             </dl>
-            {bomb.right > 0 && <p className="result-reward">{fresh ? <>+{fresh * xpPerQuestion} XP{defused && <> · <span className="gold">{trf("+{n} coins", { n: fresh * coinsPerFreshWin })}</span></>}</> : tr("No XP: you solved all these questions before")}</p>}
+            {bomb.right > 0 && <p className="result-reward">{paid.xp ? <>+{paid.xp} XP · <span className="gold">{trf("+{n} coins", { n: paid.coins })}</span></> : tr("No XP: you solved all these questions before")}</p>}
             <div className="result-actions">
               <button className="action" onClick={again}>{tr(defused ? "Play again" : "Try again")}</button>
               <button className="result-back" onClick={change}>{tr("Change timer")}</button>
@@ -136,7 +138,7 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
           <p dir="auto">{q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => (
-              <button key={`${index}-${i}`} dir="auto" disabled={picked !== null} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>{c}</button>
+              <button key={`${index}-${i}`} dir="auto" disabled={picked !== null} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={(e) => choose(i, e.currentTarget)}>{c}</button>
             ))}
           </div>
         </div>

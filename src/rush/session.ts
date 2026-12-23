@@ -8,12 +8,9 @@ export const obstacles = [
   "bar",
   "gate",
 ] as const;
-export const pickups = ["coin", "xp", "shield", "boost", "heart"] as const;
+export const pickups = ["coin", "shield", "boost", "heart"] as const;
 export type Item = (typeof pickups)[number];
 export const rules = {
-  answerXP: 20,
-  coin: 5,
-  xp: 10,
   boostSeconds: 5,
   milestone: 3,
   answerScore: 100,
@@ -96,8 +93,13 @@ export class Session {
   lives = 3;
   shield = false;
   boost = 0;
+  // Paid to the student by Game.tsx for new right answers.
   xp = 0;
   coins = 0;
+  // Coins picked up on the way: play only, never paid.
+  picked = 0;
+  hits = 0;
+  lostHeart = 0; // the heart the last hit took (1-3), 0 when the shield took it
   combo = 0;
   best = 0;
   score = 0;
@@ -212,17 +214,14 @@ export class Session {
         x: safe[(this.index + group) % safe.length],
         used: false,
         kind:
-          j === 3
-            ? "xp"
-            : j === 4
-              ? (["shield", "boost", "heart"] as const)[
-                  (this.index + group) % 3
-                ]
-              : "coin",
+          j !== 4 || ((this.index + group) % 3 === 0 && !(group && this.index % 6 === 2))
+            ? "coin" // a shield comes once in 6 questions
+            : (["shield", "boost", "heart"] as const)[(this.index + group) % 3],
       });
     });
   }
   hit() {
+    this.hits++;
     this.combo = 0;
     this.animate("Rear Hit");
     this.effect("hit");
@@ -230,7 +229,11 @@ export class Session {
     if (this.shield) {
       this.shield = false;
       this.effect("break");
-    } else this.lives = Math.max(0, this.lives - 1);
+      this.lostHeart = 0;
+    } else {
+      this.lostHeart = this.lives;
+      this.lives = Math.max(0, this.lives - 1);
+    }
   }
   start() {
     if (this.phase === "ready") {
@@ -245,8 +248,7 @@ export class Session {
     this.effect("dodge");
   }
   collect(kind: Item) {
-    if (kind === "coin") this.coins += rules.coin;
-    if (kind === "xp") this.xp += rules.xp;
+    if (kind === "coin") this.picked++;
     if (kind === "shield") this.shield = true;
     if (kind === "heart") this.lives = Math.min(3, this.lives + 1);
     if (kind === "boost") this.boost = rules.boostSeconds;
@@ -267,7 +269,6 @@ export class Session {
     if (this.ok) {
       this.combo++;
       this.best = Math.max(this.best, this.combo);
-      this.xp += rules.answerXP;
       this.score += rules.answerScore + rules.comboScore * (this.combo - 1);
       this.effect("correct");
       if (this.combo % rules.milestone === 0) this.effect("combo");
