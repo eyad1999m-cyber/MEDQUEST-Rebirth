@@ -342,9 +342,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       if (goal) speed.current += (goal - speed.current) * (1 - Math.exp(-1.5 * dt)); // a heavy rotor: quick at first, then easing in
       else if (speed.current > CREEP) speed.current = Math.max(CREEP, speed.current * Math.exp(-2.2 * dt));
       else if (speed.current && left * 1.8 >= speed.current) settling = true;
-      if (settling) speed.current = Math.min(speed.current, left * 1.8);
+      if (settling) speed.current = Math.min(speed.current, 16.4 * Math.sqrt(left)); // steady braking, stops in about a second
       angle.current = (angle.current + dt * speed.current) % 360;
-      if (settling && (left < .6 || reduced)) { angle.current = 180; speed.current = 0; settling = false; }
+      if (settling && (left < 1 || reduced)) { angle.current = 180; speed.current = 0; settling = false; }
       if (rpm.current) rpm.current.textContent = Math.round(speed.current / TOP_SPEED * 5200).toLocaleString("en-US");
       if (rotor.current)
         rotor.current.style.transform =
@@ -361,22 +361,23 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           if (active) stageSet("paused");
           else if (last) {
             stageSet("reveal");
+            const index = samples.findIndex(s => s.id === last.id);
+            if (autoTransfer && index >= 0) {
+              pageSet(samples[index].page);
+              setActiveShelf(samples[index].shelf);
+            }
+            // The cabinet starts opening while the sample rises, so it is open when the sample gets there.
+            if (!doorTouched.current && (!autoTransfer || index >= 0)) doorSet(true);
             transition.current = setTimeout(() => {
               if (!autoTransfer) {
-                if (!doorTouched.current) doorSet(true);
                 stageSet("waiting");
                 notify("Tap the sample in the centrifuge, then an empty cabinet slot.");
                 return;
               }
-              const index = samples.findIndex(s => s.id === last.id);
-              if (index < 0) { stageSet("idle"); return; }
-              pageSet(samples[index].page);
-              setActiveShelf(samples[index].shelf);
-              if (!doorTouched.current) doorSet(true);
-              stageSet("transfer");
-            }, 360);
+              stageSet(index < 0 ? "idle" : "transfer");
+            }, 750);
           } else stageSet("idle");
-        }, 800);
+        }, 1150);
         return;
       }
       id = requestAnimationFrame(frame);
@@ -411,7 +412,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       if (reduced.matches || [a,b].some(r => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)) {
         finish(); return;
       }
-      const t = Math.min(1, (now - startTime) / 1500);
+      const t = Math.min(1, (now - startTime) / 1900);
       const travel = ease(Math.min(1, t / .73));
       const down = Math.max(0, (t - .73) / .27);
       // Slides into the hole, then gives a small bounce.
@@ -430,6 +431,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     draw(startTime);
     return () => { cancelAnimationFrame(frameId); flight.remove(); };
   }, [stage, target]);
+  // After a session the machine rests: the student takes the break or skips it before the next one. A study room runs its own breaks.
+  const cooling = !active && timer.phase === 1 && stage !== "braking",
+    resting = cooling && !localStorage.getItem(roomStatusKey);
   const locked = stage !== "idle",
     stages = ["whole", "quarter", "half", "threequarter", "full"],
     level = progress * 4;
@@ -741,7 +745,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 </label>
               </section>
               <div
-                className={"bl-machine " + stage + (active ? " occupied" : "")}
+                className={"bl-machine " + stage + (active ? " occupied" : "") + (cooling ? " cooling" : "")}
               >
                 <div ref={chamber} className="bl-body" data-spinning={active && timer.running}>
                   <i className="bl-shadow" />
@@ -760,7 +764,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                         {side === 1 && !last ? tube : <img src={art(side === -1 ? "tube" : origin(last!) ? "sample-" + origin(last!) : "sample")} alt={side === -1 ? "Balancing tube" : "Study sample"} />}
                       </span>
                     </div>)}
-                  <span className="bl-mist" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map(i => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}</span>
+                  <span className="bl-mist" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map(i => <i key={i} style={{ "--i": i, "--order": i * 3 % 8 } as React.CSSProperties} />)}</span>
                   <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
                   <i className="lcd-ring" />
                   <div className="screen" style={machineLayers.clock} title={status}><b>{time}</b></div>
@@ -774,7 +778,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                         aria-label={n}
                         disabled={
                           i === 0
-                            ? locked || !!pending || !valid
+                            ? locked || resting || !!pending || !valid
                             : i === 1
                               ? stage !== "running" && stage !== "paused"
                               : !active
@@ -785,6 +789,23 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   </div>
                 </div>
               </div>
+              {resting && (
+                <section className="bl-rest" aria-live="polite">
+                  <h3>{tr("The machine needs a rest, and so does your mind.")}</h3>
+                  {timer.running || timer.remaining < timer.total ? (
+                    <>
+                      <p>{tr("The machine is cooling down. The next session opens when the break ends.")}</p>
+                      <button type="button" onClick={() => timer.reset(0)}>{tr("End the break now")}</button>
+                    </>
+                  ) : (
+                    <>
+                      <p>{tr("Take a break before the next session?")}</p>
+                      <button type="button" className="take" onClick={toggle}>{tr("Take a break")} · {breakValid ? +breakMinutes : 20} {tr("min")}</button>
+                      <button type="button" onClick={() => timer.reset(0)}>{tr("Skip the break")}</button>
+                    </>
+                  )}
+                </section>
+              )}
               <section ref={progressPanel} className={"bl-progress" + (progressOpen ? "" : " collapsed")}>
                 <h3>
                   <button type="button" className="panel-toggle" aria-expanded={progressOpen} onClick={() => {
