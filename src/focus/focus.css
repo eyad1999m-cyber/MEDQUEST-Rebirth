@@ -685,7 +685,7 @@ main:has(.benchlab) > .heading {
 .cab-leaf {
   position: absolute;
   inset: 0;
-  transition: transform 700ms cubic-bezier(.45, 0, .2, 1);
+  transition: transform 800ms cubic-bezier(.3, 1.25, .5, 1);
 }
 .cab-leaf.left { clip-path: inset(0 50% 0 0); transform-origin: 10.7% 50%; }
 .cab-leaf.right { clip-path: inset(0 0 0 50%); transform-origin: 89.3% 50%; }
@@ -789,7 +789,7 @@ main:has(.benchlab) > .heading {
 }
 .cab::before { height: 13%; }
 .cab::after { content: ""; position: absolute; z-index: -1; inset: 0; background: url(/focus/cabinet.webp) center / 100% 100%; }
-.bl-body, .cab { filter: drop-shadow(0 6px 0 #1a223899); }
+.cab { filter: drop-shadow(0 6px 0 #1a223899); }
 @media (min-width: 1151px) {
   .bl-grid > .fl-panel { grid-area: 1 / 1; align-self: center; }
   .bl-machine { grid-area: 1 / 2; }
@@ -835,12 +835,69 @@ main:has(.benchlab) > .heading {
   .bl-store { z-index: 3; }
   .bl-progress, .bl-store { margin: 28px 0 20px; }
 }
-.bl-body .lid { transform: none; transition: transform .78s cubic-bezier(.4,0,.2,1), mask-image .78s; }
+/* ---- Motion of the machine. --spin (0-1) and --blur (0-1) follow the rotor, set on every frame. ---- */
+.bl-body { filter: none; isolation: isolate; }
+.bl-body .lid { transform: perspective(1300px) rotateX(0deg) scaleY(1); transition: transform .8s cubic-bezier(.25, 1.35, .45, 1), mask-image 0s; }
 .bl-machine:is(.closing,.running,.pausing,.braking) .lid {
-  transform: perspective(1300px) rotateX(-159deg);
-  mask-image: radial-gradient(ellipse 37% 30% at 50% 51.5%, #0004 95%, black 100%);
+  /* Lies flat: its ring lands on the rim of the chamber and its glass on the center of the rotor. */
+  transform: perspective(1300px) rotateX(-180deg) scaleY(.83);
+  transition: transform .72s cubic-bezier(.6, 0, .85, .35); /* falls faster and faster */
+}
+/* Once shut, the glass shows the rotor. */
+.bl-machine:is(.running,.pausing,.braking) .lid { mask-image: radial-gradient(ellipse 36.8% 29.5% at 50% 51.3%, #0004 97%, black 98%); }
+/* The lid hits the machine, then the motor hums. */
+.bl-machine.running .bl-body { animation: lab-thunk .34s ease-out, lab-hum .14s .5s steps(2) infinite; }
+.bl-machine.running .lid { animation: lab-latch .5s ease-out; }
+@keyframes lab-thunk { 20% { transform: translateY(4px) scaleY(.988); } 55% { transform: translateY(-1.5px); } }
+@keyframes lab-hum { to { transform: translate(.6px, -.6px); } }
+@keyframes lab-latch { 15% { filter: brightness(1.12); } }
+.bl-body { transform-origin: 50% 100%; }
+.bl-blur { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--blur, 0); }
+/* Light in the chamber, brighter with speed. */
+.bl-ellipse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(#9ff 0 6%, #2ee6ff55 22%, transparent 48%, #2ee6ff66 78%, transparent 84%);
+  opacity: calc(var(--spin, 0) * .75);
+}
+.running .bl-ellipse::after { animation: lab-pulse 1.6s ease-in-out infinite; }
+@keyframes lab-pulse { 50% { filter: brightness(.55); } }
+/* A turning shadow dims the ring painted on the screen. */
+.lcd-ring {
+  position: absolute;
+  z-index: 3;
+  left: 29.4%;
+  top: 57.8%;
+  width: 13%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: conic-gradient(#000c, #0009 25%, #0004 55%, #0000 80% 99%, #000c);
+}
+.running .lcd-ring { animation: lab-turn 1.2s steps(8) infinite; }
+@keyframes lab-turn { to { transform: rotate(360deg); } }
+/* Cold pixel mist when the lid opens on a finished sample. */
+.bl-mist { position: absolute; z-index: 2; left: 50%; top: 20%; pointer-events: none; }
+.bl-mist i {
+  position: absolute;
+  left: calc((var(--i) - 3.5) * 3.1cqw);
+  width: calc(4cqw + var(--i) * .45cqw);
+  aspect-ratio: 1.5;
+  background: #dffbff;
+  clip-path: polygon(20% 0, 80% 0, 80% 20%, 100% 20%, 100% 80%, 80% 80%, 80% 100%, 20% 100%, 20% 80%, 0 80%, 0 20%, 20% 20%);
+  opacity: 0;
+}
+.opening .bl-mist i { animation: lab-mist 1.5s calc(var(--i) * 45ms + .15s) ease-out both; }
+.bl-machine:is(.reveal, .transfer) .bl-mist i { animation: lab-mist 1.5s calc(var(--i) * 45ms - .65s) ease-out both; }
+@keyframes lab-mist {
+  0% { opacity: 0; transform: translateY(0) scale(.5); }
+  20% { opacity: .8; }
+  100% { opacity: 0; transform: translate(calc((var(--i) - 3.5) * 2.4cqw), -17cqw) scale(1.9); }
 }
 .slot-tube {
+  opacity: calc(1 - var(--blur, 0));
   position: absolute; z-index: calc(1.5 - var(--side) * var(--slot-y,1) * .5); width: 6%; height: 22%;
   left: calc(50% + var(--side) * var(--slot-x,0) * 18.3%);
   top: calc(18.8% - var(--side) * var(--slot-y,1) * 6.3%);
@@ -849,14 +906,20 @@ main:has(.benchlab) > .heading {
 }
 .rotor-vial { display: block; position: relative; width: 100%; height: 100%; }
 .rotor-vial img { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* Under the closed lid the tubes sit down in the rotor, so only their caps show. */
-.rotor-vial { transition: translate .5s; }
-.bl-machine:is(.closing,.running,.pausing,.braking) .rotor-vial { translate: 0 60%; }
-.loading .slot-tube .rotor-vial { animation: lab-seat .57s ease-in-out both; }
+/* The tubes sit down in the rotor, so only their caps show, until the finished sample rises. */
+.slot-tube .rotor-vial { translate: 0 66%; transition: translate .5s; }
+.bl-machine:is(.reveal,.transfer,.waiting) .specimen .rotor-vial { translate: 0 0; }
+.loading .slot-tube .rotor-vial { animation: lab-seat .62s both; }
 .loading .balance .rotor-vial { animation-delay: .34s; }
-@keyframes lab-seat { from { opacity: 0; transform: translateY(-110%); } }
+@keyframes lab-seat {
+  0% { opacity: 0; transform: translateY(-130%) rotate(-7deg); animation-timing-function: ease-out; }
+  45% { opacity: 1; transform: translateY(-75%) rotate(3deg); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  80% { transform: translateY(0) scaleY(.96); }
+  90% { transform: translateY(-5%); }
+}
+.reveal .specimen .rotor-vial { filter: drop-shadow(0 0 5px #7ff6ff) brightness(1.12); }
 .transfer .specimen { visibility: hidden; }
-.reveal .specimen, .transfer .specimen, .waiting .specimen { clip-path: none; transition: translate .36s; translate: 0 -65%; }
+.reveal .specimen, .transfer .specimen, .waiting .specimen { clip-path: none; transition: translate .36s cubic-bezier(.2, 1.5, .5, 1); translate: 0 -65%; z-index: 4; }
 .waiting .specimen { pointer-events: auto; cursor: pointer; }
 .waiting .specimen .rotor-vial { animation: held-bob 1.6s ease-in-out infinite; }
 .waiting .specimen.picked .rotor-vial { filter: drop-shadow(0 0 6px #4be6f4) drop-shadow(0 0 12px #00d9ff); animation: none; translate: 0 -12%; }
@@ -896,7 +959,7 @@ main:has(.benchlab) > .heading {
 
 /* The flying sample starts outside the cabinet. */
 .bl-machine.transfer ~ .bl-cab .rack-stage { overflow: visible; }
-.sample-flight { position: absolute; pointer-events: none; max-width: none; }
+.sample-flight { filter: drop-shadow(0 0 5px #7ff6ff); position: absolute; pointer-events: none; max-width: none; }
 @media (prefers-reduced-motion: reduce) {
   .page-stage { animation: none; }
 }
