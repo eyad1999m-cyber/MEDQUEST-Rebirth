@@ -1,0 +1,101 @@
+"""Builds public/focus/*.webp from the owner's pixel art. Usage: python scripts/focus-art.py <folder with the 10 source PNGs>"""
+import sys
+from pathlib import Path
+import numpy as np
+from PIL import Image, ImageFilter
+
+src, out = Path(sys.argv[1]), Path("public/focus")
+
+
+def cut(name, key="green"):
+    a = np.array(Image.open(src / f"{name}.png").convert("RGB")).astype(int)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    back = (g > 100) & (g > 1.35 * np.maximum(r, b)) if key == "green" else (r > 120) & (b > 120) & (g < .6 * np.minimum(r, b))
+    # Eat the blended edge pixels too, so no key color is left around the outline.
+    solid = Image.fromarray(np.where(back, 0, 255).astype("uint8")).filter(ImageFilter.MinFilter(5))
+    img = Image.fromarray(a.astype("uint8")).convert("RGBA")
+    img.putalpha(solid)
+    return img
+
+
+def save(img, name, width):
+    # Clear hidden colors first: scaling would bleed the key color into the edges.
+    a = np.array(img)
+    a[a[..., 3] == 0] = 0
+    img = Image.fromarray(a)
+    img = img.convert("RGBa").resize((width, round(img.height * width / img.width)), Image.BOX).convert("RGBA")
+    img.save(out / f"{name}.webp", quality=90, method=6)
+    print(name, img.size)
+
+
+def trim(img):
+    return img.crop(img.getchannel("A").getbbox())
+
+
+Image.open(src / "room.png").convert("RGB").resize((1920, 1080), Image.BOX).save(out / "room.webp", quality=86, method=6)
+# The desk art stops at the picture edge; its last clean row is repeated so the front reaches the end of a tall page.
+desk = trim(cut("desk"))
+base = desk.height - 8
+tall = Image.new("RGBA", (desk.width, base + 900))
+tall.paste(desk.crop((0, 0, desk.width, base)), (0, 0))
+tall.paste(desk.crop((0, base - 1, desk.width, base)).resize((desk.width, 900)), (0, base))
+save(tall, "desk", 1616)
+save(trim(cut("centrifuge", "magenta")), "body", 800)
+save(trim(cut("rotor")), "rotor", 600)
+save(trim(cut("lid")), "lid", 700)
+save(trim(cut("rack")), "rack", 700)
+
+# Cabinet and door are drawn on the same grid, so one box and one cut fit both. Two of the four drawers
+# are left out: the shorter cabinet can be shown wider, which keeps the tubes big enough to tap.
+cabinet, door = cut("cabinet"), cut("door")
+box = cabinet.getchannel("A").getbbox()
+K = 2048 / 1932
+
+
+def shorten(img):
+    top, bottom = round(1270 * K), round(1522 * K)
+    short = Image.new("RGBA", (img.width, img.height - (bottom - top)))
+    short.paste(img.crop((0, 0, img.width, top)), (0, 0))
+    short.paste(img.crop((0, bottom, img.width, img.height)), (0, top))
+    return short.crop((box[0], box[1], box[2], box[3] - (bottom - top)))
+
+
+save(shorten(cabinet), "cabinet", 800)
+a = np.array(door)
+y, x = np.mgrid[:a.shape[0], :a.shape[1]] / K
+a[~((x > 573) & (x < 1359) & (y > 467) & (y < 1101))] = 0
+# See-through glass: the painted panes are near black, so brightness becomes the opacity of a pale blue.
+pane = (((x > 634) & (x < 906)) | ((x > 1026) & (x < 1299))) & (y > 527) & (y < 1041)
+light = a[..., :3].max(-1).astype(int)
+glare = pane & ~((x > 860) & (x < 1070) & (y > 730) & (y < 865) & (light > 42))  # keep the handles solid
+a[glare] = np.stack([np.full(light.shape, 190), np.full(light.shape, 230), np.full(light.shape, 255), np.clip(26 + (light - 30) * 1.5, 26, 220)], -1)[glare]
+save(shorten(Image.fromarray(a.astype("uint8"))), "door", 800)
+
+
+def tubes(name):
+    """The tubes of one sheet, left to right, all cropped to the same height."""
+    sheet = cut(name)
+    alpha = np.array(sheet.getchannel("A")) > 0
+    top, bottom = np.flatnonzero(alpha.sum(1) > 20)[[0, -1]]
+    cols = np.flatnonzero(alpha.sum(0) > 20)
+    parts = np.split(cols, np.flatnonzero(np.diff(cols) > 20) + 1)
+    return [sheet.crop((p[0], top, p[-1] + 1, bottom + 1)) for p in parts]
+
+
+stages = tubes("tubes-separation")
+assert len(stages) == 6, len(stages)
+size = stages[1].size
+for name, img in zip(["tube", "whole", "quarter", "half", "threequarter", "full"], stages):
+    save(img.resize(size, Image.NEAREST), name, 200)
+finished = tubes("tubes-finished")
+assert len(finished) == 3, len(finished)
+for name, img in zip(["sample", "sample-room", "sample-friends"], finished):
+    save(img.resize(finished[0].size, Image.NEAREST), name, 160)
+
+# Unlabelled tubes for the sample details: the teal cap (top fifth) recolored by where the sample was studied.
+for name, color in [("tube-room", (232, 182, 44)), ("tube-friends", (160, 72, 178))]:
+    a = np.array(stages[1]).astype(int)
+    cap = (a[..., 1] > a[..., 0] + 25) & (np.arange(a.shape[0])[:, None] < a.shape[0] * .2)
+    shade = (a[..., 1] / 165)[..., None]
+    a[..., :3] = np.where(cap[..., None], np.minimum(255, shade * color), a[..., :3])
+    save(Image.fromarray(a.astype("uint8")), name, 200)

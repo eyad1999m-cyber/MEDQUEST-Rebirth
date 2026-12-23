@@ -243,26 +243,6 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
   }, []);
-  // Seat the centrifuge on the counter painted in room.webp (background: cover, counter at ~71% of the image height).
-  useEffect(() => {
-    const machine = chamber.current?.closest<HTMLElement>(".bl-machine"), lab = machine?.closest<HTMLElement>(".benchlab");
-    if (!machine || !lab) return;
-    const seat = () => {
-      if (!chamber.current) return; // the page was left while a resize was on its way
-      const room = lab.getBoundingClientRect(), body = chamber.current!.getBoundingClientRect();
-      const height = Math.max(room.height, room.width * 732 / 1300);
-      const counter = room.top + (room.height - height) / 2 + height * .71;
-      const current = parseFloat(machine.style.getPropertyValue("--table-shift")) || 0;
-      // Narrower layouts stack panels under the machine, so it stays in flow there.
-      const shift = matchMedia("(min-width: 1151px)").matches ? Math.min(Math.max(0, counter - (body.bottom - current)), body.height * .6) : 0;
-      machine.style.setProperty("--table-shift", shift + "px");
-    };
-    const observer = new ResizeObserver(seat);
-    observer.observe(lab);
-    // The panels beside it change height (e.g. picking a book hides the Subject field) and move it within its row.
-    for (const panel of machine.parentElement!.children) observer.observe(panel);
-    return () => observer.disconnect();
-  }, []);
   useEffect(() => {
     return () => {
       clearTimeout(transition.current);
@@ -643,6 +623,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
               <small>{tr("Study simulation")}</small>
             </div>
             <div className="bl-grid">
+              <div className="bl-desk" aria-hidden="true" />
               <section className="fl-panel">
                 <h3>{tr("Study session")}</h3>
                 <label>
@@ -762,8 +743,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       {...(side === 1 && held ? { role: "button", tabIndex: 0, "aria-pressed": picked, "aria-label": "Pick up the finished sample",
                         onClick: () => pick(p => !p), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(p => !p); } } } : {})}>
                       <span className="rotor-vial">
-                        <img src={side === -1 ? art("tube") : last ? art(origin(last) ? "sample-" + origin(last) : "sample") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
-                        {side === 1 && !last && progress > 0 && <img className="plasma-layer" src="/focus/tube_whole_blood_v2.png" alt="" style={{clipPath: `inset(36% 0 ${64 - 33 * progress}% 0)`}} />}
+                        {side === 1 && !last ? tube : <img src={art(side === -1 ? "tube" : origin(last!) ? "sample-" + origin(last!) : "sample")} alt={side === -1 ? "Balancing tube" : "Study sample"} />}
                       </span>
                     </div>)}
                   <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
@@ -818,19 +798,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 <progress value={progress} max={1} />
                 <strong>{Math.floor(progress * 100)}%</strong>
               </section>
-              <section className="bl-store">
-                <div className="cab-head">
-                  <h3>Sample cabinet · {count}</h3>
-                  <details className="cab-stats">
-                    <summary aria-label={tr("Cabinet stats")}><CircleHelp /></summary>
-                    <dl>
-                      <dt>{tr("Samples stored")}</dt><dd>{count}</dd>
-                      <dt>{tr("Full racks")}</dt><dd>{fullRacks}</dd>
-                      <dt>{tr("Used for transfusion")}</dt><dd>{transfused.length}</dd>
-                      <dt>{tr("Total study time")}</dt><dd>{studyHours.toFixed(1)} h</dd>
-                    </dl>
-                  </details>
-                </div>
+              <div className="bl-cab">
                 <div className={`cab ${door ? "opened" : ""} shelf-${activeShelf}`}>
                   <div className="background-shelves" aria-label={tr("Storage shelves")}>
                     {[1, 2, 3].map(ahead => rack + ahead).map(next => (
@@ -862,6 +830,20 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       </div>
                     ))}
                   </div>
+                </div>
+              </div>
+              <section className="bl-store">
+                <div className="cab-head">
+                  <h3>Sample cabinet · {count}</h3>
+                  <details className="cab-stats">
+                    <summary aria-label={tr("Cabinet stats")}><CircleHelp /></summary>
+                    <dl>
+                      <dt>{tr("Samples stored")}</dt><dd>{count}</dd>
+                      <dt>{tr("Full racks")}</dt><dd>{fullRacks}</dd>
+                      <dt>{tr("Used for transfusion")}</dt><dd>{transfused.length}</dd>
+                      <dt>{tr("Total study time")}</dt><dd>{studyHours.toFixed(1)} h</dd>
+                    </dl>
+                  </details>
                 </div>
                 <button type="button" className="cab-door-toggle" onClick={toggleDoor} aria-expanded={door}>
                   {door ? <DoorClosed /> : <DoorOpen />} {door ? tr("Close cabinet") : tr("Open cabinet")}
@@ -916,7 +898,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <button type="button" onClick={() => setDraft(null)}>{tr("Cancel")}</button></div>
                   </form>}
                   {selected && <div className="sample-record">
-                    <img src={origin(selected) ? `/focus/tube-${origin(selected)}.webp` : "/focus/tube_whole_blood_v2.png"} alt={tr("Blood sample tube")} />
+                    <img src={art(origin(selected) ? "tube-" + origin(selected) : "whole")} alt={tr("Blood sample tube")} />
                     <div>
                     <p className="sample-origin">{{ "": "Studied in the Focus Lab", room: "Studied in a study room", friends: `Studied with ${selected.friends} friend${selected.friends! > 1 ? "s" : ""} in a study room` }[origin(selected)]} · {selected.minutes} min</p>
                     <details className="sample-more"><summary>{tr("More details")} <ChevronDown /></summary>
