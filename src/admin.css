@@ -1,0 +1,16 @@
+.settings-grid > .adm-wide { grid-column: 1 / -1; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.adm-wide h4 { margin: 0; }
+.adm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 0; }
+.adm-tiles div { padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.adm-tiles dt { font-size: 13px; color: var(--text-2); }
+.adm-tiles dd { margin: 4px 0 0; font-size: 28px; font-weight: 800; }
+.adm-days { display: flex; align-items: flex-end; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.adm-days li { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; font-size: 12px; }
+.adm-days i { width: 100%; max-width: 36px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--cyan); }
+.adm-days small { font-size: 11px; letter-spacing: 0; white-space: nowrap; color: var(--text-2); }
+@media (max-width: 600px) { .adm-days li:nth-child(-n+7) { display: none; } }
+.adm-scroll { overflow-x: auto; }
+.adm-scroll table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.adm-scroll :is(th, td) { padding: 8px; text-align: start; border-top: 1px solid var(--line); white-space: nowrap; }
+.adm-scroll th { border: 0; color: var(--text-2); }
+.adm-scroll td small { color: var(--text-3); }
