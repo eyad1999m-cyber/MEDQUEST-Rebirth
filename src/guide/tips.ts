@@ -3,13 +3,17 @@
 export type Say = [en: string, ar: string];
 export type Section = { page: string; what: Say; tips: Say[] };
 
+/** The menu shows "New" beside Guide until the newest item in the list was seen. */
+export const seenKey = "medquest.guide.seen";
+export const guideUnseen = () => { try { return localStorage.getItem(seenKey) !== news[0].text[0]; } catch { return false; } };
+
 export const news: { page: string; text: Say }[] = [
+  { page: "Guide", text: ["Every section is now explained from zero: open it below, or press the button to see it step by step on the section itself.", "كل قسم بقى مشروح من الصفر: افتحه من تحت، أو اضغط الزرار وشوف الشرح خطوة خطوة على القسم نفسه."] },
   { page: "Professor AI", text: ["Answers now fit your question: a word gets a line, a page gets a full explanation. Press Fast to switch to Deep for hard topics.", "الشرح بقى على قد سؤالك: الكلمة ليها سطر، والصفحة ليها شرح كامل. اضغط \"سريع\" عشان تحوّل لـ Deep في المواضيع الصعبة."] },
   { page: "Study Plan", text: ["Pick just the lectures you want from a book, and the plan learns your real reading speed.", "اختار المحاضرات اللي عايزها بس من الكتاب، والخطة بتتعلم سرعتك الحقيقية في القراية."] },
   { page: "Shop", text: ["Seven new weapons for Monster Battle, and things for your hospital's patient room.", "سبع أسلحة جديدة لمعركة الوحوش، وحاجات لأوضة المريض في المستشفى."] },
   { page: "Game Arena", text: ["Desk Rush: choose 1 to 100 questions, and answer while running or stop and solve.", "Desk Rush: اختار من 1 لـ 100 سؤال، وجاوب وأنت بتجري أو اقف وحل."] },
   { page: "My Hospital", text: ["Patients now stay up to seven study days, and everyone you treated is kept in the archive book.", "المريض بقى بيقعد لحد سبع أيام مذاكرة، وكل اللي عالجتهم محفوظين في كتاب الأرشيف."] },
-  { page: "Profile", text: ["Two books on your profile: the monsters you defeated and the study room timers you finished.", "كتابين في ملفك الشخصي: الوحوش اللي هزمتها، والتايمرات اللي خلصتها في غرفة المذاكرة."] },
 ];
 
 export const sections: Section[] = [
@@ -93,6 +97,6 @@ export const sections: Section[] = [
 ];
 export const words: Say[] = [
   ["Guide", "الدليل"], ["How MEDQUEST works", "إزاي تستخدم MEDQUEST"],
-  ["Short tips for every section, and what changed lately. New here? Take the tour.", "نصايح قصيرة لكل قسم، وإيه اللي اتغير قريب. لسه جديد؟ خد الجولة."],
-  ["Start the tour", "ابدأ الجولة"], ["What's new", "الجديد"], ["Tips for every section", "نصايح لكل قسم"], ["Open this section", "افتح القسم"], ["Your account", "حسابك"],
+  ["Every section explained from zero, and what changed lately. New here? Take the tour.", "كل قسم مشروح من الصفر، وإيه اللي اتغير قريب. لسه جديد؟ خد الجولة."],
+  ["Start the tour", "ابدأ الجولة"], ["What's new", "الجديد"], ["Every section, explained from zero", "كل قسم مشروح من الصفر"], ["Take me there and explain it", "افتح القسم واشرحهولي"], ["Tips", "نصايح"], ["Your account", "حسابك"],
 ];
