@@ -3,10 +3,15 @@
 // clears all its MEDQUEST data once, except what is kept below. The account (sign-in, student number, card details),
 // friends and blocks live on the server and stay; the sign-in key (sb-*) is not a medquest.* key.
 // v2: a tab still running the version before books were included saves v1 without clearing them.
-export const resetKey = "medquest.reset.v2";
+const resetKey = "medquest.reset.v2";
+// One student's reset (migration 0038) is marked under its own key, so another account on the same device is not cleared by switching.
+const oneKey = "medquest.reset.student-", markKey = (epoch: string) => (epoch.startsWith("student-") ? "medquest.reset." + epoch : resetKey);
+export const isResetKey = (key: string | null) => key === resetKey || !!key?.startsWith(oneKey);
+/** Whether this device already applied this reset. */
+export const resetApplied = (storage: Pick<Storage, "getItem">, epoch: string) => storage.getItem(markKey(epoch)) === epoch;
 /** Kept: the language, the offline switch (its files are the site, not the student's), and the rate-limit marks (feedback, free AI questions) so a reset can't be used to get round them.
  *  Settings such as theme, sound and mute go on purpose: a new account starts with the defaults. */
-const kept = [resetKey, ...["lang", "offline.v1", "feedback.sent", "feedback.min", "ai.free-usage.v1", "piper.ready"].map((k) => "medquest." + k)];
+const kept = ["lang", "offline.v1", "feedback.sent", "feedback.min", "ai.free-usage.v1", "piper.ready"].map((k) => "medquest." + k);
 
 // Book files and notes (src/tutor/readerStore.ts), the OCR cache and saved infographics: emptied, not deleted, so an open page can't block it.
 const stores: [db: string, names: string[]][] = [["medquest-reader", ["files", "annotations"]], ["medquest-ocr", ["pages"]], ["medquest-infographics", ["images"]]];
@@ -29,18 +34,18 @@ function empty(db: string, names: string[]) {
 /** Clears this device's MEDQUEST data once per server epoch; true when it did (the page should reload).
  *  The epoch is saved only after everything is gone, so a reload in the middle runs it again; anything added after that stays. */
 export async function applyReset(storage: Storage, epoch: unknown, idb = typeof indexedDB !== "undefined") {
-  if (typeof epoch !== "string" || !epoch || storage.getItem(resetKey) === epoch) return false;
+  if (typeof epoch !== "string" || !epoch || resetApplied(storage, epoch)) return false;
   // Book files first: if that fails nothing else is touched, and it is tried again next time.
   if (idb) await Promise.all(stores.map(([db, names]) => empty(db, names)));
   // From here to the end without a pause, so an open page can't write old things back in between.
   const doomed: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const k = storage.key(i);
-    if (k?.startsWith("medquest.") && !kept.includes(k)) doomed.push(k);
+    if (k?.startsWith("medquest.") && !kept.includes(k) && !isResetKey(k)) doomed.push(k);
   }
   for (const k of doomed) storage.removeItem(k);
   const tab = globalThis.sessionStorage; // this visit's open deck, map and the like
   if (tab) for (const k of Object.keys(tab)) if (k.startsWith("medquest.")) tab.removeItem(k);
-  storage.setItem(resetKey, epoch);
+  storage.setItem(markKey(epoch), epoch);
   return true;
 }

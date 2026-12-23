@@ -19,7 +19,7 @@ import { toast } from "../notify/toast";
 import { dayKey, weekStart } from "../missions/missions";
 import { RequestsContext, roomStatusKey, SESSION_DONE, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
-import { applyReset, resetKey } from "./progressReset";
+import { applyReset, isResetKey, resetApplied } from "./progressReset";
 import { packBooks, SHARE_BOOKS } from "./sharedBooks";
 import { listenPokes, SOCIAL_EVENT } from "./poke";
 import { BOARDS, PULSE } from "./pace";
@@ -188,7 +188,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       supabase?.rpc("progress_epoch").then(async ({ data, error }) => {
         if (error && error.code !== "PGRST202") return; // PGRST202: the function is not there yet, so there was no reset
         if (await applyReset(localStorage, data).catch(() => null)) return location.reload();
-        if (localStorage.getItem(resetKey) !== data && data) return; // the clear failed: save nothing, try again next time
+        if (data && !resetApplied(localStorage, data)) return; // the clear failed: save nothing, try again next time
         if (live) save();
       });
     };
@@ -269,7 +269,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     addEventListener("focus", back);
     addEventListener("online", tick);
     // Another tab of this browser applied a reset: this one still holds the old student in memory.
-    const resetElsewhere = (e: StorageEvent) => { if (e.key === resetKey) location.reload(); };
+    const resetElsewhere = (e: StorageEvent) => { if (isResetKey(e.key)) location.reload(); };
     addEventListener("storage", resetElsewhere);
     // A friend's request, accept, challenge or room invite shows at once (cloud/poke.ts).
     const stopPokes = listenPokes(userId);
