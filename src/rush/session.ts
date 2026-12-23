@@ -20,8 +20,8 @@ export const rules = {
   comboScore: 10,
 };
 export const trackRules = {
-  baseSpeed: 0.145,
-  maxSpeed: 0.18,
+  baseSpeed: 0.125,
+  maxSpeed: 0.17,
   speedStep: 0.003,
   normalSpacing: 0.34,
   firstNormal: 0.3,
