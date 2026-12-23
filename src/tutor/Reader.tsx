@@ -12,6 +12,7 @@ import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanv
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
+import { curvePath, nibPath, smoothing, steady, type Pt } from "./inkPath";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
@@ -33,7 +34,6 @@ const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older vers
 const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
-const smoothing = [["Basic", 0], ["Soft", 0.35], ["Silky", 0.55], ["Fluid", 0.75]] as const; // share of the last point kept
 type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number };
 export const penStyles: [string, string][] = [["ball", "Ball pen"], ["felt", "Felt tip"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["outline", "Outline"], ["shadow", "Shadow"], ["glow", "Glow"]];
 const palette = ["#111111", "#444444", "#9aa3b2", "#ffffff", "#ff5d73", "#e8321f", "#ff9f43", "#ffd84a", "#f5c518", "#c9a227", "#4be6a0", "#2e9d4f", "#1f6b3a", "#38dfef", "#38a4ff", "#2563eb", "#1e2a8a", "#7c5cff", "#a855f7", "#ec4899", "#f9a8d4", "#8b5a2b", "#5b3a1a", "#0f766e"];
@@ -51,15 +51,25 @@ function onScreen(el: HTMLElement | null) {
   const r = el.getBoundingClientRect();
   el.style.translate = Math.max(8 - r.left, 0) + Math.min(innerWidth - 8 - r.right, 0) + "px";
 }
-/** One pen stroke in its pen type (also used for the little previews in the pen sheet). */
-function strokeEl(key: string, d: string, color: string, sw: number, style = "ball", opacity = 1, live = false) {
-  const common = { d, stroke: color, strokeWidth: sw, opacity: opacity === 1 ? undefined : opacity };
-  if (style === "outline") return <g key={key} className={live ? "live" : undefined}><path d={d} stroke="#111" strokeWidth={sw + Math.max(2, sw * 0.7)} opacity={opacity === 1 ? undefined : opacity} /><path {...common} strokeWidth={sw} /></g>;
-  const extra: React.CSSProperties = style === "dashed" ? { strokeDasharray: `${sw * 2.4} ${sw * 2}` } : style === "dotted" ? { strokeDasharray: `0 ${sw * 2.2}` }
-    : style === "shadow" ? { filter: "drop-shadow(2px 3px 2px #0009)" } : style === "glow" ? { filter: `drop-shadow(0 0 5px ${color}) drop-shadow(0 0 2px ${color})` }
-    : style === "felt" ? { opacity: (opacity === 1 ? 1 : opacity) * 0.78 } : {};
-  return <path key={key} {...common} style={extra} className={live ? "live" : undefined} />;
+const light = (c: string) => parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5, 7), 16) * 0.11; // 0 black, 255 white
+/** One pen stroke in its pen type, points in pixels (also used for the previews in the pen sheet). */
+function strokeEl(key: string, pts: Pt[], color: string, sw: number, style = "ball", opacity = 1) {
+  const d = curvePath(pts), line = (w: number, more?: React.SVGProps<SVGPathElement>) => <path d={d} stroke={color} strokeWidth={w} {...more} />;
+  const long = pts.some(q => Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) > sw); // a tap is a dot in every pen
+  const nib = long && (style === "ball" || style === "felt") ? nibPath(pts, sw * 0.8, style) : "";
+  const body = nib ? <>{line(sw * 0.5)}<path d={nib} stroke={color} strokeWidth={sw * 0.2} style={{ fill: color }} /></> // the thin line under the shape closes the gaps a sharp turn leaves
+    : !long ? line(sw)
+    : style === "dashed" ? line(sw, { strokeDasharray: `${sw * 3} ${sw * 2.6}` })
+    : style === "dotted" ? line(sw * 1.25, { strokeDasharray: `0 ${sw * 2.4}` })
+    : style === "outline" ? (light(color) < 60 ? <>{line(sw * 1.9 + 1)}{line(sw * 1.5 + 0.6, { stroke: "#fff" })}{line(sw)}</> : <>{line(sw * 1.6 + 1, { stroke: "#111" })}{line(sw)}</>) // a dark ink needs a white gap to show its border
+    : style === "shadow" ? <><g transform={`translate(${sw * 0.35} ${sw * 0.55})`}>{line(sw * 1.5, { stroke: "#000", strokeOpacity: 0.12 })}{line(sw, { stroke: "#000", strokeOpacity: 0.25 })}</g>{line(sw)}</>
+    : style === "glow" ? <>{line(sw * 3.4, { strokeOpacity: 0.13 })}{line(sw * 2.3, { strokeOpacity: 0.2 })}{line(sw * 1.5, { strokeOpacity: 0.45 })}{line(sw)}{line(sw * 0.4, { stroke: "#fff", strokeOpacity: 0.85 })}</>
+    : line(sw);
+  return <g key={key} opacity={opacity * (style === "felt" ? 0.85 : 1)}>{body}</g>;
 }
+/** The preview lines of the pen sheet: a letter-like wave, and the same wave written by a shaky hand. */
+const wave: Pt[] = Array.from({ length: 41 }, (_, i) => [12 + i * 3.4, 32 - Math.sin(i / 4.2) * 17 * (1 - i / 75)]);
+const shaky: Pt[] = Array.from({ length: 137 }, (_, i) => [12 + i, 32 - Math.sin(i / 21) * 15 + Math.sin(i * 1.3) * 3.2 + Math.sin(i * 0.42) * 0.9]);
 const isPhone = () => innerWidth <= 899; // the width where book and chat become tabs (reader.css)
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
@@ -75,10 +85,12 @@ function segDist(p: [number, number], a: [number, number], b: [number, number], 
 }
 /** A quick back-and-forth scribble: five or more direction changes in a small area. */
 function isScribble(pts: [number, number][]) {
-  let turns = 0, dir = 0, len = 0;
+  let turns = 0, dir = 0, len = 0, from = pts[0][0];
   for (let i = 1; i < pts.length; i++) {
-    const dx = pts[i][0] - pts[i - 1][0]; len += Math.hypot(dx, pts[i][1] - pts[i - 1][1]);
+    len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const dx = pts[i][0] - from; // since the last counted spot: points can be closer together than a counted move
     if (Math.abs(dx) < 0.002) continue;
+    from = pts[i][0];
     if (dir && Math.sign(dx) !== dir) turns++;
     dir = Math.sign(dx);
   }
@@ -711,8 +723,10 @@ export default function Reader({
   // ---- drawing ----
   function point(e: React.PointerEvent): [number, number] {
     const r = (e.currentTarget as Element).closest(".sheet")!.getBoundingClientRect();
-    return [Math.round(((e.clientX - r.left) / r.width) * 10000) / 10000, Math.round(((e.clientY - r.top) / r.height) * 10000) / 10000];
+    return spot(e, r);
   }
+  const spot = (e: { clientX: number; clientY: number }, r: DOMRect): Pt => [round4((e.clientX - r.left) / r.width), round4((e.clientY - r.top) / r.height)];
+  const steadied = (pts: Pt[], r: DOMRect) => steady(pts, (smoothing[pen.smooth]?.[1] ?? 0) / r.width, r.height / r.width);
   function startStroke(e: React.PointerEvent, n: number) {
     if (area && file) {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -737,9 +751,13 @@ export default function Reader({
     if (box) { const [x, y] = point(e); setBox({ ...box, x1: x, y1: y }); return; }
     if (erasing.current) { const n = +(e.currentTarget.closest(".sheet") as HTMLElement).dataset.page!; eraseAt(n, point(e)); return; }
     if (!stroke.current) return;
-    const raw = point(e), last = stroke.current.points.at(-1)!, f = stroke.current.tool === "pen" ? smoothing[pen.smooth][1] : 0;
-    stroke.current.points.push(f ? [Math.round((last[0] + (raw[0] - last[0]) * (1 - f)) * 1e4) / 1e4, Math.round((last[1] + (raw[1] - last[1]) * (1 - f)) * 1e4) / 1e4] : raw);
-    setLive([...stroke.current.points]);
+    const pts = stroke.current.points, sheet = (e.currentTarget as Element).closest(".sheet")!.getBoundingClientRect(), near = 1.2 / sheet.width;
+    const seen = e.nativeEvent.getCoalescedEvents?.() ?? []; // every spot the screen felt since the last frame, not only the last one
+    for (const c of seen.length ? seen : [e.nativeEvent]) {
+      const q = spot(c, sheet), z = pts[pts.length - 1];
+      if (Math.hypot(q[0] - z[0], ((q[1] - z[1]) * sheet.height) / sheet.width) >= near) pts.push(q);
+    }
+    setLive(stroke.current.tool === "pen" ? steadied(pts, sheet) : [...pts]);
   }
   function endStroke() {
     if (lasso) { const xs = lasso.pts.map(q => q[0]), ys = lasso.pts.map(q => q[1]); pickArea({ n: lasso.n, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }); setLasso(null); return; }
@@ -751,6 +769,11 @@ export default function Reader({
       const a = st.points[0], z = st.points.at(-1)!;
       st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
       if (st.points.length && st.tool === "cover") snapToLine(st);
+    }
+    if (st?.tool === "pen") {
+      const sheet = sheetAt(st.page);
+      if (st.points.length === 1) st.points = [st.points[0], st.points[0]]; // a tap leaves a dot, as over ي or i
+      else if (sheet) st.points = steadied(st.points, sheet.getBoundingClientRect());
     }
     if (st && st.points.length > 1) save(st);
     stroke.current = null;
@@ -1047,6 +1070,7 @@ export default function Reader({
     });
     clearSelection();
   }
+  const px = (pts: Pt[], w: number, h: number) => pts.map(([x, y]): Pt => [x * w, y * h]);
   const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
 
   /** Jumps to a page from the list; on a phone the list covers the page, so it closes. */
@@ -1192,7 +1216,7 @@ export default function Reader({
               {sheet === "pen" && penTab === "basic" && <>
                 <div className="pen-types">{penStyles.map(([k, l]) => (
                   <button key={k} className="pen-type" aria-pressed={pen.style === k} onClick={() => setPen({ ...pen, style: k })}>
-                    <svg viewBox="0 0 80 34" aria-hidden="true">{strokeEl(k, "M6 20 C 20 2, 32 2, 40 17 S 62 32, 74 12", ink, 5, k)}</svg><b>{i18n(l)}</b>
+                    <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(k, wave, ink, 8, k)}</svg><b>{i18n(l)}</b>
                   </button>))}</div>
                 <div className="pen-colors">
                   {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
@@ -1202,7 +1226,10 @@ export default function Reader({
                 <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
               </>}
               {sheet === "pen" && penTab === "adv" && <div className="pen-row col"><span>{i18n("Smooth my writing")}<small>{i18n("Steadies a shaky hand or a finger")}</small></span>
-                <div className="seg">{smoothing.map(([l], i) => <button key={l} aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{i18n(l)}</button>)}</div></div>}
+                <div className="pen-types">{smoothing.map(([l, r, tip], i) => (
+                  <button key={l} className="pen-type" aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>
+                    <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(l, steady(shaky, r, 1), ink, 6)}</svg><b>{i18n(l)}<small>{i18n(tip)}</small></b>
+                  </button>))}</div></div>}
               {(sheet === "erase" || penTab === "adv") && <><label className="pen-row"><span>{i18n("Auto switch back")}<small>{i18n("When the eraser lifts, the pen comes back by itself")}</small></span>
                 <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
               <label className="pen-row"><span>{i18n("Scribble out to erase")}<small>{i18n("Scribble over your writing with the pen to erase it")}</small></span>
@@ -1350,8 +1377,8 @@ export default function Reader({
                     })()
                     : a.tool === "marker"
                     ? <path key={a.id} className="marker" d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
-                    : strokeEl(a.id, path(a.points, w, h), a.color, a.width * w, a.style, a.opacity)))}
-                  {liveN === n && live.length > 1 && (tool === "pen" ? strokeEl("live", path(live, w, h), ink, penW * w, pen.style, pen.opacity, true) : <path className={tool === "cover" ? "cover-live" : "marker"} d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={ink} strokeWidth={MARKER * w} />)}
+                    : strokeEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity)))}
+                  {liveN === n && live.length > 1 && (tool === "pen" ? strokeEl("live", px(live, w, h), ink, penW * w, pen.style, pen.opacity) : <path className={tool === "cover" ? "cover-live" : "marker"} d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={ink} strokeWidth={MARKER * w} />)}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
