@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { Layers, Send, X } from "lucide-react";
 import { supabase } from "./client";
+import { poke } from "./poke";
 import { RequestsContext } from "./requests";
 import { putCards, readCards } from "../practice/cards";
 import { packDeck, unpackDeck } from "../practice/deckShare";
@@ -34,7 +35,7 @@ export function SendDeck({ deck, close }: { deck: string; close: () => void }) {
     const { data, error } = await supabase!.rpc("deck_send", { friend: f.id, deck: pack.deck, payload: pack.cards });
     setBusy("");
     if (error) return setNote("Could not send. Check your connection and try again.");
-    if (data === "sent") setNote(`Sent! ${f.full_name ?? "Your friend"} will see it in their notifications.`);
+    if (data === "sent") { poke(f.id); setNote(`Sent! ${f.full_name ?? "Your friend"} will see it in their notifications.`); }
     else setNote(reasons[data as keyof typeof reasons] ?? tr("Could not send."));
   }
   return (

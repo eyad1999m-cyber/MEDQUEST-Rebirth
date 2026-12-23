@@ -2,6 +2,8 @@ import { listBooks } from "../bookTopics";
 import { readLayout } from "../tutor/readerStore";
 import { key, supabase, url } from "./client";
 import { roomStatusKey } from "./requests";
+import { addDone, potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
+import { grant } from "../wallet";
 
 // What the student is doing, shown above their seat in a study room (sent with the heartbeat, migration 0017).
 export const pageKey = "medquest.room.page"; // JSON { page, hidden }, written by the app shell
@@ -20,23 +22,18 @@ export function activity(storage: Storage = localStorage): string {
   }
   return labels[page] ?? "Using MEDQUEST";
 }
-let noActivity = false; // the server has no 0017 yet
-let noChairs = false; // the server has no 0019 yet: its items check rejects chair-<id>
-/** The room heartbeat with the activity label; falls back to the old call when the server has no 0017. */
-export async function roomBeat(client: NonNullable<typeof supabase>, status: string, items: string[]): ReturnType<typeof beat> {
-  const r = await beat(client, status, noChairs ? items.filter((i) => !i.startsWith("chair-")) : items);
-  if (!r.error || noChairs || !/items_check/.test(r.error.message)) return r;
-  noChairs = true;
-  return beat(client, status, items.filter((i) => !i.startsWith("chair-")));
-}
-async function beat(client: NonNullable<typeof supabase>, status: string, items: string[]) {
+/** The room heartbeat (migration 0036). The server records prizes of finished special timers and hands each out once,
+    in the answer, so every beat adds them to the wallet here. */
+export async function roomBeat(client: NonNullable<typeof supabase>, status: string, items: string[]) {
   client.auth.getSession().then(({ data }) => { token = data.session?.access_token ?? ""; });
-  if (!noActivity) {
-    const r = await client.rpc("room_heartbeat", { my_status: status, my_items: items, my_activity: activity() });
-    if (!r.error || !/room_heartbeat/.test(r.error.message)) return r;
-    noActivity = true;
+  const { data } = await client.rpc("room_beat", { my_status: status, my_items: items, my_activity: activity() });
+  for (const kind of (data ?? []) as TimerKind[]) {
+    const z = prize(kind);
+    grant(localStorage, { xp: z.xp, coins: z.coins });
+    addDone(localStorage, kind);
+    if (z.potion) localStorage.setItem(potionsKey, String(Number(localStorage.getItem(potionsKey) ?? 0) + 1));
+    dispatchEvent(new CustomEvent(roomPrizeEvent, { detail: `${timers[kind].name} finished! ${z.potion ? "You got a potion for a patient." : `+${z.coins} coins, +${z.xp} XP.`}` }));
   }
-  return client.rpc("room_heartbeat", { my_status: status, my_items: items });
 }
 
 let token = ""; // kept fresh by each beat, because pagehide gives no time to wait for the session

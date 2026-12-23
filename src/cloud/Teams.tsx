@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useState, type FormEvent } from "re
 import { RequestsContext } from "./requests";
 import { Check, LogOut, Plus, Trash2, UserPlus, UserRound, Users } from "lucide-react";
 import { supabase } from "./client";
+import { poke } from "./poke";
 import { Leaderboard } from "./Leaderboard";
 import { bumpMax } from "../achievements/engine.ts";
 import { tr } from "../i18n";
@@ -53,6 +54,7 @@ export function Teams() {
   async function invite(f: Friend) {
     if (!supabase || !team) return;
     const { data } = await supabase.rpc("team_invite", { team: team.id, friend: f.id });
+    if (data === "sent") poke(f.id);
     if (data === "sent" || data === "already") setSent([...sent, f.id]);
     setNotice({ sent: `Invitation sent to ${f.full_name}.`, already: `${f.full_name} is already in or invited.`, full: tr("This team is full (20)."), not_friend: tr("You can only invite friends.") }[data as string] ?? tr("Could not send. Try again."));
   }
