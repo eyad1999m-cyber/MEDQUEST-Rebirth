@@ -62,8 +62,26 @@ for name, x0, x1 in [("start", 634, 822), ("pause", 874, 1060), ("stop", 1109, 1
     part[..., 3] = inside * 255
     save(trim(Image.fromarray(part)), "key-" + name, 174)
     machine[area] = panel
+# All parts of the ring on the screen are lit; the app dims it with a turning shadow.
+ring = np.s_[round(1080 * K):round(1230 * K), round(640 * K):round(792 * K)]
+part = machine[ring].astype(int)
+dim = (part[..., 2] > 80) & (part[..., 1] > 50) & (part[..., 1] < 170)
+part[dim, :3] = (77, 208, 236)
+machine[ring] = part
 save(trim(Image.fromarray(machine)), "body", 800)
-save(trim(cut("rotor")), "rotor", 600)
+rotor = trim(cut("rotor"))
+save(rotor, "rotor", 600)
+# The rotor at full speed: every angle averaged into rings (with the teal caps in them), plus the light streaks that stay still.
+small = np.array(rotor.resize((150, 150), Image.BOX)).astype(float)
+yy, xx = np.mgrid[:150, :150] - 74.5
+radius, angle = np.hypot(xx, yy), np.arctan2(yy, xx)
+small[(abs(xx) < 6) & (abs(abs(yy) - 42) < 6), :3] = (34, 160, 150)
+rings = np.array([small[(abs(radius - i) < 1) & (small[..., 3] > 200)][:, :3].mean(0) if i < 74 else (18, 24, 46) for i in range(108)])
+blur = np.zeros((150, 150, 4))
+streak = 1 + .22 * np.round(np.maximum(0, np.cos(2 * angle + 1.2)) ** 6 * 3) / 3
+blur[..., :3] = np.minimum(255, rings[np.round(radius).astype(int)] * streak[..., None])
+blur[..., 3] = np.where(radius < 74.5, 255, 0)
+save(Image.fromarray(blur.astype("uint8")).resize((600, 600), Image.NEAREST), "rotor-blur", 600)
 save(trim(cut("lid")), "lid", 700)
 save(trim(cut("rack")), "rack", 700)
 

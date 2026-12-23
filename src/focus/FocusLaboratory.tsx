@@ -30,6 +30,8 @@ import { tr } from "../i18n";
 const art = (name: string) => "/focus/" + name + ".webp";
 // Where a sample was studied: in the lab (teal cap), alone in a study room (gold cap) or with friends in one (purple cap).
 const origin = (s: Sample) => s.friends ? "friends" : s.id.startsWith("room-") ? "room" : "";
+// Rotor speeds in degrees per second: at full speed, and just before it settles with the sample at the front.
+const TOP_SPEED = 1080, CREEP = 150;
 const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [subject, subjectSet] = useState(tr("General")),
@@ -57,7 +59,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const progressPanel = useRef<HTMLElement>(null), progressOpenHeight = useRef(0);
   const rotor = useRef<HTMLDivElement>(null);
   const speed = useRef(0),
-    angle = useRef(0);
+    angle = useRef(180);
   const [preferred, reserve] = useState<{ page: number; shelf: number; slot: number } | null>(null);
   const [activeShelf, setActiveShelf] = useState(0);
   const [moving, move] = useState<string | null>(null);
@@ -293,7 +295,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     completed(null);
     notify("");
     stageSet("loading");
-    angle.current = 0;
+    angle.current = 180; // the sample goes in at the front
     transition.current = setTimeout(() => closeLid(() => timer.start(+minutes * 60000, 0)), 1050);
   }
   function closeLid(begin: () => void) {
@@ -329,21 +331,28 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   useEffect(() => {
 
     let id = 0,
+      settling = false,
       prev = performance.now();
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     function frame(now: number) {
-      const dt = (now - prev) / 1000;
+      const dt = Math.min(.05, (now - prev) / 1000);
       prev = now;
-      const goal = stage === "running" && active && timer.running ? 440 : 0;
-      speed.current +=
-        Math.sign(goal - speed.current) *
-        Math.min(Math.abs(goal - speed.current), 280 * dt);
-      if (rpm.current) rpm.current.textContent = Math.round(speed.current / 440 * 5200).toLocaleString("en-US");
+      const goal = stage === "running" && active && timer.running ? TOP_SPEED : 0;
+      const left = (540 - angle.current) % 360; // degrees until the sample is at the front
+      if (goal) speed.current += (goal - speed.current) * (1 - Math.exp(-1.5 * dt)); // a heavy rotor: quick at first, then easing in
+      else if (speed.current > CREEP) speed.current = Math.max(CREEP, speed.current * Math.exp(-2.2 * dt));
+      else if (speed.current && left * 1.8 >= speed.current) settling = true;
+      if (settling) speed.current = Math.min(speed.current, left * 1.8);
       angle.current = (angle.current + dt * speed.current) % 360;
+      if (settling && (left < .6 || reduced)) { angle.current = 180; speed.current = 0; settling = false; }
+      if (rpm.current) rpm.current.textContent = Math.round(speed.current / TOP_SPEED * 5200).toLocaleString("en-US");
       if (rotor.current)
         rotor.current.style.transform =
           "rotate(" + (reduced ? 0 : angle.current) + "deg)";
       const radians = (reduced ? 0 : angle.current) * Math.PI / 180;
+      const spin = speed.current / TOP_SPEED;
+      chamber.current?.style.setProperty("--spin", spin.toFixed(3));
+      chamber.current?.style.setProperty("--blur", String(reduced ? 0 : Math.min(1, Math.max(0, (spin - .3) / .35))));
       chamber.current?.style.setProperty("--slot-x", String(Math.sin(radians)));
       chamber.current?.style.setProperty("--slot-y", String(Math.cos(radians)));
       if (!speed.current && (stage === "braking" || stage === "pausing")) {
@@ -404,12 +413,15 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       }
       const t = Math.min(1, (now - startTime) / 1500);
       const travel = ease(Math.min(1, t / .73));
-      const lower = ease(Math.max(0, (t - .73) / .27));
+      const down = Math.max(0, (t - .73) / .27);
+      // Slides into the hole, then gives a small bounce.
+      const lower = down < .7 ? (down / .7) ** 2 : 1 - .09 * Math.sin((down - .7) / .3 * Math.PI);
       const mix = (from: number, to: number) => from + (to - from) * travel;
       const width = mix(a.width,b.width);
       Object.assign(flight.style, {
         left: (mix(a.left+a.width/2,b.left+b.width/2)-width/2-origin.left) + "px",
-        top: (mix(a.top,b.top-b.height*.65)+lower*b.height*.65-origin.top) + "px",
+        top: (mix(a.top,b.top-b.height*.65)-Math.sin(travel*Math.PI)*a.height*.7+lower*b.height*.65-origin.top) + "px",
+        rotate: Math.sin(travel * Math.PI * 2) * 11 + "deg",
         width: width + "px", height: mix(a.height,b.height) + "px"
       });
       if (t < 1) frameId = requestAnimationFrame(draw);
@@ -738,6 +750,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     <div ref={rotor} className="bl-wheel">
                       <img src={art("rotor")} alt="" />
                     </div>
+                    <img className="bl-blur" src={art("rotor-blur")} alt="" />
                   </div>
                   {(active || last || ["braking", "opening", "reveal", "transfer", "waiting"].includes(stage)) &&
                     (last && stage === "idle" ? [-1] : [1, -1]).map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance") + (side === 1 && picked ? " picked" : "")} style={{ "--side": side } as React.CSSProperties}
@@ -747,7 +760,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                         {side === 1 && !last ? tube : <img src={art(side === -1 ? "tube" : origin(last!) ? "sample-" + origin(last!) : "sample")} alt={side === -1 ? "Balancing tube" : "Study sample"} />}
                       </span>
                     </div>)}
+                  <span className="bl-mist" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map(i => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}</span>
                   <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
+                  <i className="lcd-ring" />
                   <div className="screen" style={machineLayers.clock} title={status}><b>{time}</b></div>
                   <span className="lcd-mode" style={machineLayers.mode}>{timer.phase ? "BREAK TIME" : "FOCUS TIME"}</span>
                   <output ref={rpm} aria-label={tr("Simulated RPM")} aria-live="off" className="machine-rpm" style={machineLayers.rpm}>0</output>
