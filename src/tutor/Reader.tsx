@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
-  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
@@ -27,6 +27,7 @@ import {
   writeBook, indexGroups, indexName, type Book, type BookIndex, type BookTopic,
 } from "../bookTopics";
 import { tr as i18n } from "../i18n";
+import { trf } from "../hospital/words";
 
 const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older versions; may still be remembered as the last file
 const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
@@ -36,6 +37,20 @@ const smoothing = [["Basic", 0], ["Soft", 0.35], ["Silky", 0.55], ["Fluid", 0.75
 type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number };
 export const penStyles: [string, string][] = [["ball", "Ball pen"], ["felt", "Felt tip"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["outline", "Outline"], ["shadow", "Shadow"], ["glow", "Glow"]];
 const palette = ["#111111", "#444444", "#9aa3b2", "#ffffff", "#ff5d73", "#e8321f", "#ff9f43", "#ffd84a", "#f5c518", "#c9a227", "#4be6a0", "#2e9d4f", "#1f6b3a", "#38dfef", "#38a4ff", "#2563eb", "#1e2a8a", "#7c5cff", "#a855f7", "#ec4899", "#f9a8d4", "#8b5a2b", "#5b3a1a", "#0f766e"];
+/** Lines a settings sheet up under the button that opened it (the pressed one in its strip), on either side of the screen, without leaving the strip; what does not fit above the bottom of the reader scrolls. */
+function underButton(el: HTMLElement | null) {
+  const strip = el?.parentElement, btn = strip?.querySelector('button[aria-pressed="true"]');
+  if (!el || !strip || !btn) return;
+  const s = strip.getBoundingClientRect(), b = btn.getBoundingClientRect(), rtl = getComputedStyle(strip).direction === "rtl", w = el.offsetWidth;
+  el.style.left = Math.max(8, Math.min((rtl ? b.right - w : b.left) - s.left, s.width - w - 8)) + "px";
+  el.style.maxHeight = Math.max(160, Math.min(innerHeight, strip.closest(".reader")!.getBoundingClientRect().bottom) - s.bottom - 20) + "px";
+}
+/** Slides a menu back when it would run off the side of a narrow screen. */
+function onScreen(el: HTMLElement | null) {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.translate = Math.max(8 - r.left, 0) + Math.min(innerWidth - 8 - r.right, 0) + "px";
+}
 /** One pen stroke in its pen type (also used for the little previews in the pen sheet). */
 function strokeEl(key: string, d: string, color: string, sw: number, style = "ball", opacity = 1, live = false) {
   const common = { d, stroke: color, strokeWidth: sw, opacity: opacity === 1 ? undefined : opacity };
@@ -45,6 +60,7 @@ function strokeEl(key: string, d: string, color: string, sw: number, style = "ba
     : style === "felt" ? { opacity: (opacity === 1 ? 1 : opacity) * 0.78 } : {};
   return <path key={key} {...common} style={extra} className={live ? "live" : undefined} />;
 }
+const isPhone = () => innerWidth <= 899; // the width where book and chat become tabs (reader.css)
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
 const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
@@ -477,6 +493,8 @@ export default function Reader({
     section.current?.requestFullscreen?.().catch(() => {});
   }
   useEffect(() => { if (!full) setBarOff(false); }, [full]);
+  // On a phone the pen and the area tools take the whole window, so nothing around the page moves under the finger.
+  useEffect(() => { if ((draw || area) && isPhone()) setFull(true); }, [draw, area]);
   useEffect(() => {
     if (!full) return;
     const onChange = () => { if (!document.fullscreenElement) setFull(false); };
@@ -488,6 +506,7 @@ export default function Reader({
   const fullOnce = useRef(false);
   useEffect(() => {
     if (!fullOnce.current) { fullOnce.current = true; return; } // keep the remembered zoom on first render
+    if (isPhone()) return; // the width hardly changes there: keep the student's zoom
     const t = setTimeout(fit, 150); // refit the page to the new width
     return () => clearTimeout(t);
   }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -750,9 +769,17 @@ export default function Reader({
   const voicesFor = (lang: string) => voices.filter(v => v.lang.toLowerCase().replace("_", "-").startsWith((lang === "auto" ? "en" : lang).split("-")[0].toLowerCase()));
   /** Natural / online neural voices (Edge, Windows, Android) sound far better than the old robotic ones. */
   const nice = (v: SpeechSynthesisVoice) => /natural|neural|online/i.test(v.name) ? 2 : /google/i.test(v.name) ? 1 : 0;
+  const talk = useRef(0), [talking, setTalking] = useState(false);
+  function hush() { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); setTalking(false); }
+  useEffect(() => () => { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); }, []);
   function speak(text: string, lang: string, noNatural = false) {
-    stopVoice.current(); voice.current?.pause();
-    speechSynthesis?.cancel?.();
+    hush();
+    const run = talk.current, mine = () => run === talk.current, over = () => { if (mine()) setTalking(false); }; // a stopped reading must not start the next piece or the fallback voice
+    const utter = (v?: SpeechSynthesisVoice) => {
+      const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); if (v) u.voice = v;
+      u.lang = v?.lang ?? (lang === "auto" ? "en-US" : lang); u.rate = tr.rate; u.onend = u.onerror = over; speechSynthesis.speak(u);
+    };
+    setTalking(true);
     if (!noNatural && (tr.voice === "piper" || (tr.voice === "auto" && piperReady())) && (lang === "auto" || lang.startsWith("en"))) {
       setNotice("Preparing the voice…");
       // Speak sentence by sentence: the next one is made while the current one plays, so it starts sooner.
@@ -774,24 +801,29 @@ export default function Reader({
           await new Promise<void>((done, fail) => { a.onended = () => done(); a.onerror = () => fail(new Error("audio")); a.play().catch(fail); });
           URL.revokeObjectURL(url);
         }
-      })().catch(() => { setNotice("The natural voice did not respond, so the Google voice is used."); if (alive) speak(text, lang, true); });
+        over();
+      })().catch(() => { if (!alive) return; setNotice("The natural voice did not respond, so the Google voice is used."); speak(text, lang, true); });
       return;
     }
     const pick = tr.voice === "google" ? undefined : voicesFor(lang).find(v => v.name === tr.voice) ?? (tr.voice === "auto" ? [...voicesFor(lang)].sort((a, b) => nice(b) - nice(a)).find(v => nice(v) === 2) : undefined);
     const code = lang === "auto" ? "en" : lang.split("-")[0];
     const pieces = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?؟۔:;\n]+[.!?؟۔:;]?\s*/g) ?? []).flatMap(t => t.match(/.{1,180}(\s|$)/g) ?? []).map(t => t.trim()).filter(Boolean);
     const device = () => {
-      if (!("speechSynthesis" in window)) { setNotice("This browser cannot read aloud."); return; }
-      const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.lang = lang === "auto" ? "en-US" : lang; u.rate = tr.rate; speechSynthesis.speak(u);
+      if (!mine()) return;
+      if (!("speechSynthesis" in window)) { setNotice("This browser cannot read aloud."); over(); return; }
+      utter();
     };
-    if (pick) { try { const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.voice = pick; u.lang = pick.lang; u.rate = tr.rate; speechSynthesis.speak(u); return; } catch { /* voice gone: use the Google voice */ } }
+    if (pick) { try { utter(pick); return; } catch { /* voice gone: use the Google voice */ } }
     const next = (i: number) => {
-      if (i >= pieces.length) return;
+      if (!mine()) return;
+      if (i >= pieces.length) return over();
       const a = voice.current = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code}&q=${encodeURIComponent(pieces[i])}`);
       a.playbackRate = tr.rate;
       a.onended = () => next(i + 1);
-      a.onerror = () => { if (i === 0) device(); };
-      a.play().catch(() => { if (i === 0) device(); });
+      let failed = false; // a blocked sound reports twice
+      const fail = () => { if (failed) return; failed = true; if (i === 0) device(); else over(); };
+      a.onerror = fail;
+      a.play().catch(fail);
     };
     next(0);
   }
@@ -810,10 +842,10 @@ export default function Reader({
     } catch { if (!ctl.signal.aborted) setResult({ n, r, error: i18n("The translation did not finish. Try again.") }); }
   }
   useEffect(() => {
-    if (!result?.text || !tr.secs) return;
+    if (!result?.text || !tr.secs || talking) return; // it stays while it is read aloud
     const t = window.setTimeout(() => setResult(null), tr.secs * 1000);
     return () => clearTimeout(t);
-  }, [result?.text, tr.secs]);
+  }, [result?.text, tr.secs, talking]);
   useEffect(() => { try { localStorage.setItem(trKey, JSON.stringify(tr)); } catch { /* storage blocked */ } }, [tr]);
   /** Crops the rendered page to the box and opens the selection menu for it. */
   function pickArea(b: { n: number; x0: number; y0: number; x1: number; y1: number }) {
@@ -1017,11 +1049,13 @@ export default function Reader({
   }
   const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
 
+  /** Jumps to a page from the list; on a phone the list covers the page, so it closes. */
+  const jumpTo = (n: number) => { go(n); if (isPhone()) setPanel(""); };
   const annItem = (a: Annotation) => (
         <li key={a.id} className={a.kind}>
           <div className="row">
             {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
-            <button className="go" onClick={() => go(a.page)} title={whereIs(a.page)}>p. {a.page}</button>
+            <button className="go" onClick={() => jumpTo(a.page)} title={whereIs(a.page)}><CornerDownLeft /> {trf("Page {n}", { n: a.page })}</button>
             <span className="reader-spacer" />
             {a.kind === "highlight" && (
               <>
@@ -1054,12 +1088,11 @@ export default function Reader({
   function groupedList() {
     const groups = new Map<string, { name: string; range: string; pages: Map<number, Annotation[]>; all: Annotation[] }>();
     for (const a of listed) {
-      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? i18n("Front pages") : i18n("Other pages")), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), all: [] as Annotation[] };
+      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? i18n("Front pages") : i18n("Other pages")), range: t ? trf("p. {from}–{to}", { from: t.from, to: t.to }) : "", pages: new Map(), all: [] as Annotation[] };
       g.pages.set(a.page, [...(g.pages.get(a.page) ?? []), a]); g.all.push(a); groups.set(key, g);
     }
     const flip = (k: string) => setOpenGroups(o => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; });
-    const names: Record<Chip, [string, string]> = { highlight: ["highlight", "highlights"], note: ["note", "notes"], bookmark: ["bookmark", "bookmarks"], drawing: ["drawing", "drawings"], cover: ["cover", "covers"] };
-    const count = (items: Annotation[]) => (Object.keys(names) as Chip[]).map(k => [k, items.filter(a => chipOf(a) === k).length] as const).filter(x => x[1]).map(([k, n]) => `${n} ${names[k][n === 1 ? 0 : 1]}`).join(" · ");
+    const count = (items: Annotation[]) => kinds.map(([k, name]) => [i18n(name), items.filter(a => chipOf(a) === k).length] as const).filter(x => x[1]).map(([name, n]) => `${name} ${n}`).join(" · ");
     return [...groups].map(([key, g]) => (
       <li key={key} className="cgroup">
         <button className="cgroup-head" aria-expanded={openGroups.has(key)} onClick={() => flip(key)}>
@@ -1069,9 +1102,10 @@ export default function Reader({
           <ul className="notes cgroup-pages">
             {[...g.pages].sort((x, y) => x[0] - y[0]).map(([pg, items]) => (
               <li key={pg} className="cpage">
-                <button className="cgroup-head" aria-expanded={openGroups.has(key + pg)} onClick={() => flip(key + pg)}>
-                  {openGroups.has(key + pg) ? <ChevronDown /> : <ChevronRight />}<b>p. {pg}</b><small>{count(items)}</small>
-                </button>
+                <div className="cpage-head">
+                  <button className="cgroup-head" aria-expanded={openGroups.has(key + pg)} title={i18n("Show what is on this page")} aria-label={`${i18n("Show what is on this page")}: ${pg}`} onClick={() => flip(key + pg)}>{openGroups.has(key + pg) ? <ChevronDown /> : <ChevronRight />}</button>
+                  <button className="cpage-go" onClick={() => jumpTo(pg)}><span><b>{trf("Page {n}", { n: pg })}</b><small>{count(items)}</small></span><i><CornerDownLeft /> {i18n("Go")}</i></button>
+                </div>
                 {openGroups.has(key + pg) && <ul className="notes">{items.map(annItem)}</ul>}
               </li>
             ))}
@@ -1106,7 +1140,7 @@ export default function Reader({
           <span className="bar-menu">
             <button title={i18n("Page tools")} aria-haspopup="menu" aria-expanded={menu === "tools"} aria-pressed={draw} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><PencilRuler /><ChevronDown className="caret" /></button>
             {menu === "tools" && (
-              <div className="menu-pop" role="menu">
+              <div ref={onScreen} className="menu-pop" role="menu">
                 <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> {i18n("Bookmark this page")}</button>
                 <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> {i18n("Add a page note")}</button>
                 <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); setAreaTr(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? i18n("Stop drawing") : i18n("Draw on the page")}</button>
@@ -1127,7 +1161,7 @@ export default function Reader({
       </div>
 
       {draw && (
-        <div className="reader-strip pen-strip">
+        <div className="reader-strip pen-strip draw-strip">
           <button data-tour="pen" aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> {i18n("Pen")}</button>
           <button data-tour="cover" aria-pressed={tool === "cover"} title={i18n("A solid bar that hides text; click it later to peek")} onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> {i18n("Cover")}</button>
           <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> {i18n("Eraser")}</button>
@@ -1139,7 +1173,7 @@ export default function Reader({
           <button onClick={undoStroke}><Undo2 /> {i18n("Undo")}</button>
           <button onClick={() => setDraw(false)}><X /> {i18n("Done")}</button>
           {sheet && (
-            <div className="pen-sheet" role="dialog" aria-label={sheet === "pen" ? "Pen settings" : "Eraser settings"}>
+            <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={sheet === "pen" ? "Pen settings" : "Eraser settings"}>
               {sheet === "erase" && (
                 <div className="pen-modes">
                   {([["Whole", false, "Removes the whole stroke you touch"], ["Partial", true, "Cuts out only the part you touch"]] as const).map(([l, part, tip]) => (
@@ -1148,7 +1182,7 @@ export default function Reader({
                         <path pathLength="100" d="M8 34 C 30 4, 50 4, 64 28 S 100 50, 112 20" />
                         <circle className="pen-demo-eraser" cx="8" cy="30" r="8" />
                       </svg>
-                      <b>{l}</b><small>{tip}</small>
+                      <b>{i18n(l)}</b><small>{i18n(tip)}</small>
                     </button>
                   ))}
                 </div>
@@ -1158,7 +1192,7 @@ export default function Reader({
               {sheet === "pen" && penTab === "basic" && <>
                 <div className="pen-types">{penStyles.map(([k, l]) => (
                   <button key={k} className="pen-type" aria-pressed={pen.style === k} onClick={() => setPen({ ...pen, style: k })}>
-                    <svg viewBox="0 0 80 34" aria-hidden="true">{strokeEl(k, "M6 20 C 20 2, 32 2, 40 17 S 62 32, 74 12", ink, 5, k)}</svg><b>{l}</b>
+                    <svg viewBox="0 0 80 34" aria-hidden="true">{strokeEl(k, "M6 20 C 20 2, 32 2, 40 17 S 62 32, 74 12", ink, 5, k)}</svg><b>{i18n(l)}</b>
                   </button>))}</div>
                 <div className="pen-colors">
                   {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
@@ -1167,11 +1201,11 @@ export default function Reader({
                 <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
                 <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
               </>}
-              {sheet === "pen" && penTab === "adv" && <div className="pen-row col"><span>Smooth my writing<small>Steadies a shaky hand or a finger</small></span>
-                <div className="seg">{smoothing.map(([l], i) => <button key={l} aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{l}</button>)}</div></div>}
-              {(sheet === "erase" || penTab === "adv") && <><label className="pen-row"><span>{i18n("Auto switch back")}<small>When the eraser lifts, the pen comes back by itself</small></span>
+              {sheet === "pen" && penTab === "adv" && <div className="pen-row col"><span>{i18n("Smooth my writing")}<small>{i18n("Steadies a shaky hand or a finger")}</small></span>
+                <div className="seg">{smoothing.map(([l], i) => <button key={l} aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{i18n(l)}</button>)}</div></div>}
+              {(sheet === "erase" || penTab === "adv") && <><label className="pen-row"><span>{i18n("Auto switch back")}<small>{i18n("When the eraser lifts, the pen comes back by itself")}</small></span>
                 <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
-              <label className="pen-row"><span>Scribble out to erase<small>Scribble over your writing with the pen to erase it</small></span>
+              <label className="pen-row"><span>{i18n("Scribble out to erase")}<small>{i18n("Scribble over your writing with the pen to erase it")}</small></span>
                 <input type="checkbox" className="switch" checked={pen.scribble} onChange={() => setPen({ ...pen, scribble: !pen.scribble })} /></label></>}
               <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
             </div>
@@ -1181,12 +1215,12 @@ export default function Reader({
       {area && (
         <div className="reader-strip pen-strip">
           {areaTr
-            ? <button aria-pressed={sheet === "tr"} title={i18n("Translate settings")} onClick={() => setSheet(sheet === "tr" ? "" : "tr")}><Languages /> Translate · {languages.find(l => l[0] === tr.to)?.[2]}</button>
+            ? <button aria-pressed={sheet === "tr"} title={i18n("Translate settings")} onClick={() => setSheet(sheet === "tr" ? "" : "tr")}><Languages /> {i18n("Translate")} · {languages.find(l => l[0] === tr.to)?.[2]}</button>
             : <span><Scan /> {i18n("Drag a box around the part you want")}</span>}
-          {areaTr && <span>{tr.free ? "Draw around the text" : "Drag a box around the text"}</span>}
-          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); setSheet(""); setResult(null); }}><X /> {i18n("Done")}</button>
+          {areaTr && <span>{i18n(tr.free ? "Draw around the text" : "Drag a box around the text")}</span>}
+          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); setSheet(""); hush(); setResult(null); }}><X /> {i18n("Done")}</button>
           {areaTr && sheet === "tr" && (
-            <div className="pen-sheet" role="dialog" aria-label={i18n("Translate settings")}>
+            <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={i18n("Translate settings")}>
               <div className="pen-modes">
                 {([["Rectangle", false], ["Freehand", true]] as const).map(([l, free]) => (
                   <button key={l} className="pen-mode" aria-pressed={tr.free === free} onClick={() => setTr({ ...tr, free })}>
@@ -1194,7 +1228,7 @@ export default function Reader({
                       {free ? <path d="M30 34 C 20 14, 60 6, 84 18 S 96 46, 62 44 S 36 48, 30 34 Z" /> : <rect x="26" y="10" width="68" height="36" rx="3" />}
                       <circle className="pen-demo-eraser" cx="26" cy="10" r="6" />
                     </svg>
-                    <b>{l}</b>
+                    <b>{i18n(l)}</b>
                   </button>
                 ))}
               </div>
@@ -1204,28 +1238,31 @@ export default function Reader({
                     <option value="auto">🌐 Detect</option>{languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
                   </select></label>
                 <button className="tr-swap" title={i18n("Swap languages")} disabled={tr.from === "auto"} onClick={() => setTr({ ...tr, from: tr.to, to: tr.from })}><ArrowLeftRight /></button>
-                <label><small>To</small>
+                <label><small>{i18n("To")}</small>
                   <select aria-label={i18n("Translate to")} value={tr.to} onChange={e => setTr({ ...tr, to: e.target.value })}>
                     {languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
                   </select></label>
               </div>
-              <div className="pen-row col"><span>{i18n("Read aloud")}<small>{tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud."}</small></span>
-                <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{l}</button>)}</div></div>
-              <div className="pen-row col"><span>{i18n("Voice")}<small>{voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used."}</small></span>
+              <div className="pen-row col"><span>{i18n("Read aloud")}<small>{i18n(tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud.")}</small></span>
+                <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{i18n(l)}</button>)}</div></div>
+              <div className="pen-row col"><span>{i18n("Voice")}<small>{i18n(voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used.")}</small></span>
                 <select aria-label={i18n("Voice")} value={tr.voice} onChange={e => setTr({ ...tr, voice: e.target.value })}>
-                  <option value="auto">{i18n("Best available")}</option><option value="piper">Natural English (fast)</option><option value="google">{i18n("Google voice")}</option>
+                  <option value="auto">{i18n("Best available")}</option><option value="piper">{i18n("Natural English (fast)")}</option><option value="google">{i18n("Google voice")}</option>
                   {[...new Set([...voicesFor(tr.from), ...voicesFor(tr.to)])].map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
                 </select>
                 {!piperReady() && <button className="primary" disabled={voicePct !== null} onClick={() => { setVoicePct(0); loadPiper(setVoicePct).then(() => { setVoicePct(null); setTr(t => ({ ...t, voice: "piper" })); }).catch(() => { setVoicePct(null); setNotice("The natural voice could not be downloaded. Check the internet and try again."); }); }}>
-                  {voicePct === null ? "Download natural English voice (about 60 MB, once)" : voicePct >= 99 ? "Starting the voice…" : `Downloading… ${voicePct}%`}</button>}
+                  {voicePct === null ? i18n("Download natural English voice (about 60 MB, once)") : voicePct >= 99 ? "Starting the voice…" : `Downloading… ${voicePct}%`}</button>}
                 <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label={i18n("Speaking speed")} onChange={e => setTr({ ...tr, rate: +e.target.value })} />
-                <div className="row"><small>Speed {tr.rate.toFixed(1)}×</small><button onClick={() => {
+                <div className="row"><small>{trf("Speed {n}×", { n: tr.rate.toFixed(1) })}</small><button onClick={() => {
+                  if (talking) return hush();
                   // the sample is in the language of the chosen voice (the natural voice is English only)
                   const lang = tr.voice === "piper" ? "en" : voices.find(v => v.name === tr.voice)?.lang ?? tr.to;
                   speak(lang.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice. At a resting heart rate of seventy five beats per minute.", lang);
-                }}><Volume2 /> {i18n("Try")}</button></div></div>
-              <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
-                <input type="range" min={0} max={30} step={1} value={tr.secs} aria-label="Seconds on screen (0 = stays)" onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>
+                }}>{talking ? <><Square /> {i18n("Stop the voice")}</> : <><Volume2 /> {i18n("Try")}</>}</button></div></div>
+              <label className="pen-row"><span>{i18n("Keep the translation on the screen")}<small>{i18n(tr.secs ? "The translation closes on its own." : "Close it with the × button.")}</small></span>
+                <input type="checkbox" className="switch" checked={!tr.secs} onChange={() => setTr({ ...tr, secs: tr.secs ? 0 : defaultTr.secs })} /></label>
+              {tr.secs > 0 && <label className="pen-row"><span>{trf("It stays {n} seconds", { n: tr.secs })}</span>
+                <input type="range" min={3} max={60} step={1} value={tr.secs} aria-label={i18n("Seconds on screen")} onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>}
               <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
             </div>
           )}
@@ -1331,12 +1368,14 @@ export default function Reader({
                 })}
                 {result?.n === n && (
                   <div className="tr-result" style={{ left: Math.max(0, Math.min(result.r.x, 0.5)) * 100 + "%", top: (result.r.y + result.r.h) * 100 + "%", maxWidth: "92%" }} dir="auto" role="status">
-                    <button className="tr-x" aria-label={i18n("Close translation")} onClick={() => { trAbort.current?.abort(); speechSynthesis?.cancel?.(); setResult(null); }}><X /></button>
+                    <button className="tr-x" aria-label={i18n("Close translation")} onClick={() => { trAbort.current?.abort(); hush(); setResult(null); }}><X /></button>
                     {result.text ? <>
                       <p>{result.showSource ? result.source : result.text}</p>
-                      <button className="tr-src" onClick={() => speak(result.showSource ? result.source ?? "" : result.text!, result.showSource ? tr.from : tr.to)}><Volume2 /> {i18n("Listen")}</button>
-                      {result.source && <button className="tr-src" onClick={() => setResult({ ...result, showSource: !result.showSource })}>{result.showSource ? "Show translation" : "Show original"}</button>}
-                      {tr.secs > 0 && <i className="tr-timer" style={{ animationDuration: tr.secs + "s" }} key={result.text} />}
+                      {talking ? <button className="tr-src stop" onClick={hush}><Square /> {i18n("Stop the voice")}</button>
+                        : <button className="tr-src" onClick={() => speak(result.showSource ? result.source ?? "" : result.text!, result.showSource ? tr.from : tr.to)}><Volume2 /> {i18n("Listen")}</button>}
+                      <button className="tr-src" aria-pressed={!tr.secs} title={i18n("Keep translations on the screen until you close them")} onClick={() => setTr({ ...tr, secs: tr.secs ? 0 : defaultTr.secs })}>{tr.secs ? <Pin /> : <PinOff />} {i18n(tr.secs ? "Keep it" : "Kept")}</button>
+                      {result.source && <button className="tr-src" onClick={() => setResult({ ...result, showSource: !result.showSource })}>{i18n(result.showSource ? "Show translation" : "Show original")}</button>}
+                      {tr.secs > 0 && !talking && <i className="tr-timer" style={{ animationDuration: tr.secs + "s" }} key={result.text} />}
                     </> : result.error ? <p>{result.error}</p> : <p className="tr-wait">{i18n("Translating…")}</p>}
                   </div>
                 )}
@@ -1364,7 +1403,7 @@ export default function Reader({
                   <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {i18n("Explain")}</button>
                   <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate here, over the page"} disabled={!!selection.image}
                     onClick={() => { const r = selection.rects.at(-1)!; translateBox(selection.page, r, undefined, selection.text.slice(0, 3000)); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
-                  <button title={selection.image ? "An area has no text to read" : "Read the selected text aloud"} disabled={!!selection.image} onClick={() => speak(selection.text, tr.from)}><Volume2 /> {i18n("Listen")}</button>
+                  <button title={selection.image ? "An area has no text to read" : "Read the selected text aloud"} disabled={!!selection.image} onClick={() => talking ? hush() : speak(selection.text, tr.from)}>{talking ? <><Square /> {i18n("Stop the voice")}</> : <><Volume2 /> {i18n("Listen")}</>}</button>
                   <button title="Open Google Translate in a small window" disabled={!!selection.image}
                     onClick={() => window.open(`https://translate.google.com/?sl=auto&tl=ar&op=translate&text=${encodeURIComponent(selection.text.slice(0, 1500))}`, "medquest-translate", "popup,width=460,height=640")}>Google</button>
                   <select aria-label={i18n("Other AI tool")} value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
@@ -1556,7 +1595,7 @@ export default function Reader({
                     <button title={i18n("Filter by colour")} aria-haspopup="menu" aria-expanded={menu === "colors"} onClick={() => setMenu(menu === "colors" ? "" : "colors")}><ChevronDown /></button>
                   )}
                   {k === "highlight" && menu === "colors" && (
-                    <div className="menu-pop" role="menu">
+                    <div ref={onScreen} className="menu-pop" role="menu">
                       {(Object.keys(categories) as Category[]).map(c => (
                         <button key={c} role="menuitemcheckbox" aria-checked={colors.has(c)}
                           onClick={() => { setColors(s => { const n = new Set(s); n.has(c) ? n.delete(c) : n.add(c); return n; }); if (filter !== "all") setFilter("highlight"); }}>

@@ -925,7 +925,7 @@ main:has(.benchlab) > .heading {
 .cab-stats dl {
   position: absolute;
   z-index: 10;
-  right: 0;
+  inset-inline-end: 0;
   top: calc(100% + 6px);
   display: grid;
   grid-template-columns: auto auto;
@@ -1011,7 +1011,7 @@ main:has(.benchlab) > .heading {
 .cab-options > .fl-check {
   position: absolute;
   z-index: 10;
-  left: 0;
+  inset-inline-start: 0;
   bottom: calc(100% + 6px);
   margin: 0;
   padding: 10px 12px;
@@ -1062,7 +1062,7 @@ main:has(.benchlab) > .heading {
 .cab-used summary::-webkit-details-marker { display: none; }
 .cab-used summary svg { width: 14px; height: 14px; transition: transform .2s; }
 .cab-used[open] summary svg { transform: rotate(180deg); }
-.cab-used ul { position: absolute; z-index: 10; left: 0; bottom: calc(100% + 6px); display: grid; gap: 8px; width: min(300px, 80vw); max-height: 260px; overflow: auto; margin: 0; padding: 10px 12px; list-style: none; border: 1px solid #7a2f3a; border-radius: 10px; background: rgb(var(--s2) / .95); box-shadow: 0 8px 24px #000a; }
+.cab-used ul { position: absolute; z-index: 10; inset-inline-start: 0; bottom: calc(100% + 6px); display: grid; gap: 8px; width: min(300px, 80vw); max-height: 260px; overflow: auto; margin: 0; padding: 10px 12px; list-style: none; border: 1px solid #7a2f3a; border-radius: 10px; background: rgb(var(--s2) / .95); box-shadow: 0 8px 24px #000a; }
 .cab-used li { display: grid; gap: 2px; font-size: 12px; }
 .cab-used li span { color: var(--muted); }
 .cab-used li small { color: #ffb3b3; text-transform: none; letter-spacing: normal; }
