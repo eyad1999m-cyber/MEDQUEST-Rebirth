@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Confetti } from "./Confetti";
 import { CloudDownload, Heart, MessageCircle, Lock, Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
 import { applyTheme, getMuted, getTheme, type Theme } from "./theme";
-import { FeedbackInbox, whatsapp } from "./feedback";
+import { whatsapp } from "./feedback";
 import { setVolumes, volumes } from "./sound";
 import { play } from "./battle/sfx";
 import { offlineSupported, turnOff, turnOn, useOffline } from "./offline";
@@ -118,7 +118,6 @@ export function Settings() {
         <p>{t("Your support helps us keep improving MEDQUEST. A project that grows without funding may have to stop.")}</p>
       </div>
     </article>
-    <FeedbackInbox />
     </div>
   );
 }
