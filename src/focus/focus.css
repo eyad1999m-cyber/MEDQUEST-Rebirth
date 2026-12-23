@@ -777,20 +777,23 @@ main:has(.benchlab) > .heading {
 .bl-cab { max-width: clamp(260px, 47dvh, 380px); }
 /* Painted art does not mirror in Arabic, so what is laid over it must not either. */
 .bl-body, .cab { direction: ltr; }
-.bl-body, .cab { filter: drop-shadow(0 5px 0 #26304b88); }
+/* Contact shadow between the feet, so both really rest on the desk. */
+.bl-body { background: linear-gradient(#1a2238bb, #1a2238bb) 50% 100% / 88% 3.5% no-repeat; }
+.cab { background: url(/focus/cabinet.webp) center / 100% 100%, linear-gradient(#1a2238bb, #1a2238bb) 50% 100% / 84% 2.5% no-repeat; }
+.bl-body, .cab { filter: drop-shadow(0 6px 0 #1a223899); }
 @media (min-width: 1151px) {
   .bl-grid > .fl-panel { grid-area: 1 / 1; align-self: center; }
   .bl-machine { grid-area: 1 / 2; }
   .bl-cab { grid-area: 1 / 3; }
   .bl-progress { grid-area: 2 / 1; }
   .bl-store { grid-area: 2 / 3; }
-  .bl-progress, .bl-store { margin-top: 44px; align-self: start; }
+  .bl-progress, .bl-store { margin-top: 34px; align-self: start; }
   .bl-grid { grid-template-rows: auto 1fr; margin: 0 calc(-1 * clamp(12px, 2vw, 30px)); padding: 0 clamp(12px, 2vw, 30px); }
   .bl-grid > .bl-desk {
     grid-area: 2 / 1 / 3 / 4;
     z-index: 0;
     align-self: stretch;
-    margin: -3.6% calc(-1 * clamp(12px, 2vw, 30px)) -120px;
+    margin: -4.7% calc(-1 * clamp(12px, 2vw, 30px)) -120px;
     background: #5b6785 url(/focus/desk.webp) top center / 108% auto no-repeat;
   }
 }
@@ -813,7 +816,7 @@ main:has(.benchlab) > .heading {
     content: "";
     position: absolute;
     z-index: -1;
-    inset: calc(100% - 22px) 0 auto;
+    inset: calc(100% - 38px) 0 auto;
     height: 480px;
     background: #5b6785 url(/focus/desk.webp) top center / max(130%, 900px) auto no-repeat;
   }
@@ -821,7 +824,7 @@ main:has(.benchlab) > .heading {
   .bl-cab { z-index: 2; }
   .bl-cab::after { z-index: -1; }
   .bl-store { z-index: 3; }
-  .bl-progress, .bl-store { margin: 40px 0 20px; }
+  .bl-progress, .bl-store { margin: 28px 0 20px; }
 }
 .bl-body .lid { transform: none; transition: transform .78s cubic-bezier(.4,0,.2,1), mask-image .78s; }
 .bl-machine:is(.closing,.running,.pausing,.braking) .lid {
