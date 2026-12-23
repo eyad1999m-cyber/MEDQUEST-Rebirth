@@ -732,6 +732,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 className={"bl-machine " + stage + (active ? " occupied" : "")}
               >
                 <div ref={chamber} className="bl-body" data-spinning={active && timer.running}>
+                  <i className="bl-shadow" />
                   <img className="base" src={art("body")} alt={tr("Centrifuge")} />
                   <div className="bl-ellipse" style={machineLayers.rotor}>
                     <div ref={rotor} className="bl-wheel">
