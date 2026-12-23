@@ -14,3 +14,12 @@
 .adm-scroll :is(th, td) { padding: 8px; text-align: start; border-top: 1px solid var(--line); white-space: nowrap; }
 .adm-scroll th { border: 0; color: var(--text-2); }
 .adm-scroll td small { color: var(--text-3); }
+.adm-search input { flex: 1; min-width: 0; }
+.adm-student { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.adm-student button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.adm-confirm { display: grid; gap: 12px; max-width: 460px; }
+.adm-confirm p { margin: 0; line-height: 1.7; }
+.adm-confirm label { display: grid; gap: 8px; }
+.adm-confirm button { padding: 10px 16px; border-radius: 10px; }
+.adm-confirm button:disabled { opacity: .5; }
+.adm-student .adm-remove { color: color-mix(in srgb, #ff4b3e 70%, var(--text)); }

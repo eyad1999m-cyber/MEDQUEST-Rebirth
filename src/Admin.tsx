@@ -1,8 +1,8 @@
-import { useContext, useEffect, useState } from "react";
-import { ExternalLink, Gauge, Star, Users } from "lucide-react";
+import { useContext, useEffect, useState, type FormEvent } from "react";
+import { ExternalLink, Gauge, Star, UserCog, Users } from "lucide-react";
 import { CardContext, playerId } from "./cloud/card";
 import { supabase } from "./cloud/client";
-import { Empty, Skeleton } from "./ui";
+import { Empty, Modal, Skeleton } from "./ui";
 import { tr } from "./i18n";
 import "./admin.css";
 
@@ -18,7 +18,7 @@ const DB_LIMIT = 500, BUSY = 300;
 /** The owner's page. The server refuses the numbers (0037) and the feedback (0024) to everyone else. */
 export default function Admin() {
   if (!useContext(CardContext)?.card.is_admin) return <Empty>{tr("This page is for the admin only.")}</Empty>;
-  return <div className="settings-grid"><Numbers /><FeedbackInbox /></div>;
+  return <div className="settings-grid"><Numbers /><FeedbackInbox /><Manage /></div>;
 }
 
 function Numbers() {
@@ -59,6 +59,68 @@ function Numbers() {
       <a className="action" href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noopener noreferrer"><ExternalLink /> {tr("Open Supabase usage")}</a>
     </article>
   </>;
+}
+
+type Found = { student_no: number; full_name: string | null; last_active: string | null; created_at: string; is_admin: boolean };
+// Reset or remove one student (migration 0038). The server refuses non-admins, and any admin as the target.
+function Manage() {
+  const [rows, setRows] = useState<Found[] | null>(null), [failed, setFailed] = useState(false), [note, setNote] = useState("");
+  const [act, setAct] = useState<{ kind: "reset" | "remove"; student: Found } | null>(null), [typed, setTyped] = useState(""), [state, setState] = useState<"" | "busy" | "error">("");
+  const search = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setNote("");
+    supabase?.rpc("admin_students", { q: String(new FormData(e.currentTarget).get("q")) }).then(({ data, error }) => { setFailed(!!error); if (!error) setRows(data as Found[]); });
+  };
+  const open = (kind: "reset" | "remove", student: Found) => { setTyped(""); setState(""); setNote(""); setAct({ kind, student }); };
+  const confirm = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!act || !supabase) return;
+    setState("busy");
+    const { kind, student } = act, { error } = await supabase.rpc(kind === "reset" ? "admin_reset_student" : "admin_remove_student", { no: student.student_no });
+    if (error) return setState("error");
+    if (kind === "remove") setRows((all) => all && all.filter((s) => s !== student));
+    setNote(`${playerId(student.student_no)} · ${tr(kind === "reset" ? "Done: reset to zero." : "Done: account removed.")}`);
+    setAct(null);
+  };
+  return (
+    <article className="settings-sound adm-wide">
+      <h3 className="row"><UserCog /> {tr("Manage students")}</h3>
+      <form className="row adm-search" onSubmit={search}>
+        <input name="q" type="search" maxLength={80} aria-label={tr("Name or student number")} placeholder={tr("Name or student number")} />
+        <button className="action">{tr("Search")}</button>
+      </form>
+      <p className="avatar-note">{tr("Leave it empty to see the newest accounts.")}</p>
+      {note && <p role="status">{note}</p>}
+      {failed && <p role="alert">{tr("Could not load the numbers. Try again later.")}</p>}
+      {rows?.length === 0 && <p>{tr("No student found.")}</p>}
+      {rows?.map((s) => (
+        <div key={s.student_no} className="adm-student">
+          <span><b dir="auto">{s.full_name ?? "–"}</b> <small>{playerId(s.student_no)}{s.last_active && ` · ${new Date(s.last_active).toLocaleDateString()}`}</small></span>
+          {s.is_admin ? <small>{tr("Admin")}</small> : <span className="row">
+            <button onClick={() => open("reset", s)}>{tr("Reset to zero")}</button>
+            <button className="adm-remove" onClick={() => open("remove", s)}>{tr("Remove")}</button>
+          </span>}
+        </div>
+      ))}
+      {act && (
+        <Modal title={tr(act.kind === "reset" ? "Reset this student to zero" : "Remove this student")} close={() => setAct(null)}>
+          <form className="adm-confirm" onSubmit={confirm}>
+            <p><b dir="auto">{act.student.full_name ?? "–"}</b> · {playerId(act.student.student_no)}</p>
+            <p>{tr(act.kind === "reset"
+              ? "Level, XP, coins, hospital, prizes and study time go to zero. Books, flashcards and notes on the student's devices are deleted too. The account, card and friends stay."
+              : "The account and everything saved on it are deleted. The student can still sign up again.")} <b>{tr("This cannot be undone.")}</b></p>
+            <label>{tr("Type the student number to confirm:")} <b dir="ltr">{act.student.student_no}</b>
+              <input value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" autoComplete="off" /></label>
+            {state === "error" && <p role="alert">{tr("Could not confirm it. Search for the student to check, then try again.")}</p>}
+            <div className="row">
+              <button type="button" onClick={() => setAct(null)}>{tr("Cancel")}</button>
+              <button className="action" disabled={state === "busy" || typed.trim() !== String(act.student.student_no)}>{state === "busy" ? tr("Working…") : tr(act.kind === "reset" ? "Reset to zero" : "Remove")}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </article>
+  );
 }
 
 type Row = { id: number; student_no: number | null; stars: number; message: string; created_at: string };

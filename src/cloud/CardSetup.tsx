@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { IdCard } from "lucide-react";
 import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
-import { resetKey } from "./progressReset";
+import { resetApplied } from "./progressReset";
 import { avatarSent, holdAvatar, keepCard, keptCard, unsentAvatar, forgetCard } from "./kept";
 import { CardContext, cardColumns, type Card } from "./card";
 import { tr, useLang } from "../i18n";
@@ -32,7 +32,7 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
   // Whether this device already applied the latest progress reset; if not (or no answer), what it holds is old and must not be sent.
   const afterReset = async () => {
     const { data, error } = await supabase!.rpc("progress_epoch");
-    return error ? error.code === "PGRST202" : !data || localStorage.getItem(resetKey) === data;
+    return error ? error.code === "PGRST202" : !data || resetApplied(localStorage, data);
   };
   // The card kept on this device opens the app when the account can't be reached; the account's copy replaces it when it arrives.
   function load() {
