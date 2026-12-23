@@ -1,11 +1,12 @@
 import { creditAwards, month, titleText, type Award } from "./awards";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { LogOut, UserRound } from "lucide-react";
-import { Empty, Skeleton } from "../ui";
+import { Eye, EyeOff, LogOut, MailCheck, UserRound } from "lucide-react";
+import { Empty, Modal, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { Captcha, captchaKey } from "./captcha";
 import { leaked } from "./leaked";
+import { strength } from "./strength";
 import { keptSession } from "./kept";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
@@ -277,11 +278,46 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
   );
 }
 
+function PasswordField({ label, name, isNew, meter }: { label: string; name: string; isNew: boolean; meter?: boolean }) {
+  const [shown, setShown] = useState(false),
+    [score, setScore] = useState(0);
+  return (
+    <div>
+      <div className="account-pass">
+        <label>
+          {label}
+          <input
+            name={name}
+            type={shown ? "text" : "password"}
+            autoComplete={isNew ? "new-password" : "current-password"}
+            autoCapitalize="none"
+            spellCheck={false}
+            minLength={isNew ? 8 : undefined}
+            required
+            onChange={meter ? (e) => setScore(strength(e.target.value)) : undefined}
+          />
+        </label>
+        <button type="button" aria-label={shown ? tr("Hide password") : tr("Show password")} onClick={() => setShown(!shown)}>
+          {shown ? <EyeOff /> : <Eye />}
+        </button>
+      </div>
+      {meter && (
+        <div className="account-meter" data-score={score}>
+          <i /><i /><i /><i />
+          <p role="status">{["", tr("Weak password"), tr("Fair password"), tr("Good password"), tr("Strong password")][score]}</p>
+          {score < 3 && <small>{tr("Use 8 or more characters. Mix capital letters, numbers and symbols.")}</small>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Account() {
   const auth0 = useContext(AuthContext),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
+    [sentTo, setSentTo] = useState(""),
     [captcha, setCaptcha] = useState({ token: "", tries: 0 });
 
   if (!supabase || !auth0)
@@ -318,7 +354,7 @@ export function Account() {
         if (error) throw error;
         if (!data.session) {
           setMode("sign-in");
-          setNotice("Account created. Open the confirmation link we emailed you, then sign in here.");
+          setSentTo(email);
         }
       } else if (mode === "reset") {
         const { error } = await auth.resetPasswordForEmail(email, { redirectTo: back(), captchaToken });
@@ -386,23 +422,9 @@ export function Account() {
           </label>
         )}
         {needsPassword && (
-          <label>
-            {tr("Password")}
-            <input
-              name="password"
-              type="password"
-              autoComplete={newPassword ? "new-password" : "current-password"}
-              minLength={newPassword ? 8 : undefined}
-              required
-            />
-          </label>
+          <PasswordField label={tr("Password")} name="password" isNew={newPassword} meter={newPassword} />
         )}
-        {newPassword && (
-          <label>
-            {tr("Confirm password")}
-            <input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
-          </label>
-        )}
+        {newPassword && <PasswordField label={tr("Confirm password")} name="confirm" isNew />}
         {captchaKey && needsEmail && (
           <Captcha
             key={captcha.tries}
@@ -437,6 +459,17 @@ export function Account() {
         {mode === "sign-in" && <button onClick={() => (setMode("reset"), setError(""))}>{tr("Forgot password?")}</button>}
       </nav>
       <p className="account-legal"><a href="#privacy-policy">{tr("Privacy Policy")}</a><a href="#terms">{tr("Terms of Service")}</a></p>
+      {sentTo && (
+        <Modal title={tr("Check your email")} close={() => setSentTo("")}>
+          <div className="sent-mail">
+            <span className="sent-icon"><MailCheck /></span>
+            <p>{tr("We sent a confirmation link to")}<b dir="ltr">{sentTo}</b></p>
+            <p>{tr("Open it to activate your account, then sign in.")}</p>
+            <small>{tr("Nothing there? Look in the spam folder. If you already have an account with this email, just sign in.")}</small>
+            <button className="account-primary" autoFocus onClick={() => setSentTo("")}>{tr("Got it")}</button>
+          </div>
+        </Modal>
+      )}
     </article>
   );
 }
