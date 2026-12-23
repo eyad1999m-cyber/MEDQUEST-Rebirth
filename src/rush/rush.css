@@ -302,14 +302,38 @@
   color: var(--cyan);
   gap: 4px;
 }
-.rush:not(.still) .hud .gold,
-.rush:not(.still) .hud .cyan {
-  animation: rush-counter 0.32s ease-out;
+/* Coins picked up on the way: tiny and still, so they do not pull the eye from the question. */
+.picked {
+  position: absolute;
+  top: 45%;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  opacity: 0.6;
+  pointer-events: none;
 }
-@keyframes rush-counter {
-  35% {
-    transform: scale(1.14);
-  }
+.picked img {
+  width: 12px;
+  height: 12px;
+  object-fit: contain;
+}
+/* A wrong answer or an obstacle: the hearts shake and the lost one bursts. */
+.rush:not(.still) .hearts.hurt {
+  animation: hearts-hurt 0.6s ease-out;
+}
+.rush:not(.still) .hearts .lost {
+  animation: heart-lost 0.9s ease-out;
+}
+@keyframes hearts-hurt {
+  15%, 55% { transform: translateX(-6px); }
+  35%, 75% { transform: translateX(6px); }
+}
+@keyframes heart-lost {
+  0% { opacity: 1; }
+  35% { opacity: 1; transform: scale(1.9); filter: brightness(1.8) drop-shadow(0 0 8px #ff4060); }
+  70% { opacity: 0.5; transform: scale(0.6); }
 }
 @media (max-height: 510px) and (orientation: landscape) {
   .rush.config {

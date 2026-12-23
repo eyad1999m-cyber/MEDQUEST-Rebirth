@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { addCoins } from "./wallet.ts";
+import { addCoins, quiet } from "./wallet.ts";
+export { quiet };
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
@@ -7,8 +8,6 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate(
 // Stored on this device like the rest of the rewards (the server wallet is a separate phase).
 const key = "medquest.gift.v1", changed = "medquest:gift";
 export const giftSeconds = 300, giftCoins = 15, luckyCoins = 10, luckyOdds = 8; // a rare bonus: about 1 gift in 8
-// The gift card has its own celebration, so the global coin burst skips the coins a gift pays.
-export const quiet = { until: 0 };
 export type Gift = { day: string; secs: number; claimed: boolean };
 type Store = Pick<Storage, "getItem" | "setItem">;
 export function readGift(storage: Pick<Storage, "getItem">, now = new Date()): Gift {

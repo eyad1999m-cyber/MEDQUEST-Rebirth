@@ -193,8 +193,8 @@ export const lessons: Record<string, Step[]> = {
   "Game Arena": [
     stop("Game Arena", [".arena"], ["Before you play", "قبل ما تلعب"], [
       ["The games ask you from your own question books. Upload one in the Library first.", "الألعاب بتسألك من كتب الأسئلة بتاعتك. ارفع كتاب من المكتبة الأول."],
-      ["In Monster Battle, Bomb Defusal and Revenge Mode, a question pays 10 XP the first time you get it right. The same question again pays nothing.", "في معركة الوحوش والقنبلة والانتقام، السؤال بيديك 10 XP أول مرة تجاوبه صح. ونفس السؤال تاني مش بيدي حاجة."],
-      ["Win the round and each of those new questions pays 5 coins too. If you lose, you keep the XP only.", "ولو كسبت الجولة، كل سؤال جديد من دول بيديك 5 كوينز كمان. ولو خسرت بيفضلك الـ XP بس."],
+      ["In every game, a question pays 4 XP and 2 coins the first time you get it right. The same question again pays nothing.", "في كل الألعاب، السؤال بيديك 4 XP و2 كوين أول مرة تجاوبه صح. ونفس السؤال تاني مش بيدي حاجة."],
+      ["They reach your account at once, so you keep them even if you lose the round.", "وبيتضافوا لحسابك على طول، فبيفضلوا معاك حتى لو خسرت الجولة."],
       ["A drink from your Inventory before you play multiplies these.", "واشرب مشروب من المخزن قبل ما تلعب عشان تضاعفهم."]]),
     stop("Game Arena", [".rush .setup-body > :nth-child(1)", ".arena"], ["Desk Rush: how many questions", "لعبة Desk Rush: كام سؤال"], [
       ["Your doctor runs across the desk, and questions stop the way.", "شخصيتك بتجري على المكتب، والأسئلة بتقطع الطريق."],
@@ -208,7 +208,7 @@ export const lessons: Record<string, Step[]> = {
     stop("Game Arena", [".rush .setup-foot", ".arena"], ["Desk Rush: the run", "لعبة Desk Rush: الجري"], [
       ["Move with the arrows, A and D, or by swiping. Dodge the obstacles.", "اتحرك بالأسهم أو A وD أو اسحب بصباعك. وابعد عن العوائق."],
       ["You have 3 hearts. A wrong answer or an obstacle costs one, and a shield saves you from one hit.", "معاك 3 قلوب. الإجابة الغلط أو العائق بياخد قلب، والدرع بيحميك من خبطة."],
-      ["The coins and XP you pick up are the run's own score and do not go to your account. Your right answers count in missions and achievements.", "الكوينز والـ XP اللي بتلمهم وأنت بتجري سكور للجولة بس ومش بيروحوا لحسابك. إجاباتك الصح بتتحسب في المهام والإنجازات."]], RUSH_DOOR),
+      ["The coins you pick up while running are just for fun and are not added to your account. Your real coins and XP come from new right answers, which count in missions and achievements too.", "الكوينز اللي بتلمها وأنت بتجري للعب بس ومش بتتضاف لحسابك. الكوينز الحقيقية والـ XP بييجوا من الإجابات الصح الجديدة، وهي بتتحسب في المهام والإنجازات كمان."]], RUSH_DOOR),
     stop("Monster Battle", [".setup-count", ".no-questions"], ["Monster Battle: the bar on top", "معركة الوحوش: الشريط اللي فوق"], [
       ["Drag this bar, or type a number, to choose 1 to 100 questions.", "اسحب الشريط ده، أو اكتب رقم، عشان تختار من 1 لـ 100 سؤال."],
       ["The number is also the monster's health: every right answer takes one away. 10 questions means 10 right answers to win.", "والرقم ده هو صحة الوحش كمان: كل إجابة صح بتنقصها واحد. يعني 10 أسئلة محتاجة 10 إجابات صح عشان تكسب."]]),

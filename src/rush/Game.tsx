@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { recordAnswer } from "../stats";
 import { bump } from "../achievements/engine";
+import { solve } from "../wallet";
+import { popReward } from "../rewardPop";
 import { setVolumes, volumes } from "../sound";
 import {
   Pause,
@@ -57,7 +59,17 @@ function Game({ exit }: { exit: () => void }) {
       if (s === "correct" || s === "wrong") {
         const c = session.deck[session.answers.length - 1]?.citations[0];
         recordAnswer(localStorage, s === "correct", c && `${c.lectureId}:${c.passageId}`);
-        if (s === "correct") bump(localStorage, "rush.right");
+        if (s === "correct") {
+          bump(localStorage, "rush.right");
+          const paid = c && solve(localStorage, `${c.lectureId}:${c.passageId}`);
+          if (paid) {
+            session.xp += paid.xp; session.coins += paid.coins;
+            // Over the pressed answer, or over the lane that was run into.
+            const button = document.querySelectorAll(".rush .answers button")[session.answers.at(-1)!],
+              w = canvas.current!.getBoundingClientRect();
+            popReward(paid, button?.getBoundingClientRect() ?? { left: w.left + w.width * (0.5 + session.lane * 0.2), width: 0, top: w.top + w.height * 0.55 }, () => audio.play("coin"));
+          }
+        }
       }
       audio.play(s, b);
     });
@@ -254,10 +266,11 @@ function Game({ exit }: { exit: () => void }) {
               <>
                 <div className="hud">
                   <div>
-                    <div className="row hearts" aria-label={trf("{n} lives", { n: g.lives })}>
+                    <div className={"row hearts" + (g.hits ? " hurt" : "")} key={g.hits} aria-label={trf("{n} lives", { n: g.lives })}>
                       {[1, 2, 3].map((i) => (
                         <span
                           key={i}
+                          className={g.lostHeart === i && g.lives < i ? "lost" : ""}
                           style={{ opacity: g.lives >= i ? 1 : 0.22 }}
                         >
                           {icon("heart")}
@@ -276,14 +289,6 @@ function Game({ exit }: { exit: () => void }) {
                   </div>
                   <div>
                     <div className="row">
-                      <b className="row gold" key={"c" + g.coins}>
-                        {icon("coin")}
-                        {g.coins}
-                      </b>
-                      <b className="row cyan" key={"x" + g.xp}>
-                        {icon("xp")}
-                        {g.xp}
-                      </b>
                       <button title={tr("Pause game")} onClick={() => pause(true)}>
                         <Pause />
                       </button>
@@ -298,6 +303,7 @@ function Game({ exit }: { exit: () => void }) {
                     </b>
                   </div>
                 </div>
+                <small className="picked" aria-hidden="true">{icon("coin")}{g.picked}</small>
                 {p === "running" && (
                   <div className="steer split">
                     <button
@@ -477,7 +483,7 @@ function Game({ exit }: { exit: () => void }) {
                     ) : (
                       <>
                         <Portrait />
-                        <small>{tr("Session results · Demo rewards")}</small>
+                        <small>{tr("Session results")}</small>
                         <h2>
                           <Flag />
                           {g.won ? tr("Desk cleared!") : tr("Game Over")}
@@ -509,6 +515,7 @@ function Game({ exit }: { exit: () => void }) {
                             </div>
                           ))}
                         </div>
+                        {g.correct > 0 && !g.xp && <p className="result-reward">{tr("No XP: you solved all these questions before")}</p>}
                         <button onClick={() => mistakes(!review)}>
                           {trf(review ? "Hide mistakes ({n})" : "Review mistakes ({n})", { n: g.index - g.correct })}
                         </button>

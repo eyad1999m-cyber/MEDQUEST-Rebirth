@@ -71,7 +71,19 @@ g.items.forEach((i, k) =>
 );
 g.tick(0.01);
 g.tick(0.01);
-assert.equal(g.coins, 5);
+assert.equal(g.picked, 1);
+assert.equal(g.coins, 0, "picked coins are never paid");
+let shields = 0;
+for (let n = 0; n < 12; n++) {
+  g.answers = Array(n).fill(1);
+  g.spawn();
+  shields += g.items.filter((i) => i.kind === "shield").length;
+}
+assert.equal(shields, 2, "one shield in 6 questions");
+g.lives = 2;
+g.shield = false;
+g.hit();
+assert.deepEqual([g.hits, g.lostHeart, g.lives], [1, 2, 1]);
 g.lives = 2;
 g.collect("heart");
 g.collect("heart");

@@ -14,7 +14,7 @@ import { bonus, rewards } from "../src/missions/missions.ts";
 import { nextInterval } from "../src/practice/cards.ts";
 import { shardCount } from "../src/revenge/revenge.ts";
 import { helperPrices } from "../src/shop/helpers.ts";
-import { coinsPerFreshWin, drinks, prices, xpPerQuestion } from "../src/wallet.ts";
+import { coinsPerQuestion, drinks, prices, xpPerQuestion } from "../src/wallet.ts";
 import { place, readTour, saveTour, steps } from "../src/guide/tour.ts";
 
 const nav = readFileSync(new URL("../src/navigation.ts", import.meta.url), "utf8");
@@ -54,7 +54,7 @@ test("the numbers in the lessons are the numbers in the code", () => {
   let from = 1;
   for (const m of monsters) { has("Game Arena", `${from} to ${m.upTo}${from === 1 ? " questions" : ""}: ${m.name}`); from = m.upTo + 1; }
   for (const m of modes) has("Game Arena", `${m} minutes: ${goalFor(m)} right answers`);
-  has("Game Arena", `pays ${xpPerQuestion} XP`, `pays ${coinsPerFreshWin} coins too`, `has ${questionSeconds} seconds`, `takes ${penaltySeconds} seconds`, `${shardCount} right answers put`);
+  has("Game Arena", `pays ${xpPerQuestion} XP and ${coinsPerQuestion} coins`, `has ${questionSeconds} seconds`, `takes ${penaltySeconds} seconds`, `${shardCount} right answers put`);
   has("My Hospital", ...departments.filter((d) => !["reception", "room"].includes(d.id)).map((d) => `${{ er: "Emergency" }[d.id] ?? d.name} ${d.base}`), ...SKIES.filter((s) => s.price).map((s) => `${s.name.toLowerCase()} ${s.id === "sunset" ? "300 coins" : s.price}`));
   has("Missions", `${rewards.daily.xp} XP and ${rewards.daily.coins} coins`, `${rewards.weekly.xp} XP and ${rewards.weekly.coins} coins`, `${bonus.daily.coins} coins more`, `${bonus.weekly.xp} XP and ${bonus.weekly.coins} coins more`);
   for (const r of stars) has("Achievements", `${r.xp} XP, ${r.coins} coins`);

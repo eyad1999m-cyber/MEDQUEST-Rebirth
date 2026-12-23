@@ -190,10 +190,6 @@ export function render(
         const bob = reduced ? 0 : 0.14 * Math.sin(4 * g.clock + item.at * 38);
         shadow(x, y, r * 0.48);
         c.save();
-        if (item.kind === "xp" && !reduced) {
-          c.shadowColor = "#2bcfff";
-          c.shadowBlur = 9 * d;
-        }
         const spin =
           reduced || item.kind !== "coin"
             ? 1
@@ -304,8 +300,6 @@ export function render(
         5 * d,
       );
     }
-    if (name === "xp")
-      sprite("xp-ring", ox, oy + size * 0.16, size * (0.32 + u * 0.85));
     if (name === "break") {
       const burst = size * (1.1 + u * 0.8);
       c.drawImage(a.images.bubble, ox - burst / 2, oy - burst / 2, burst, burst);
@@ -324,7 +318,7 @@ export function render(
           size * 0.4,
         );
     }
-    if (["coin", "xp", "heart"].includes(name)) {
+    if (["coin", "heart"].includes(name)) {
       const target = el.parentElement
           ?.querySelector('[data-token="' + name + '"]')
           ?.getBoundingClientRect(),

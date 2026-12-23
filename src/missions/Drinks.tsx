@@ -155,7 +155,7 @@ export default function Inventory() {
       )}
       {reveal && <DrinkReveal id={reveal} close={() => setReveal(null)} />}
       {sip.overlay}
-      <p className="avatar-note">{tr("One drink at a time. Boosts multiply XP from new right answers and coins from game wins; mission and achievement rewards stay as they are. Double XP from achievements does not add to a drink: the stronger one counts.")}</p>
+      <p className="avatar-note">{tr("One drink at a time. Boosts multiply XP and coins from new right answers; mission and achievement rewards stay as they are. Double XP from achievements does not add to a drink: the stronger one counts.")}</p>
       </div>}
     </div>
   );
