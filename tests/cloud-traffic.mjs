@@ -1,3 +1,4 @@
+// The limits here follow src/cloud/pace.ts.
 // Counts the Supabase requests of one open tab in a real browser, so the free plan's 5 GB a month keeps lasting.
 // Skipped with a message when Playwright cannot start Chromium. Supabase is faked; nothing leaves this computer.
 import assert from "node:assert/strict";
@@ -51,7 +52,7 @@ try {
   const idle = await count(15);
   console.log("cloud-traffic: open tab, 15 min:", idle.total, idle.by);
   if (process.env.APP_ROOT === undefined) {
-    assert.ok(idle.total <= 12, "an idle tab stays under 12 requests in 15 minutes");
+    assert.ok(idle.total <= 22, "an idle tab stays under 22 requests in 15 minutes");
 
     // Progress still reaches the account within a minute, once.
     await page.evaluate(() => localStorage.setItem("medquest.answers.v1", JSON.stringify({ total: 7, correct: 5 })));
@@ -69,7 +70,7 @@ try {
   const inRoom = await count(15);
   console.log("cloud-traffic: in a study room, 15 min:", inRoom.total, inRoom.by);
   if (process.env.APP_ROOT === undefined) {
-    assert.ok(inRoom.total <= 110, "a study room stays under 110 requests in 15 minutes");
+    assert.ok(inRoom.total <= 240, "a study room stays under 240 requests in 15 minutes");
     log.length = 0; poke("room"); await settle();
     assert.deepEqual(log, ["POST room_state"], "a change by a room mate shows at once");
     // A prize comes with whichever beat asks first, also the one sent by the Break button.

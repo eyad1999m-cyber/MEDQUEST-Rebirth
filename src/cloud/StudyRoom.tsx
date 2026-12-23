@@ -7,6 +7,7 @@ import { RequestsContext, roomStatusKey } from "./requests";
 import { poke, ROOM_EVENT, SOCIAL_EVENT } from "./poke";
 import { playEnd } from "./roomSound";
 import { roomBeat } from "./roomBeat";
+import { ROOM } from "./pace";
 import { openSoundEvent } from "./FocusSound";
 import { useBust } from "../avatar/StudentCard";
 import { studentLook } from "../avatar/colors";
@@ -22,7 +23,7 @@ import "./studyroom.css";
 import { tr } from "../i18n";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
-// A change by someone in the room shows at once (cloud/poke.ts); the page also asks every 15 s, every minute in the background.
+// A change by someone in the room shows at once (cloud/poke.ts); the page also asks on a timer (pace.ts), every minute in the background.
 type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string; timer_kind: TimerKind | null; timer_done: number; timer_expires: string | null };
 // Special timers I own and today's room minutes (the server counts them; at 60 minutes it rolls one daily drop).
 type Owned = Partial<Record<TimerKind, { qty: number; saved: number; expires: string | null }>>; // saved = minutes kept from an unfinished tree or fireplace
@@ -90,7 +91,7 @@ export function StudyRoom() {
   const changed = useCallback(async () => { (await load())?.forEach((p) => { if (!p.me) poke(p.id, "room"); }); }, [load]);
   useEffect(() => {
     load();
-    const poll = setInterval(() => { if (!document.hidden || Date.now() - asked.current >= 55_000) load(); }, 15_000), second = setInterval(() => setTick((t) => t + 1), 1000);
+    const poll = setInterval(() => { if (!document.hidden || Date.now() - asked.current >= 55_000) load(); }, ROOM), second = setInterval(() => setTick((t) => t + 1), 1000);
     const shown = () => { if (!document.hidden) load(); };
     document.addEventListener("visibilitychange", shown);
     addEventListener(ROOM_EVENT, load);
