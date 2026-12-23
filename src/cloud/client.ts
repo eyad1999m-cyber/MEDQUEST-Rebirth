@@ -9,5 +9,5 @@ export const supabase =
   url && key ? createClient(url, key, {
     auth: { flowType: "pkce" },
     // The free plan takes 200 live connections. Past that a tab is refused and works by its timers, so it must not keep knocking.
-    realtime: { reconnectAfterMs: (tries: number) => [1000, 5000, 30_000][tries - 1] ?? 300_000 },
+    realtime: { reconnectAfterMs: (tries: number) => [1000, 5000, 30_000][tries - 1] ?? 60_000 },
   }) : null;

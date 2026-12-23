@@ -22,6 +22,7 @@ import { snapshot } from "./statsSync";
 import { applyReset, resetKey } from "./progressReset";
 import { packBooks, SHARE_BOOKS } from "./sharedBooks";
 import { listenPokes, SOCIAL_EVENT } from "./poke";
+import { BOARDS, PULSE } from "./pace";
 import { packTrophies } from "../battle/trophies";
 import { keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital, type CareState, type HospitalState } from "../hospital/share";
 import { finishCoins, linkedUser, prepareCoins } from "../economy/accountCoins";
@@ -89,9 +90,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
 /** Everything behind the bell in one answer; asking also marks the student as active (migration 0036). */
 type Pulse = { requests: number; teams: (TeamInvite & { id: string; joined: boolean; members: number })[]; duels: Duel[]; rooms: RoomInvite[]; decks: DeckShare[] };
-const PULSE = 5 * 60_000; // Friends.tsx shows a student as online a little longer than this
 
-// Asks for news every 5 minutes (a friend's action shows at once through cloud/poke.ts) and saves progress within a minute,
+// Asks for news on a timer (pace.ts; a friend's action shows at once through cloud/poke.ts) and saves progress within a minute,
 // but only what changed: every request costs about 1 KB of the free plan's 5 GB a month, even an empty one.
 function Requests({ userId, children }: { userId: string; children: ReactNode }) {
   const [count, setCount] = useState(0),
@@ -126,9 +126,9 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
         setRooms(rooms);
         setDecks(decks);
         tell((s) => duelNews(s, duels, Date.now()));
-        // Team boards cost one request per team, so they are read every 15 minutes only.
+        // Team boards cost one request per team, so they are read less often.
         const mine = teams.filter((t) => t.joined && t.members > 1);
-        if (mine.length && Date.now() - teamsAt.current >= 900_000) {
+        if (mine.length && Date.now() - teamsAt.current >= BOARDS - 5000) {
           teamsAt.current = Date.now();
           Promise.all(mine.map((t) => supabase!.rpc("team_leaderboard", { team: t.id, period: "week" }).then(({ data }) => (Array.isArray(data) ? { id: t.id, name: t.name, rows: data as Member[] } : null))))
             .then((boards) => { if (boards.every((b) => b !== null)) { const now = new Date(); tell((s) => teamNews(s, boards, dayKey(weekStart(now)), dayKey(now), now.getTime())); } });
@@ -246,7 +246,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     tick();
     const timer = setInterval(() => {
       if (Date.now() - pulsed.current >= PULSE - 5000) { // timers drift a little
-        if (!document.hidden && Date.now() - synced >= 3 * PULSE - 5000) return tick();
+        if (!document.hidden && Date.now() - synced >= 15 * 60_000 - 5000) return tick();
         refresh();
         claim();
       }
