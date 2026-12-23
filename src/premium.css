@@ -68,3 +68,16 @@ a[href]:not(.action):hover > article, article:is(a, button):hover { border-color
 .th-light .theme-swatch { background: #f2f5fa; } .th-light i:nth-child(1) { background: #fff; } .th-light i:nth-child(2) { background: #0e8fa0; } .th-light i:nth-child(3) { background: #6b4fd1; }
 .theme-tile.locked .theme-swatch { filter: grayscale(.8) brightness(.7); }
 .theme-tile small { color: var(--gold); font-weight: 700; }
+/* Touch: everything reachable by tap alone, with physical press feedback. */
+html { -webkit-tap-highlight-color: transparent; }
+button, a, summary, select, [role="button"], [role="radio"], [role="tab"], label, input[type="range"] { touch-action: manipulation; }
+@media (hover: none), (pointer: coarse) {
+  button:not(:disabled), a.action, [role="button"], [role="tab"], [role="radio"], summary { min-height: 44px; min-width: 44px; }
+  button:not(:disabled):active, a.action:active, [role="radio"]:active, [role="tab"]:active { transform: scale(.95); filter: brightness(1.12); transition-duration: .06s; }
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { min-height: 46px; font-size: 16px; } /* 16px stops iOS zooming into the field */
+  input[type="range"] { min-height: 32px; }
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
+  nav a { min-height: 46px; }
+  .gift-card, .prize-card, dialog { overscroll-behavior: contain; }
+}
+@media (prefers-reduced-motion: reduce) { button:active { transform: none !important; } }
