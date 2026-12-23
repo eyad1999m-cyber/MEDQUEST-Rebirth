@@ -94,3 +94,6 @@ The Answer style option is gone. Each gate now picks at random between the class
 
 ## Your doctor in the games
 Desk Rush and Monster Battle sprites now wear the skin tone and hair color picked in the Profile doctor editor. The sprites have no layers, so src/avatar/classify.ts finds skin and hair by color (warm red-brown masses are hair, bright peach is skin, unsure pixels follow their neighbors, small hair-colored patches such as shaded hands go to skin) and src/avatar/recolor.ts gradient-maps them once per sheet into a cached blob URL. Default colors skip the work. The full front doctor (hairstyle, facial hair, outfit) shows on the Monster Battle, Bomb Defusal and Desk Rush result screens. Hairstyles and outfits do not reach the in-game rear sprites yet: that needs back-view art.
+
+## Sign-up screen
+Password fields have a show/hide button, and a new password gets a strength bar (src/cloud/strength.ts, advice only). After sign-up a dialog says which address the confirmation link went to. The student card form shows example text for university and specialization.
