@@ -9,6 +9,7 @@ export const arAdmin: Record<string, string> = {
   "Near 300 a day, slow the updates down. Near 80% of the database, plan the paid plan.": "لما تقرب من 300 في اليوم، نبطّأ التحديثات. ولما قاعدة البيانات تعدّي 80%، فكّر في الخطة المدفوعة.",
   "The 5 GB monthly traffic (Egress) shows only in Supabase, under Total Egress.": "استهلاك النت الشهري (Egress، حده 5 جيجا) بيظهر في Supabase بس، تحت Total Egress.",
   "Open Supabase usage": "افتح استهلاك Supabase", Feedback: "التقييمات",
+  "Active, last 7 days": "نشطين، آخر 7 أيام", "Not active for 7 days": "مش نشطين من 7 أيام", "Everyone opened the app this week.": "كل الطلاب فتحوا الموقع الأسبوع ده.", Never: "ولا مرة", Joined: "سجّل يوم",
   "Manage students": "إدارة الطلاب", "Name or student number": "الاسم أو رقم الطالب", Search: "بحث", "No student found.": "مفيش طالب بالاسم أو الرقم ده.",
   "Leave it empty to see the newest accounts.": "سيبه فاضي عشان تشوف أحدث الحسابات.", Admin: "أدمن", "Reset to zero": "صفّر", Remove: "شيل", Cancel: "إلغاء",
   "Reset this student to zero": "تصفير الطالب", "Remove this student": "شيل الطالب",

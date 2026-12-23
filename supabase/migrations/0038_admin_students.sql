@@ -43,7 +43,8 @@ begin
 end $$;
 
 -- By student number (13 or MQ-000013) or part of the name; an empty search lists the newest accounts.
-create function public.admin_students(q text)
+-- idle: only students who have not opened the app for 7 days, the longest away first.
+create function public.admin_students(q text, idle boolean default false)
 returns table (student_no bigint, full_name text, last_active timestamptz, created_at timestamptz, is_admin boolean)
 language plpgsql stable security definer set search_path = '' as $$
 declare word text := lower(btrim(coalesce(q, '')));
@@ -54,7 +55,8 @@ begin
   end if;
   return query select p.student_no, p.full_name, p.last_active, p.created_at, p.is_admin from public.profiles p
     where p.student_no = no or (no is null and position(word in lower(coalesce(p.full_name, ''))) > 0)
-    order by p.created_at desc limit 20;
+      and (not idle or p.last_active is null or p.last_active <= now() - interval '7 days')
+    order by case when idle then coalesce(p.last_active, '-infinity') end, p.created_at desc limit 50;
 end $$;
 
 -- Like a new account: progress, coins, hospital, books list and prizes go. Sign-in, student number, card details,
@@ -100,5 +102,5 @@ begin
 end $$;
 
 revoke execute on function public.admin_target(bigint) from public, anon, authenticated;
-revoke execute on function public.admin_students(text), public.admin_reset_student(bigint), public.admin_remove_student(bigint) from public, anon;
-grant execute on function public.admin_students(text), public.admin_reset_student(bigint), public.admin_remove_student(bigint) to authenticated;
+revoke execute on function public.admin_students(text, boolean), public.admin_reset_student(bigint), public.admin_remove_student(bigint) from public, anon;
+grant execute on function public.admin_students(text, boolean), public.admin_reset_student(bigint), public.admin_remove_student(bigint) to authenticated;

@@ -23,3 +23,8 @@
 .adm-confirm button { padding: 10px 16px; border-radius: 10px; }
 .adm-confirm button:disabled { opacity: .5; }
 .adm-student .adm-remove { color: color-mix(in srgb, #ff4b3e 70%, var(--text)); }
+.adm-split { display: flex; gap: 3px; height: 14px; }
+.adm-split i { flex-basis: 0; border-radius: 4px; background: var(--cyan); }
+.adm-split i + i, .adm-key span + span::before { background: var(--text-3); }
+.adm-key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
+.adm-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; border-radius: 3px; background: var(--cyan); }

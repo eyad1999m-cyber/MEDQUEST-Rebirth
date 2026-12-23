@@ -3,6 +3,7 @@ begin;
 insert into auth.users (id) select ('00000000-0000-0000-0000-0000000000b' || n)::uuid from generate_series(1, 4) n;
 update public.profiles set full_name = 'B ' || right(id::text, 2), gender = 'male', academic_year = 1, books = '[]', avatar = '{"gender":"male","hat":"x"}' where id::text like '%0000000000b_';
 update public.profiles set is_admin = true where id::text like '%0000000000b1' or id::text like '%0000000000b4';
+update public.profiles set last_active = case right(id::text, 2) when 'b2' then now() - interval '8 days' when 'b3' then null else now() end where id::text like '%0000000000b_';
 create temp table who as select right(id::text, 2) k, id, student_no no from public.profiles where id::text like '%0000000000b_';
 grant all on who to authenticated;
 insert into public.player_daily (user_id, day, xp, study_minutes) select id, current_date, 50, 60 from who where k in ('b2', 'b3');
@@ -30,6 +31,7 @@ do $$ declare n bigint := (select no from who where k = 'b2'); begin
   assert (select count(*) from public.admin_students('b b')) = 4, 'by name';
   assert (select full_name from public.admin_students('MQ-' || lpad(n::text, 6, '0'))) = 'B b2', 'by number';
   assert (select count(*) from public.admin_students('%')) = 0, 'no wildcards';
+  assert (select array_agg(full_name) from public.admin_students('b b', true)) = array['B b3', 'B b2'], 'not opened for 7 days: never opened first, then the longest away';
   assert (select count(*) from public.admin_students(null)) >= 4, 'empty lists the newest';
   assert public.progress_epoch() = 'reset-2026-12-22', 'the admin is not reset';
   perform public.admin_reset_student(n);
@@ -58,7 +60,7 @@ do $$ declare t uuid := (select id from who where k = 'b2'); o uuid := (select i
   assert (select owner = o from public.teams where name = 'Team') and (select host = o from public.study_rooms where code = 9876), 'the others keep team and room';
   assert exists (select 1 from public.profiles where id = o), 'the other student is untouched';
   assert not has_function_privilege('anon', 'public.admin_remove_student(bigint)', 'execute') and not has_function_privilege('anon', 'public.admin_reset_student(bigint)', 'execute')
-    and not has_function_privilege('anon', 'public.admin_students(text)', 'execute'), 'signed-in only';
+    and not has_function_privilege('anon', 'public.admin_students(text, boolean)', 'execute'), 'signed-in only';
 end $$;
 select 'admin students checks passed' as result;
 rollback;

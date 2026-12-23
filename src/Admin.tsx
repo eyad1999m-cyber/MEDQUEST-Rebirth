@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState, type FormEvent } from "react";
-import { ExternalLink, Gauge, Star, UserCog, Users } from "lucide-react";
+import { ExternalLink, Gauge, Moon, Star, UserCog, Users } from "lucide-react";
 import { CardContext, playerId } from "./cloud/card";
 import { supabase } from "./cloud/client";
 import { Empty, Modal, Skeleton } from "./ui";
@@ -35,6 +35,8 @@ function Numbers() {
         {([["Online now", counts.now], ["Last 24 hours", counts.day], ["Last 7 days", counts.week], ["Last 30 days", counts.month], ["All accounts", counts.total]] as const)
           .map(([name, n]) => <div key={name}><dt>{tr(name)}</dt><dd>{n}</dd></div>)}
       </dl>
+      <div className="adm-split" aria-hidden="true"><i style={{ flexGrow: counts.week }} /><i style={{ flexGrow: counts.total - counts.week }} /></div>
+      <p className="adm-key"><span>{tr("Active, last 7 days")} <b>{counts.week}</b></span><span>{tr("Not active for 7 days")} <b>{counts.total - counts.week}</b></span></p>
       <h4>{tr("Students per day")}</h4>
       <ol className="adm-days">
         {days.map((d) => <li key={d.day}><b>{d.students}</b><i style={{ height: `${(d.students / most) * 90}px` }} /><small>{+d.day.slice(8)}/{+d.day.slice(5, 7)}</small></li>)}
@@ -50,6 +52,7 @@ function Numbers() {
         </tr>)}</tbody>
       </table></div>}
     </article>
+    <Idle />
     <article className="settings-sound">
       <h3 className="row"><Gauge /> {tr("Free plan limits")}</h3>
       <label><span className="row">{tr("Active students in a day")} <b dir="ltr">{counts.day} / {BUSY}</b></span><progress max={BUSY} value={counts.day} /></label>
@@ -62,6 +65,26 @@ function Numbers() {
 }
 
 type Found = { student_no: number; full_name: string | null; last_active: string | null; created_at: string; is_admin: boolean };
+/** Who has not opened the app for 7 days (up to 50), the longest away first. */
+function Idle() {
+  const [rows, setRows] = useState<Found[] | null>(null), [failed, setFailed] = useState(false);
+  useEffect(() => { supabase?.rpc("admin_students", { q: "", idle: true }).then(({ data, error }) => (error ? setFailed(true) : setRows(data as Found[]))); }, []);
+  return (
+    <article className="settings-sound adm-wide">
+      <h3 className="row"><Moon /> {tr("Not active for 7 days")}</h3>
+      {failed && <p role="alert">{tr("Could not load the numbers. Try again later.")}</p>}
+      {rows?.length === 0 && <p className="avatar-note">{tr("Everyone opened the app this week.")}</p>}
+      {!!rows?.length && <div className="adm-scroll"><table>
+        <thead><tr><th>{tr("Student")}</th><th>{tr("Last seen")}</th><th>{tr("Joined")}</th></tr></thead>
+        <tbody>{rows.map((s) => <tr key={s.student_no}>
+          <td><b dir="auto">{s.full_name ?? "–"}</b> <small>{playerId(s.student_no)}</small></td>
+          <td>{s.last_active ? new Date(s.last_active).toLocaleDateString() : tr("Never")}</td><td>{new Date(s.created_at).toLocaleDateString()}</td>
+        </tr>)}</tbody>
+      </table></div>}
+    </article>
+  );
+}
+
 // Reset or remove one student (migration 0038). The server refuses non-admins, and any admin as the target.
 function Manage() {
   const [rows, setRows] = useState<Found[] | null>(null), [failed, setFailed] = useState(false), [note, setNote] = useState("");
