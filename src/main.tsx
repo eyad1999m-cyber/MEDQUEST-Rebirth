@@ -56,6 +56,7 @@ import { Settings } from "./Settings";
 import { keepOffline, useOnline } from "./offline";
 import { guideUnseen } from "./guide/tips";
 import { Tour } from "./guide/TourOverlay";
+import { READER_EVENT } from "./guide/tour";
 import { LegalGate } from "./Legal";
 import { t, useLang, tr } from "./i18n";
 import { SidebarFeedback } from "./feedback";
@@ -209,9 +210,11 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
         <header className="row">
           <button
             title={tr("Toggle navigation")}
-            onClick={() =>
-              innerWidth <= 900 ? open(true) : collapse(!compact)
-            }
+            onClick={() => {
+              if (innerWidth > 900) return collapse(!compact);
+              dispatchEvent(new CustomEvent(READER_EVENT, { detail: {} })); // the side menu closes Professor AI's own panels
+              open(true);
+            }}
           >
             <PanelLeft />
           </button>

@@ -583,6 +583,10 @@ dialog::backdrop,
   aside.opened {
     display: block;
   }
+  /* While the side menu is open, nothing on the page can sit above it. */
+  .body[inert] {
+    isolation: isolate;
+  }
   .body {
     margin: 0;
   }
