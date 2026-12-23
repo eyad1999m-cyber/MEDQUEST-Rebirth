@@ -35,6 +35,12 @@ def trim(img):
 Image.open(src / "room.png").convert("RGB").resize((1920, 1080), Image.BOX).save(out / "room.webp", quality=86, method=6)
 # The desk art stops at the picture edge; its last clean row is repeated so the front reaches the end of a tall page.
 desk = trim(cut("desk"))
+# The machine is seen more from above than the desk, so the top is drawn deeper: its whole base must fit on it.
+top = round(desk.width * 70 / 1616)
+deep = Image.new("RGBA", (desk.width, desk.height + round(top * 1.5)))
+deep.paste(desk.crop((0, 0, desk.width, top)).resize((desk.width, round(top * 2.5)), Image.NEAREST), (0, 0))
+deep.paste(desk.crop((0, top, desk.width, desk.height)), (0, round(top * 2.5)))
+desk = deep
 base = desk.height - 8
 tall = Image.new("RGBA", (desk.width, base + 900))
 tall.paste(desk.crop((0, 0, desk.width, base)), (0, 0))
