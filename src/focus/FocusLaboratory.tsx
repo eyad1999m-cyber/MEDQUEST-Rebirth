@@ -30,6 +30,8 @@ import { tr } from "../i18n";
 const art = (name: string) => "/focus/" + name + ".webp";
 // Where a sample was studied: in the lab (teal cap), alone in a study room (gold cap) or with friends in one (purple cap).
 const origin = (s: Sample) => s.friends ? "friends" : s.id.startsWith("room-") ? "room" : "";
+// Rotor speeds in degrees per second: at full speed, and just before it settles with the sample at the front.
+const TOP_SPEED = 1080, CREEP = 150;
 const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [subject, subjectSet] = useState(tr("General")),
@@ -57,7 +59,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const progressPanel = useRef<HTMLElement>(null), progressOpenHeight = useRef(0);
   const rotor = useRef<HTMLDivElement>(null);
   const speed = useRef(0),
-    angle = useRef(0);
+    angle = useRef(180);
   const [preferred, reserve] = useState<{ page: number; shelf: number; slot: number } | null>(null);
   const [activeShelf, setActiveShelf] = useState(0);
   const [moving, move] = useState<string | null>(null);
@@ -243,26 +245,6 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
   }, []);
-  // Seat the centrifuge on the counter painted in room.webp (background: cover, counter at ~71% of the image height).
-  useEffect(() => {
-    const machine = chamber.current?.closest<HTMLElement>(".bl-machine"), lab = machine?.closest<HTMLElement>(".benchlab");
-    if (!machine || !lab) return;
-    const seat = () => {
-      if (!chamber.current) return; // the page was left while a resize was on its way
-      const room = lab.getBoundingClientRect(), body = chamber.current!.getBoundingClientRect();
-      const height = Math.max(room.height, room.width * 732 / 1300);
-      const counter = room.top + (room.height - height) / 2 + height * .71;
-      const current = parseFloat(machine.style.getPropertyValue("--table-shift")) || 0;
-      // Narrower layouts stack panels under the machine, so it stays in flow there.
-      const shift = matchMedia("(min-width: 1151px)").matches ? Math.min(Math.max(0, counter - (body.bottom - current)), body.height * .6) : 0;
-      machine.style.setProperty("--table-shift", shift + "px");
-    };
-    const observer = new ResizeObserver(seat);
-    observer.observe(lab);
-    // The panels beside it change height (e.g. picking a book hides the Subject field) and move it within its row.
-    for (const panel of machine.parentElement!.children) observer.observe(panel);
-    return () => observer.disconnect();
-  }, []);
   useEffect(() => {
     return () => {
       clearTimeout(transition.current);
@@ -313,7 +295,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     completed(null);
     notify("");
     stageSet("loading");
-    angle.current = 0;
+    angle.current = 180; // the sample goes in at the front
     transition.current = setTimeout(() => closeLid(() => timer.start(+minutes * 60000, 0)), 1050);
   }
   function closeLid(begin: () => void) {
@@ -349,21 +331,28 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   useEffect(() => {
 
     let id = 0,
+      settling = false,
       prev = performance.now();
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     function frame(now: number) {
-      const dt = (now - prev) / 1000;
+      const dt = Math.min(.05, (now - prev) / 1000);
       prev = now;
-      const goal = stage === "running" && active && timer.running ? 440 : 0;
-      speed.current +=
-        Math.sign(goal - speed.current) *
-        Math.min(Math.abs(goal - speed.current), 280 * dt);
-      if (rpm.current) rpm.current.textContent = Math.round(speed.current / 440 * 5200).toLocaleString("en-US");
+      const goal = stage === "running" && active && timer.running ? TOP_SPEED : 0;
+      const left = (540 - angle.current) % 360; // degrees until the sample is at the front
+      if (goal) speed.current += (goal - speed.current) * (1 - Math.exp(-1.5 * dt)); // a heavy rotor: quick at first, then easing in
+      else if (speed.current > CREEP) speed.current = Math.max(CREEP, speed.current * Math.exp(-2.2 * dt));
+      else if (speed.current && left * 1.8 >= speed.current) settling = true;
+      if (settling) speed.current = Math.min(speed.current, 16.4 * Math.sqrt(left)); // steady braking, stops in about a second
       angle.current = (angle.current + dt * speed.current) % 360;
+      if (settling && (left < 1 || reduced)) { angle.current = 180; speed.current = 0; settling = false; }
+      if (rpm.current) rpm.current.textContent = Math.round(speed.current / TOP_SPEED * 5200).toLocaleString("en-US");
       if (rotor.current)
         rotor.current.style.transform =
           "rotate(" + (reduced ? 0 : angle.current) + "deg)";
       const radians = (reduced ? 0 : angle.current) * Math.PI / 180;
+      const spin = speed.current / TOP_SPEED;
+      chamber.current?.style.setProperty("--spin", spin.toFixed(3));
+      chamber.current?.style.setProperty("--blur", String(reduced ? 0 : Math.min(1, Math.max(0, (spin - .3) / .35))));
       chamber.current?.style.setProperty("--slot-x", String(Math.sin(radians)));
       chamber.current?.style.setProperty("--slot-y", String(Math.cos(radians)));
       if (!speed.current && (stage === "braking" || stage === "pausing")) {
@@ -372,22 +361,23 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           if (active) stageSet("paused");
           else if (last) {
             stageSet("reveal");
+            const index = samples.findIndex(s => s.id === last.id);
+            if (autoTransfer && index >= 0) {
+              pageSet(samples[index].page);
+              setActiveShelf(samples[index].shelf);
+            }
+            // The cabinet starts opening while the sample rises, so it is open when the sample gets there.
+            if (!doorTouched.current && (!autoTransfer || index >= 0)) doorSet(true);
             transition.current = setTimeout(() => {
               if (!autoTransfer) {
-                if (!doorTouched.current) doorSet(true);
                 stageSet("waiting");
                 notify("Tap the sample in the centrifuge, then an empty cabinet slot.");
                 return;
               }
-              const index = samples.findIndex(s => s.id === last.id);
-              if (index < 0) { stageSet("idle"); return; }
-              pageSet(samples[index].page);
-              setActiveShelf(samples[index].shelf);
-              if (!doorTouched.current) doorSet(true);
-              stageSet("transfer");
-            }, 360);
+              stageSet(index < 0 ? "idle" : "transfer");
+            }, 750);
           } else stageSet("idle");
-        }, 800);
+        }, 1150);
         return;
       }
       id = requestAnimationFrame(frame);
@@ -422,14 +412,17 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       if (reduced.matches || [a,b].some(r => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)) {
         finish(); return;
       }
-      const t = Math.min(1, (now - startTime) / 1500);
+      const t = Math.min(1, (now - startTime) / 1900);
       const travel = ease(Math.min(1, t / .73));
-      const lower = ease(Math.max(0, (t - .73) / .27));
+      const down = Math.max(0, (t - .73) / .27);
+      // Slides into the hole, then gives a small bounce.
+      const lower = down < .7 ? (down / .7) ** 2 : 1 - .09 * Math.sin((down - .7) / .3 * Math.PI);
       const mix = (from: number, to: number) => from + (to - from) * travel;
       const width = mix(a.width,b.width);
       Object.assign(flight.style, {
         left: (mix(a.left+a.width/2,b.left+b.width/2)-width/2-origin.left) + "px",
-        top: (mix(a.top,b.top-b.height*.65)+lower*b.height*.65-origin.top) + "px",
+        top: (mix(a.top,b.top-b.height*.65)-Math.sin(travel*Math.PI)*a.height*.7+lower*b.height*.65-origin.top) + "px",
+        rotate: Math.sin(travel * Math.PI * 2) * 11 + "deg",
         width: width + "px", height: mix(a.height,b.height) + "px"
       });
       if (t < 1) frameId = requestAnimationFrame(draw);
@@ -438,6 +431,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     draw(startTime);
     return () => { cancelAnimationFrame(frameId); flight.remove(); };
   }, [stage, target]);
+  // After a session the machine rests: the student takes the break or skips it before the next one. A study room runs its own breaks.
+  const cooling = !active && timer.phase === 1 && stage !== "braking",
+    resting = cooling && !localStorage.getItem(roomStatusKey);
   const locked = stage !== "idle",
     stages = ["whole", "quarter", "half", "threequarter", "full"],
     level = progress * 4;
@@ -643,6 +639,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
               <small>{tr("Study simulation")}</small>
             </div>
             <div className="bl-grid">
+              <div className="bl-desk" aria-hidden="true" />
               <section className="fl-panel">
                 <h3>{tr("Study session")}</h3>
                 <label>
@@ -748,25 +745,28 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 </label>
               </section>
               <div
-                className={"bl-machine " + stage + (active ? " occupied" : "")}
+                className={"bl-machine " + stage + (active ? " occupied" : "") + (cooling ? " cooling" : "")}
               >
                 <div ref={chamber} className="bl-body" data-spinning={active && timer.running}>
+                  <i className="bl-shadow" />
                   <img className="base" src={art("body")} alt={tr("Centrifuge")} />
                   <div className="bl-ellipse" style={machineLayers.rotor}>
                     <div ref={rotor} className="bl-wheel">
                       <img src={art("rotor")} alt="" />
                     </div>
+                    <img className="bl-blur" src={art("rotor-blur")} alt="" />
                   </div>
                   {(active || last || ["braking", "opening", "reveal", "transfer", "waiting"].includes(stage)) &&
                     (last && stage === "idle" ? [-1] : [1, -1]).map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance") + (side === 1 && picked ? " picked" : "")} style={{ "--side": side } as React.CSSProperties}
                       {...(side === 1 && held ? { role: "button", tabIndex: 0, "aria-pressed": picked, "aria-label": "Pick up the finished sample",
                         onClick: () => pick(p => !p), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(p => !p); } } } : {})}>
                       <span className="rotor-vial">
-                        <img src={side === -1 ? art("tube") : last ? art(origin(last) ? "sample-" + origin(last) : "sample") : "/focus/tube_whole_blood_v2.png"} alt={side === -1 ? "Balancing tube" : "Study sample"} />
-                        {side === 1 && !last && progress > 0 && <img className="plasma-layer" src="/focus/tube_whole_blood_v2.png" alt="" style={{clipPath: `inset(36% 0 ${64 - 33 * progress}% 0)`}} />}
+                        {side === 1 && !last ? tube : <img src={art(side === -1 ? "tube" : origin(last!) ? "sample-" + origin(last!) : "sample")} alt={side === -1 ? "Balancing tube" : "Study sample"} />}
                       </span>
                     </div>)}
+                  <span className="bl-mist" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map(i => <i key={i} style={{ "--i": i, "--order": i * 3 % 8 } as React.CSSProperties} />)}</span>
                   <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
+                  <i className="lcd-ring" />
                   <div className="screen" style={machineLayers.clock} title={status}><b>{time}</b></div>
                   <span className="lcd-mode" style={machineLayers.mode}>{timer.phase ? "BREAK TIME" : "FOCUS TIME"}</span>
                   <output ref={rpm} aria-label={tr("Simulated RPM")} aria-live="off" className="machine-rpm" style={machineLayers.rpm}>0</output>
@@ -778,17 +778,34 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                         aria-label={n}
                         disabled={
                           i === 0
-                            ? locked || !!pending || !valid
+                            ? locked || resting || !!pending || !valid
                             : i === 1
                               ? stage !== "running" && stage !== "paused"
                               : !active
                         }
                         onClick={[start, pauseOrResume, stop][i]}
-                      />
+                      ><img src={art(["key-start", "key-pause", "key-stop"][i])} alt="" /></button>
                     ))}
                   </div>
                 </div>
               </div>
+              {resting && (
+                <section className="bl-rest" aria-live="polite">
+                  <h3>{tr("The machine needs a rest, and so does your mind.")}</h3>
+                  {timer.running || timer.remaining < timer.total ? (
+                    <>
+                      <p>{tr("The machine is cooling down. The next session opens when the break ends.")}</p>
+                      <button type="button" onClick={() => timer.reset(0)}>{tr("End the break now")}</button>
+                    </>
+                  ) : (
+                    <>
+                      <p>{tr("Take a break before the next session?")}</p>
+                      <button type="button" className="take" onClick={toggle}>{tr("Take a break")} · {breakValid ? +breakMinutes : 20} {tr("min")}</button>
+                      <button type="button" onClick={() => timer.reset(0)}>{tr("Skip the break")}</button>
+                    </>
+                  )}
+                </section>
+              )}
               <section ref={progressPanel} className={"bl-progress" + (progressOpen ? "" : " collapsed")}>
                 <h3>
                   <button type="button" className="panel-toggle" aria-expanded={progressOpen} onClick={() => {
@@ -818,19 +835,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 <progress value={progress} max={1} />
                 <strong>{Math.floor(progress * 100)}%</strong>
               </section>
-              <section className="bl-store">
-                <div className="cab-head">
-                  <h3>Sample cabinet · {count}</h3>
-                  <details className="cab-stats">
-                    <summary aria-label={tr("Cabinet stats")}><CircleHelp /></summary>
-                    <dl>
-                      <dt>{tr("Samples stored")}</dt><dd>{count}</dd>
-                      <dt>{tr("Full racks")}</dt><dd>{fullRacks}</dd>
-                      <dt>{tr("Used for transfusion")}</dt><dd>{transfused.length}</dd>
-                      <dt>{tr("Total study time")}</dt><dd>{studyHours.toFixed(1)} h</dd>
-                    </dl>
-                  </details>
-                </div>
+              <div className="bl-cab">
                 <div className={`cab ${door ? "opened" : ""} shelf-${activeShelf}`}>
                   <div className="background-shelves" aria-label={tr("Storage shelves")}>
                     {[1, 2, 3].map(ahead => rack + ahead).map(next => (
@@ -862,6 +867,20 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       </div>
                     ))}
                   </div>
+                </div>
+              </div>
+              <section className="bl-store">
+                <div className="cab-head">
+                  <h3>Sample cabinet · {count}</h3>
+                  <details className="cab-stats">
+                    <summary aria-label={tr("Cabinet stats")}><CircleHelp /></summary>
+                    <dl>
+                      <dt>{tr("Samples stored")}</dt><dd>{count}</dd>
+                      <dt>{tr("Full racks")}</dt><dd>{fullRacks}</dd>
+                      <dt>{tr("Used for transfusion")}</dt><dd>{transfused.length}</dd>
+                      <dt>{tr("Total study time")}</dt><dd>{studyHours.toFixed(1)} h</dd>
+                    </dl>
+                  </details>
                 </div>
                 <button type="button" className="cab-door-toggle" onClick={toggleDoor} aria-expanded={door}>
                   {door ? <DoorClosed /> : <DoorOpen />} {door ? tr("Close cabinet") : tr("Open cabinet")}
@@ -916,7 +935,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <button type="button" onClick={() => setDraft(null)}>{tr("Cancel")}</button></div>
                   </form>}
                   {selected && <div className="sample-record">
-                    <img src={origin(selected) ? `/focus/tube-${origin(selected)}.webp` : "/focus/tube_whole_blood_v2.png"} alt={tr("Blood sample tube")} />
+                    <img src={art(origin(selected) ? "tube-" + origin(selected) : "whole")} alt={tr("Blood sample tube")} />
                     <div>
                     <p className="sample-origin">{{ "": "Studied in the Focus Lab", room: "Studied in a study room", friends: `Studied with ${selected.friends} friend${selected.friends! > 1 ? "s" : ""} in a study room` }[origin(selected)]} · {selected.minutes} min</p>
                     <details className="sample-more"><summary>{tr("More details")} <ChevronDown /></summary>
