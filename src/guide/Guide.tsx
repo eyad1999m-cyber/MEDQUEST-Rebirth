@@ -1,18 +1,15 @@
 import { useContext, useEffect } from "react";
-import { ArrowRight, ChevronDown, Compass, Lightbulb, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronDown, Compass, Lightbulb, Sparkles } from "lucide-react";
 import { CardContext } from "../cloud/card";
-import { t, tr } from "../i18n";
+import { getLang, t, tr } from "../i18n";
 import { groups, href, menu, pages } from "../navigation";
-import { news, sections } from "./tips";
-import { saveTour } from "./tour";
+import { lessons } from "./lessons";
+import { news, sections, seenKey, type Say } from "./tips";
+import { LESSON_EVENT, saveTour } from "./tour";
 import "./guide.css";
 
-/** The menu shows "New" beside Guide until the newest item in the list was seen. */
-const seenKey = "medquest.guide.seen";
-export const guideUnseen = () => { try { return localStorage.getItem(seenKey) !== news[0].text[0]; } catch { return false; } };
-
 const icon = Object.fromEntries(pages);
-const Go = ({ page }: { page: string }) => <a className="guide-go row" href={href(page)}>{tr("Open this section")} <ArrowRight /></a>;
+const say = (s: Say) => s[getLang() === "ar" ? 1 : 0];
 
 export default function Guide() {
   const no = useContext(CardContext)?.card.student_no ?? null;
@@ -33,7 +30,7 @@ export default function Guide() {
           return <li key={text[0]}><a href={href(page)}><b className="row"><Icon /> {t(page)}</b><p>{tr(text[0])}</p></a></li>;
         })}
       </ul>
-      <h3 className="row"><Lightbulb /> {tr("Tips for every section")}</h3>
+      <h3 className="row"><BookOpen /> {tr("Every section, explained from zero")}</h3>
       {[...Object.entries(groups), ["Your account", menu] as const].map(([group, items]) => (
         <section key={group} className="guide-group">
           <small>{t(group)}</small>
@@ -42,8 +39,15 @@ export default function Guide() {
             return (
               <details key={page}>
                 <summary><Icon /><span><b>{t(page)}</b><span>{tr(what[0])}</span></span><ChevronDown /></summary>
+                <button className="guide-go action" onClick={() => dispatchEvent(new CustomEvent(LESSON_EVENT, { detail: lessons[page] }))}>{tr("Take me there and explain it")} <ArrowRight /></button>
+                <ol>{lessons[page].map(({ title, body }) => (
+                  <li key={title[0]}>
+                    <h4>{say(title)}</h4>
+                    <ul>{say(body).split("\n").map((l) => <li key={l}>{l.replace("• ", "")}</li>)}</ul>
+                  </li>
+                ))}</ol>
+                <h4 className="row"><Lightbulb /> {tr("Tips")}</h4>
                 <ul>{tips.map(([en]) => <li key={en}>{tr(en)}</li>)}</ul>
-                <Go page={page} />
               </details>
             );
           })}

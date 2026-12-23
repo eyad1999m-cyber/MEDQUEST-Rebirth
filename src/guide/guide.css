@@ -51,7 +51,8 @@
 .guide details li { position: relative; font-weight: 500; line-height: 1.7; }
 .guide details li::before { content: ""; position: absolute; inset-inline-start: -16px; top: .7em; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); }
 [dir="rtl"] .guide details ul { padding: 2px 49px 6px 16px; }
-.guide-go { width: fit-content; margin: 6px 16px 14px; margin-inline-start: 49px; color: var(--cyan); }
+.guide-go { width: fit-content; margin: 2px 16px 14px; margin-inline-start: 49px; }
+.guide-go svg { vertical-align: middle; }
 [dir="rtl"] .guide-go svg { scale: -1 1; }
 .tour-point { outline: 3px solid var(--cyan); outline-offset: 2px; border-radius: 8px; box-shadow: 0 0 18px var(--cyan); }
 .tour-card #tour-body { white-space: pre-line; }
@@ -64,3 +65,10 @@
 dialog > .tour, dialog > .tour .tour-say { animation: none; text-align: start; }
 dialog > .tour > :not(.tour-card) { display: none; }
 :root:has(dialog > .tour) :is(aside, .body > *) { opacity: .2; } /* stays dark while the book closes */
+.guide details ol { display: grid; gap: 14px; margin: 0; padding: 2px 16px 6px 49px; list-style: none; }
+[dir="rtl"] .guide details ol { padding: 2px 49px 6px 16px; }
+.guide details ol > li::before { content: none; }
+.guide details ol ul, [dir="rtl"] .guide details ol ul { padding: 6px 0 0; padding-inline-start: 16px; }
+.guide details h4 { font-size: 16px; }
+.guide details > h4 { margin: 12px 0 4px; margin-inline-start: 49px; }
+.guide details > h4 svg { color: var(--cyan); }

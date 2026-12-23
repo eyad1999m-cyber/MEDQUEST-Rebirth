@@ -26,6 +26,8 @@ export type Step = {
   next?: Say;
 };
 export const READER_EVENT = "medquest:tour-reader";
+/** Starts one section's lesson; detail: its steps (lessons.ts). */
+export const LESSON_EVENT = "medquest:lesson";
 const HOSPITAL_TAB = '.hs-tabs [role="tab"]:nth-child(2)';
 const game = (page: string) => [`.battle-card:has([href="#${page}"])`];
 /** A card of tips shown before the tour leaves a page; [section, tip number] picks from the Guide. */
@@ -87,7 +89,7 @@ export const steps: Step[] = [
     body: ["Solve your question book chapter by chapter, and review your flashcards. Practice is for learning only: no XP and no coins.", "حل كتاب الأسئلة بتاعك فصل فصل، وراجع بطاقاتك. التدريب للتعلّم بس: من غير XP ولا كوينز."] },
   tips("Practice", ".pr-modes", [["Practice", 0], ["Practice", 1]]),
   { page: "Game Arena", at: ["main > .heading + *"], title: ["The first game: Desk Rush", "أول لعبة: Desk Rush"],
-    body: ["Run as your doctor and answer questions from your question book on the way. Here you earn XP and coins.", "اجري بشخصيتك وجاوب أسئلة من كتاب الأسئلة بتاعك في الطريق. هنا بتكسب XP وكوينز."] },
+    body: ["Run as your doctor and answer questions from your question book on the way. Your right answers count in missions and achievements.", "اجري بشخصيتك وجاوب أسئلة من كتاب الأسئلة بتاعك في الطريق. إجاباتك الصح بتتحسب في المهام والإنجازات."] },
   { page: "Game Arena", at: game("monster-battle"), title: ["Monster Battle", "معركة الوحوش"],
     body: ["A right answer hits the monster, a wrong one hits you. Defeated monsters go into your book.", "الإجابة الصح بتضرب الوحش، والغلط بيضربك. الوحوش اللي تهزمها بتتسجل في كتابك."] },
   { page: "Game Arena", at: game("bomb-defusal"), title: ["Bomb Defusal", "تفكيك القنبلة"],
@@ -136,7 +138,9 @@ export function place(hole: Box | null, card: { w: number; h: number }, view: { 
   if (hole.y - card.h - 2 * gap >= 0) return { x, y: hole.y - card.h - gap };
   if (hole.x - card.w - 2 * gap >= 0) return { x: hole.x - card.w - gap, y };
   if (hole.x + hole.w + card.w + 2 * gap <= view.w) return { x: hole.x + hole.w + gap, y };
-  return { x: fit(dock - card.w / 2, card.w, view.w), y: view.h - card.h - gap };
+  // No side has room: keep away from a small target near the bottom, else sit at the bottom.
+  const low = hole.h < view.h / 3 && hole.y + hole.h / 2 > view.h / 2;
+  return { x: fit(dock - card.w / 2, card.w, view.w), y: low ? gap : view.h - card.h - gap };
 }
 
 /** The running tour: its step, and the student it is for (null in the signed-out demo). */

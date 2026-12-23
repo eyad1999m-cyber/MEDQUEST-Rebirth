@@ -2,7 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { says } from "../src/guide/ar.ts";
+import { lessons } from "../src/guide/lessons.ts";
 import { news, sections } from "../src/guide/tips.ts";
+import { goalFor, modes, penaltySeconds, questionSeconds } from "../src/defuse/bomb.ts";
+import { monsters } from "../src/battle/fight.ts";
+import { rewards as stars } from "../src/achievements/engine.ts";
+import { timers } from "../src/cloud/roomTimers.ts";
+import { departments } from "../src/hospital/departments.ts";
+import { SKIES } from "../src/hospital/sky.ts";
+import { bonus, rewards } from "../src/missions/missions.ts";
+import { nextInterval } from "../src/practice/cards.ts";
+import { shardCount } from "../src/revenge/revenge.ts";
+import { helperPrices } from "../src/shop/helpers.ts";
+import { coinsPerFreshWin, drinks, prices, xpPerQuestion } from "../src/wallet.ts";
 import { place, readTour, saveTour, steps } from "../src/guide/tour.ts";
 
 const nav = readFileSync(new URL("../src/navigation.ts", import.meta.url), "utf8");
@@ -10,7 +22,7 @@ const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? 
 
 test("every guide text has Arabic, and one English text never has two translations", () => {
   const seen = new Map();
-  for (const [en, ar] of says) {
+  for (const [en, ar] of [...says, ...Object.values(lessons).flat().flatMap((l) => [l.title, l.body])]) {
     assert.match(ar, /[\u0600-\u06ff]/, en);
     assert.equal(seen.get(en) ?? ar, ar, en);
     seen.set(en, ar);
@@ -24,6 +36,31 @@ test("every section in the menu has tips, and every page named exists", () => {
   for (const s of [...sections, ...news, ...steps.filter((s) => s.page)]) assert.ok(pages.includes(s.page), s.page);
   const tipped = sections.map((s) => s.page);
   assert.deepEqual(pages.filter((p) => !tipped.includes(p) && p !== "Guide"), []);
+});
+test("every section is explained from zero, on pages that exist", () => {
+  assert.deepEqual(Object.keys(lessons).sort(), sections.map((s) => s.page).sort());
+  for (const [page, list] of Object.entries(lessons)) for (const l of list) {
+    assert.ok(nav.includes(l.page), l.page);
+    assert.equal(l.body[0].split("\n").length, l.body[1].split("\n").length, page + ": " + l.title[0]);
+  }
+});
+test("the numbers in the lessons are the numbers in the code", () => {
+  const text = (page) => lessons[page].map((l) => l.body[0]).join("\n"), has = (page, ...parts) => { for (const p of parts) assert.ok(text(page).includes(p), page + ": " + p); };
+  const next = (interval, g) => nextInterval({ interval }, g), day = 1440;
+  assert.deepEqual(["again", "hard", "good", "easy"].map((g) => next(0, g)), [1, 10, day, 3 * day]);
+  assert.deepEqual([1, 2, 4, 8].map((d) => next(d * day, "good") / day), [2, 4, 8, 16]);
+  assert.deepEqual([3, 9].map((d) => next(d * day, "easy") / day), [9, 27]);
+  has("Practice", "after 1 minute", "after 10 minutes", "after 1 day", "after 3 days", "1 day, 2 days, 4, 8, 16", "3 days, 9, 27");
+  let from = 1;
+  for (const m of monsters) { has("Game Arena", `${from} to ${m.upTo}${from === 1 ? " questions" : ""}: ${m.name}`); from = m.upTo + 1; }
+  for (const m of modes) has("Game Arena", `${m} minutes: ${goalFor(m)} right answers`);
+  has("Game Arena", `pays ${xpPerQuestion} XP`, `pays ${coinsPerFreshWin} coins too`, `has ${questionSeconds} seconds`, `takes ${penaltySeconds} seconds`, `${shardCount} right answers put`);
+  has("My Hospital", ...departments.filter((d) => !["reception", "room"].includes(d.id)).map((d) => `${{ er: "Emergency" }[d.id] ?? d.name} ${d.base}`), ...SKIES.filter((s) => s.price).map((s) => `${s.name.toLowerCase()} ${s.id === "sunset" ? "300 coins" : s.price}`));
+  has("Missions", `${rewards.daily.xp} XP and ${rewards.daily.coins} coins`, `${rewards.weekly.xp} XP and ${rewards.weekly.coins} coins`, `${bonus.daily.coins} coins more`, `${bonus.weekly.xp} XP and ${bonus.weekly.coins} coins more`);
+  for (const r of stars) has("Achievements", `${r.xp} XP, ${r.coins} coins`);
+  for (const [id, n] of Object.entries(prices)) has("Shop", `${drinks[id].name.replace(" 3in1", "")}, ${n} pills: ${drinks[id].xp === 2 ? "double" : Math.max(drinks[id].xp, drinks[id].coins) + " times"}`);
+  has("Shop", `Hint ${helperPrices.hint} coins`, `Remove two ${helperPrices.fifty}`, `Shield ${helperPrices.shield}`, `Extra heart ${helperPrices.heart}`);
+  for (const t of Object.values(timers)) has("Study Room", `${t.name}: ${t.goal} minutes`);
 });
 test("a tour resumes for its own student only, and ends after the last step", () => {
   const s = store();
