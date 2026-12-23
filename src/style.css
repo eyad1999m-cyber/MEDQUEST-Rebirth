@@ -990,6 +990,10 @@ canvas, .page-fill { direction: ltr; }
 .legal { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; line-height: 1.7; color: rgb(var(--text, 233 240 255)); }
 .legal h1 { margin: 12px 0 6px; } .legal h2 { margin: 22px 0 4px; font-size: 18px; }
 .legal a { color: var(--cyan, #38dfef); } .legal ul { padding-inline-start: 22px; }
+.legal .action.delete { color: #fff !important; background: #c62828; }
+.legal .action.delete:hover { background: #a81f1f; }
+.legal-links a[href="#delete-my-data"] { color: #ff8a8a; font-weight: 700; }
+:root[data-theme="light"] .legal-links a[href="#delete-my-data"] { color: #b3261e; }
 .legal-back { display: inline-block; margin-bottom: 6px; }
 .legal-links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 30px; padding-top: 14px; border-top: 1px solid rgb(var(--veil, 255 255 255) / .12); font-size: 14px; }
 .account-legal { display: flex; justify-content: center; gap: 14px; margin-top: 10px; font-size: 12px; }

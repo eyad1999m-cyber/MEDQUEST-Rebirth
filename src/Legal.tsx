@@ -100,10 +100,10 @@ function DeleteData({ lang }: { lang: "en" | "ar" }) {
     <h2>{a ? "١. على الجهاز ده" : "1. On this device"}</h2>
     <p>{a ? "بيمسح الكتب والبطاقات والملاحظات والإعدادات والتقدم المحفوظ في المتصفح ده. حسابك على السيرفر بيفضل." : "Removes the books, cards, notes, settings and progress saved in this browser. Your server account stays."}</p>
     {done ? <p role="status"><b>{a ? "اتمسح. حدّث الصفحة." : "Deleted. Reload the page."}</b></p>
-      : <button className="action" onClick={() => { if (confirm(a ? "تمسح كل بيانات MEDQUEST على الجهاز ده؟ مينفعش تتراجع." : "Delete all MEDQUEST data on this device? This cannot be undone.")) { clearLocalData(); setDone(true); } }}>{a ? "احذف بيانات الجهاز" : "Delete data on this device"}</button>}
+      : <button className="action delete" onClick={() => { if (confirm(a ? "تمسح كل بيانات MEDQUEST على الجهاز ده؟ مينفعش تتراجع." : "Delete all MEDQUEST data on this device? This cannot be undone.")) { clearLocalData(); setDone(true); } }}>{a ? "احذف بيانات الجهاز" : "Delete data on this device"}</button>}
     <h2>{a ? "٢. حسابك على السيرفر" : "2. Your account on the server"}</h2>
     <p>{a ? "ابعتلنا على واتساب من نفس رقمك واكتب إيميل حسابك، وهنحذف الحساب وبياناته (البطاقة والإحصائيات والتقييمات)." : "Message us on WhatsApp with the email of your account and we will delete the account and its data (card, statistics and feedback)."}</p>
-    <a className="action" href={whatsapp + "?text=" + encodeURIComponent(a ? "عايز أحذف حسابي في MEDQUEST. الإيميل: " : "I want to delete my MEDQUEST account. My email: ")} target="_blank" rel="noopener noreferrer">{a ? "اطلب حذف الحساب" : "Request account deletion"}</a>
+    <a className="action delete" href={whatsapp + "?text=" + encodeURIComponent(a ? "عايز أحذف حسابي في MEDQUEST. الإيميل: " : "I want to delete my MEDQUEST account. My email: ")} target="_blank" rel="noopener noreferrer">{a ? "اطلب حذف الحساب" : "Request account deletion"}</a>
   </>;
 }
 
