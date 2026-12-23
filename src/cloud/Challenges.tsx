@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent }
 import { Swords } from "lucide-react";
 import { Empty, Skeleton } from "../ui";
 import { supabase } from "./client";
+import { poke, SOCIAL_EVENT } from "./poke";
 import { RequestsContext } from "./requests";
 import { useBust } from "../avatar/StudentCard";
 import { loadLook, studentLook } from "../avatar/colors";
@@ -33,8 +34,10 @@ export function Challenges() {
     bumpMax(localStorage, "challenge.wins", list.filter((c) => c.state === "finished" && c.mine > c.theirs).length);
   }, [list]);
   useEffect(() => {
-    load();
-    supabase?.rpc("friends").then(({ data }) => setFriends(((data ?? []) as Friend[]).filter((f) => f.state === "friend")));
+    const all = () => { load(); supabase?.rpc("friends").then(({ data }) => setFriends(((data ?? []) as Friend[]).filter((f) => f.state === "friend"))); };
+    all();
+    addEventListener(SOCIAL_EVENT, all);
+    return () => removeEventListener(SOCIAL_EVENT, all);
   }, [load]);
 
   async function send(e: FormEvent<HTMLFormElement>) {
@@ -42,9 +45,9 @@ export function Challenges() {
     const f = new FormData(e.currentTarget);
     const { data } = (await supabase?.rpc("challenge_send", { friend: f.get("friend"), metric: f.get("metric"), days: Number(f.get("days")) })) ?? {};
     setNotice({ sent: tr("Challenge sent. It starts when they accept."), not_friend: tr("You can only challenge friends."), too_many: "You have 10 open challenges. Finish some first." }[data as string] ?? tr("Could not send. Try again."));
-    if (data === "sent") { setMaking(false); load(); }
+    if (data === "sent") { setMaking(false); load(); poke(String(f.get("friend"))); }
   }
-  const act = async (fn: string, args: Record<string, unknown>) => { await supabase?.rpc(fn, args); load(); badges.refresh(); };
+  const act = async (fn: string, args: Record<string, unknown>, other?: string) => { await supabase?.rpc(fn, args); poke(other); load(); badges.refresh(); };
 
   return (
     <div className="challenges" role="tabpanel">
@@ -73,7 +76,7 @@ export function Challenges() {
   );
 }
 
-function Duel({ c, act }: { c: Challenge; act: (fn: string, args: Record<string, unknown>) => void }) {
+function Duel({ c, act }: { c: Challenge; act: (fn: string, args: Record<string, unknown>, other?: string) => void }) {
   const look = useMemo(() => studentLook(c.other_avatar), [c.other_avatar]),
     mineLook = useMemo(() => loadLook(localStorage), []);
   const total = Math.max(1, c.mine + c.theirs), lead = c.mine === c.theirs ? "tie" : c.mine > c.theirs ? "me" : "them";
@@ -97,10 +100,10 @@ function Duel({ c, act }: { c: Challenge; act: (fn: string, args: Record<string,
       )}
       <div className="duel-actions">
         {c.state === "incoming" && <>
-          <button className="friends-primary" onClick={() => act("challenge_respond", { challenge: c.id, accept: true })}>{tr("Accept")}</button>
-          <button className="account-secondary" onClick={() => act("challenge_respond", { challenge: c.id, accept: false })}>{tr("Decline")}</button>
+          <button className="friends-primary" onClick={() => act("challenge_respond", { challenge: c.id, accept: true }, c.other_id)}>{tr("Accept")}</button>
+          <button className="account-secondary" onClick={() => act("challenge_respond", { challenge: c.id, accept: false }, c.other_id)}>{tr("Decline")}</button>
         </>}
-        {c.state === "outgoing" && <button className="account-secondary" onClick={() => act("challenge_remove", { challenge: c.id })}>{tr("Withdraw")}</button>}
+        {c.state === "outgoing" && <button className="account-secondary" onClick={() => act("challenge_remove", { challenge: c.id }, c.other_id)}>{tr("Withdraw")}</button>}
         {c.state === "finished" && <button className="account-secondary" onClick={() => act("challenge_remove", { challenge: c.id })}>{tr("Clear")}</button>}
       </div>
     </li>

@@ -1,6 +1,7 @@
 import { listBooks } from "../bookTopics";
 import { readLayout } from "../tutor/readerStore";
-import type { supabase } from "./client";
+import { key, supabase, url } from "./client";
+import { roomStatusKey } from "./requests";
 
 // What the student is doing, shown above their seat in a study room (sent with the heartbeat, migration 0017).
 export const pageKey = "medquest.room.page"; // JSON { page, hidden }, written by the app shell
@@ -29,10 +30,23 @@ export async function roomBeat(client: NonNullable<typeof supabase>, status: str
   return beat(client, status, items.filter((i) => !i.startsWith("chair-")));
 }
 async function beat(client: NonNullable<typeof supabase>, status: string, items: string[]) {
+  client.auth.getSession().then(({ data }) => { token = data.session?.access_token ?? ""; });
   if (!noActivity) {
     const r = await client.rpc("room_heartbeat", { my_status: status, my_items: items, my_activity: activity() });
     if (!r.error || !/room_heartbeat/.test(r.error.message)) return r;
     noActivity = true;
   }
   return client.rpc("room_heartbeat", { my_status: status, my_items: items });
+}
+
+let token = ""; // kept fresh by each beat, because pagehide gives no time to wait for the session
+/** One last beat as the page closes, so the room shows I left within seconds; the seat itself frees after 2 minutes. */
+export function leaveBeat(storage: Storage = localStorage) {
+  const status = storage.getItem(roomStatusKey);
+  if (!status || !token || !url || !key) return;
+  fetch(`${url}/rest/v1/rpc/room_heartbeat`, {
+    method: "POST", keepalive: true,
+    headers: { apikey: key, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ my_status: status, my_items: null, my_activity: "Left MEDQUEST" }),
+  }).catch(() => {});
 }

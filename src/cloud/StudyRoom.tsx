@@ -4,6 +4,7 @@ import { Empty, Modal, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
+import { poke, SOCIAL_EVENT } from "./poke";
 import { playEnd } from "./roomSound";
 import { roomBeat } from "./roomBeat";
 import { openSoundEvent } from "./FocusSound";
@@ -99,7 +100,12 @@ export function StudyRoom() {
 function Lobby({ onEnter }: { onEnter: () => void }) {
   const [invites, setInvites] = useState<Invite[]>([]), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false),
     [open, setOpen] = useState(true);
-  useEffect(() => { supabase?.rpc("my_room_invites").then(({ data }) => setInvites((data ?? []) as Invite[])); }, []);
+  useEffect(() => {
+    const get = () => { supabase?.rpc("my_room_invites").then(({ data }) => setInvites((data ?? []) as Invite[])); };
+    get();
+    addEventListener(SOCIAL_EVENT, get);
+    return () => removeEventListener(SOCIAL_EVENT, get);
+  }, []);
 
   async function join(code: number) {
     setBusy(true);
@@ -634,6 +640,7 @@ function InviteFriends({ people, close }: { people: Person[]; close: () => void 
   const shown = friends?.filter((f) => !people.some((p) => p.id === f.id));
   async function invite(f: Friend) {
     const { data } = (await supabase?.rpc("room_invite", { friend: f.id })) ?? {};
+    if (data === "sent") poke(f.id);
     setSent({ ...sent, [f.id]: ({ sent: tr("Invited"), already: tr("In the room"), full: tr("Room is full"), not_friend: tr("Not a friend") } as Record<string, string>)[data as string] ?? tr("Try again") });
   }
   return (

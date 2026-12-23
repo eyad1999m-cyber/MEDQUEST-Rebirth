@@ -11,7 +11,7 @@ import { keptSession } from "./kept";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
 import { roomItems } from "./roomArt";
-import { roomBeat } from "./roomBeat";
+import { leaveBeat, roomBeat } from "./roomBeat";
 import { addDone, potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
 import { grant, readWallet } from "../wallet";
 import { duelNews, rankNews, readSocial, teamNews, writeSocial, type Duel, type Member, type News, type Social } from "../notify/social";
@@ -22,6 +22,7 @@ import { RequestsContext, roomStatusKey, SESSION_DONE, type DeckShare, type Room
 import { snapshot } from "./statsSync";
 import { applyReset, resetKey } from "./progressReset";
 import { packBooks, SHARE_BOOKS } from "./sharedBooks";
+import { listenPokes, SOCIAL_EVENT } from "./poke";
 import { packTrophies } from "../battle/trophies";
 import { keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital, type CareState, type HospitalState } from "../hospital/share";
 import { finishCoins, linkedUser, prepareCoins } from "../economy/accountCoins";
@@ -247,13 +248,20 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
         });
     };
     beat();
-    const seat = setInterval(beat, 30_000);
+    // Every 15 s, and at once when I change page or tab, so my room sees what I'm doing within seconds.
+    const seat = setInterval(beat, 15_000);
+    addEventListener("medquest.room.page", beat);
+    const left = () => leaveBeat();
+    addEventListener("pagehide", left);
     addEventListener("focus", tick);
     addEventListener("online", tick);
     // Another tab of this browser applied a reset: this one still holds the old student in memory.
     const resetElsewhere = (e: StorageEvent) => { if (e.key === resetKey) location.reload(); };
     addEventListener("storage", resetElsewhere);
-    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); removeEventListener("online", tick); removeEventListener("storage", resetElsewhere); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); };
+    // A friend's request, accept, challenge or room invite shows at once (cloud/poke.ts).
+    const stopPokes = listenPokes(userId);
+    addEventListener(SOCIAL_EVENT, refresh);
+    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); removeEventListener("online", tick); removeEventListener("storage", resetElsewhere); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); removeEventListener("medquest.room.page", beat); removeEventListener("pagehide", left); stopPokes(); removeEventListener(SOCIAL_EVENT, refresh); };
   }, [refresh, userId]);
   return (
     <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, news, ready, seen, refresh }}>
