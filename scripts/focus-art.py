@@ -7,6 +7,9 @@ from PIL import Image, ImageFilter
 src, out = Path(sys.argv[1]), Path("public/focus")
 
 
+K = 2048 / 1932  # positions below were measured on a 1932 px wide view of the 2048 px sources
+
+
 def cut(name, key="green"):
     a = np.array(Image.open(src / f"{name}.png").convert("RGB")).astype(int)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
@@ -46,7 +49,20 @@ tall = Image.new("RGBA", (desk.width, base + 900))
 tall.paste(desk.crop((0, 0, desk.width, base)), (0, 0))
 tall.paste(desk.crop((0, base - 1, desk.width, base)).resize((desk.width, 900)), (0, base))
 save(tall, "desk", 1616)
-save(trim(cut("centrifuge", "magenta")), "body", 800)
+# The three buttons become their own pictures, so they can be pressed; the panel behind them is painted clean.
+machine = np.array(cut("centrifuge", "magenta"))
+panel = machine[round(1425 * K), round(560 * K)].copy()
+for name, x0, x1 in [("start", 634, 822), ("pause", 874, 1060), ("stop", 1109, 1298)]:
+    area = np.s_[round(1343 * K):round(1500 * K), round(x0 * K):round(x1 * K)]
+    part = machine[area].copy()
+    rgb = part[..., :3].astype(int)
+    colored = rgb.max(-1) - rgb.min(-1) > 60
+    # Everything between the first and last colored pixel of a row belongs to the button, white icon included.
+    inside = np.maximum.accumulate(colored, 1) & np.maximum.accumulate(colored[:, ::-1], 1)[:, ::-1]
+    part[..., 3] = inside * 255
+    save(trim(Image.fromarray(part)), "key-" + name, 174)
+    machine[area] = panel
+save(trim(Image.fromarray(machine)), "body", 800)
 save(trim(cut("rotor")), "rotor", 600)
 save(trim(cut("lid")), "lid", 700)
 save(trim(cut("rack")), "rack", 700)
@@ -55,7 +71,6 @@ save(trim(cut("rack")), "rack", 700)
 # are left out: the shorter cabinet can be shown wider, which keeps the tubes big enough to tap.
 cabinet, door = cut("cabinet"), cut("door")
 box = cabinet.getchannel("A").getbbox()
-K = 2048 / 1932
 
 
 def shorten(img):

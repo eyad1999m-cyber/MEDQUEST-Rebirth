@@ -765,7 +765,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                               : !active
                         }
                         onClick={[start, pauseOrResume, stop][i]}
-                      />
+                      ><img src={art(["key-start", "key-pause", "key-stop"][i])} alt="" /></button>
                     ))}
                   </div>
                 </div>
