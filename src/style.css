@@ -1067,7 +1067,7 @@ header .clock > a svg { display: block; }
 :root header .clock select { padding-inline: 12px; } /* over the Arabic arrow space in premium.css: this one has no arrow */
 @media (max-width: 1160px) { header .bar-end { gap: 10px; } }
 @media (max-width: 740px) { /* one row of controls, one row of level and coins */
-  header.row { gap: 6px; min-height: 0; }
+  header.row { gap: 6px; min-height: 0; position: static; } /* scrolls away so the page gets the screen */
   header .bar-end { display: contents; }
   header .clock { gap: 3px; padding-block: 4px; padding-inline: 8px 5px; }
   header .clock > a { display: none; } /* Focus Lab stays in the menu */
