@@ -21,7 +21,7 @@ Count distinct completed samples toward achievements at **1, 100 and 500**. Each
 
 ## Presentation and scope
 
-The implementation uses optimized WebP derivatives of the supplied laboratory background, centrifuge layers, tube, sample and achievement badge in public/focus/. Use CSS for controls and lid transitions, and Canvas 2D where useful for rotor motion and progressive separation. Rive is optional. Provide keyboard-accessible controls and a reduced-motion view showing time and separation progress without continuous spinning.
+The implementation uses optimized WebP derivatives of the supplied laboratory background, centrifuge layers, tube and samples in public/focus/ (built from the pixel art sources by scripts/focus-art.py; the desk is its own layer in front of the room). Use CSS for controls and lid transitions, and Canvas 2D where useful for rotor motion and progressive separation. Rive is optional. Provide keyboard-accessible controls and a reduced-motion view showing time and separation progress without continuous spinning.
 
 Keep V1 limited to the centrifuge, sessions, sample records and three milestones. Equipment upgrades and additional currencies are out of scope.
 

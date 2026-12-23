@@ -315,11 +315,12 @@ main:has(.benchlab) > .heading {
   display: none;
 }
 .benchlab {
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
   min-height: calc(100dvh - 68px);
   padding: clamp(12px, 2vw, 30px);
-  background:
-    linear-gradient(0deg, rgb(var(--s2) / .86), transparent 65%),
-    url(/focus/room.webp) center/cover;
+  background: url(/focus/room.webp) top center / cover;
 }
 .bl-title,
 .bl-foot,
@@ -331,7 +332,7 @@ main:has(.benchlab) > .heading {
 }
 .bl-title {
   width: fit-content;
-  background: rgb(var(--s2) / .50);
+  background: rgb(var(--s2) / .84);
   backdrop-filter: blur(6px);
   padding: 14px;
   border-radius: 12px;
@@ -344,13 +345,13 @@ main:has(.benchlab) > .heading {
 .bl-grid {
   display: grid;
   grid-template-columns: minmax(145px, .9fr) minmax(210px, 1.7fr) minmax(220px, 1.35fr);
-  align-items: center;
-  gap: 10px;
-  min-height: 58vh;
+  align-items: end;
+  gap: 10px 24px;
+  flex: 1;
 }
 .bl-grid section,
 .bl-foot {
-  background: rgb(var(--s2) / .50);
+  background: rgb(var(--s2) / .84);
   backdrop-filter: blur(6px);
   border: 1px solid #508ba6;
   border-radius: 12px;
@@ -359,11 +360,6 @@ main:has(.benchlab) > .heading {
 .bl-grid h3 {
   font-size: 16px;
   margin-bottom: 12px;
-}
-.bl-machine {
-  align-self: end;
-  padding-top: 45%;
-  margin-bottom: 10%;
 }
 .bl-body {
   position: relative;
@@ -427,13 +423,13 @@ main:has(.benchlab) > .heading {
   }
 }
 .bl-body .screen, .machine-rpm {
-  display: grid; place-items: center; background: #03131d;
-  color: var(--text); font: 700 6.6cqw/1 monospace;
+  display: grid; place-items: center; background: #000;
+  color: var(--text); font: 700 8.6cqw/1 monospace;
   font-variant-numeric: tabular-nums;
 }
-.machine-rpm { font-size: 4.7cqw; color: #72f348; }
+.machine-rpm { justify-items: start; font-size: 4.4cqw; color: #72f348; }
 .keys { display: flex; justify-content: space-between; }
-.keys button { width: 30%; background: transparent; border-radius: 22%; padding: 0; }
+.keys button { width: 27%; background: transparent; border-radius: 22%; padding: 0; }
 .keys button:disabled { background: rgb(var(--s2) / .33); }
 .keys button:active:enabled { background: rgb(var(--s1) / .40); box-shadow: inset 0 2px 4px #071325; }
 .keys button:focus-visible, .keys button:hover:enabled { outline: 2px solid #aaf6ff; }
@@ -452,26 +448,24 @@ main:has(.benchlab) > .heading {
   color: var(--cyan);
 }
 .bl-store {
-  grid-column: 3;
-  grid-row: 1;
-  width: min(100%, 478px);
   min-width: 0;
   box-sizing: border-box;
 }
 .cab {
   position: relative;
-  aspect-ratio: 454 / 500;
+  aspect-ratio: 800 / 1059;
   background: url(/focus/cabinet.webp) center/100% 100%;
 }
 .cab .rack {
   position: absolute;
-  width: 86%;
-  left: 7%;
-  bottom: 12%;
+  width: 94%;
+  left: 3%;
+  bottom: 2%;
 }
+/* The open compartment painted in cabinet.webp. */
 .rack-stage {
   position: absolute;
-  inset: 0;
+  inset: 21.8% 12.2% 32.6%;
   z-index: 1;
   perspective: 900px;
   transform-style: preserve-3d;
@@ -497,10 +491,12 @@ main:has(.benchlab) > .heading {
 .background-shelves {
   position: absolute;
   z-index: 2;
-  left: 6%;
-  top: 28%;
-  width: 88%;
-  height: 18%;
+  left: 13%;
+  top: 25%;
+  width: 74%;
+  height: 10%;
+  border-bottom: 3px solid #6f87ab;
+  box-shadow: 0 3px 0 #18223a;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2%;
@@ -517,7 +513,7 @@ main:has(.benchlab) > .heading {
 .rear-number {
   position: absolute;
   z-index: 1;
-  top: -38%;
+  bottom: -10px;
   left: 50%;
   transform: translateX(-50%);
   min-width: 18px;
@@ -532,18 +528,18 @@ main:has(.benchlab) > .heading {
 }
 .rear-rack {
   position: absolute;
-  inset: -21% -3% 0 -1%;
+  inset: 0;
   pointer-events: none;
 }
-/* Stretched to cover the rack painted in cabinet.webp; tubes keep the front rack's slot geometry. */
+/* Tubes keep the front rack's slot geometry. */
 .rear-rack > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
 .rear-rack > .rear-tube {
-  left: calc(19.4% + var(--slot) * 12.3%);
+  left: calc(18.8% + var(--slot) * 12.48%);
   right: auto;
   top: auto;
-  bottom: 30%;
-  width: 10%;
-  height: 63%;
+  bottom: 22%;
+  width: 11.5%;
+  height: 66.5%;
   transform: translateX(-50%);
 }
 .opened .background-shelves button:enabled { cursor: pointer; }
@@ -568,11 +564,11 @@ main:has(.benchlab) > .heading {
 }
 .rack .stored {
   position: absolute;
-  left: calc(19.4% + var(--slot) * 12.3%);
+  left: calc(18.8% + var(--slot) * 12.48%);
   transform: translateX(-50%);
-  bottom: 30%;
-  width: 10%;
-  height: auto;
+  bottom: 22%;
+  width: 11.5%;
+  height: 66.5%;
   padding: 0;
   border: 0;
   background: transparent;
@@ -580,15 +576,15 @@ main:has(.benchlab) > .heading {
 .stored img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
 }
 .sample-label {
   position: absolute;
   z-index: 1;
-  left: 12%;
-  top: 24%;
-  width: 76%;
-  min-height: 47%;
+  left: 9%;
+  top: 44%;
+  width: 82%;
+  min-height: 30%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -673,7 +669,7 @@ main:has(.benchlab) > .heading {
   position: absolute;
   inset: 0;
   background: url(/focus/rack.webp) center / 100% 100%;
-  mask-image: linear-gradient(to bottom, transparent 31%, black 31.5% 48%, transparent 48.5% 69%, black 69.5%);
+  mask-image: linear-gradient(to bottom, transparent 27%, black 27.5% 40.5%, transparent 41% 76%, black 76.5%);
   pointer-events: none;
 }
 .cab { perspective: 1200px; }
@@ -690,25 +686,22 @@ main:has(.benchlab) > .heading {
   inset: 0;
   transition: transform 700ms cubic-bezier(.45, 0, .2, 1);
 }
-.cab-leaf.left { clip-path: inset(11% 50% 8% 1.5%); transform-origin: 2.5% 50%; }
-.cab-leaf.right { clip-path: inset(11% 1.5% 8% 50%); transform-origin: 97.5% 50%; }
+.cab-leaf.left { clip-path: inset(0 50% 0 0); transform-origin: 10.7% 50%; }
+.cab-leaf.right { clip-path: inset(0 0 0 50%); transform-origin: 89.3% 50%; }
 .cab-leaf > img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: fill;
-  /* Screen blend keeps the glass glare and lets the shelves behind show through. */
-  opacity: .45;
-  mix-blend-mode: screen;
 }
 .opened .cab-leaf.left { transform: rotateY(-80deg); }
 .opened .cab-leaf.right { transform: rotateY(80deg); }
 .cab .cab-handle {
   position: absolute;
   left: 50%;
-  top: 53.2%;
-  width: max(16%, 24px);
-  height: max(24%, 44px);
+  top: 45.8%;
+  width: max(10%, 24px);
+  height: max(14%, 44px);
   transform: translate(-50%, -50%);
   border: 0;
   padding: 0;
@@ -717,8 +710,8 @@ main:has(.benchlab) > .heading {
   cursor: pointer;
   touch-action: manipulation;
 }
-.cab-handle.left { margin-left: -5.7%; }
-.cab-handle.right { margin-left: 5.7%; }
+.cab-handle.left { margin-left: -5.2%; }
+.cab-handle.right { margin-left: 5.2%; }
 .cab-handle:is(:hover, :focus-visible) { box-shadow: inset 0 0 8px #8ae4ff99; }
 .cab-handle:active { background: #8ae4ff33; }
 .detail {
@@ -731,6 +724,8 @@ main:has(.benchlab) > .heading {
 }
 .bl-foot:not(:has(button)):has(> p:empty) { display: none; }
 .bl-foot {
+  position: relative;
+  z-index: 1;
   flex-wrap: wrap;
   margin-top: 18px;
 }
@@ -747,49 +742,6 @@ main:has(.benchlab) > .heading {
     opacity: 0;
   }
 }
-@media (max-width: 1150px) {
-  .bl-grid {
-    grid-template-columns: 1fr 1.4fr;
-  }
-  .bl-machine {
-    margin-top: 12%;
-  }
-  .bl-store {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: center;
-  }
-  .bl-title small {
-    display: none;
-  }
-}
-@media (max-width: 560px) {
-  .bl-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .bl-store {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  .bl-machine {
-    width: 85%;
-    margin: 0 auto 8%;
-    padding-top: 45%;
-  }
-  .bl-grid .fl-panel {
-    margin-top: 12px;
-  }
-  .bl-tube {
-    height: 115px;
-  }
-  .bl-tube > .tube-stack,
-  .bl-tube > img {
-    width: 60px;
-  }
-  .cab {
-    margin: auto;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .benchlab * {
     animation: none !important;
@@ -801,38 +753,93 @@ main:has(.benchlab) > .heading {
   visibility: hidden;
 }
 
-/* Illuminate the two light strips painted into the base. */
+/* Light up the two strips painted on the sides of the machine. */
 .bl-body[data-spinning="true"]::before,
 .bl-body[data-spinning="true"]::after {
   content: "";
   position: absolute;
-  top: 94%;
-  width: 8%;
-  height: 1.1%;
-  border-radius: 50%;
-  background: #a4ffff99;
-  box-shadow: 0 0 3px #55efff;
+  top: 45.5%;
+  width: 2.6%;
+  height: 36%;
+  background: #a4ffff66;
+  box-shadow: 0 0 10px 2px #55efff;
   pointer-events: none;
 }
-.bl-body[data-spinning="true"]::before { left: 23%; }
-.bl-body[data-spinning="true"]::after { right: 23%; }
-.bl-machine { align-self: center; padding-top: 0; margin: 12px auto; width: 100%; translate: 0 var(--table-shift, 0px); }
-.bl-machine::before { content: ""; display: block; aspect-ratio: 360 / 124; }
+.bl-body[data-spinning="true"]::before { left: 3.4%; }
+.bl-body[data-spinning="true"]::after { right: 3.4%; }
+/* Room for the open lid above the machine. */
+.bl-machine::before { content: ""; display: block; aspect-ratio: 360 / 126; }
+
+/* The desk is its own layer in front of the room; the machine and the cabinet stand on its top. */
+.bl-grid > * { position: relative; z-index: 1; }
+.bl-machine, .bl-cab { width: 100%; margin-inline: auto; }
+.bl-machine { max-width: clamp(260px, 50dvh, 420px); }
+.bl-cab { max-width: clamp(260px, 47dvh, 380px); }
+/* Painted art does not mirror in Arabic, so what is laid over it must not either. */
+.bl-body, .cab { direction: ltr; }
+.bl-body, .cab { filter: drop-shadow(0 5px 0 #26304b88); }
+@media (min-width: 1151px) {
+  .bl-grid > .fl-panel { grid-area: 1 / 1; align-self: center; }
+  .bl-machine { grid-area: 1 / 2; }
+  .bl-cab { grid-area: 1 / 3; }
+  .bl-progress { grid-area: 2 / 1; }
+  .bl-store { grid-area: 2 / 3; }
+  .bl-progress, .bl-store { margin-top: 44px; align-self: start; }
+  .bl-grid { grid-template-rows: auto 1fr; margin: 0 calc(-1 * clamp(12px, 2vw, 30px)); padding: 0 clamp(12px, 2vw, 30px); }
+  .bl-grid > .bl-desk {
+    grid-area: 2 / 1 / 3 / 4;
+    z-index: 0;
+    align-self: stretch;
+    margin: -3.6% calc(-1 * clamp(12px, 2vw, 30px)) -120px;
+    background: #5b6785 url(/focus/desk.webp) top center / 108% auto no-repeat;
+  }
+}
+/* Stacked layout: the machine and the cabinet each get their own piece of room and desk. */
+@media (max-width: 1150px) {
+  .benchlab { background: #2b3550; }
+  .bl-title small, .bl-desk { display: none; }
+  .bl-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .bl-grid > .fl-panel { margin: 12px 0; }
+  .bl-machine, .bl-cab {
+    --bleed: clamp(12px, 2vw, 30px);
+    max-width: none;
+    width: auto;
+    margin-inline: calc(-1 * var(--bleed));
+    padding: 16px max(var(--bleed), 50% - 200px) 0;
+    background: url(/focus/room.webp) top center / auto 137%;
+  }
+  .bl-machine { padding-inline: max(var(--bleed), 50% - 160px); }
+  .bl-machine::after, .bl-cab::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: calc(100% - 22px) 0 auto;
+    height: 480px;
+    background: #5b6785 url(/focus/desk.webp) top center / max(130%, 900px) auto no-repeat;
+  }
+  .bl-machine { z-index: 0; }
+  .bl-cab { z-index: 2; }
+  .bl-cab::after { z-index: -1; }
+  .bl-store { z-index: 3; }
+  .bl-progress, .bl-store { margin: 40px 0 20px; }
+}
 .bl-body .lid { transform: none; transition: transform .78s cubic-bezier(.4,0,.2,1), mask-image .78s; }
 .bl-machine:is(.closing,.running,.pausing,.braking) .lid {
   transform: perspective(1300px) rotateX(-159deg);
-  mask-image: radial-gradient(ellipse 39% 32% at 50% 51%, #0004 89%, black 100%);
+  mask-image: radial-gradient(ellipse 37% 30% at 50% 51.5%, #0004 95%, black 100%);
 }
 .slot-tube {
-  position: absolute; z-index: calc(1.5 - var(--side) * var(--slot-y,1) * .5); width: 4.75%; height: 18%;
-  left: calc(50% + var(--side) * var(--slot-x,0) * 18.6%);
-  top: calc(25.4% - var(--side) * var(--slot-y,1) * 8.3%);
+  position: absolute; z-index: calc(1.5 - var(--side) * var(--slot-y,1) * .5); width: 6%; height: 22%;
+  left: calc(50% + var(--side) * var(--slot-x,0) * 18.3%);
+  top: calc(18.8% - var(--side) * var(--slot-y,1) * 6.3%);
   transform: translate(-50%,-86%); pointer-events: none;
   clip-path: polygon(0 -200%,100% -200%,100% 79%,80% 82%,50% 83%,20% 82%,0 79%);
 }
 .rotor-vial { display: block; position: relative; width: 100%; height: 100%; }
 .rotor-vial img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.rotor-vial .plasma-layer { filter: hue-rotate(54deg) brightness(2.1); }
+/* Under the closed lid the tubes sit down in the rotor, so only their caps show. */
+.rotor-vial { transition: translate .5s; }
+.bl-machine:is(.closing,.running,.pausing,.braking) .rotor-vial { translate: 0 60%; }
 .loading .slot-tube .rotor-vial { animation: lab-seat .57s ease-in-out both; }
 .loading .balance .rotor-vial { animation-delay: .34s; }
 @keyframes lab-seat { from { opacity: 0; transform: translateY(-110%); } }
@@ -842,8 +849,7 @@ main:has(.benchlab) > .heading {
 .waiting .specimen .rotor-vial { animation: held-bob 1.6s ease-in-out infinite; }
 .waiting .specimen.picked .rotor-vial { filter: drop-shadow(0 0 6px #4be6f4) drop-shadow(0 0 12px #00d9ff); animation: none; translate: 0 -12%; }
 @keyframes held-bob { 50% { translate: 0 -6%; } }
-.lcd-mode { display: grid; place-items: center; background: #03131d; color: #6fe4ed; font: bold 2.45cqw/1 sans-serif; white-space: nowrap; }
-@media(max-width:560px){ .bl-machine{width:90%;} }
+.lcd-mode { display: grid; place-items: center; background: #000; color: #6fe4ed; font: bold 3.2cqw/1 monospace; white-space: nowrap; }
 
 
 .stored:enabled:is(:hover, :focus-visible) img {
@@ -876,6 +882,8 @@ main:has(.benchlab) > .heading {
 .sample-record dd + dt { margin-top: .5rem; }
 .sample-details button { padding: .5rem .8rem; border: 1px solid #508ba6; border-radius: 6px; }
 
+/* The flying sample starts outside the cabinet. */
+.bl-machine.transfer ~ .bl-cab .rack-stage { overflow: visible; }
 .sample-flight { position: absolute; pointer-events: none; max-width: none; }
 @media (prefers-reduced-motion: reduce) {
   .page-stage { animation: none; }
@@ -883,10 +891,10 @@ main:has(.benchlab) > .heading {
 
 .rack .empty-slot {
   position: absolute;
-  left: calc(19.4% + var(--slot) * 12.3%);
-  top: 29%;
-  width: 11%;
-  height: 36%;
+  left: calc(18.8% + var(--slot) * 12.48%);
+  top: 40%;
+  width: 11.5%;
+  height: 70%;
   transform: translate(-50%, -50%);
   padding: 0;
   border: 0;
@@ -899,7 +907,7 @@ main:has(.benchlab) > .heading {
 .empty-slot:is(:focus-visible, :enabled:hover, [aria-pressed="true"])::after {
   content: "";
   position: absolute;
-  inset: 36% 2%;
+  inset: 23% 4% 62%;
   border: 1px solid var(--cyan);
   border-radius: 50%;
   box-shadow: 0 0 6px var(--cyan);
