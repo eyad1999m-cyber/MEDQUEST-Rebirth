@@ -222,29 +222,6 @@ export function render(
         ? Math.sin(Math.PI * Math.min(1, t / 1.06)) * size * 0.88
         : 0;
   shadow(x, base, size * 0.28);
-  // Speed trail (owner art, head on the right): streams back under a boosted runner, and sideways on a lane change.
-  const dodge = g.pose.includes("Dodge") ? Math.sin(Math.PI * Math.min(1, t / 0.32)) : 0;
-  if (!reduced && (g.boost > 0 || dodge > 0)) {
-    const im = a.images.trail;
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    const streak = (tx: number, ty: number, angle: number, len: number, thick: number, alpha: number) => {
-      c.save();
-      c.globalAlpha = alpha;
-      c.translate(tx, ty);
-      c.rotate(angle);
-      c.drawImage(im, -len, -thick / 2, len, thick);
-      c.restore();
-    };
-    if (g.boost > 0) {
-      const flicker = Math.sin(performance.now() / 55), fade = Math.min(1, g.boost / 0.6);
-      streak(x, base - jump - size * 0.55, -Math.PI / 2, size * (1.05 + 0.1 * flicker), size * 0.6, 0.85 * fade);
-      for (const side of [-1, 1])
-        streak(x + side * size * 0.32, base - jump - size * 0.28, -Math.PI / 2, size * (0.6 - 0.1 * flicker), size * 0.2, 0.6 * fade);
-    }
-    if (dodge > 0) streak(x, base - size * 0.45, g.pose.includes("Left") ? Math.PI : 0, size * 1.1, size * 0.42, 0.8 * dodge);
-    c.restore();
-  }
   c.save();
   c.translate(Math.round(x), Math.round(base - jump));
   if (g.pose.includes("Dodge"))

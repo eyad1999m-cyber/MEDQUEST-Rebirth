@@ -1,10 +1,10 @@
-# Usage: python3 scripts/rush-fx.py <trail.png> <bubble.png>   (owner art on magenta -> assets/processed/fx)
+# Usage: python3 scripts/rush-fx.py <bubble.png>   (owner art on magenta -> assets/processed/fx)
 import sys,numpy as np
 from pathlib import Path
 from PIL import Image
 out=Path('assets/processed/fx');out.mkdir(parents=True,exist_ok=True)
 M=np.array([255,0,255],float)
-for path,name,width in ((sys.argv[1],'trail',480),(sys.argv[2],'bubble',320)):
+for path,name,width in ((sys.argv[1],'bubble',320),):
   a=np.array(Image.open(path).convert('RGB')).astype(float)
   alpha=np.clip((225-(np.minimum(a[...,0],a[...,2])-a[...,1]))/165,0,1)
   alpha[alpha<.08]=0  # the backdrop is not perfectly flat
