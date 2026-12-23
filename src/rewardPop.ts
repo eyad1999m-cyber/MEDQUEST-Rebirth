@@ -7,17 +7,11 @@ export function popReward(paid: { xp: number; coins: number }, at: { left: numbe
   const pop = span("reward-pop"), rise = span("reward-rise");
   pop.setAttribute("aria-hidden", "true"); // the result card says the same in words
   pop.dir = "ltr";
-  pop.style.left = `${Math.min(innerWidth - 100, Math.max(100, at.left + at.width / 2))}px`;
-  pop.style.top = `${Math.max(130, at.top)}px`; // room to rise without leaving the screen
-  for (let i = 0; i < 12; i++) {
-    const bit = span(i % 3 ? "reward-bit" : "reward-bit coin-bit");
-    bit.style.setProperty("--a", `${i * 30 + Math.random() * 20}deg`);
-    bit.style.setProperty("--far", `${60 + Math.random() * 50}px`);
-    pop.append(bit);
-  }
+  pop.style.left = `${Math.min(innerWidth - 50, Math.max(50, at.left + at.width / 2))}px`;
+  pop.style.top = `${Math.max(40, at.top)}px`; // room to rise without leaving the screen
   rise.append(span("reward-xp", `+${paid.xp} XP`), span("reward-coins", `+${paid.coins}`));
-  pop.append(span("reward-ring"), rise);
+  pop.append(rise);
   (document.querySelector("dialog[open]") ?? document.body).append(pop);
-  setTimeout(() => pop.remove(), 2000);
+  setTimeout(() => pop.remove(), 800);
   sound();
 }

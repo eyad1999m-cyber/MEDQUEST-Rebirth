@@ -1,30 +1,15 @@
+/* Small and quick on purpose (owner): a flash of reward that never hides the next question. */
 .reward-pop { position: fixed; z-index: 9999; width: 0; height: 0; pointer-events: none; }
-.reward-pop > * { position: absolute; left: 0; top: 0; }
-.reward-rise { display: flex; gap: 8px; width: max-content; font-weight: 900; font-size: clamp(20px, 2.6vw, 30px); line-height: 1; animation: reward-rise 1.9s cubic-bezier(.2, .8, .3, 1) both; }
-.reward-rise > span { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; border: 2px solid #ffffff59; }
-.reward-xp { color: #032b33; background: linear-gradient(#b4fbff, #2fdcf0); box-shadow: 0 0 26px #2fdcf0b3; }
-.reward-coins { color: #4d3000; background: linear-gradient(#fff3b8, #ffc531); box-shadow: 0 0 26px #ffc531b3; }
-.reward-coins::before, .coin-bit { content: ""; width: .9em; height: .9em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd25a 40%, #c47c00); box-shadow: 0 0 0 2px #8a560080; }
-.reward-ring { width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 5px solid #ffe28a; animation: reward-ring .6s ease-out both; }
-.reward-bit { width: 9px; height: 9px; border-radius: 3px; background: #6ff3ff; animation: reward-bit .95s cubic-bezier(.1, .8, .3, 1) both; }
-.reward-bit.coin-bit { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd25a 40%, #c47c00); }
+.reward-rise { position: absolute; display: flex; gap: 7px; width: max-content; font-weight: 800; font-size: 14px; line-height: 1; text-shadow: 0 1px 3px #000, 0 0 6px #000c; animation: reward-rise .8s ease-out both; }
+.reward-xp { color: #7df3ff; }
+.reward-coins { display: inline-flex; align-items: center; gap: 3px; color: #ffd86b; }
+.reward-coins::before { content: ""; width: .8em; height: .8em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd25a 40%, #c47c00); }
 @keyframes reward-rise {
-  0% { opacity: 0; transform: translate(-50%, 0) scale(.3); }
-  14% { opacity: 1; transform: translate(-50%, -52px) scale(1.3); }
-  26% { transform: translate(-50%, -52px) scale(.94); }
-  36%, 72% { opacity: 1; transform: translate(-50%, -58px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -115px) scale(.9); }
+  0% { opacity: 0; transform: translate(-50%, -8px) scale(.6); }
+  18% { opacity: 1; transform: translate(-50%, -16px) scale(1.2); }
+  32% { opacity: 1; transform: translate(-50%, -17px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -30px) scale(1); }
 }
-@keyframes reward-ring { from { opacity: .9; transform: scale(.1); } to { opacity: 0; transform: scale(1.5); } }
-@keyframes reward-bit {
-  from { opacity: 1; transform: rotate(var(--a)) translateY(0); }
-  70% { opacity: 1; }
-  to { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--far))) scale(.4); }
-}
-@keyframes reward-fade { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
-.rush.still .reward-ring, .rush.still .reward-bit { display: none; }
-.rush.still .reward-rise { transform: translate(-50%, -58px); animation-name: reward-fade; }
-@media (prefers-reduced-motion: reduce) {
-  .reward-ring, .reward-bit { display: none; }
-  .reward-rise { transform: translate(-50%, -58px); animation-name: reward-fade; }
-}
+@keyframes reward-fade { 0%, 100% { opacity: 0; } 20%, 50% { opacity: 1; } }
+.rush.still .reward-rise { transform: translate(-50%, -16px); animation-name: reward-fade; }
+@media (prefers-reduced-motion: reduce) { .reward-rise { transform: translate(-50%, -16px); animation-name: reward-fade; } }
