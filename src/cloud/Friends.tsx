@@ -37,7 +37,7 @@ type Friend = Student & { state: "friend" | "incoming" | "outgoing"; since: stri
 // public.friend_stats() (migration 0007); a null group is hidden by that friend's privacy.
 type Stats = { id: string; level: number | null; xp: number | null; study_minutes: number | null; week_minutes: number | null;
   questions: number | null; correct: number | null; streak: number | null; bosses: number | null; last_active: string | null };
-const online = (s?: Stats) => !!s?.last_active && Date.now() - Date.parse(s.last_active) < 3 * 60_000;
+const online = (s?: Stats) => !!s?.last_active && Date.now() - Date.parse(s.last_active) < 7 * 60_000;
 function seen(s?: Stats) {
   if (!s?.last_active) return null;
   if (online(s)) return "Online";

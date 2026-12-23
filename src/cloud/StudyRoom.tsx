@@ -4,7 +4,7 @@ import { Empty, Modal, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
-import { poke, SOCIAL_EVENT } from "./poke";
+import { poke, ROOM_EVENT, SOCIAL_EVENT } from "./poke";
 import { playEnd } from "./roomSound";
 import { roomBeat } from "./roomBeat";
 import { openSoundEvent } from "./FocusSound";
@@ -22,7 +22,7 @@ import "./studyroom.css";
 import { tr } from "../i18n";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
-// shortcut: polls every 5 s instead of Supabase Realtime; R3 moves chat, reactions and presence to Realtime.
+// A change by someone in the room shows at once (cloud/poke.ts); the page also asks every 15 s, every minute in the background.
 type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string; timer_kind: TimerKind | null; timer_done: number; timer_expires: string | null };
 // Special timers I own and today's room minutes (the server counts them; at 60 minutes it rolls one daily drop).
 type Owned = Partial<Record<TimerKind, { qty: number; saved: number; expires: string | null }>>; // saved = minutes kept from an unfinished tree or fireplace
@@ -54,7 +54,7 @@ const joinText: Record<string, string> = {
   not_found: tr("No open room has that code."), full: "That room is full (4 / 4 players).",
   friends_only: "That room is for the host's friends. Ask for an invitation.", already: tr("You are already in that room."),
 };
-// Polling returns a new avatar object every 5 s; key the look by its text so the doctor is drawn once.
+// Polling returns a new avatar object each time; key the look by its text so the doctor is drawn once.
 const useLook = (avatar: Record<string, unknown>) => {
   const text = JSON.stringify(avatar ?? {});
   return useMemo(() => studentLook(JSON.parse(text)), [text]);
@@ -68,33 +68,39 @@ export function StudyRoom() {
     [owned, setOwned] = useState<Owned>({}), [today, setToday] = useState<Today>(noToday),
     [skew, setSkew] = useState(0), // server clock minus this device's clock
     [, setTick] = useState(0),
-    [error, setError] = useState("");
+    [error, setError] = useState(""), asked = useRef(0);
 
   const load = useCallback(async () => {
     if (!supabase) return;
     const sent = Date.now();
-    const [{ data, error }, crowd, mine] = await Promise.all([supabase.rpc("my_room"), supabase.rpc("room_people"), supabase.rpc("my_timers")]);
-    if (error) return setError("Could not reach the study rooms. Check your connection.");
-    const r = (data as Room[])[0] ?? null;
+    asked.current = sent;
+    const { data, error } = await supabase.rpc("room_state");
+    if (error || !data) { setError("Could not reach the study rooms. Check your connection."); return; }
+    const { room: r, people, timers: rows } = data as { room: Room | null; people: Person[]; timers: { kind: string; qty: number; saved: number; expires: string | null; minutes: number; rolled: boolean; drop_kind: TimerKind | null; streak: number; week_minutes: number; chance: number }[] };
     setRoom(r);
-    setPeople((crowd.data ?? []) as Person[]);
-    const rows = (mine.data ?? []) as { kind: string; qty: number; saved: number; expires: string | null; minutes: number; rolled: boolean; drop_kind: TimerKind | null; streak: number; week_minutes: number; chance: number }[];
+    setPeople(people);
     setOwned(Object.fromEntries(rows.filter((x) => x.qty > 0 || x.saved > 0).map((x) => [x.kind, { qty: x.qty, saved: x.saved, expires: x.expires }])));
     if (rows[0]) setToday({ minutes: Number(rows[0].minutes), rolled: rows[0].rolled, drop: rows[0].drop_kind, streak: rows[0].streak, week: rows[0].week_minutes, chance: Number(rows[0].chance) });
     if (!r) localStorage.removeItem(roomStatusKey);
     else if (!localStorage.getItem(roomStatusKey)) localStorage.setItem(roomStatusKey, "focus");
     if (r) setSkew(Date.parse(r.server_now) - (sent + Date.now()) / 2);
+    return people;
   }, []);
+  /** After I changed something: read the room again and tell the others in it. */
+  const changed = useCallback(async () => { (await load())?.forEach((p) => { if (!p.me) poke(p.id, "room"); }); }, [load]);
   useEffect(() => {
     load();
-    const poll = setInterval(load, 5000), second = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => { clearInterval(poll); clearInterval(second); };
+    const poll = setInterval(() => { if (!document.hidden || Date.now() - asked.current >= 55_000) load(); }, 15_000), second = setInterval(() => setTick((t) => t + 1), 1000);
+    const shown = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange", shown);
+    addEventListener(ROOM_EVENT, load);
+    return () => { clearInterval(poll); clearInterval(second); document.removeEventListener("visibilitychange", shown); removeEventListener(ROOM_EVENT, load); };
   }, [load]);
 
   if (!supabase || !account) return <Empty>{tr("Study rooms need a student account. Sign in to study with friends.")}</Empty>;
   if (room === undefined) return error ? <Empty>{error}</Empty> : <Skeleton label={"Loading study rooms…"} />;
-  if (!room) return <Lobby onEnter={() => { load(); badges.refresh(); }} />;
-  return <InRoom room={room} people={people} now={Date.now() + skew} reload={load} owned={owned} today={today} />;
+  if (!room) return <Lobby onEnter={() => { changed(); badges.refresh(); }} />;
+  return <InRoom room={room} people={people} now={Date.now() + skew} reload={changed} owned={owned} today={today} />;
 }
 
 function Lobby({ onEnter }: { onEnter: () => void }) {
@@ -264,6 +270,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   async function leave() {
     if (!confirm(people.length > 1 && room.i_am_host ? tr("Leave the room? The next student becomes host.") : tr("Leave the room?"))) return;
     await supabase?.rpc("room_leave");
+    people.forEach((x) => { if (!x.me) poke(x.id, "room"); });
     localStorage.removeItem(roomStatusKey);
     reload(); badges.refresh();
   }
