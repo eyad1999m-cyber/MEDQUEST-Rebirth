@@ -184,11 +184,11 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
               </label>
               <label>
                 University (optional)
-                <input name="university" maxLength={120} defaultValue={card?.university ?? ""} />
+                <input name="university" maxLength={120} defaultValue={card?.university ?? ""} placeholder={tr("e.g. Nahda University")} />
               </label>
               <label>
                 Specialization (optional)
-                <input name="specialization" maxLength={80} defaultValue={card?.specialization ?? ""} />
+                <input name="specialization" maxLength={80} defaultValue={card?.specialization ?? ""} placeholder={tr("e.g. Surgery")} />
               </label>
               {error && <p role="alert" className="account-error">{error}</p>}
               <button className="account-primary" disabled={busy}>

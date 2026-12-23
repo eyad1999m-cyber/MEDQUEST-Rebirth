@@ -97,6 +97,41 @@
   .auth-gate .account-primary, .account-google { transition: none; transform: none !important; }
 }
 
+/* Password field: show button inside the box, strength bar under it */
+.account-pass { position: relative; }
+.account-pass button { position: absolute; inset-inline-end: 4px; bottom: 4px; width: 38px; height: 38px; justify-content: center; color: var(--muted); }
+.account-pass button:hover { color: var(--cyan); }
+.auth-gate .account .account-pass input { width: 100%; padding-inline-end: 48px; }
+.account-meter { --level: #ff8f8f; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; font-size: 13px; }
+.account-meter[data-score="2"] { --level: var(--gold); }
+.account-meter[data-score="3"] { --level: var(--cyan); }
+.account-meter[data-score="4"] { --level: var(--mint); }
+.account-meter i { height: 5px; border-radius: 9px; background: var(--line); transition: background .2s; }
+.account-meter:is([data-score="1"], [data-score="2"], [data-score="3"], [data-score="4"]) i:nth-child(1),
+.account-meter:is([data-score="2"], [data-score="3"], [data-score="4"]) i:nth-child(2),
+.account-meter:is([data-score="3"], [data-score="4"]) i:nth-child(3),
+.account-meter[data-score="4"] i:nth-child(4) { background: var(--level); }
+.account-meter p, .account-meter small { grid-column: 1 / -1; margin: 0; }
+.account-meter p { color: var(--level); }
+.account-meter p:empty { display: none; }
+.account-meter small, .sent-mail small { color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+/* "Check your email" after sign-up: the shared dialog, with the envelope above its title */
+dialog[open]:has(.sent-mail) {
+  display: grid; justify-items: center; gap: 12px; width: min(430px, 92vw); padding: 36px 30px 28px; text-align: center; border-radius: 24px;
+  border-color: rgb(56 223 239 / .4); background: radial-gradient(80% 45% at 50% 0, rgb(56 223 239 / .2), transparent), linear-gradient(160deg, rgb(var(--s2)), rgb(var(--s0)));
+  box-shadow: 0 0 70px rgb(56 223 239 / .25), 0 30px 70px -10px #000a; animation: award-in .45s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+dialog:has(.sent-mail) .split, .sent-mail { display: contents; }
+dialog:has(.sent-mail) .split h2 { margin: 6px 0 0; font-size: 26px; }
+dialog:has(.sent-mail) .split button { position: absolute; top: 14px; inset-inline-end: 14px; }
+.sent-icon { order: -1; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 28px; color: #04131c; background: linear-gradient(135deg, var(--cyan), var(--blue)); box-shadow: 0 0 44px rgb(56 223 239 / .5); }
+.sent-icon svg { width: 46px; height: 46px; }
+.sent-mail p { margin: 0; color: var(--text); font-size: 15px; }
+.sent-mail b { display: block; margin-top: 4px; color: var(--cyan); font-size: 17px; overflow-wrap: anywhere; }
+.sent-mail .account-primary { width: 100%; margin-top: 8px; padding: 13px; border-radius: 12px; color: #04131c; font-weight: 800; background: linear-gradient(90deg, var(--cyan), var(--blue)); }
+@media (prefers-reduced-motion: reduce) { dialog[open]:has(.sent-mail) { animation: none; } }
+
 /* Leaderboard prize popup (migration 0011) */
 .award-pop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgb(var(--s0) / .7); backdrop-filter: blur(4px); }
 .award-card { display: grid; justify-items: center; gap: 10px; min-width: 300px; max-width: 420px; padding: 28px 32px; text-align: center;
