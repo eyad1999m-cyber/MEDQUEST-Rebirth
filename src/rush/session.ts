@@ -20,8 +20,8 @@ export const rules = {
   comboScore: 10,
 };
 export const trackRules = {
-  baseSpeed: 0.125,
-  maxSpeed: 0.17,
+  baseSpeed: 0.145,
+  maxSpeed: 0.18,
   speedStep: 0.003,
   normalSpacing: 0.34,
   firstNormal: 0.3,
@@ -31,7 +31,10 @@ export const trackRules = {
   slowFloor: 0.1,
   // Pick-by-lane: the question shows from laneQuestionAt and slow motion starts earlier so there is time to read.
   laneQuestionAt: 0.4,
-  laneSlowStart: 0.56,
+  // Lane mode eases down over laneSlowRamp, then holds laneSlowFloor to the gate: about 10 s to read and steer.
+  laneSlowStart: 0.5,
+  laneSlowRamp: 0.16,
+  laneSlowFloor: 0.15,
   laneSpeed: 5,
 };
 export type NormalKind = "books" | "crate" | "ruler" | "desk";
@@ -69,6 +72,13 @@ export interface SessionSink {
       won: boolean;
     },
   ): Promise<void>;
+}
+/** How slow the world is before a gate: depth = share of speed taken away, t = 0..1 for the screen tint. */
+export function slowDown(lane: boolean, z: number) {
+  const start = lane ? trackRules.laneSlowStart : trackRules.slowStart,
+    span = lane ? trackRules.laneSlowRamp : trackRules.gateStop - start,
+    t = Math.max(0, Math.min(1, (z - start) / span));
+  return { t, depth: (1 - (lane ? trackRules.laneSlowFloor : trackRules.slowFloor)) * t * t * (3 - 2 * t) };
 }
 export class Session {
   id = Math.random().toString(36).slice(2);
@@ -291,20 +301,18 @@ export class Session {
       this.elapsed += dt;
     if (this.phase === "question" || this.phase === "feedback") return;
     // Keep study time in real seconds. Slow the world, strides, footsteps and effects together.
-    const slowStart = this.laneMode ? trackRules.laneSlowStart : trackRules.slowStart;
-    if (this.phase === "running" && this.z > slowStart) {
-      const t = Math.min(1, (this.z - slowStart) / (trackRules.gateStop - slowStart));
-      dt *= 1 - (1 - trackRules.slowFloor) * t * t * (3 - 2 * t);
-    }
+    const real = dt;
+    if (this.phase === "running") dt *= 1 - slowDown(this.laneMode, this.z).depth;
     const before = this.age;
     this.age += dt;
     this.clock += dt;
-    this.anim += dt;
+    // Lane mode: strides and steering stay fluid while the world is slow.
+    this.anim += this.laneMode && this.phase === "running" ? Math.max(dt, real * 0.45) : dt;
     while (this.events.length && this.clock - this.events[0].time > 2)
       this.events.shift();
     this.x +=
       Math.sign(this.lane - this.x) *
-      Math.min(Math.abs(this.lane - this.x), dt * trackRules.laneSpeed);
+      Math.min(Math.abs(this.lane - this.x), (this.laneMode ? real : dt) * trackRules.laneSpeed);
     if (this.phase === "countdown") {
       if (Math.floor(this.age) > Math.floor(before))
         this.sound(this.age >= 3 ? "go" : "count");
