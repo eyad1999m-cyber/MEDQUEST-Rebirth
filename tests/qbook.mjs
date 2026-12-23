@@ -75,3 +75,11 @@ test("an ANSWERS title before the key is not a chapter, and numbered chapter nam
   assert.deepEqual(parts.map(p => p.heading), ["CHAPTER 1 CARDIOLOGY", "Chapter 2: Neurology"]);
   assert.deepEqual(parts.map(p => parseQuestions(p.text).map(q => [q.answer, q.choices[3]])), [[[1, "four"], [2, "four"]], [[3, "four"]]]);
 });
+
+test("two books with the same chapter name in different subjects keep their own questions", async () => {
+  const { bySubject } = await import("../src/qbook/bank.ts");
+  const chapter = (stem) => ({ title: "Endocrine", questions: [{ no: 1, stem, choices: [], answer: null, explanation: "" }] });
+  const out = bySubject({ a: { subject: "Medicine", chapters: [chapter("one")] }, b: { subject: "Surgery", chapters: [chapter("two")] } });
+  assert.equal(out.Medicine.Endocrine[0].stem, "one");
+  assert.equal(out.Surgery["Endocrine (2)"][0].stem, "two");
+});

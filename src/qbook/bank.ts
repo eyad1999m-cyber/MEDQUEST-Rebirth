@@ -50,14 +50,16 @@ export function dropQuestions(fileId: string, storage: Storage = localStorage) {
   window.dispatchEvent(new Event(QBANK_EVENT));
 }
 
-/** subject -> lecture name -> questions, over all books; a repeated chapter name gets " (2)". */
+/** subject -> lecture name -> questions, over all books; a repeated chapter name gets " (2)", even in another subject. */
 export function bySubject(bank: Bank) {
-  const out: Record<string, Record<string, BookQuestion[]>> = {};
+  const out: Record<string, Record<string, BookQuestion[]>> = {}, used = new Set<string>();
   for (const { subject, chapters } of Object.values(bank)) {
     const s = (out[subject] ??= {});
     for (const c of chapters) {
+      // Unique over every subject: games look a lecture's questions up by its name alone.
       let name = c.title, n = 2;
-      while (s[name]) name = `${c.title} (${n++})`;
+      while (used.has(name)) name = `${c.title} (${n++})`;
+      used.add(name);
       s[name] = c.questions;
     }
   }
