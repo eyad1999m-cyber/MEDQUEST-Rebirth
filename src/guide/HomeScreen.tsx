@@ -12,7 +12,7 @@ const home: Shot = { at: "home", text: ["MEDQUEST is now an icon on your Home Sc
 const app = (browser: Say): Shot => ({ at: "app", text: [`No ${browser[0]} bars and no tab names. In the reader, press the button to leave full screen.`, `من غير شريط ${browser[1]} ولا أسماء تابات. وفي القارئ اضغط الزرار عشان تخرج من ملء الشاشة.`] });
 const ownBooks: Say = ["The icon starts empty: it keeps its own books, apart from Safari. Sign in there and add your books again. Your old highlights stay in Safari.", "الأيقونة بتبدأ فاضية: ليها كتبها لوحدها بعيد عن سفاري. سجّل دخول فيها وضيف كتبك تاني. وتظليلاتك القديمة بتفضل في سفاري."];
 
-/** Button names stay in English beside the Arabic, as the device may be in either. iPad and iPhone: the owner's own screenshots; Android: Chrome Help; Huawei: consumer.huawei.com zh-cn00448896. */
+/** Button names stay in English beside the Arabic, as the device may be in either. iPad and iPhone: the owner's own screenshots; Android: Chrome Help; Huawei: a student's tablet, its menu put into English, and consumer.huawei.com zh-cn00448896. */
 const devices: Record<Device, { name: Say; shots: Shot[]; note: Say }> = {
   ipad: { name: ["iPad", "آيباد"], note: ownBooks, shots: [
     { at: "bar", photo: { src: "ipad-share", press: [561, 33] }, text: ["Open MEDQUEST in Safari and press Share, the square with an arrow.", "افتح MEDQUEST في سفاري ودوس مشاركة (Share)، المربع اللي طالع منه سهم."] },
@@ -31,11 +31,9 @@ const devices: Record<Device, { name: Say; shots: Shot[]; note: Say }> = {
     { at: "menu", pick: "Install and create shortcut", text: ["Choose Install and create shortcut. Older phones call it Add to Home screen or Install app.", "اختار Install and create shortcut. في الموبايلات الأقدم اسمها Add to Home screen أو Install app."] },
     { at: "window", pick: "Install", text: ["Press Install.", "دوس تثبيت (Install)."] },
     home, app(["Chrome", "كروم"])] },
-  huawei: { name: ["Huawei", "هواوي"], note: ["The names can differ a little on newer Huawei phones, and a small blue lightning on the icon is normal. If your Huawei has Chrome, use the Android steps: Huawei's own browser may still show its bar.", "الأسامي ممكن تفرق شوية على موبايلات هواوي الأحدث، وعلامة البرق الزرقا الصغيرة على الأيقونة عادية. ولو عندك كروم على الهواوي اعمل خطوات أندرويد: متصفح هواوي ممكن يفضل يظهر شريطه."], shots: [
-    { at: "bar", text: ["Open MEDQUEST in Huawei Browser and press the four dots at the bottom right.", "افتح MEDQUEST في متصفح هواوي ودوس الأربع نقط اللي تحت على اليمين."] },
-    { at: "menu", pick: "Add to", text: ["Press Add to.", "دوس إضافة إلى (Add to)."] },
-    { at: "menu", pick: "Home screen", text: ["Choose Home screen.", "اختار الشاشة الرئيسية (Home screen)."] },
-    { at: "window", pick: "Add", text: ["Check the name and confirm.", "راجع الاسم وأكّد."] },
+  huawei: { name: ["Huawei", "هواوي"], note: ["The small blue lightning on the icon is normal. If your Huawei has Chrome, use the Android steps: Huawei's own browser may still show its bar.", "علامة البرق الزرقا الصغيرة على الأيقونة عادية. ولو عندك كروم على الهواوي اعمل خطوات أندرويد: متصفح هواوي ممكن يفضل يظهر شريطه."], shots: [
+    { at: "bar", photo: { src: "huawei-open", press: [609, 33] }, text: ["Open MEDQUEST in Huawei Browser and press the four dots: at the top on a tablet, at the bottom on a phone.", "افتح MEDQUEST في متصفح هواوي ودوس الأربع نقط: فوق على التابلت، وتحت على الموبايل."] },
+    { at: "menu", photo: { src: "huawei-add", press: [597, 62] }, text: ["Choose Add to Home screen, and confirm if it asks. On some phones: Add to, then Home screen.", "اختار إضافة إلى الشاشة الرئيسية (Add to Home screen)، وأكّد لو سألك. في موبايلات: Add to وبعدها Home screen."] },
     home, app(["browser", "المتصفح"])] },
 };
 /** An iPad calls itself a Mac; no Mac has a touch screen. */
@@ -46,9 +44,11 @@ const mine = (): Device | null => {
 
 const Lines = ({ x, y, w, n }: { x: number; y: number; w: number; n: number }) => <>{Array.from({ length: n }, (_, i) => <rect key={i} x={x} y={y + i * 22} width={i % 3 === 2 ? w * 0.6 : w} height="8" rx="4" fill="#c9d1e3" />)}</>;
 
+/** A tablet lying on its side; the others are phones. */
+const wide = (device: Device) => device === "ipad" || device === "huawei";
 /** What a step shows on the glass, and where to press on it. */
 function screen(device: Device, shot: Shot) {
-  const pad = device === "ipad", /* the iPad and iPhone draw only their last steps; the rest are photos */ low = device === "iphone" || device === "huawei", W = pad ? 640 : 280, mid = W / 2;
+  const pad = wide(device), /* only Android is drawn from the first step; the others have photos until the icon */ low = device === "iphone", W = pad ? 640 : 280, mid = W / 2;
   const barY = low ? 370 : 18, by = barY + 26, bx = W - 42;
   const mw = 228, mx = W - mw - 24, my = low ? 200 : 76, row = my + 116; // the menu and its last line
   const dw = 232, dx = mid - dw / 2, dy = 110;
@@ -59,7 +59,7 @@ function screen(device: Device, shot: Shot) {
           <rect x="18" y="18" width={W - 36} height="404" fill="#f7f8fc" /><Lines x={44} y={low ? 60 : 110} w={W - 88} n={13} />
           <rect x="18" y={barY} width={W - 36} height="52" fill="#e8ebf3" />
           <rect x="32" y={barY + 12} width={W - 104} height="28" rx="14" fill="#fff" /><text x={32 + (W - 104) / 2} y={barY + 31} textAnchor="middle" fontSize="13" fill="#39435c">medquest-rebirth</text>
-          {(device === "huawei" ? [[-4, -4], [4, -4], [-4, 4], [4, 4]] : [-7, 0, 7].map((d) => (low ? [d, 0] : [0, d]))).map(([x, y]) => <circle key={x + "," + y} cx={bx + x} cy={by + y} r="2.4" fill="#26304a" />)}
+          {[-7, 0, 7].map((d) => <circle key={d} cx={bx + (low ? d : 0)} cy={by + (low ? 0 : d)} r="2.4" fill="#26304a" />)}
         </>}
         {!shot.photo && shot.at === "menu" && <g className="home-pop">
           <rect x={mx} y={my} width={mw} height="158" rx="16" fill="#fff" stroke="#c4cbdc" />
@@ -71,7 +71,7 @@ function screen(device: Device, shot: Shot) {
           <rect x="18" y="18" width={W - 36} height="404" fill="#0b0f1a" fillOpacity=".45" />
           <g className="home-pop">
             <rect x={dx} y={dy} width={dw} height="196" rx="20" fill="#fff" />
-            <text x={dx + 18} y={dy + 31} fontSize="14" fontWeight="700" fill="#101828">{device === "android" ? "Install app" : "Add to Home Screen"}</text>
+            <text x={dx + 18} y={dy + 31} fontSize="14" fontWeight="700" fill="#101828">Install app</text>
             <image href="./icon-192.png" x={dx + 18} y={dy + 52} width="52" height="52" /><text x={dx + 84} y={dy + 84} fontSize="16" fill="#101828">MEDQUEST</text>
             <text x={dx + dw - 18} y={dy + 163} textAnchor="end" fontSize="15" fontWeight="700" fill="#0a7aff">{shot.pick}</text>
           </g>
@@ -79,7 +79,7 @@ function screen(device: Device, shot: Shot) {
         {shot.at === "home" && <>
           <rect x="18" y="18" width={W - 36} height="404" fill="#27406f" /><circle cx={W - 80} cy="90" r={pad ? 190 : 130} fill="#4a6fb0" fillOpacity=".5" /><circle cx="60" cy="400" r={pad ? 180 : 120} fill="#6b4fa8" fillOpacity=".45" />
           {[168, 278].flatMap((y) => (pad ? [-200, -100, 0, 100, 200] : [-76, 0, 76]).filter((d) => d || y > 168).map((d) => <rect key={y + d} x={mid + d - 26} y={y} width="52" height="52" rx="13" fill="#fff" fillOpacity=".28" />))}
-          <g className="home-icon"><image href="./icon-192.png" x={mid - 32} y="162" width="64" height="64" /><text x={mid} y="246" textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff">MEDQUEST</text></g>
+          <g className="home-icon"><image href="./icon-192.png" x={mid - 32} y="162" width="64" height="64" /><text x={mid} y="246" textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff">MEDQUEST</text>{device === "huawei" && <><rect x={mid - 36} y="206" width="22" height="22" rx="6" fill="#2f6bf0" /><path d={`M${mid - 23} 210l-7 8h4l-1 6 7-8h-4z`} fill="#fff" /></>}</g>
         </>}
         {shot.at === "app" && <g className="home-open">
           <rect x="18" y="18" width={W - 36} height="404" fill="#0f1830" /><rect x="18" y="18" width={W - 36} height="42" fill="#17233f" />
@@ -92,7 +92,7 @@ function screen(device: Device, shot: Shot) {
 
 /** The device: each step fades in over the last one and comes closer to its button, while the hand glides there from the last button and presses. */
 function Scene({ device, step, prev }: { device: Device; step: number; prev: number | null }) {
-  const { shots } = devices[device], pad = device === "ipad", W = pad ? 640 : 280;
+  const { shots } = devices[device], pad = wide(device), W = pad ? 640 : 280;
   const rest: [number, number] = [W / 2, 380], to = screen(device, shots[step]).press, from = (prev !== null && screen(device, shots[prev]).press) || rest;
   const at = to ?? from; // the last step has nothing to press: the hand leaves from where it is
   return (
