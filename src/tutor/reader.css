@@ -251,7 +251,8 @@
 .reader-panel .kind-chip > button { border: 0; border-radius: 0; background: none; min-height: 36px; }
 .reader-panel .kind-chip > button:first-of-type { border-start-start-radius: 11px; border-end-start-radius: 11px; font-weight: 700; }
 .reader-panel .kind-chip > button:last-of-type { border-start-end-radius: 11px; border-end-end-radius: 11px; }
-.reader-panel .kind-chip > button + button { border-inline-start: 1px solid #435176; }
+.reader-panel .kind-chip > span { padding: 0 10px; align-self: center; font-weight: 700; }
+.reader-panel .kind-chip > * + button { border-inline-start: 1px solid #435176; }
 .reader-panel .chips:not(.tints) > button { min-height: 38px; padding-inline: 16px; border-radius: 12px; font-weight: 700; }
 .notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .notes li { padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: rgb(var(--s1)); }
@@ -584,7 +585,7 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .reader-rail button small { white-space: nowrap; font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-2); }
 .tutor .reader-rail button:is([aria-expanded="true"], [aria-pressed="true"]) { color: #fff; background: linear-gradient(135deg, #3d7bff, #6f5bff); }
 .reader-rail button[aria-expanded="true"] small { color: #fff; }
-.reader-rail .count { position: absolute; top: 2px; right: 6px; min-width: 16px; padding: 0 4px; border-radius: 9px; background: #ff5d73; color: #fff; font: 700 10px/16px inherit; font-size: 10px; line-height: 16px; font-style: normal; text-align: center; }
+.reader-rail .rail-count { position: absolute; top: 2px; right: 6px; min-width: 16px; padding: 0 4px; border-radius: 9px; background: #ff5d73; color: #fff; font: 700 10px/16px inherit; font-size: 10px; line-height: 16px; font-style: normal; text-align: center; }
 .reader-rail hr { width: 60%; margin: 2px auto; border: 0; border-top: 1px solid var(--line); }
 .reader-rail .rail-close { margin-top: auto; }
 .reader.rail-on .reader-panel { left: 58px; }

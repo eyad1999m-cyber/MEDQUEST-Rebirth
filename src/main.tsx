@@ -32,6 +32,8 @@ import Dashboard from "./Dashboard";
 import { LevelJourney, LevelUp } from "./LevelTrack";
 import { Prizes } from "./Prize";
 import { RequestsContext } from "./cloud/requests";
+import { today } from "./planner/plan";
+import { friendKeys, studyKeys, useHidden } from "./notify/hidden";
 import { FriendNews, Notices } from "./cloud/Notices";
 import { Arrival } from "./notify/Arrival";
 import { Toasts, toast } from "./notify/toast";
@@ -102,12 +104,15 @@ function OfflineNote({ page }: { page: string }) {
 
 function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
-  const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext), social = friendRequests + invites.length + duels.length + news.length;
+  const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext);
   const [ring, setRing] = useState(false), ringBell = () => { setRing(true); setTimeout(() => setRing(false), 1200); };
   useMore("friend", friendRequests + invites.length + duels.length + rooms.length, loaded, () => { ringBell(); toast({ kind: "friend", title: friendRequests ? tr("New friend request") : invites.length ? tr("Team invitation") : duels.length ? tr("New challenge") : tr("Study room invitation"), body: tr("Open the bell to answer."), href: href(friendRequests || invites.length || duels.length ? "Friends" : "Study Room") }); });
   useMore("cards", decks.length, loaded, () => { ringBell(); toast({ kind: "cards", title: tr("A friend sent you a deck"), body: tr("Open the bell to see it."), href: href("Practice") }); });
   const cardsDue = useCardReminder(ringBell), plans = usePlanDue(ringBell), waiting = useReady(), [rankNew, setRankNew] = useState(false);
-  const bell = social + rooms.length + decks.length + cardsDue.groups.length + plans.reduce((n, p) => n + (p.tasks.length ? 1 : 0) + (p.missed ? 1 : 0), 0);
+  const friendLines = friendKeys({ requests: friendRequests, invites, duels, rooms, decks, news }), { hidden, hide } = useHidden(Object.values(friendLines).flat(), loaded, today());
+  const left = (keys: string[]) => keys.filter((k) => !hidden.includes(k)).length;
+  const social = left([...friendLines.requests, ...friendLines.invites, ...friendLines.duels, ...friendLines.news]), roomsLeft = left(friendLines.rooms), decksLeft = left(friendLines.decks), studyLeft = left(studyKeys(cardsDue.groups, plans));
+  const bell = social + roomsLeft + decksLeft + studyLeft;
   const [entry, enter] = useState("");
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
@@ -153,7 +158,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       )}
       <LevelUp />
       <Prizes />
-      <Arrival cards={cardsDue.total} decks={cardsDue.groups.length} plans={plans} social={social + rooms.length + decks.length} open={() => show("Notifications")} />
+      <Arrival cards={cardsDue.total} decks={cardsDue.groups.length} plans={plans} social={social + roomsLeft + decksLeft} open={() => show("Notifications")} />
       <Toasts onShow={(m) => { if (m.kind === "rank" && page !== "Leaderboard") setRankNew(true); }} />
       <Tour />
       <aside className={drawer ? "opened" : ""}>
@@ -200,7 +205,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
                   {name === "Friends" && social > 0 && <b className="nav-badge" aria-label={`${social} friend requests, invitations and challenges`}>{social}</b>}
                   {waiting[name] > 0 && <b className="nav-badge" aria-label={`${waiting[name]} rewards to collect`}>{waiting[name]}</b>}
                   {name === "Leaderboard" && rankNew && page !== "Leaderboard" && <b className="nav-badge" aria-label={tr("News about your place")}>1</b>}
-                  {name === "Study Room" && rooms.length > 0 && <b className="nav-badge" aria-label={`${rooms.length} study room invitations`}>{rooms.length}</b>}
+                  {name === "Study Room" && roomsLeft > 0 && <b className="nav-badge" aria-label={`${roomsLeft} study room invitations`}>{roomsLeft}</b>}
                 </a>
               ))}
             </section>
@@ -317,7 +322,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       </div>
       {modal && (
         <Modal title={modal} close={() => show("")}>
-          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} rooms={rooms} decks={decks} news={news} cards={cardsDue.groups} plans={plans} close={() => show("")} /> : <Empty>
+          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} rooms={rooms} decks={decks} news={news} cards={cardsDue.groups} plans={plans} hidden={hidden} hide={hide} close={() => show("")} /> : <Empty>
             {modal === "XP booster"
                 ? `Questions answered right for the first time pay double XP for ${demo.boostLeft} more minutes. Earned from a third achievement star.`
                 : modal === "About this demo"

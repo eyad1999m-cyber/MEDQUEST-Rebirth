@@ -53,7 +53,7 @@ export const readerLesson: Step[] = [
   { ...stop("Professor AI", [".reader", ".study-split"], ["The laser", "الليزر"], [
     ["Point at something while you explain to a friend beside you. The line fades and is not saved.", "شاور على حاجة وأنت بتشرح لصاحبك اللي جنبك. الخط بيختفي ومش بيتحفظ."]]), reader: { tool: "laser", sheet: true }, point: '[data-tour="laser"]' },
   { ...stop("Professor AI", [".reader", ".study-split"], ["Highlights: all your marks", "التظليلات: كل علاماتك"], [
-    ["Highlights, notes, bookmarks, drawings and covers in one list, by lecture and page. The eye hides a kind from the page.", "التظليلات والملاحظات والعلامات والرسومات والأغلفة في قايمة واحدة، بالمحاضرة والصفحة. والعين بتخفي أي نوع من الصفحة."],
+    ["Highlights, notes, bookmarks and covers in one list, by lecture and page. The eye hides a kind from the page, your drawings too.", "التظليلات والملاحظات والعلامات والأغلفة في قايمة واحدة، بالمحاضرة والصفحة. والعين بتخفي أي نوع من الصفحة، ورسوماتك كمان."],
     ["Press a colour to see only its highlights. You can press more than one.", "اضغط على لون تشوف تظليلاته بس. وتقدر تختار أكتر من لون."],
     ["Customise colours: add a colour of your own and name it.", "خصّص الألوان: ضيف لون من عندك وسمّيه."]]), reader: { panel: "list" }, point: '[data-tour="layers"]' },
   { ...stop("Professor AI", [".reader", ".study-split"], ["Record while you write", "سجّل وأنت بتكتب"], [

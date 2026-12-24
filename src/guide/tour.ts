@@ -70,7 +70,7 @@ export const steps: Step[] = [
   { page: "Professor AI", at: [".reader"], reader: { tool: "pen" }, point: '[data-tour="pen"]', title: ["The pen", "القلم"],
     body: ["Write and draw on the page like paper. Press the pen again to change its type, colour and thickness. Eraser and Undo are beside it.", "اكتب وارسم على الصفحة كأنها ورقة. اضغط على القلم تاني تغيّر نوعه ولونه وسُمكه. والممحاة والتراجع جنبه."] },
   { page: "Professor AI", at: [".reader"], reader: { panel: "list" }, point: '[data-tour="layers"]', title: ["Highlights: everything you marked", "التظليلات: كل اللي علّمت عليه"],
-    body: ["Your highlights, notes, bookmarks, drawings and covers are all here, sorted by lecture and page. Choose which kinds show on the page.", "تعليمك وملاحظاتك وعلاماتك ورسمك وأغطيتك كلها هنا، مترتبة بالمحاضرة والصفحة. واختار أنهي نوع يظهر على الصفحة."] },
+    body: ["Your highlights, notes, bookmarks and covers are all here, sorted by lecture and page. Choose which kinds show on the page.", "تعليمك وملاحظاتك وعلاماتك وأغطيتك كلها هنا، مترتبة بالمحاضرة والصفحة. واختار أنهي نوع يظهر على الصفحة."] },
   { page: "Professor AI", at: [".reader"], reader: { tool: "pen" }, point: '[data-tour="translate"]', title: ["Translate on the page", "الترجمة على الصفحة"],
     body: ["Press Translate and draw a box around any text: the Arabic appears over the page. You can also select words and press Translate.", "اضغط ترجمة وارسم مربع حوالين أي كلام: العربي بيظهر فوق الصفحة. وممكن كمان تحدد الكلام وتضغط ترجمة."] },
   { page: "Professor AI", at: [".reader"], book: true, done: "card", title: ["Make your first flashcard", "اعمل أول فلاش كارد ليك"],

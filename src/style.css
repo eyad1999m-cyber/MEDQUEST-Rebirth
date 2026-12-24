@@ -36,6 +36,7 @@ button {
   padding: 6px;
   border-radius: 7px;
 }
+:where(button[aria-label], header button[title]):has(> svg:only-child) { justify-content: center; } /* an icon alone sits in the middle of its box */
 button:hover:not(:disabled),
 nav a:hover {
   background-color: rgb(var(--veil) / .07);
@@ -855,7 +856,10 @@ dialog:has(.notice-tabs) { width: min(480px, 94vw); }
 .notice-tabs button[aria-selected="true"] { color: var(--text); border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
 .notice-tabs svg { width: 17px; height: 17px; }
 .notice-tabs .nav-badge { margin: 0; }
-a.notice { color: inherit; text-decoration: none; }
+.notice-row { display: flex; align-items: center; gap: 4px; }
+a.notice { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.notice-x { flex: none; padding: 6px; color: var(--muted); }
+.notice-x svg { width: 17px; height: 17px; }
 a.notice:hover, a.notice:focus-visible { border-color: var(--n); }
 .notice-task { display: block; }
 .friend-news { display: grid; gap: 10px; justify-items: start; margin-bottom: 16px; }
@@ -934,7 +938,7 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 .side-feedback { display: grid; gap: 8px; margin: 0 13px 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgb(var(--veil, 255 255 255) / .04); font-size: 12px; }
 .side-feedback b { font-size: 12px; }
 .fb-stars { display: flex; gap: 2px; }
-.fb-stars button { padding: 3px; border-radius: 6px; }
+.fb-stars button { flex: 1 1 0; min-width: 0; max-width: 44px; justify-content: center; padding: 3px; border-radius: 6px; }
 .fb-stars svg { width: 18px; height: 18px; color: var(--text-3, #8094b4); }
 .fb-stars button.on svg { color: var(--gold); fill: var(--gold); }
 .side-feedback textarea { width: 100%; resize: none; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: rgb(var(--s0, 6 15 30) / .6); color: var(--text); font: inherit; font-size: 12px; }
@@ -1008,7 +1012,7 @@ canvas, .page-fill { direction: ltr; }
 @media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
 /* Phones: keep the heart and brain art faint so the small grey lines on top stay readable. */
 @media (max-width: 740px) { .art:before { opacity: .4; } }
-.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; pointer-events: none; }
+.confetti-fall { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 2; pointer-events: none; }
 .prize-art { display: grid; place-items: center; width: 104px; height: 104px; margin: 0 auto 6px; border-radius: 18px; background: rgb(var(--s2) / .67); border: 1px solid rgb(var(--veil, 255 255 255) / .14); }
 .prize-art > img, .prize-art > .drink-icon, .prize-art > .lv-swatch, .prize-art > .lv-aa { width: 84px; height: 84px; object-fit: contain; display: grid; place-items: center; }
 .prize-art > svg { width: 52px; height: 52px; color: var(--cyan); }

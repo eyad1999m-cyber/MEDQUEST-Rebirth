@@ -101,7 +101,10 @@ a[href]:not(.action):hover > article, article:is(a, button):hover { border-color
 html { -webkit-tap-highlight-color: transparent; }
 button, a, summary, select, [role="button"], [role="radio"], [role="tab"], label, input[type="range"] { touch-action: manipulation; }
 @media (hover: none), (pointer: coarse) {
-  button:not(:disabled), a.action, [role="button"], [role="tab"], [role="radio"], summary { min-height: 44px; min-width: 44px; }
+  button:not(:disabled), a.action, [role="button"], [role="tab"], [role="radio"], summary { min-height: 44px; }
+  /* Only icon buttons need a least width: on a button with words it lets a narrow row squeeze the words out of the box. */
+  :where(button[aria-label], button[title], [role="button"][aria-label], summary) { min-width: 44px; }
+  .side-feedback .fb-min { min-height: 0; min-width: 0; width: 34px; height: 34px; top: 2px; }
   button:not(:disabled):active, a.action:active, [role="radio"]:active, [role="tab"]:active { transform: scale(.95); filter: brightness(1.12); transition-duration: .06s; }
   :where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { min-height: 46px; font-size: 16px; } /* 16px stops iOS zooming into the field */
   input[type="range"] { min-height: 32px; }

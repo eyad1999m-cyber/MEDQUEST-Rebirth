@@ -47,3 +47,13 @@ const at = (day) => ({ topic: "fetus", completedAt: new Date(2026, 11, day, 12).
 assert.deepEqual(planDue([plan], [at(20), at(21), at(22)], "2026-12-22"), []); // studied in Focus Lab counts as done
 assert.deepEqual(planDue([plan], [], "2026-12-31"), []); // the exam passed
 console.log("notify ok");
+
+// Closed bell lines: two challenges from one friend are two lines, a finished one is forgotten, daily lines come back tomorrow.
+{
+  const { friendKeys, pruneHidden, readHidden } = await import("../src/notify/hidden.ts");
+  const keys = friendKeys({ requests: 1, invites: [], duels: ["Sara", "Sara"], rooms: [], decks: [], news: [] });
+  assert.equal(new Set(keys.duels).size, 2);
+  assert.deepEqual(pruneHidden([keys.duels[0], "day:2026-01-01:cX"], keys.duels, "2026-01-01"), [keys.duels[0], "day:2026-01-01:cX"]);
+  assert.deepEqual(pruneHidden([keys.duels[0], "day:2026-01-01:cX"], [], "2026-01-02"), []);
+  assert.deepEqual(readHidden({ getItem: () => "{broken" }), []);
+}

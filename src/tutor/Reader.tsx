@@ -144,6 +144,7 @@ const shaky: Pt[] = Array.from({ length: 137 }, (_, i) => [12 + i, 32 - Math.sin
 /** An iPad calls itself a Mac; no Mac has a touch screen. */
 const isApplePad = () => /iPad|iPhone|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
 const homeKey = "medquest.reader.home-tip"; // set once the student has read how to hide Safari's bars
+const toldKey = "medquest.reader.list-seen"; // set once the student has opened the list with something in it: the red number showed the way
 const isPhone = () => innerWidth <= 899; // the width where book and chat become tabs (reader.css)
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
@@ -883,10 +884,13 @@ export default function Reader({
   /** The colours of the highlights in this book: the four named ones, then every highlighter colour used. */
   const tint = (a: Annotation) => (a.kind === "highlight" ? a.category : a.kind === "drawing" ? a.color.toLowerCase() : "");
   const marks = notes.filter(a => chipOf(a) === "highlight"), tints = [...new Set([...fixed, ...Object.keys(ownTints), ...sortForList(marks).map(tint)])];
+  const listable = notes.filter(a => chipOf(a) !== "drawing"); // pen strokes, shapes and pictures stay on the page only: a line each would bury the rest
+  const [told, setTold] = useState(() => { try { return !!localStorage.getItem(toldKey); } catch { return false; } });
+  useEffect(() => { if (panel !== "list" || told || !listable.length) return; setTold(true); try { localStorage.setItem(toldKey, "1"); } catch { /* storage blocked */ } }, [panel, listable.length, told]);
   const tintName = (c: string) => (c in categories ? c : ownTints[c] || "");
   useEffect(() => { try { localStorage.setItem(tintKey, JSON.stringify(ownTints)); } catch { /* storage blocked */ } }, [ownTints]);
   const chosen = tints.filter(c => colors.has(c)); // a colour that is gone no longer filters
-  const listed = sortForList(notes.filter(a => (filter === "all" || chipOf(a) === filter) && !(chipOf(a) === "highlight" && chosen.length && !chosen.includes(tint(a)))));
+  const listed = sortForList(listable.filter(a => (filter === "all" || chipOf(a) === filter) && !(chipOf(a) === "highlight" && chosen.length && !chosen.includes(tint(a)))));
 
   // ---- drawing ----
   function point(e: React.PointerEvent, on: Element = e.currentTarget): [number, number] {
@@ -1725,7 +1729,7 @@ export default function Reader({
         {rail ? (
           <div className="reader-rail" role="toolbar" aria-label={i18n("Book bar")}>
             <button data-tour="topics" title={i18n("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /><small>{i18n("Topics")}</small></button>
-            <button data-tour="layers" title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers /><small>{i18n("Highlights")}</small>{notes.length > 0 && <i className="count">{notes.length}</i>}</button>
+            <button data-tour="layers" title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers /><small>{i18n("Highlights")}</small>{!told && listable.length > 0 && <i className="rail-count">{listable.length}</i>}</button>
             <button title={i18n("Search in file")} aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /><small>{i18n("Search")}</small></button>
             <hr />
             <button title={i18n("Bookmark this page")} disabled={!file} onClick={addBookmark}><BookmarkPlus /><small>{i18n("Bookmark")}</small></button>
@@ -2073,9 +2077,9 @@ export default function Reader({
               <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>{i18n("All")}</button>
               {kinds.map(([k, name]) => (
                 <span key={k} className="kind-chip">
-                  <button aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                  {k === "drawing" ? <span>{i18n(name)}</span> : <button aria-pressed={filter === k} onClick={() => setFilter(k)}>
                     {i18n(name)}
-                  </button>
+                  </button>}
                   <button title={(shown.has(k) ? "Hide " : "Show ") + name.toLowerCase()} aria-pressed={!shown.has(k)}
                     onClick={() => setShown(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })}>
                     {shown.has(k) ? <Eye /> : <EyeOff />}
