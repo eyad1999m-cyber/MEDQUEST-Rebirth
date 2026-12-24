@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Eraser, PenLine, Plus, Trash2, Undo2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eraser, PenLine, Plus, Trash2, Undo2, X } from "lucide-react";
 import { trf } from "../hospital/words";
 import { tr } from "../i18n";
 import type { InkLine, Note } from "./annotations";
 import { pressed, smoothing, steady, type Pt } from "./inkPath";
 
-// The study notebook: lined pages written with the pen beside the book. Each page is a note, kept with the book page it was started on.
+// The study notebook: lined pages written with the pen beside the book. Every book page has a notebook of its own; each sheet in it is a note.
 const W = 1000, H = 1400, K = H / W, inks = ["#1b2540", "#2456d6", "#d8344f", "#1d8a55", "#7a3fd1"], widths = [0.0025, 0.004, 0.007];
 const round = (n: number) => Math.round(n * 10000) / 10000;
 type Draw = (key: string, pts: Pt[], color: string, width: number, style?: string, opacity?: number, sharp?: string, press?: number[]) => ReactNode;
@@ -26,8 +26,8 @@ export function NotePaper({ ink, draw, id }: { ink: InkLine[]; draw: Draw; id: s
   </>;
 }
 
-export function Notebook({ pages, start, fresh, save, remove, close, go, draw, pen }: {
-  pages: Note[]; start: Note; fresh: () => Note; save: (n: Note) => void; remove: (id: string) => void; close: () => void; go: (page: number) => void;
+export function Notebook({ pages, start, fresh, save, remove, close, draw, pen }: {
+  pages: Note[]; start: Note; fresh: () => Note; save: (n: Note) => void; remove: (id: string) => void; close: () => void;
   draw: Draw; pen: { style: string; feel: number; smooth: number; finger: boolean };
 }) {
   const [note, setNote] = useState(start), [live, setLive] = useState<InkLine | null>(null);
@@ -94,12 +94,12 @@ export function Notebook({ pages, start, fresh, save, remove, close, go, draw, p
 
   return (
     <aside className="notebook" aria-label={tr("Study notebook")}>
+      <h3 className="nb-of">{trf("Notebook of page {n}", { n: note.page })}</h3>
       <div className="nb-top">
         <button aria-label={tr("Previous page")} title={tr("Previous page")} disabled={here < 1} onClick={() => turn(here - 1)}><ChevronLeft /></button>
         <b>{here + 1} / {total}</b>
         <button aria-label={tr("Next page")} title={tr("Next page")} disabled={here >= pages.length - 1} onClick={() => turn(here + 1)}><ChevronRight /></button>
         <button aria-label={tr("New notebook page")} title={tr("New notebook page")} disabled={at < 0} onClick={() => show(fresh())}><Plus /></button>
-        <button className="nb-from" title={tr("Go to this page of the book")} onClick={() => go(note.page)}><BookOpen /> {note.page}</button>
         <span className="reader-spacer" />
         {at >= 0 && <button aria-label={tr("Delete this page")} title={tr("Delete this page")} onClick={() => { remove(note.id); const next = pages[at + 1] ?? pages[at - 1]; show(next ?? fresh()); }}><Trash2 /></button>}
         <button aria-label={tr("Close")} title={tr("Close")} onClick={close}><X /></button>

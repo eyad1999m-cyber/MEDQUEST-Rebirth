@@ -4,7 +4,7 @@ export const ar1: Record<string, string> = {
   "1 · Missions": "١ · المهام", "2 · Study Plan": "٢ · خطة المذاكرة", "3 · Shop": "٣ · المتجر",
   "A classmate wants to add you": "زميل عايز يضيفك", "A solid bar that hides text; click it later to peek": "شريط يخفي النص، اضغط عليه بعدين لتشوفه",
   "AI tool for the topic in the message box": "أداة ذكاء اصطناعي للموضوع اللي في الخانة", Accept: "قبول", "Accept their request": "اقبل طلبهم", "Account options": "خيارات الحساب", Accuracy: "الدقة",
-  Add: "إضافة", "Add Sample": "إضافة عينة", "Add a page note": "أضف ملاحظة للصفحة", "Add a task": "أضف مهمة", "Add a topic by hand": "أضف موضوع يدوي", "Add choice": "أضف اختيار",
+  Add: "إضافة", "Add Sample": "إضافة عينة", "Add a task": "أضف مهمة", "Add a topic by hand": "أضف موضوع يدوي", "Add choice": "أضف اختيار",
   "Add friends first, then invite them here.": "أضف أصدقاء الأول، وبعدين ادعيهم هنا.", "Add question": "أضف سؤال",
   "Add your books in the Library, then pick up from the last page you read.": "أضف كتبك في المكتبة وكمّل من آخر صفحة قرأتها.",
   "Add your exam date and your book's lectures, and MEDQUEST builds a day-by-day plan with reviews.": "أضف تاريخ الامتحان ومحاضرات الكتاب وMEDQUEST يبني لك خطة يوم بيوم مع مراجعات.",

@@ -861,9 +861,9 @@ export default function Reader({
     save({ ...base(), page: selection.page, kind: "highlight", text: selection.text, category, rects: selection.rects, start, end, image: selection.image } as Highlight);
     clearSelection();
   }
-  function addNote(quote?: Selection) {
+  function addNote(quote: Selection) {
     if (!file) return;
-    const a = { ...base(quote?.page), kind: "note" as const, body: "", quote: quote?.text, rects: quote?.rects };
+    const a = { ...base(quote.page), kind: "note" as const, body: "", quote: quote.text, rects: quote.rects };
     save(a);
     setEditing({ id: a.id, value: "" });
     setPanel("list");
@@ -1432,9 +1432,11 @@ export default function Reader({
 
   /** Jumps to a page from the list; on a phone the list covers the page, so it closes. */
   const jumpTo = (n: number) => { go(n); if (isPhone()) setPanel(""); };
-  /** The study notebook at one of its pages; with none given, the last page written for this book page, or a new one. */
+  /** The notebook of a book page: opens at the last sheet written there, or a new one. A sheet opened from the list brings the book to its page. */
   const inkNotes = sortForList(notes).filter((a): a is Note => a.kind === "note" && !!a.ink), freshInk = (): Note => ({ ...base(), kind: "note", body: "", ink: [] });
-  const openBook = (a?: Note) => { if (!file) return; endTyping(); clearSelection(); setPanel(""); setInkPage(a ?? inkNotes.filter(x => x.page === page).at(-1) ?? freshInk()); };
+  const hereInk = () => inkNotes.filter(x => x.page === page).at(-1) ?? freshInk();
+  const openBook = (a?: Note) => { if (!file) return; endTyping(); clearSelection(); setPanel(""); setInkPage(a ?? hereInk()); if (a && a.page !== page) go(a.page); };
+  useEffect(() => { setInkPage(p => p && p.page !== page ? hereInk() : p); }, [page]); // eslint-disable-line react-hooks/exhaustive-deps -- turning the book turns to that page's notebook
   const annItem = (a: Annotation) => (
         <li key={a.id} className={a.kind}>
           <div className="row">
@@ -1743,7 +1745,6 @@ export default function Reader({
             <button title={i18n("Search in file")} aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /><small>{i18n("Search")}</small></button>
             <hr />
             <button title={i18n("Bookmark this page")} disabled={!file} onClick={addBookmark}><BookmarkPlus /><small>{i18n("Bookmark")}</small></button>
-            <button title={i18n("Add a page note")} disabled={!file} onClick={() => addNote()}><StickyNote /><small>{i18n("Note")}</small></button>
             <button data-tour="notebook" title={i18n("Study notebook: write with the pen")} disabled={!file} aria-pressed={!!inkPage} onClick={() => inkPage ? setInkPage(null) : openBook()}><NotebookPen /><small>{i18n("Notebook")}</small></button>
             <button title={i18n("Select an area (scanned books)")} disabled={!file} aria-pressed={area && !areaTr} onClick={() => { endTyping(); setArea(!(area && !areaTr)); setAreaTr(false); setDraw(false); setSheet(""); clearSelection(); }}><Scan /><small>{i18n("Area")}</small></button>
             <button className={voiceNotes.recording ? "on-air" : undefined} data-tour="voice" title={i18n("Voice recordings")} disabled={!file} aria-expanded={panel === "voice"} onClick={() => setPanel(panel === "voice" ? "" : "voice")}><Mic /><small>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</small></button>
@@ -2081,8 +2082,8 @@ export default function Reader({
             </ul>
           </aside>
         )}
-        {inkPage && file && <Notebook key={inkPage.id} pages={inkNotes} start={inkPage} fresh={freshInk} save={a => save(a, false)} remove={id => { remove(id); setNotice(i18n("Notebook page deleted. Undo at the top brings it back.")); }}
-          close={() => setInkPage(null)} go={go} draw={strokeEl} pen={pen} />}
+        {inkPage && file && <Notebook key={inkPage.id} pages={inkNotes.filter(x => x.page === inkPage.page)} start={inkPage} fresh={freshInk} save={a => save(a, false)} remove={id => { remove(id); setNotice(i18n("Notebook page deleted. Undo at the top brings it back.")); }}
+          close={() => setInkPage(null)} draw={strokeEl} pen={pen} />}
         {panel === "list" && (
           <aside className="reader-panel">
             <div className="split"><h3>{i18n("Annotations")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
