@@ -127,7 +127,8 @@ export function livePrompt(c: ReaderContext) {
 
 /** Full prompt for the student's own AI site: the MEDQUEST rules plus the request. */
 export function sitePrompt(c: ReaderContext) {
-  return `${c.tool === "Translate" ? translateGuidelines : professorGuidelines}\n\n---\n\n${livePrompt(c)}`;
+  // The story and diagram rules stay on our server: with them the pre-filled link gets too long for a URL.
+  return `${c.tool === "Translate" ? translateGuidelines : professorGuidelines.replace(/\n- (Story of|You cannot draw)[^\n]*/g, "")}\n\n---\n\n${livePrompt(c)}`;
 }
 
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n) + "…" : s);
