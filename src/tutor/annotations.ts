@@ -7,7 +7,8 @@ export const categories = {
   Confusing: "#b08cff",
   Revise: "#4be6a0",
 } as const;
-export type Category = keyof typeof categories;
+/** One of the four named ones, or a colour the student added. */
+export type Category = keyof typeof categories | `#${string}`;
 
 /** A rectangle in page-relative units (0..1 of page width/height), so it survives zoom changes. */
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -108,7 +109,7 @@ export type Tool = (typeof tools)[number];
 export const levels = ["Very Simple", "Medical Student", "Advanced/Exam Level"] as const;
 export type Level = (typeof levels)[number];
 
-export type Quote = { text: string; page: number; category?: Category; image?: string };
+export type Quote = { text: string; page: number; category?: string; image?: string };
 export type ReaderContext = {
   fileName: string;
   scope: "selection" | "page" | "topic";

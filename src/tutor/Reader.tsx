@@ -4,7 +4,7 @@ import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../lib
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Wand2, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, Wand2, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
@@ -59,6 +59,10 @@ const markStyles: [string, string][] = [["free", "Freehand"], ["real", "Real mar
 const straight = (style?: string) => style === "round" || style === "square";
 /** A pen or highlighter kept for one-tap use, in every book. */
 type Fav = { tool: "pen" | "marker"; style: string; color: string; width: number; opacity: number };
+/** Highlight colours the student added or named: colour to name. */
+const tintKey = "medquest.reader.colours.v1";
+const readTints = (): Record<string, string> => { try { const o = JSON.parse(localStorage.getItem(tintKey) ?? "{}"); return Object.fromEntries(Object.entries(o ?? {}).filter((e): e is [string, string] => /^#[0-9a-f]{6}$/.test(e[0]) && typeof e[1] === "string")); } catch { return {}; } };
+const fixed = Object.keys(categories) as Category[], tintColor = (c: string) => categories[c as keyof typeof categories] ?? c;
 const favKey = "medquest.reader.favourites.v1", sameFav = (a: Fav, b: Fav) => a.tool === b.tool && a.style === b.style && a.color === b.color && a.width === b.width && a.opacity === b.opacity;
 const readFavs = (): Fav[] => { try { const l = JSON.parse(localStorage.getItem(favKey) ?? "[]"); return Array.isArray(l) ? l.filter(f => f && (f.tool === "pen" || f.tool === "marker") && typeof f.color === "string") : []; } catch { return []; } };
 /** Four shades to a column. */
@@ -401,6 +405,7 @@ export default function Reader({
     [mark, setMark] = useState<{ id: string; n: number; x: number; y: number; text: string } | null>(null), // what a clicked marker covers
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Chip | "all">("all"),
+    [ownTints, setOwnTints] = useState(readTints), [tintEdit, setTintEdit] = useState(false), [newTint, setNewTint] = useState({ color: "#ff8a3d", name: "" }),
     [colors, setColors] = useState<Set<string>>(new Set()), // empty: every highlight colour
     [dragging, setDragging] = useState(false),
     [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
@@ -859,8 +864,10 @@ export default function Reader({
   const onSheet = (n: number) => notes.filter(a => a.page === n && shown.has(chipOf(a)));
   /** The colours of the highlights in this book: the four named ones, then every highlighter colour used. */
   const tint = (a: Annotation) => (a.kind === "highlight" ? a.category : a.kind === "drawing" ? a.color.toLowerCase() : "");
-  const marks = notes.filter(a => chipOf(a) === "highlight"), tints = [...new Set([...Object.keys(categories), ...sortForList(marks).map(tint)])].filter(c => marks.some(a => tint(a) === c));
-  const chosen = tints.filter(c => colors.has(c)); // a colour whose last highlight is gone no longer filters
+  const marks = notes.filter(a => chipOf(a) === "highlight"), tints = [...new Set([...fixed, ...Object.keys(ownTints), ...sortForList(marks).map(tint)])];
+  const tintName = (c: string) => (c in categories ? c : ownTints[c] || "");
+  useEffect(() => { try { localStorage.setItem(tintKey, JSON.stringify(ownTints)); } catch { /* storage blocked */ } }, [ownTints]);
+  const chosen = tints.filter(c => colors.has(c)); // a colour that is gone no longer filters
   const listed = sortForList(notes.filter(a => (filter === "all" || chipOf(a) === filter) && !(chipOf(a) === "highlight" && chosen.length && !chosen.includes(tint(a)))));
 
   // ---- drawing ----
@@ -1389,20 +1396,20 @@ export default function Reader({
   const annItem = (a: Annotation) => (
         <li key={a.id} className={a.kind}>
           <div className="row">
-            {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "drawing" && a.tool === "marker" ? <i className="dot" style={{ background: a.color }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
+            {a.kind === "highlight" ? <i className="dot" style={{ background: tintColor(a.category) }} /> : a.kind === "drawing" && a.tool === "marker" ? <i className="dot" style={{ background: a.color }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
             <button className="go" onClick={() => jumpTo(a.page)} title={whereIs(a.page)}><CornerDownLeft /> {trf("Page {n}", { n: a.page })}</button>
             <span className="reader-spacer" />
             {a.kind === "drawing" && a.tool === "marker" && a.text && <>
-              <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text!, page: a.page }])}><MessageSquarePlus /></button>
-              <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text!, page: a.page }])}><Sparkles /></button>
+              <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text!, page: a.page, category: tintName(tint(a)) }])}><MessageSquarePlus /></button>
+              <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text!, page: a.page, category: tintName(tint(a)) }])}><Sparkles /></button>
             </>}
             {a.kind === "highlight" && (
               <>
                 <select aria-label={i18n("Category")} value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
-                  {Object.keys(categories).map(c => <option key={c} value={c}>{i18n(c)}</option>)}
+                  {[...new Set([...fixed, ...Object.keys(ownTints), a.category])].map(c => <option key={c} value={c} data-own="">{tintName(c) || c}</option>)}
                 </select>
-                <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
-                <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
+                <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: tintName(a.category) }])}><MessageSquarePlus /></button>
+                <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: tintName(a.category), image: a.image }])}><Sparkles /></button>
               </>
             )}
             <button title={i18n("Delete")} onClick={() => remove(a.id)}><Trash2 /></button>
@@ -1417,7 +1424,7 @@ export default function Reader({
               <div className="row"><button className="primary">{i18n("Save")}</button><button type="button" onClick={() => setEditing(null)}>{i18n("Cancel")}</button></div>
             </form>
           ) : (
-            <p dir="auto" onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
+            <p dir="auto" data-own={a.kind === "drawing" && !a.text ? undefined : ""} onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
               {label(a) || <em>{i18n("Empty note. Click to write.")}</em>}
             </p>
           )}
@@ -1734,7 +1741,7 @@ export default function Reader({
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
-                    ? a.rects.map((r, i) => <i key={a.id + i} title={a.category} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: categories[a.category] }} />)
+                    ? a.rects.map((r, i) => <i key={a.id + i} title={tintName(a.category)} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: tintColor(a.category) }} />)
                     : [])}
                 </div>
                 <svg className="ink-layer" width={w} height={h} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else if (e.pointerType === "touch") dropStroke(); else endStroke(); }}>
@@ -1841,9 +1848,10 @@ export default function Reader({
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
                 </div>
                 <div className="row">
-                  {(Object.keys(categories) as Category[]).map(c => (
-                    <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{i18n(c)}</button>
+                  {[...fixed, ...Object.keys(ownTints) as Category[]].map(c => (
+                    <button key={c} className="cat" aria-label={tintName(c) || trf("Highlighter colour {c}", { c })} onClick={() => highlight(c)}><i style={{ background: tintColor(c) }} /><span data-own="">{tintName(c)}</span></button>
                   ))}
+                  <button className="cat" onClick={() => { setPanel("list"); setFilter("highlight"); setTintEdit(true); }}><Palette /> {i18n("Customise colours")}</button>
                   <button className="cat" onClick={() => addNote(selection)}><StickyNote /> {i18n("Note")}</button>
                   {!selection.image && (pending ? (
                     <button className="cat card-go" onClick={() => cardSide(pending.side === "front" ? "back" : "front")}><SquareStack /> Save as card {pending.side === "front" ? "back" : "front"}</button>
@@ -2039,15 +2047,25 @@ export default function Reader({
                 </span>
               ))}
             </div>
-            {(filter === "all" || filter === "highlight") && tints.length > 1 && <div className="chips tints" role="group" aria-label={i18n("Filter by colour")}>
+            {(filter === "all" || filter === "highlight") && <><div className="chips tints" role="group" aria-label={i18n("Filter by colour")}>
               {tints.map(c => (
-                <button key={c} aria-pressed={chosen.includes(c)} aria-label={c in categories ? undefined : trf("Highlighter colour {c}", { c })}
+                <button key={c} aria-pressed={chosen.includes(c)} aria-label={tintName(c) ? undefined : trf("Highlighter colour {c}", { c })}
                   onClick={() => { setColors(new Set(chosen.includes(c) ? chosen.filter(x => x !== c) : [...chosen, c])); setFilter("highlight"); }}>
-                  <i className="dot" style={{ background: categories[c as Category] ?? c }} />{c in categories && i18n(c)} <small>{marks.filter(a => tint(a) === c).length}</small>
+                  <i className="dot" style={{ background: tintColor(c) }} /><span data-own="">{tintName(c)}</span> <small>{marks.filter(a => tint(a) === c).length}</small>
                 </button>
               ))}
               {!!chosen.length && <button onClick={() => setColors(new Set())}><X /> {i18n("Show every colour")}</button>}
-            </div>}
+              <button className="tint-set" aria-expanded={tintEdit} onClick={() => setTintEdit(!tintEdit)}><Palette /> {i18n("Customise colours")}</button>
+            </div>
+            {tintEdit && <form className="tint-edit" onSubmit={e => { e.preventDefault(); setOwnTints({ ...ownTints, [newTint.color.toLowerCase()]: newTint.name.trim() }); setNewTint({ ...newTint, name: "" }); }}>
+              {tints.filter(c => !(c in categories)).map(c => { const used = marks.some(a => tint(a) === c); return (
+                <div key={c} className="row"><i className="dot" style={{ background: c }} />
+                  <input aria-label={trf("Highlighter colour {c}", { c })} maxLength={30} placeholder={i18n("Name this colour")} value={ownTints[c] ?? ""} onChange={e => setOwnTints({ ...ownTints, [c]: e.target.value })} />
+                  {c in ownTints && <button type="button" title={i18n(used ? "Remove the name (your highlights stay)" : "Delete")} onClick={() => setOwnTints(Object.fromEntries(Object.entries(ownTints).filter(([k]) => k !== c)))}><Trash2 /></button>}</div>); })}
+              <div className="row"><input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={newTint.color} onChange={e => setNewTint({ ...newTint, color: e.target.value })} />
+                <input aria-label={i18n("Name of the new colour")} maxLength={30} required placeholder={i18n("Name of the new colour")} value={newTint.name} onChange={e => setNewTint({ ...newTint, name: e.target.value })} />
+                <button className="primary">{i18n("Add")}</button></div>
+            </form>}</>}
             {!listed.length && <small>{i18n("Nothing yet. Select text on the page to highlight it or add a note.")}</small>}
             <ul className="notes">
               {groupedList()}
