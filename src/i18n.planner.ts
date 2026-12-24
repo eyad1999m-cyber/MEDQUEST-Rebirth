@@ -15,5 +15,10 @@ export const arPlanner: Record<string, string> = {
   "Speed test": "اختبار السرعة", "Read 3 or more pages of your book the way you really study, then come back and press Check. The plan is built on your own minutes a page.": "اقرأ 3 صفحات أو أكتر من كتابك بالطريقة اللي بتذاكر بيها فعلًا، وارجع واضغط تحقق. الخطة بتتبني على دقايقك للصفحة.",
   "Start the test in the reader": "ابدأ الاختبار في القارئ", "Check my result": "تحقق من نتيجتي", "Not enough yet: read at least 3 pages for 10 seconds or more each.": "لسه مش كفاية: اقرأ 3 صفحات على الأقل، كل صفحة 10 ثواني أو أكتر.",
   "You take about {m} min a page ({n} pages). Pace set to ×{p}.": "بتاخد حوالي {m} دقيقة للصفحة ({n} صفحات). السرعة اتظبطت على ×{p}.",
+  "Hold and drag down to pick many": "امسك واسحب لتحت عشان تختار كتير", "On a tablet: hold the ⠿ handle and drag up or down to pick many topics.": "على التابلت: امسك علامة ⠿ واسحب لفوق أو لتحت عشان تختار مواضيع كتير.",
+  "Choose a book in Content first.": "اختار كتاب من Content الأول.", "Your reading speed": "سرعة قراءتك",
+  "You take about {m} min a page ({n} pages measured). The plan uses ×{p}.": "بتاخد حوالي {m} دقيقة للصفحة (اتقاس من {n} صفحات). الخطة بتستخدم ×{p}.",
+  "Not measured yet. Read 3 pages in the reader (10 seconds or more each); the reader times every page.": "لسه ما اتقاسش. اقرأ 3 صفحات في القارئ (10 ثواني أو أكتر لكل صفحة)، والقارئ بيحسب وقت كل صفحة.",
+  "Start a test in the reader": "ابدأ اختبار في القارئ", "Use my speed (×{p})": "استخدم سرعتي (×{p})",
   "Shift-click to pick a range.": "اضغط Shift وانت بتحدد عشان تختار مجموعة ورا بعض.", "No topic matches.": "مفيش موضوع مطابق.",
 };

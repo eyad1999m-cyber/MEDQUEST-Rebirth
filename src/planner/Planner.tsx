@@ -234,20 +234,20 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
           </select>
           <small>{tr("The plan learns your real speed from the time you spend on each page in the reader, and offers to adjust.")}</small>
         </label>
-        {bookId && <div className="pl-speedtest">
+        <div className="pl-speedtest">
           <b>{tr("Speed test")}</b>
           <small>{tr("Read 3 or more pages of your book the way you really study, then come back and press Check. The plan is built on your own minutes a page.")}</small>
           <div className="pl-row">
-            <button type="button" onClick={() => openInReader(bookId, Math.max(1, topics.find(t => t.fileId === bookId)?.from ?? 1))}>{tr("Start the test in the reader")}</button>
-            <button type="button" onClick={() => {
+            <button type="button" disabled={!bookId} onClick={() => openInReader(bookId, Math.max(1, topics.find(t => t.fileId === bookId)?.from ?? 1))}>{tr("Start the test in the reader")}</button>
+            <button type="button" disabled={!bookId} onClick={() => {
               const r = measuredPace(readPageTimes(bookId), mpp);
               if (!r) return setTestNote(tr("Not enough yet: read at least 3 pages for 10 seconds or more each."));
               setPace(String(r.pace));
               setTestNote(tr("You take about {m} min a page ({n} pages). Pace set to ×{p}.").replace("{m}", String(r.minutes)).replace("{n}", String(r.pages)).replace("{p}", String(r.pace)));
             }}>{tr("Check my result")}</button>
           </div>
-          <small role="status">{testNote}</small>
-        </div>}
+          <small role="status">{bookId ? testNote : tr("Choose a book in Content first.")}</small>
+        </div>
         <div className="pl-row">
           <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
           <label>{tr("Revision before exam (%)")}<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
@@ -314,12 +314,15 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
                   <button type="button" onClick={() => setMany(shown.map(x => x.i), true)}>{tr("All")}{q ? ` (${shown.length})` : ""}</button>
                   <button type="button" onClick={() => setMany(shown.map(x => x.i), false)}>{tr("None")}</button>
                 </div>
-                <small>{tr("Click a topic to pick it")}{found.length > 8 ? " · " + tr("Shift-click to pick a range.") : ""} · {tr("Double-click a name to rename it.")}</small>
+                <small>{tr("On a tablet: hold the ⠿ handle and drag up or down to pick many topics.")} {tr("Click a topic to pick it")}{found.length > 8 ? " · " + tr("Shift-click to pick a range.") : ""} · {tr("Double-click a name to rename it.")}</small>
                 <ol>
                   {shown.map(({ t, i }) => (
-                    <li key={i} className={t.on ? "on" : "off"}
+                    <li key={i} data-i={i} className={t.on ? "on" : "off"}
                       onPointerDown={e => { if (e.button !== 0 || (e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).type !== "checkbox" && !(e.target as HTMLInputElement).readOnly) return; guard.current = true; shift.current = e.shiftKey; brush.current = !t.on; toggle(i, !t.on); }}
                       onPointerEnter={e => { if (brush.current !== null && e.buttons === 1 && found[i].on !== brush.current) { setMany([i], brush.current); anchor.current = i; } }}>
+                      <span className="pl-grip" role="presentation" title={tr("Hold and drag down to pick many")}
+                        onPointerDown={e => { e.stopPropagation(); guard.current = true; brush.current = !t.on; toggle(i, !t.on); }}
+                        onPointerMove={e => { if (brush.current === null) return; const r = document.elementFromPoint(e.clientX, e.clientY)?.closest("li[data-i]"), j = r ? Number(r.getAttribute("data-i")) : -1; if (j >= 0 && found[j].on !== brush.current) setMany([j], brush.current); }}>⠿</span>
                       <input type="checkbox" aria-label={`${tr("Use")} ${t.title}`} checked={t.on} onChange={e => { if (guard.current) return; shift.current = false; toggle(i, e.target.checked); }} />
                       <input aria-label={tr("Topic name")} maxLength={120} value={t.title} readOnly={editing !== i} autoFocus={editing === i} title={tr("Double-click to rename")}
                         onDoubleClick={() => setEditing(i)} onBlur={() => setEditing(-1)} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
@@ -362,15 +365,15 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
         {!!topics.length && <small>{topics.length} topics · {hours(topics.reduce((a, t) => a + t.minutes, 0))} of study</small>}
       </section>
 
-      <section className="pl-card pl-listcard">
-        <h2><BookOpen /> {tr("Your book's topics")}</h2>
+      <details className="pl-card pl-listcard" open>
+        <summary><h2><BookOpen /> {tr("Your book's topics")}</h2></summary>
         <small>{tr("Write or paste the topics you need, one per line. Add a line PDF (53-59) under a topic to give its pages in your PDF; otherwise the site finds the topic inside your book above.")}</small>
         <textarea rows={6} value={list} placeholder={"Ectopic pregnancy\nPreeclampsia\nPlacenta previa"} onChange={e => setList(e.target.value)} aria-label={tr("Your book's topics")} />
         <div className="pl-row">
           <button type="button" className="pl-primary" disabled={!list.trim()} onClick={findList}>{tr("Find them in my book and add to the plan")}</button>
         </div>
         <p role="status" className="pl-hint">{listNote}</p>
-      </section>
+      </details>
 
       <div className="pl-actions">
         <p role="alert">{error}</p>
@@ -395,6 +398,8 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
   const byDay = (d: string) => plan.tasks.filter(t => t.day === d);
   const missed = plan.tasks.filter(t => !t.done && t.day < now).length;
   const left = daysBetween(now, plan.examDate);
+  const bookTimes = Object.fromEntries(plan.topics.flatMap(t => t.fileId ? [[t.fileId, readPageTimes(t.fileId)]] : [])), speedBook = plan.topics.find(t => t.fileId);
+  const mine = measuredPace(Object.fromEntries(Object.values(bookTimes).flatMap(o => Object.values(o)).map((v, i) => [i + 1, v])), 1), fit = learnedPace(plan, bookTimes, 3);
   const learned = plan.mode === "auto" ? learnedPace(plan, Object.fromEntries(plan.topics.flatMap(t => t.fileId ? [[t.fileId, readPageTimes(t.fileId)]] : []))) : null, cur = plan.pace ?? 1;
   const check = plan.mode === "auto" ? replan(plan, now) : null; // only for the "does it fit" warning
   // Moving a task or changing its time is the student's own decision: Replan keeps it (pinned).
@@ -492,6 +497,14 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
         <Ring value={studyTotal ? focusTotal / studyTotal : 0} big={hours(focusTotal)} small="in Focus Lab" tone="mint" />
         <div className="pl-head-opts">
         <div className="pl-tiles">
+        {speedBook && <div className="pl-review-days pl-speedtile">
+          <b>{tr("Your reading speed")}</b>
+          <small>{mine ? tr("You take about {m} min a page ({n} pages measured). The plan uses ×{p}.").replace("{m}", String(mine.minutes)).replace("{n}", String(mine.pages)).replace("{p}", String(plan.pace ?? 1)) : tr("Not measured yet. Read 3 pages in the reader (10 seconds or more each); the reader times every page.")}</small>
+          <div className="pl-row">
+            <button type="button" onClick={() => openInReader(speedBook.fileId!, speedBook.from)}>{tr("Start a test in the reader")}</button>
+            {fit !== null && fit !== (plan.pace ?? 1) && <button type="button" onClick={() => { const p = { ...plan, pace: fit }; update(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p); }}>{tr("Use my speed (×{p})").replace("{p}", String(fit))}</button>}
+          </div>
+        </div>}
         <label className="pl-review-days">Hours a day (most)
           <input type="number" min="0.25" max="16" step="0.25" defaultValue={plan.dailyMinutes / 60}
             onBlur={e => { const m = Math.round(+e.target.value * 60); if (m >= 15 && m <= 960 && m !== plan.dailyMinutes) update({ ...plan, dailyMinutes: m }); else e.target.value = String(plan.dailyMinutes / 60); }} />

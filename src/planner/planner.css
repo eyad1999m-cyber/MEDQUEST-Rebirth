@@ -278,8 +278,8 @@
 .pl-found-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pl-found-head label { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; font-weight: 600; }
 .pl-found ol { display: grid; gap: 4px; max-height: 320px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
-.pl-found li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 10px; padding: 4px 6px; border-radius: 8px; }
-.pl-found li small { grid-column: 2; }
+.pl-found li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 2px 10px; padding: 4px 6px; border-radius: 8px; }
+.pl-found li small { grid-column: 3; }
 .pl-found li:hover { background: rgb(var(--veil) / .03); }
 .pl-found li.off input:not([type="checkbox"]) { opacity: .45; text-decoration: line-through; }
 .planner .pl-found li input:not([type="checkbox"]) { min-width: 0; padding: 6px 8px; }
@@ -371,3 +371,8 @@
 
 .pl-speedtest { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1px dashed rgb(var(--veil) / .16); background: rgb(var(--veil) / .03); }
 .pl-speedtest small { color: var(--muted); }
+.pl-grip { touch-action: none; cursor: grab; user-select: none; padding: 6px 8px; color: var(--muted); font-size: 18px; line-height: 1; }
+.pl-listcard > summary { cursor: pointer; list-style: none; }
+.pl-listcard > summary h2 { display: inline-flex; gap: 8px; margin: 0; }
+.pl-listcard[open] > summary { margin-bottom: 8px; }
+.pl-speedtile .pl-row { display: flex; flex-wrap: wrap; gap: 8px; }

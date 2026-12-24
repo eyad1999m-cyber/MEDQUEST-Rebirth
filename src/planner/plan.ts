@@ -226,7 +226,7 @@ export function tickFromSessions(plan: Plan, sessions: { topic: string; complete
 
 /** Pace the student's own reading points to: seconds kept on pages of the plan's lectures against the minutes the book's
  *  size gives those pages. times: fileId -> page -> seconds. null until 10 pages are measured (too little to learn from). */
-export function learnedPace(plan: Plan, times: Record<string, Record<number, number>>) {
+export function learnedPace(plan: Plan, times: Record<string, Record<number, number>>, minPages = 10) {
   let pages = 0, planned = 0, real = 0;
   for (const t of plan.topics) {
     const rs = t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to]] : [];
@@ -234,7 +234,7 @@ export function learnedPace(plan: Plan, times: Record<string, Record<number, num
     const perPage = t.minutes / rs.reduce((a, [x, y]) => a + y - x + 1, 0);
     for (const [x, y] of rs) for (let n = x; n <= y; n++) { const s = times[t.fileId]?.[n]; if (s) { pages++; planned += perPage; real += s / 60; } }
   }
-  if (pages < 10 || planned <= 0) return null;
+  if (pages < minPages || planned <= 0) return null;
   return Math.round(Math.min(2.5, Math.max(0.5, real / planned)) * 20) / 20;
 }
 
