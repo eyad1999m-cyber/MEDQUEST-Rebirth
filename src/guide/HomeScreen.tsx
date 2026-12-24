@@ -102,7 +102,7 @@ function Scene({ device, step, prev }: { device: Device; step: number; prev: num
       <g clipPath={`url(#home-${device})`}>
         {(prev === null ? [step] : [prev, step]).map((i) => {
           const { press, view } = screen(device, shots[i]);
-          return <g key={i} className={"home-layer" + (shots[i].at === "app" ? " app" : "")}><g className={press && "home-near"} style={press && { transformOrigin: `${press[0]}px ${press[1]}px`, "--near": !pad ? 1.15 : shots[i].at === "window" ? 1.35 : 1.7 } as CSSProperties}>{view}</g></g>;
+          return <g key={i} className={"home-layer" + (shots[i].at === "app" ? " app" : "")}><g className={press && "home-near"} style={press && { transformOrigin: `${press[0]}px ${press[1]}px`, "--near": !pad ? (shots[i].photo ? 1.08 : 1.15) : shots[i].at === "window" ? 1.35 : 1.7 } as CSSProperties}>{view}</g></g>;
         })}
         <g key={step} className={"home-hand" + (to ? "" : " gone")} style={{ "--x": at[0] + "px", "--y": at[1] + "px", "--fx": from[0] + "px", "--fy": from[1] + "px" } as CSSProperties}><g>
           <circle className="home-ring" r="17" /><circle className="home-ring two" r="17" />
