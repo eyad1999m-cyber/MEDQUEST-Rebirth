@@ -18,7 +18,7 @@ export const arPlanner: Record<string, string> = {
   "Hold and drag down to pick many": "امسك واسحب لتحت عشان تختار كتير", "On a tablet: hold the ⠿ handle and drag up or down to pick many topics.": "على التابلت: امسك علامة ⠿ واسحب لفوق أو لتحت عشان تختار مواضيع كتير.",
   "Know your speed": "اعرف سرعتك", "Measure your reading speed and use it in a plan": "قيس سرعة قراءتك واستخدمها في خطة",
   "Reading history": "سجل القراءة", "{m} in the reader, {n} pages, {p} min a page": "{m} في القارئ، {n} صفحات، {p} دقيقة للصفحة",
-  "Keep going past this time until I press Finish": "كمّل بعد الوقت ده لحد ما أضغط إنهاء", "Available after 2 minutes of study": "بيتفتح بعد دقيقتين مذاكرة", "Finish now": "إنهاء الآن", "over the plan": "أكتر من الخطة",
+  "Keep going past this time until I press Finish": "كمّل بعد الوقت ده لحد ما أضغط إنهاء", "Available after {n} minutes of study": "بيتفتح بعد {n} دقيقة مذاكرة", "Finish now": "إنهاء الآن", "over the plan": "أكتر من الخطة",
   "Your planned time is over. The timer keeps going until you press Finish.": "وقت الخطة خلص. التايمر بيكمل لحد ما تضغط إنهاء.",
   "Remind me at": "فكّرني الساعة", "The bell tells you about the day's tasks at this time, while the site is open.": "الجرس بيقولك على مهام اليوم في الوقت ده، والموقع مفتوح.",
   "Choose a book in Content first.": "اختار كتاب من Content الأول.", "Your reading speed": "سرعة قراءتك",
