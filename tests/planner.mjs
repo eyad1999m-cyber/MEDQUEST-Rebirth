@@ -291,3 +291,10 @@ PDF(133-135)`);
   const l = parseTopicList("\u200fL34. Title one\n\u200fPDF\uff08\u0668\u0664\u2014\u0668\u0667\uff09\nPDF(130\u2212131)");
   assert.deepEqual(l.map(t => t.ranges), [[[84, 87], [130, 131]]]);
 }
+
+// the speed test: minutes a page from the reader's page times
+{
+  const { measuredPace } = await import("../src/planner/plan.ts");
+  assert.deepEqual(measuredPace({ 1: 240, 2: 300, 3: 270, 4: 5 }, 3), { pages: 3, minutes: 4.5, pace: 1.5 }); // 4 min, 4.5 min, 5 min: median 4.5; the 5 s skim is ignored
+  assert.equal(measuredPace({ 1: 240, 2: 300 }, 3), null);
+}

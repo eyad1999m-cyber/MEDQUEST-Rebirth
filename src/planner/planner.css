@@ -368,3 +368,6 @@
 .pl-listcard textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .pl-listcard .pl-hint:empty { display: none; }
 @media (min-width: 820px) { .pl-setup .pl-listcard { grid-column: 2; } }
+
+.pl-speedtest { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1px dashed rgb(var(--veil) / .16); background: rgb(var(--veil) / .03); }
+.pl-speedtest small { color: var(--muted); }

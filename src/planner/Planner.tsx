@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
-import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
+import { OPEN_BOOK, openBook as openInReader, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
 import { pageCount, pagesLabel, topicRanges } from "./scanTopics";
 import { bookPageTexts, matchTopics, parsePages, parseTopicList, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
@@ -11,7 +11,7 @@ import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, focused, learnedPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import "./planner.css";
 import { tr } from "../i18n";
@@ -104,6 +104,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
     [reading, setReading] = useState(""),
     [pasted, setPasted] = useState(""),
     [list, setList] = useState(""),
+    [testNote, setTestNote] = useState(""),
     [listNote, setListNote] = useState(""),
     [lastPage, setLastPage] = useState(""),
     [title, setTitle] = useState(""),
@@ -232,6 +233,20 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
           </select>
           <small>{tr("The plan learns your real speed from the time you spend on each page in the reader, and offers to adjust.")}</small>
         </label>
+        {bookId && <div className="pl-speedtest">
+          <b>{tr("Speed test")}</b>
+          <small>{tr("Read 3 or more pages of your book the way you really study, then come back and press Check. The plan is built on your own minutes a page.")}</small>
+          <div className="pl-row">
+            <button type="button" onClick={() => openInReader(bookId, Math.max(1, topics.find(t => t.fileId === bookId)?.from ?? 1))}>{tr("Start the test in the reader")}</button>
+            <button type="button" onClick={() => {
+              const r = measuredPace(readPageTimes(bookId), mpp);
+              if (!r) return setTestNote(tr("Not enough yet: read at least 3 pages for 10 seconds or more each."));
+              setPace(String(r.pace));
+              setTestNote(tr("You take about {m} min a page ({n} pages). Pace set to ×{p}.").replace("{m}", String(r.minutes)).replace("{n}", String(r.pages)).replace("{p}", String(r.pace)));
+            }}>{tr("Check my result")}</button>
+          </div>
+          <small role="status">{testNote}</small>
+        </div>}
         <div className="pl-row">
           <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
           <label>{tr("Revision before exam (%)")}<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
