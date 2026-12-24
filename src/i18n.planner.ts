@@ -17,6 +17,7 @@ export const arPlanner: Record<string, string> = {
   "You take about {m} min a page ({n} pages). Pace set to ×{p}.": "بتاخد حوالي {m} دقيقة للصفحة ({n} صفحات). السرعة اتظبطت على ×{p}.",
   "Hold and drag down to pick many": "امسك واسحب لتحت عشان تختار كتير", "On a tablet: hold the ⠿ handle and drag up or down to pick many topics.": "على التابلت: امسك علامة ⠿ واسحب لفوق أو لتحت عشان تختار مواضيع كتير.",
   "Know your speed": "اعرف سرعتك", "Measure your reading speed and use it in a plan": "قيس سرعة قراءتك واستخدمها في خطة",
+  "Reading history": "سجل القراءة", "{m} in the reader, {n} pages, {p} min a page": "{m} في القارئ، {n} صفحات، {p} دقيقة للصفحة",
   "Choose a book in Content first.": "اختار كتاب من Content الأول.", "Your reading speed": "سرعة قراءتك",
   "You take about {m} min a page ({n} pages measured). The plan uses ×{p}.": "بتاخد حوالي {m} دقيقة للصفحة (اتقاس من {n} صفحات). الخطة بتستخدم ×{p}.",
   "Not measured yet. Read 3 pages in the reader (30 seconds or more each); the reader times every page.": "لسه ما اتقاسش. اقرأ 3 صفحات في القارئ (30 ثانية أو أكتر لكل صفحة)، والقارئ بيحسب وقت كل صفحة.",

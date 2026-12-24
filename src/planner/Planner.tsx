@@ -13,6 +13,7 @@ import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
   PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
+import { topicReading } from "./plan";
 import { bumpMax } from "../achievements/engine";
 import "./planner.css";
 import { tr } from "../i18n";
@@ -561,7 +562,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
           <ul className="pl-progress">
             {plan.topics.map(t => {
               const book = t.fileId && t.from && t.to ? readBook(t.fileId) : null;
-              const spent = fx.byTopic[t.id] ?? 0;
+              const spent = fx.byTopic[t.id] ?? 0, rd = t.fileId ? topicReading(t, readPageTimes(t.fileId)) : null;
               return (
                 <li key={t.id} className={unplaced(plan, t.id) ? "pl-drag-topic" : ""} draggable={!!unplaced(plan, t.id)}
                   onDragStart={e => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", t.id); setDragTopic(t.id); }} onDragEnd={() => { setDragTopic(""); setOver(""); }}>
@@ -569,7 +570,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
                   <progress max={t.minutes} value={Math.min(spent, t.minutes)} aria-label={`${t.title}: focus minutes of planned`} />
                   <button className="pl-delete" aria-label={`Remove topic ${t.title}`} title={tr("Remove this topic and its tasks")}
                     onClick={() => { if (confirm(`Remove "${t.title}" and its tasks from this plan?`)) update({ ...plan, topics: plan.topics.filter(x => x.id !== t.id), tasks: plan.tasks.filter(x => x.topicId !== t.id) }); }}><Trash2 /></button>
-                  <small>{hours(spent)} focused of {hours(t.minutes)}{unplaced(plan, t.id) ? ` · ${hours(unplaced(plan, t.id))} not on a day yet` : ""}{book ? ` · ${book.read.filter(n => topicRanges(t).some(([x, y]) => n >= x && n <= y)).length}/${pageCount(t)} pages` : ""}</small>
+                  <small>{hours(spent)} focused of {hours(t.minutes)}{unplaced(plan, t.id) ? ` · ${hours(unplaced(plan, t.id))} not on a day yet` : ""}{book ? ` · ${book.read.filter(n => topicRanges(t).some(([x, y]) => n >= x && n <= y)).length}/${pageCount(t)} pages` : ""}{rd ? <><br />{tr("Reading history")}: {tr("{m} in the reader, {n} pages, {p} min a page").replace("{m}", hours(rd.minutes)).replace("{n}", String(rd.pages)).replace("{p}", String(rd.perPage))}</> : null}</small>
                 </li>
               );
             })}

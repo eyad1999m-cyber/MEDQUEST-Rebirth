@@ -309,3 +309,9 @@ PDF(133-135)`);
   assert.ok(topicWeight({ from: 7, to: 8 }, w) < topicWeight({ from: 1, to: 2 }, w));
   assert.deepEqual(pageWeights(["", "", ""]), [1, 1, 1]);
 }
+
+{
+  const { topicReading } = await import("../src/planner/plan.ts");
+  assert.deepEqual(topicReading({ ranges: [[1, 2], [5, 6]] }, { 1: 120, 2: 5, 3: 600, 5: 240 }), { pages: 2, minutes: 6, perPage: 3 }); // page 2 under 30 s and page 3 outside the ranges are left out
+  assert.equal(topicReading({ from: 1, to: 3 }, {}), null);
+}

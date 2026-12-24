@@ -247,6 +247,15 @@ export function measuredPace(times: Record<number, number>, minutesPerPage: numb
   return { pages: m.length, minutes: Math.round(minutes * 10) / 10, pace: Math.round(Math.min(2.5, Math.max(0.5, minutes / minutesPerPage)) * 20) / 20 };
 }
 
+/** Reading history of one lecture: reader time on the pages of its ranges (pages kept open 30 s or more only). null when none. */
+export function topicReading(t: { from?: number; to?: number; ranges?: [number, number][] }, times: Record<number, number>) {
+  const ranges = t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to]] : [];
+  const secs = Object.entries(times).filter(([n, s]) => s >= 30 && ranges.some(([a, b]) => +n >= a && +n <= b)).map(([, s]) => s);
+  if (!secs.length) return null;
+  const total = secs.reduce((a, s) => a + s, 0) / 60;
+  return { pages: secs.length, minutes: Math.round(total), perPage: Math.round((total / secs.length) * 10) / 10 };
+}
+
 /** Focus Lab minutes spent on the plan's lectures (session topic = lecture title), per day and per lecture. */
 export function focused(plan: Plan, sessions: { topic: string; minutes: number; completedAt: number }[]) {
   const byDay: Record<string, number> = {}, byTopic: Record<string, number> = {};
