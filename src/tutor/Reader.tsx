@@ -611,8 +611,9 @@ export default function Reader({
   function toggleFull() {
     if (full) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setFull(false); return; }
     setFull(true);
-    // iPhone Safari has no element fullscreen: the CSS class alone fills the window there.
-    section.current?.requestFullscreen?.().catch(() => {});
+    // On an iPad a swipe down leaves the browser's own full screen, so scrolling up threw the student out of the book. No page can switch that off:
+    // there, as on an iPhone (which has none), the CSS class alone fills the window and only the button leaves it. An iPad calls itself a Mac; no Mac has a touch screen.
+    if (!/iPad|iPhone|Macintosh/.test(navigator.userAgent) || !navigator.maxTouchPoints) section.current?.requestFullscreen?.().catch(() => {});
   }
   useEffect(() => { if (!full) setBarOff(false); }, [full]);
   // On a phone the pen and the area tools take the whole window, so nothing around the page moves under the finger.
