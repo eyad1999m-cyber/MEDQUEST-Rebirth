@@ -10,4 +10,7 @@ export const arShowcase: Record<string, string> = {
   "Online now and last active": "أونلاين دلوقتي وآخر ظهور", "Visits to your hospital and its upgrades": "زيارة مستشفاك وتطويراتها",
   "Titles and topics of your Library books from your student card. Files are never shared": "أسماء كتب مكتبتك ومواضيعها من كارت الطالب. الملفات نفسها مبتتشاركش أبدًا",
   "Your past patients from your student card": "مرضاك اللي فاتوا من كارت الطالب",
+  "Name on the global leaderboard": "اسمك في الترتيب العالمي",
+  "Hidden, other students see you as Doctor, without your Player ID or look": "لو مخفي، الطلاب التانيين يشوفوك باسم دكتور، من غير رقم اللاعب ولا شكلك",
+  "Show my name": "اظهر اسمي", "Show Doctor": "اظهر دكتور",
 };

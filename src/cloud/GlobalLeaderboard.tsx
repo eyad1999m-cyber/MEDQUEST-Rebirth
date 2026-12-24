@@ -11,7 +11,8 @@ import { sharedBackground } from "../shop/cosmetics";
 import { StudentView } from "./StudentView";
 
 // Global leaderboard (migration 0009): top 50 students by XP or study time, plus your own place.
-type Row = { id: string; student_no: number; full_name: string; avatar: Record<string, unknown>; level: number; value: number; study_minutes: number; rank: number; me: boolean };
+// id and student_no are null for a student who hides their name (shown as Doctor, migration 0040).
+type Row = { id: string | null; student_no: number | null; full_name: string; avatar: Record<string, unknown>; level: number; value: number; study_minutes: number; rank: number; me: boolean };
 const periods = { day: tr("Daily"), week: tr("Weekly"), month: tr("Monthly"), all: tr("All-Time") } as const;
 const resets = { day: tr("Resets every day"), week: tr("Resets every Saturday"), month: tr("Resets on the 1st of each month"), all: tr("All time, never resets") } as const;
 const xp = (v: number) => `${v.toLocaleString()} XP`;
@@ -40,7 +41,7 @@ export function GlobalLeaderboard() {
       else { setError(""); setRows(data as Row[]); }
     });
   }, [period]);
-  const titles = useTitles((rows ?? []).map((r) => r.id)), prizes = usePrizes();
+  const titles = useTitles((rows ?? []).flatMap((r) => (r.id ? [r.id] : []))), prizes = usePrizes();
   if (!supabase) return <Empty>{tr("The leaderboard needs a student account.")}</Empty>;
 
   const ranked = (rows ?? []).filter((r) => r.rank > 0),
@@ -92,18 +93,18 @@ export function GlobalLeaderboard() {
       ) : (
         <>
           <div className="podium">
-            {[podium[1], podium[0], podium[2]].map((r) => r && (
-              <Podium key={r.id} row={r} title={titles[r.id]} open={() => setOpen(r)} />
+            {[podium[1], podium[0], podium[2]].map((r, i) => r && (
+              <Podium key={r.id ?? i} row={r} title={r.id ? titles[r.id] : undefined} open={() => setOpen(r)} />
             ))}
           </div>
           {rest.length > 0 && (
             <ol className="board-list">
-              {rest.map((r) => <Place key={r.id} row={r} title={titles[r.id]} open={() => setOpen(r)} />)}
+              {rest.map((r, i) => <Place key={r.id ?? i} row={r} title={r.id ? titles[r.id] : undefined} open={() => setOpen(r)} />)}
             </ol>
           )}
         </>
       )}
-      {open && <StudentView id={open.id} studentNo={open.student_no} name={open.me ? tr("You") : open.full_name} close={() => setOpen(null)} />}
+      {open?.id && open.student_no && <StudentView id={open.id} studentNo={open.student_no} name={open.me ? tr("You") : open.full_name} close={() => setOpen(null)} />}
       {mine && (
         <div className="board-mine" role="status">
           <b className="board-rank">{mine.rank ? `#${mine.rank}` : "—"}</b>
@@ -124,15 +125,15 @@ function useLook(row: Row) {
   return useMemo(() => studentLook(row.avatar), [row.avatar]);
 }
 // Clicking a student opens their card (and what they share).
-const clickable = (open: () => void) => ({ role: "button", tabIndex: 0, onClick: open, onKeyDown: (e: { key: string }) => { if (e.key === "Enter" || e.key === " ") open(); }, title: tr("Open student card") });
+const clickable = (row: Row, open: () => void) => !row.id ? {} : ({ role: "button", tabIndex: 0, onClick: open, onKeyDown: (e: { key: string }) => { if (e.key === "Enter" || e.key === " ") open(); }, title: tr("Open student card") });
 function Podium({ row, title, open }: { row: Row; title?: string; open: () => void }) {
   return (
-    <div className={`podium-spot p${row.rank}${row.me ? " me" : ""}`} {...clickable(open)}>
+    <div className={`podium-spot p${row.rank}${row.me ? " me" : ""}`} {...clickable(row, open)}>
       <span className="podium-crown">{["🥇", "🥈", "🥉"][row.rank - 1]}</span>
       <canvas className="friend-portrait" ref={useBust(useLook(row))} role="img" aria-label="" style={sharedBackground(row.avatar)} />
-      <b>{row.me ? tr("You") : row.full_name}</b>
+      <b>{row.me ? tr("You") : tr(row.full_name)}</b>
       {title && <small className="student-title">🏆 {title}</small>}
-      <small className="friend-id">{playerId(row.student_no)} · LV {row.level}</small>
+      <small className="friend-id">{row.student_no ? playerId(row.student_no) : "MQ-••••••"} · LV {row.level}</small>
       <b className="podium-value">{xp(row.value)}</b>
       <small className="podium-study">⏱ {study(row.study_minutes)} studied</small>
       <span className="rank-badge">{badge(row.rank)}</span>
@@ -142,10 +143,10 @@ function Podium({ row, title, open }: { row: Row; title?: string; open: () => vo
 }
 function Place({ row, title, open }: { row: Row; title?: string; open: () => void }) {
   return (
-    <li className={`board-row${row.me ? " me" : ""}`} {...clickable(open)}>
+    <li className={`board-row${row.me ? " me" : ""}`} {...clickable(row, open)}>
       <b className="board-rank">{row.rank}</b>
       <canvas className="friend-portrait" ref={useBust(useLook(row))} role="img" aria-label="" style={sharedBackground(row.avatar)} />
-      <span className="board-who"><b>{row.me ? "You" : row.full_name}</b>{title && <small className="student-title">🏆 {title}</small>}<small><span className="friend-id">{playerId(row.student_no)}</span> · LV {row.level}</small></span>
+      <span className="board-who"><b>{row.me ? tr("You") : tr(row.full_name)}</b>{title && <small className="student-title">🏆 {title}</small>}<small><span className="friend-id">{row.student_no ? playerId(row.student_no) : "MQ-••••••"}</span> · LV {row.level}</small></span>
       {badge(row.rank) && <span className="rank-badge">{badge(row.rank)}</span>}
       <span className="board-score"><b>{xp(row.value)}</b><small>⏱ {study(row.study_minutes)}</small></span>
     </li>
