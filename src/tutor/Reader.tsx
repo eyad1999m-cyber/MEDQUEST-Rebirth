@@ -140,6 +140,9 @@ const grain = (() => { let seed = 7, d = ""; for (let i = 0; i < 24 * 24; i++) {
 /** The preview lines of the pen sheet: a letter-like wave, and the same wave written by a shaky hand. */
 const wave: Pt[] = Array.from({ length: 41 }, (_, i) => [12 + i * 3.4, 32 - Math.sin(i / 4.2) * 17 * (1 - i / 75)]);
 const shaky: Pt[] = Array.from({ length: 137 }, (_, i) => [12 + i, 32 - Math.sin(i / 21) * 15 + Math.sin(i * 1.3) * 3.2 + Math.sin(i * 0.42) * 0.9]);
+/** An iPad calls itself a Mac; no Mac has a touch screen. */
+const isApplePad = () => /iPad|iPhone|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
+const homeKey = "medquest.reader.home-tip"; // set once the student has read how to hide Safari's bars
 const isPhone = () => innerWidth <= 899; // the width where book and chat become tabs (reader.css)
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
@@ -414,6 +417,7 @@ export default function Reader({
     [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number } | null>(null), // half-made flashcard
     [cardPick, setCardPick] = useState(false), // the popup's Flashcard button is open (Front / Back)
     [newDeck, setNewDeck] = useState(false), // typing a new deck name instead of picking one
+    [homeTip, setHomeTip] = useState(false),
     [barOff, setBarOff] = useState(false), // full screen with the top bar hidden
     [cardMeta, setCardMeta] = useState({ subject: "", lecture: "" }), // which subject and lecture the new card belongs to (filled in from the book, editable)
     [book, setBook] = useState<Book | null>(null),
@@ -612,10 +616,18 @@ export default function Reader({
     if (full) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setFull(false); return; }
     setFull(true);
     // On an iPad a swipe down leaves the browser's own full screen, so scrolling up threw the student out of the book. No page can switch that off:
-    // there, as on an iPhone (which has none), the CSS class alone fills the window and only the button leaves it. An iPad calls itself a Mac; no Mac has a touch screen.
-    if (!/iPad|iPhone|Macintosh/.test(navigator.userAgent) || !navigator.maxTouchPoints) section.current?.requestFullscreen?.().catch(() => {});
+    // there, as on an iPhone (which has none), the CSS class alone fills the window and only the button leaves it.
+    if (!isApplePad()) { section.current?.requestFullscreen?.().catch(() => {}); return; }
+    // Safari's own bars go only when the site is opened from the Home Screen.
+    if (!matchMedia("(display-mode: standalone)").matches) try { setHomeTip(!localStorage.getItem(homeKey)); } catch { /* storage blocked: no tip on every press */ }
   }
-  useEffect(() => { if (!full) setBarOff(false); }, [full]);
+  useEffect(() => { if (!full) { setBarOff(false); setHomeTip(false); } }, [full]);
+  useEffect(() => { // Safari can cut the top of a fixed layer while the page behind it is scrolled
+    if (!full) return;
+    const y = scrollY;
+    scrollTo(0, 0);
+    return () => scrollTo(0, y);
+  }, [full]);
   // On a phone the pen and the area tools take the whole window, so nothing around the page moves under the finger.
   useEffect(() => { if ((draw || area) && isPhone() && !document.querySelector(".tour")) setFull(true); } /* the tour's card would be behind it */, [draw, area]);
   useEffect(() => {
@@ -1476,6 +1488,12 @@ export default function Reader({
   const drag = (id: string, w: number, h: number) => (picked?.ids.has(id) && (moveBy[0] || moveBy[1]) ? `translate(${moveBy[0] * w} ${moveBy[1] * h})` : undefined);
   return (
     <section ref={section} className={"reader " + side + (rail ? " rail-on" : "") + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
+      {full && homeTip && <div className="home-tip" role="dialog" aria-label={i18n("Hide Safari's bars")}>
+        <b>{i18n("Hide Safari's bars")}</b>
+        <ol>{["Press Share at the top of Safari.", "Choose Add to Home Screen, and leave Open as Web App on.", "Open MEDQUEST from its new icon: no bars, and only the button leaves full screen."].map(l => <li key={l}>{i18n(l)}</li>)}</ol>
+        <small>{i18n("The icon starts empty: sign in there and add your books again. Highlights and notes in books you opened in Safari stay in Safari.")}</small>
+        <button className="pen-done" onClick={() => { setHomeTip(false); try { localStorage.setItem(homeKey, "seen"); } catch { /* storage blocked */ } }}>{i18n("Got it")}</button>
+      </div>}
       {full && barOff && <button className="bar-peek" title={i18n("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
       <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true"><defs><path id="ink-grain" d={grain} /></defs></svg>
       <div className="reader-top" ref={top}>
