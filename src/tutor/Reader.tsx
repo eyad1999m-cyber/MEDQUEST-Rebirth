@@ -720,17 +720,21 @@ export default function Reader({
   // Time on each page (while the tab is visible) feeds the Study Plan's pace.
   useEffect(() => {
     if (!file) return;
-    // The clock stops the moment the student leaves (tab or Professor AI) and resumes on return.
-    // Away for more than 3 minutes: that unfinished visit to the page is dropped.
+    // The clock stops the moment the student leaves Professor AI (another page of the site) and resumes on return; away more than 3 minutes drops that unfinished visit.
+    // A hidden tab or an app beside the site does not stop it by itself: only stillness does.
     // It also counts only while the student does something (move, touch, pen, highlight, scroll, key): 4 minutes without any and this visit's time is wiped.
     let secs = 0, away = 0, last = Date.now();
     const seen = () => { last = Date.now(); }, evs = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchstart"];
     evs.forEach(e => document.addEventListener(e, seen, { capture: true, passive: true }));
+    let prev = Date.now();
     const t = setInterval(() => {
-      const idle = Date.now() - last, limit = document.hasFocus() ? 240000 : 600000, counting = document.visibilityState === "visible" && activeRef.current && idle < limit; // shortcut: split screen (page visible, other app focused) gets 10 min, as the student studies beside it
+      const now = Date.now(), dt = Math.min(now - prev, 70000) / 1000, idle = now - last;
+      prev = now;
+      // The page may sit beside another app or tab (chat, notes): then it is not focused and the student gets 10 minutes of stillness instead of 4.
+      const limit = document.visibilityState === "visible" && document.hasFocus() ? 240000 : 600000, counting = activeRef.current && idle < limit;
       setTiming(counting);
-      if (idle >= limit) secs = 0; // 4 minutes without any movement: this unfinished visit is wiped
-      if (document.visibilityState === "visible" && activeRef.current) { away = 0; if (counting) secs++; } else if (++away === 181) secs = 0;
+      if (idle >= limit) secs = 0; // too long without any movement: this unfinished visit is wiped
+      if (activeRef.current) { away = 0; if (counting) secs += dt; } else if ((away += dt) > 180) secs = 0;
     }, 1000);
     return () => { clearInterval(t); evs.forEach(e => document.removeEventListener(e, seen, true)); addPageTime(file.id, page, secs); };
   }, [file, page]);
