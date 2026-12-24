@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 // The Worker's imports have no file extension (the bundler adds it).
-registerHooks({ resolve: (s, c, next) => next(/^\.\.?\/.*\/?[a-zA-Z]+$/.test(s) && c.parentURL?.includes("/worker/") ? s + ".ts" : s, c) });
+registerHooks({ resolve: (s, c, next) => next(/^\.\.?\/.*\/?[a-zA-Z]+$/.test(s) && !s.endsWith(".ts") && c.parentURL?.includes("/worker/") ? s + ".ts" : s, c) });
 const worker = (await import("../worker/index.ts")).default;
 const env = { ASSETS: { fetch: async () => new Response("page") }, GEMINI_API_KEY: "k", SUPABASE_URL: "https://db.test", SUPABASE_PUBLISHABLE_KEY: "p" };
 const ask = () => worker.fetch(new Request("https://x.workers.dev/api/professor", { method: "POST", headers: { Authorization: "Bearer t" }, body: '{"system":"s","prompt":"p"}' }), env);

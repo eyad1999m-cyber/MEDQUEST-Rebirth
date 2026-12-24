@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { sizeOfText, sizeOfMessage, depthRules } from "../src/tutor/depth.ts";
-import { chatPrompt, demoService, historyText, livePrompt, professorGuidelines } from "../src/tutor/service.ts";
+import { chatPrompt, demoService, historyText, livePrompt } from "../src/tutor/service.ts";
+import { professorGuidelines } from "../src/tutor/guidelines.ts";
 
 const sentence = "It occurs in the distal 1/3 of the Fallopian tube, within the first 24 hours after ovulation.";
 const paragraph = Array(5).fill(sentence).join(" "), lecture = Array(20).fill(sentence).join("\n");
@@ -39,6 +40,7 @@ globalThis.fetch = async (_u, init) => { sent.push(JSON.parse(init.body)); retur
 const seen = [], signal = new AbortController().signal;
 let r = await demoService.respond({ ...base, prompt: "طب ليه؟", turns }, signal, t => seen.push(t));
 assert.deepEqual([r.text, r.live, sent.length, seen.at(-1)], ["إجابة", true, 1, "إجابة"]);
+assert.equal(sent[0].system, "professor"); // the server holds the instructions
 assert.ok(sent[0].stream && sent[0].prompt.includes(sentence) && sent[0].prompt.includes("طب ليه؟"));
 await assert.rejects(demoService.respond({ ...base, prompt: "a ".repeat(30_000), turns: [] }, signal), /too long/);
 r = await demoService.respond({ ...base, prompt: "Quiz me", turns: [] }, signal, () => {});
