@@ -21,6 +21,7 @@ import type { Pet } from "../shop/cosmetics";
 import { chairArt, chairs, isChair, isLamp, items, loadDesk, roomItems, themes, toggle, wearChair, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
 import { tr } from "../i18n";
+import { beforeStudy } from "../noor/Noor";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
 // A change by someone in the room shows at once (cloud/poke.ts); the page also asks on a timer (pace.ts), every minute in the background.
@@ -340,7 +341,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           {room.i_am_host && (
             <div className="room-controls">
               {p.phase === "idle" || p.phase === "done"
-                ? <button onClick={() => timer("start", pick === "ring" ? ring3 : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) })}><Play /> {tr("Start")}</button>
+                ? <button onClick={() => beforeStudy(() => timer("start", pick === "ring" ? ring3 : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) }))}><Play /> {tr("Start")}</button>
                 : <>
                     <button onClick={() => timer(p.paused ? "resume" : "pause")}>{p.paused ? <><Play /> {tr("Resume")}</> : <><Pause /> {tr("Pause")}</>}</button>
                     <button onClick={() => timer("stop")}><Square /> {tr("Stop")}</button>

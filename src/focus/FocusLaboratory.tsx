@@ -26,6 +26,7 @@ import { readSound, startAlarm } from "../cloud/roomSound";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import "./focus.css";
 import { tr } from "../i18n";
+import { beforeStudy, breakEnded, breakStarted } from "../noor/Noor";
 
 const art = (name: string) => "/focus/" + name + ".webp";
 // Where a sample was studied: in the lab (teal cap), alone in a study room (gold cap) or with friends in one (purple cap).
@@ -148,6 +149,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     }
     setSession(null);
   }, breakValid ? +breakMinutes * 60000 : 1200000);
+  // A break that has just begun, here or in a study room; a paused one that goes on is not a new break.
+  const onBreak = timer.phase === 1 && timer.running;
+  useEffect(() => {
+    if (!onBreak || timer.remaining !== timer.total) return;
+    breakStarted();
+    return breakEnded;
+  }, [onBreak]);
   // Topics are added in Professor AI while this stays mounted: reload them whenever the lab page shows.
   useEffect(() => { if (target) setBooks(listBooks()); }, [target]);
   useEffect(() => {
@@ -309,6 +317,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     angle.current = 180; // the sample goes in at the front
     transition.current = setTimeout(() => closeLid(() => timer.start(+minutes * 60000, 0)), 1050);
   }
+  // The student's own press on Start: a NOOR reminder may come first. Sessions that start by themselves never wait for one.
+  const begin = useRef(start);
+  begin.current = start;
+  const askStart = () => { if (valid && !pending) beforeStudy(() => { if (!sessionRef.current) begin.current(); }); };
   function closeLid(begin: () => void) {
     stageSet("closing");
     transition.current = setTimeout(() => {
@@ -594,7 +606,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     else if (!active && timer.phase === 1)
       // A fresh break picks up the latest Break (minutes) value.
       !timer.running && timer.remaining === timer.total && breakValid ? timer.start(+breakMinutes * 60000, 1) : timer.toggle();
-    else if (!locked && !active) start();
+    else if (!locked && !active) askStart();
   }
   function renderStand(pageNumber: number, shelfNumber: number, className: string) {
     const stand = Array.from({ length: 6 }, (_, i) => samples.find(s => s.page === pageNumber && s.shelf === shelfNumber && s.slot === i && s.id !== held));
@@ -818,7 +830,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                               ? stage !== "running" && stage !== "paused"
                               : !active
                         }
-                        onClick={[start, pauseOrResume, stop][i]}
+                        onClick={[askStart, pauseOrResume, stop][i]}
                       ><img src={art(["key-start", "key-pause", "key-stop"][i])} alt="" /></button>
                     ))}
                   </div>

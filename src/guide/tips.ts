@@ -8,6 +8,7 @@ export const seenKey = "medquest.guide.seen";
 export const guideUnseen = () => { try { return localStorage.getItem(seenKey) !== news[0].text[0]; } catch { return false; } };
 
 export const news: { page: string; text: Say }[] = [
+  { page: "Settings", text: ["NOOR: short ayat, hadiths and du'as with their sources, when you open the app, before you study and in the break. Change or turn it off in Settings.", "NOOR: آيات وأحاديث وأدعية قصيرة بمصادرها، لما تفتح التطبيق وقبل المذاكرة وفي الاستراحة. غيّرها أو اقفلها من الإعدادات."] },
   { page: "Settings", text: ["Keep your study data safe: Settings makes one backup file of your books, highlights, flashcards and plans, and brings it back on any device.", "احفظ مذاكرتك: الإعدادات بتعمل ملف نسخة واحد فيه كتبك وتظليلاتك وبطاقاتك وخططك، وترجّعه على أي جهاز."] },
   { page: "My Studies", text: ["Rate each lecture: I know it, So-so or It's hard. The Study Plan suggests what to review next.", "قيّم كل محاضرة: فاهمها أو نص نص أو صعبة. وخطة المذاكرة تقترح عليك تراجع إيه."] },
   { page: "Study Plan", text: ["The plan learns your reading speed by itself: the reader times each page while you move, scroll or write (a green dot shows it, 4 minutes of stillness wipes that page's time). Open the Your reading speed tile in the plan to use it.", "الخطة بتتعلم سرعة قراءتك لوحدها: القارئ بيحسب وقت كل صفحة وانت بتتحرك أو بتسكرول أو بتكتب (نقطة خضرا بتبينه، و4 دقايق سكون بتمسح وقت الصفحة دي). افتح مربع سرعة قراءتك في الخطة عشان تستخدمها."] },
@@ -95,6 +96,7 @@ export const sections: Section[] = [
   { page: "Settings", what: ["Language, colors and sound.", "اللغة والألوان والصوت."], tips: [
     ["Switch between Arabic and English, and dark or light, any time.", "بدّل بين العربي والإنجليزي، والغامق والفاتح، في أي وقت."],
     ["Turn on “Use without internet” to open the site with no connection.", "شغّل «استخدام الموقع بدون نت» عشان الموقع يفتح من غير نت."],
+    ["Choose when the NOOR reminders show, or turn them off.", "اختار تذكيرات NOOR تظهر إمتى، أو اقفلها."],
     ["Stuck? Message us on WhatsApp from here.", "وقفت في حاجة؟ ابعتلنا على واتساب من هنا."] ] },
 ];
 export const words: Say[] = [

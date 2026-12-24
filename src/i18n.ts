@@ -11,6 +11,7 @@ import { arStudies } from "./i18n.studies.ts";
 import { arNotify } from "./i18n.notify.ts";
 import { arOffline } from "./i18n.offline.ts";
 import { arBackup } from "./i18n.backup.ts";
+import { arNoor } from "./i18n.noor.ts";
 import { arGuide } from "./guide/ar.ts";
 import { arAdmin } from "./i18n.admin.ts";
 import { install } from "./i18n.dom.ts";
@@ -99,7 +100,7 @@ export const ar: Record<string, string> = {
   "No time limit. Questions repeat if the lectures have fewer.": "من غير وقت محدد. الأسئلة بتتكرر لو المحاضرات فيها أقل.",
 };
 
-const all = { ...ar1, ...ar2, ...ar3, ...ar4, ...ar5, ...arHospital, ...arShowcase, ...arPlanner, ...arStudies, ...arNotify, ...arGuide, ...arOffline, ...arBackup, ...arAdmin, ...ar };
+const all = { ...ar1, ...ar2, ...ar3, ...ar4, ...ar5, ...arHospital, ...arShowcase, ...arPlanner, ...arStudies, ...arNotify, ...arGuide, ...arOffline, ...arBackup, ...arNoor, ...arAdmin, ...ar };
 export const t = (en: string) => (lang === "ar" && all[en]) || en;
 // Same as t; used by generated code because many components have a local variable called t.
 export const tr = t;

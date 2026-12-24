@@ -59,6 +59,7 @@ import { Settings } from "./Settings";
 import { keepOffline, useOnline } from "./offline";
 import { guideUnseen } from "./guide/tips";
 import { Tour } from "./guide/TourOverlay";
+import { Noor } from "./noor/Noor";
 import { READER_EVENT } from "./guide/tour";
 import { LegalGate } from "./Legal";
 import { t, useLang, tr } from "./i18n";
@@ -160,6 +161,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       <Prizes />
       <Arrival cards={cardsDue.total} decks={cardsDue.groups.length} plans={plans} social={social + roomsLeft + decksLeft} open={() => show("Notifications")} />
       <Toasts onShow={(m) => { if (m.kind === "rank" && page !== "Leaderboard") setRankNew(true); }} />
+      <Noor />
       <Tour />
       <aside className={drawer ? "opened" : ""}>
         <div className="brand row">

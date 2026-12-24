@@ -379,6 +379,9 @@ export const lessons: Record<string, Step[]> = {
     stop("Settings", [".settings-stack"], ["Language and no internet", "اللغة ومن غير نت"], [
       ["Switch between Arabic and English at any time.", "بدّل بين العربي والإنجليزي في أي وقت."],
       ["Use without internet downloads about 50 MB, and then the site opens with no connection. Friends, rooms and Professor AI's answers still need it.", "استخدام الموقع بدون نت بينزّل حوالي 50 ميجا، وبعدها الموقع يفتح من غير نت. الأصدقاء والغرف وردود الأستاذ الذكي لسه محتاجينه."]]),
+    stop("Settings", [".set-noor"], ["NOOR reminders", "تذكيرات NOOR"], [
+      ["Short ayat, hadiths and du'as with their sources. Choose if they show when you open the app, before a session or in the break, and how often.", "آيات وأحاديث وأدعية قصيرة بمصادرها. اختار تظهر لما تفتح التطبيق ولا قبل الجلسة ولا في الاستراحة، وكل قد إيه."],
+      ["One switch turns them all off.", "ومفتاح واحد بيقفلها كلها."]]),
     stop("Settings", [".settings-grid"], ["Sound and help", "الصوت والمساعدة"], [
       ["Lower the games' sounds and music, each on its own.", "وطّي أصوات الألعاب والموسيقى، كل واحد لوحده."],
       ["Stuck, or have an idea? Message us on WhatsApp from here.", "وقفت في حاجة أو عندك فكرة؟ ابعتلنا على واتساب من هنا."]]),

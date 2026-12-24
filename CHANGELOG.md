@@ -97,3 +97,6 @@ Desk Rush and Monster Battle sprites now wear the skin tone and hair color picke
 
 ## Sign-up screen
 Password fields have a show/hide button, and a new password gets a strength bar (src/cloud/strength.ts, advice only). After sign-up a dialog says which address the confirmation link went to. The student card form shows example text for university and specialization.
+
+## NOOR: Islamic study reminders
+A small card on the first opening of the day and when a break starts, a skippable dialog before a study timer the student starts, a "how do you feel" strip on the Dashboard, and a Settings card to switch each one off or set how often they show. Words and sources are data in src/noor/content.ts; settings live on the device (medquest.noor.v1) and survive a progress reset. No XP, coins or records of skipping. Adds no requests and no database change.

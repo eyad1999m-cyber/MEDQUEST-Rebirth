@@ -1,0 +1,34 @@
+/* NOOR reminders. Colors come from tokens.css, so every theme works. */
+.noor-words { display: grid; gap: 10px; justify-items: center; text-align: center; }
+.noor-words p { margin: 0; }
+.noor-kind { padding: 3px 12px; border-radius: 99px; color: var(--gold); background: color-mix(in srgb, var(--gold) 13%, transparent); font-weight: 700; }
+.noor-words blockquote { margin: 4px 0; font: 600 23px/2 "Geeza Pro", "Traditional Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, serif; color: var(--text); }
+.noor-source { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 13px; color: var(--text-3); }
+.noor-source a { display: inline-flex; align-items: center; gap: 4px; color: var(--cyan); }
+.noor-source svg { width: 12px; height: 12px; }
+.noor-meaning { color: var(--text-2); }
+.noor-message { font-weight: 700; }
+.noor-actions { display: grid; gap: 6px; justify-items: center; margin-top: 18px; }
+.noor-actions .action { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.noor-plain { min-height: 40px; display: grid; place-items: center; padding: 0 14px; background: none; border: 0; font: inherit; font-size: 13px; color: var(--text-3); text-decoration: underline; cursor: pointer; }
+
+/* Under the arrival card (70) and the toasts (60). It never covers the page or takes the focus. */
+.noor-card { position: fixed; z-index: 55; inset-inline-end: 20px; bottom: 20px; width: min(360px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; padding: 14px 18px 6px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--gold) 38%, var(--line)); background: linear-gradient(170deg, rgb(var(--s2)), rgb(var(--s1))); box-shadow: 0 18px 44px -14px #000a; animation: noor-in .45s cubic-bezier(.2, .8, .3, 1); }
+.noor-card blockquote { font-size: 20px; }
+.noor-card svg, .noor-support h2 svg { color: var(--gold); }
+.noor-card > .noor-plain { margin-top: 4px; }
+@keyframes noor-in { from { opacity: 0; transform: translateY(14px); } }
+@media (max-width: 600px) { .noor-card { inset-inline: 12px; bottom: 12px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .noor-card { animation: none; } }
+
+.grid > .noor-support { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-block: 16px; }
+.noor-support h2, .noor-support p { margin: 0; }
+.noor-support > p { color: var(--text-2); }
+.noor-moods { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+.noor-moods button { min-height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: rgb(var(--veil) / .05); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.noor-moods button:hover, .noor-moods button:focus-visible { border-color: var(--gold); }
+@media (max-width: 600px) { .noor-moods { margin: 0; width: 100%; } .noor-moods button { flex: 1 1 40%; } }
+
+.settings-sound label.noor-check { display: flex; align-items: center; gap: 10px; }
+.settings-sound label.noor-check input { width: 18px; height: 18px; }
+.set-noor select { min-height: 42px; }
