@@ -47,7 +47,7 @@ const shapeInks = penStyles.filter(([k]) => !["felt", "fountain", "calligraphy"]
 const howTo: Record<string, [string, string]> = {
   words: ["Drag the pen over the words to select them", "Then explain, translate, highlight or make a flashcard. A tap takes one word."],
   marker: ["Drag over the words to highlight them", "A nearly level line straightens itself."],
-  cover: ["Drag over the words to hide them", "Tap the cover while reading to check your answer."],
+  cover: ["Drag over the words to hide them", "Tap a cover to open it and check your answer. Tap it again to close it."],
   text: ["Tap the page and type", "Tap your text again to edit it."],
   image: ["Add a picture on top of the page", "Then move it and change its size as you like."],
   shape: ["Drag on the page to draw the shape", "Its size follows your finger or pen."],
@@ -918,18 +918,22 @@ export default function Reader({
     let stylus = false;
     const down = (e: PointerEvent) => { stylus = e.pointerType === "pen"; };
     const touch = (e: TouchEvent) => {
-      const t = e.changedTouches[0] as (Touch & { touchType?: string }) | undefined; // touchType: Safari only
-      if ((stylus || t?.touchType === "stylus" || hand.current) && (e.target as Element).closest(".page-fill, .sheet.drawing .ink-layer, path.marker")) e.preventDefault();
+      const pencil = [...e.changedTouches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus"); // touchType: Safari only
+      if (e.cancelable && (stylus || pencil || hand.current) && (e.target as Element).closest(".page-fill, .sheet.drawing .ink-layer, path.marker") && !(e.target as Element).closest(".cover-x")) e.preventDefault();
     };
     el.addEventListener("pointerdown", down, true);
-    el.addEventListener("touchstart", touch, { passive: false });
-    return () => { el.removeEventListener("pointerdown", down, true); el.removeEventListener("touchstart", touch); };
+    // The move and the lift too: Safari can take a short stroke for a tap, then wait for a second tap and swallow the next stroke.
+    const kinds = ["touchstart", "touchmove", "touchend"] as const;
+    kinds.forEach(k => el.addEventListener(k, touch, { passive: false }));
+    return () => { el.removeEventListener("pointerdown", down, true); kinds.forEach(k => el.removeEventListener(k, touch)); };
   }, []);
   function startStroke(e: React.PointerEvent, n: number, svg: Element = e.currentTarget) {
     if (!file || (!draw && !area && svg === e.currentTarget)) return;
+    idle.current = false;
     const stylus = e.pointerType === "pen";
-    if (e.pointerType === "touch" && ((!area && !pen.finger) || (hand.current && !(hand.current.type === "touch" && e.isPrimary)))) return; // a first finger while one is still noted: that one's lift was missed
-    if (hand.current) dropStroke(); // the palm came down before the pen: drop what it drew
+    if (e.pointerType === "touch" && ((!area && !pen.finger) || (hand.current && !(hand.current.type === "touch" && e.isPrimary)))) { idle.current = !hand.current; return; } // a first finger while one is still noted: that one's lift was missed
+    if (hand.current?.type === "pen") endStroke(); // the pen is back but its last lift was missed: keep what it wrote
+    else if (hand.current) dropStroke(); // the palm came down before the pen: drop what it drew
     if (stylus && !pen.seen) { setPen({ ...pen, seen: true, finger: false }); setNotice("Stylus found: it writes, and your fingers only scroll. You can change this in the pen settings."); }
     hand.current = { id: e.pointerId, type: e.pointerType };
     svg.setPointerCapture(e.pointerId);
@@ -1017,6 +1021,13 @@ export default function Reader({
     const smooth = steadied(pts, sheet);
     setLive(ahead.length ? [...smooth, ...ahead] : smooth, press && [...press, ...ahead.map(() => press[press.length - 1])]);
   }
+  const idle = useRef(false); // the last finger only touched the page: it drew nothing
+  const flip = (id: string) => setRevealed(r => { const s = new Set(r); if (!s.delete(id)) s.add(id); return s; });
+  /** Opens or closes the cover under a tap while a tool is open. */
+  function tapCover(n: number, [x, y]: Pt) {
+    const hit = drawings(n).filter(a => { if (a.tool !== "cover") return false; const b = boxOf([a])!; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h; }).at(-1);
+    if (hit) flip(hit.id);
+  }
   function endStroke() {
     if (lasso && draw) { pickInside(lasso.n, lasso.pts); setLasso(null); return; }
     if (lasso) { const xs = lasso.pts.map(q => q[0]), ys = lasso.pts.map(q => q[1]); pickArea({ n: lasso.n, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }); setLasso(null); return; }
@@ -1037,9 +1048,10 @@ export default function Reader({
     const r = sheetAt(st.page)?.getBoundingClientRect(), z = st.points.at(-1)!, a = st.points[0];
     if (draw && tool === "laser") { if (r && st.points.length > 1) setBeams(b => [...b, { id: st.id, n: st.page, pts: steadied(st.points, r), color: st.color, width: st.width }]); return; }
     if (st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points)) { let hit = false; group(() => { hit = scribbleOut(st); }); if (hit) { if (pen.fx) effect("rub"); return; } }
+    if (st.tool === "cover" && Math.abs(z[0] - a[0]) < 0.01) { tapCover(st.page, a); return; }
     if (st.tool === "cover" && st.points.length > 1) {
-      st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
-      if (st.points.length) snapToLine(st);
+      st.points = [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
+      snapToLine(st);
     }
     if (st.tool === "marker" && r && st.points.length > 1) {
       const ys = st.points.map(q => q[1]), low = Math.min(...ys), high = Math.max(...ys);
@@ -1768,7 +1780,7 @@ export default function Reader({
                     ? a.rects.map((r, i) => <i key={a.id + i} title={tintName(a.category)} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: tintColor(a.category) }} />)
                     : [])}
                 </div>
-                <svg className="ink-layer" width={w} height={h} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else if (e.pointerType === "touch") dropStroke(); else endStroke(); }}>
+                <svg className="ink-layer" width={w} height={h} onClick={e => { if (draw && idle.current) tapCover(n, spot(e, e.currentTarget.getBoundingClientRect())); }} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else if (e.pointerType === "touch") dropStroke(); else endStroke(); }}>
                   {pictures(n).map(a => {
                     const [p0, p1] = (picLive?.id === a.id ? picLive.points : a.points), x = p0[0] * w, y = p0[1] * h, bw = (p1[0] - p0[0]) * w, bh = (p1[1] - p0[1]) * h, on = pic === a.id && draw && tool === "image";
                     return (
@@ -1787,8 +1799,8 @@ export default function Reader({
                         <g key={a.id}>
                           <pattern id={"cg" + a.id} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="12" height="12" fill="#fff" /><rect width="6" height="12" fill={a.color} /></pattern>
                           <rect className={"cover" + (open ? " open" : "")} x={x} y={y} width={bw} height={bh} rx={Math.min(5, bh / 4)} fill={open ? "transparent" : `url(#cg${a.id})`} style={{ "--cover": a.color } as React.CSSProperties}
-                            onClick={() => !draw && !area && setRevealed(r => { const n = new Set(r); n.has(a.id) ? n.delete(a.id) : n.add(a.id); return n; })} />
-                          {open && <g className="cover-x" onClick={() => remove(a.id)}><circle cx={x + bw} cy={y} r={9} /><text x={x + bw} y={y + 4} textAnchor="middle">×</text></g>}
+                            onClick={() => !draw && !area && flip(a.id)} />
+                          {open && <g className="cover-x" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); remove(a.id); }}><circle cx={x + bw} cy={y} r={9} /><text x={x + bw} y={y + 4} textAnchor="middle">×</text></g>}
                         </g>
                       );
                     })()

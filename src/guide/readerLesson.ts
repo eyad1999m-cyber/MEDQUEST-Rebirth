@@ -43,7 +43,7 @@ export const readerLesson: Step[] = [
   { ...stop("Professor AI", [".reader", ".study-split"], ["Type on the page", "اكتب بالكيبورد"], [
     ["Tap anywhere on the page and type. Tap your text again to edit it.", "اضغط في أي مكان في الصفحة واكتب. واضغط على كلامك تاني تعدله."]]), reader: { tool: "text", sheet: true }, point: '[data-tour="text"]' },
   { ...stop("Professor AI", [".reader", ".study-split"], ["Cover and test yourself", "غطّي واختبر نفسك"], [
-    ["Drag over an answer to hide it. Press Read, try to remember it, then tap the cover to check.", "اسحب على الإجابة تخبيها. اضغط قراءة، وحاول تفتكرها، وبعدين اضغط على الغلاف تتأكد."]]), reader: { tool: "cover", sheet: true }, point: '[data-tour="cover"]' },
+    ["Drag over an answer to hide it. Try to remember it, then tap the cover to check.", "اسحب على الإجابة تخبيها. حاول تفتكرها، وبعدين اضغط على الغلاف تتأكد."]]), reader: { tool: "cover", sheet: true }, point: '[data-tour="cover"]' },
   { ...stop("Professor AI", [".reader", ".study-split"], ["Add a picture", "ضيف صورة"], [
     ["Put a picture from your device on the page, then move it and change its size.", "حط صورة من جهازك على الصفحة، وبعدها حرّكها وغيّر حجمها."]]), reader: { tool: "image", sheet: true }, point: '[data-tour="image"]' },
   { ...stop("Professor AI", [".reader", ".study-split"], ["Shapes", "الأشكال"], [
