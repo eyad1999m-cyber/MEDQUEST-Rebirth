@@ -27,8 +27,8 @@ export type Highlight = Base & {
 export type Note = Base & { kind: "note"; body: string; quote?: string; rects?: Rect[] };
 export type Bookmark = Base & { kind: "bookmark"; title: string };
 /** Points are page-relative like Rect. */
-/** tool "cover" is a solid bar that hides text until clicked (self-test); tool "marker" is a wide see-through bar over text (older drawings have no tool and are pens). */
-export type Drawing = Base & { kind: "drawing"; color: string; width: number; points: [number, number][]; tool?: "pen" | "marker" | "cover" | "image"; /** the words a cover hides, as its title in the list */ text?: string; /** pen type and see-through level (older pens have none: a plain ball pen) */ style?: string; opacity?: number; /** an uploaded picture on the page: a data URL, placed between points[0] (top left) and points[1] (bottom right) */ src?: string };
+/** tool "cover" is a solid bar that hides text until clicked (self-test); tool "marker" is a wide see-through line over text; tool "shape" goes from points[0] to points[1] and its style names it; tool "text" is typed text between points[0] (top left) and points[1] (bottom right), width is its font size (older drawings have no tool and are pens). */
+export type Drawing = Base & { kind: "drawing"; color: string; width: number; points: [number, number][]; tool?: "pen" | "marker" | "cover" | "image" | "shape" | "text"; /** the words a cover hides, or the typed text */ text?: string; /** a shape painted inside */ fill?: boolean; /** pen type and see-through level (older pens have none: a plain ball pen) */ style?: string; opacity?: number; /** an uploaded picture on the page: a data URL, placed between points[0] (top left) and points[1] (bottom right) */ src?: string };
 export type Annotation = Highlight | Note | Bookmark | Drawing;
 export type Kind = Annotation["kind"];
 
@@ -81,7 +81,7 @@ export function label(a: Annotation) {
     case "highlight": return a.text;
     case "note": return a.body;
     case "bookmark": return a.title;
-    case "drawing": return a.tool === "cover" ? a.text || "Cover" : a.tool === "image" ? "Picture" : "Drawing";
+    case "drawing": return a.tool === "cover" ? a.text || "Cover" : a.tool === "image" ? "Picture" : a.tool === "text" ? a.text || "Text" : "Drawing";
   }
 }
 

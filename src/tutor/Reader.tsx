@@ -4,7 +4,7 @@ import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../lib
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, Shapes, Type, Wand2, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
@@ -12,7 +12,7 @@ import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanv
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
-import { curvePath, nibPath, smoothing, steady, type Pt } from "./inkPath";
+import { curvePath, inside, nibPath, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
@@ -31,15 +31,14 @@ import { tr as i18n } from "../i18n";
 import { trf } from "../hospital/words";
 
 const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older versions; may still be remembered as the last file
-const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
-type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
+type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean; hl: string; hlW: number; shape: string; fill: boolean; txt: number }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
 export const penStyles: [string, string][] = [["ball", "Ball pen"], ["felt", "Felt tip"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["outline", "Outline"], ["shadow", "Shadow"], ["glow", "Glow"]];
 const palette = ["#111111", "#444444", "#9aa3b2", "#ffffff", "#ff5d73", "#e8321f", "#ff9f43", "#ffd84a", "#f5c518", "#c9a227", "#4be6a0", "#2e9d4f", "#1f6b3a", "#38dfef", "#38a4ff", "#2563eb", "#1e2a8a", "#7c5cff", "#a855f7", "#ec4899", "#f9a8d4", "#8b5a2b", "#5b3a1a", "#0f766e"];
 /** Lines a settings sheet up under the button that opened it (the pressed one in its strip), on either side of the screen, without leaving the strip; what does not fit above the bottom of the reader scrolls. */
 function underButton(el: HTMLElement | null) {
-  const strip = el?.parentElement, btn = strip?.querySelector('button[aria-pressed="true"]');
+  const strip = el?.parentElement, btn = strip?.querySelector('.tool-bar button[aria-pressed="true"]');
   if (!el || !strip || !btn) return;
   const s = strip.getBoundingClientRect(), b = btn.getBoundingClientRect(), rtl = getComputedStyle(strip).direction === "rtl", w = el.offsetWidth;
   el.style.left = Math.max(8, Math.min((rtl ? b.right - w : b.left) - s.left, s.width - w - 8)) + "px";
@@ -74,7 +73,13 @@ const isPhone = () => innerWidth <= 899; // the width where book and chat become
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
 const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
-const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true };
+const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, shape: "rect", fill: false, txt: 0.022 };
+const LASER = "#ff2d3f";
+const railKey = "medquest.reader.rail.v1";
+const readRail = () => { try { return localStorage.getItem(railKey) ?? (innerWidth > 899 ? "open" : "closed"); } catch { return "open"; } };
+type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "laser";
+/** The tools of the top bar, in order. "hand" reads and selects; "translate" is the area box. */
+const bar: [PageTool | "hand" | "translate", string, typeof PenLine][] = [["hand", "Read", Hand], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["laser", "Laser", Wand2]];
 const penKey = "medquest.reader.pen.v1";
 const readPen = (): PenHelp => { try { return { ...defaultPen, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return defaultPen; } };
 /** Distance from p to the segment a-b (units of page width; y is scaled by the page's height/width). */
@@ -270,11 +275,17 @@ export default function Reader({
     [area, setArea] = useState(false),
     [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
-    [ink, setInk] = useState(inks[0]),
-    [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase" | "image">("pen"),
+    [ink, setInk] = useState("#ff5d73"),
+    [tool, setTool] = useState<PageTool>("pen"),
+    [rail, setRail] = useState(() => readRail() === "open"), // the left bar with topics, highlights and search
+    [coverInk, setCoverInk] = useState(COVER_INK),
+    [picked, setPicked] = useState<{ n: number; ids: Set<string> } | null>(null), // what the lasso caught
+    [moveBy, setMoveBy] = useState<Pt>([0, 0]),
+    [typing, setTyping] = useState<Drawing | null>(null), // the text box being written
+    [beams, setBeams] = useState<{ id: string; n: number; pts: Pt[] }[]>([]),
     [pic, setPic] = useState<string | null>(null), // the uploaded picture being moved or resized
     [picLive, setPicLive] = useState<{ id: string; points: [[number, number], [number, number]] } | null>(null),
-    [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr">(""),
+    [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr" | "marker" | "shape" | "text" | "cover" | "image">(""),
     [penTab, setPenTab] = useState<"basic" | "adv">("basic"),
     [voicePct, setVoicePct] = useState<number | null>(null),
     [tr, setTr] = useState(readTr), // page translator settings
@@ -292,7 +303,7 @@ export default function Reader({
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Chip | "all">("all"),
     [colors, setColors] = useState<Set<Category>>(new Set()), // empty: every highlight colour
-    [menu, setMenu] = useState<"" | "tools" | "colors">(""),
+    [menu, setMenu] = useState<"" | "colors">(""),
     [dragging, setDragging] = useState(false),
     [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
     [notice, setNotice] = useState(""),
@@ -669,7 +680,8 @@ export default function Reader({
   useEffect(() => {
     const show = (e: Event) => {
       const { panel = "", tool } = (e as CustomEvent<{ panel?: "topics" | "list"; tool?: "pen" | "cover" }>).detail;
-      setPanel(panel); setDraw(!!tool); setArea(false); setMenu(""); setSheet("");
+      setPanel(panel); setDraw(!!tool); setArea(false); setAreaTr(false); setMenu(""); setSheet(""); setPicked(null);
+      if (panel) setRail(true); // the buttons it points at are there
       if (tool) setTool(tool);
     };
     addEventListener(READER_EVENT, show);
@@ -677,11 +689,38 @@ export default function Reader({
   }, []);
 
   // ---- annotations ----
-  async function save(a: Annotation) {
+  type Change = { was?: Annotation; now?: Annotation };
+  const noted = useRef(notes), done = useRef<Change[][]>([]), undone = useRef<Change[][]>([]), oneStep = useRef(false);
+  noted.current = notes;
+  useEffect(() => { done.current = []; undone.current = []; setPicked(null); setTyping(null); }, [file?.id]);
+  /** Several changes that undo together: one eraser drag, one move of the lasso. */
+  function group(run: () => void) { done.current.push([]); oneStep.current = true; run(); oneStep.current = false; if (!done.current.at(-1)?.length) done.current.pop(); }
+  function record(c: Change) {
+    const a = c.now ?? c.was;
+    if (a?.kind !== "drawing" && a?.kind !== "highlight") return; // notes and bookmarks are edited in their own list
+    if (oneStep.current && done.current.length) done.current.at(-1)!.push(c); else done.current.push([c]);
+    if (done.current.length > 200) done.current.shift();
+    undone.current = [];
+  }
+  function stepBack(from: Change[][], to: Change[][], back: boolean) {
+    const step = from.pop();
+    if (!step) return;
+    to.push(step);
+    setPicked(null);
+    for (const c of back ? [...step].reverse() : step) { const want = back ? c.was : c.now; if (want) save(want, false); else remove((c.was ?? c.now)!.id, false); }
+    const at = (step[0].now ?? step[0].was)!.page;
+    if (at !== page) go(at);
+  }
+  async function save(a: Annotation, track = true) {
+    if (track) record({ was: noted.current.find(x => x.id === a.id), now: a });
+    noted.current = [...noted.current.filter(x => x.id !== a.id), a];
     setNotes(list => [...list.filter(x => x.id !== a.id), a]);
     try { await putAnnotation(a); } catch { setNotice("Could not save to this browser. It will disappear on reload."); }
   }
-  async function remove(id: string) {
+  async function remove(id: string, track = true) {
+    const was = noted.current.find(x => x.id === id);
+    if (track && was) record({ was });
+    noted.current = noted.current.filter(x => x.id !== id);
     setNotes(list => list.filter(x => x.id !== id));
     try { await deleteAnnotation(id); } catch { /* already gone */ }
   }
@@ -769,48 +808,152 @@ export default function Reader({
       return;
     }
     const kind = draw ? tool : "pen", at = point(e, svg);
-    if (kind === "image") { setPic(null); return; }
-    if (kind === "erase") { erasing.current = new Set(); eraseAt(n, at); return; }
-    stroke.current = { ...base(n), kind: "drawing", tool: kind, color: ink, width: kind === "pen" ? penW : MARKER, points: [at], ...(kind === "pen" ? { style: pen.style, opacity: pen.opacity } : {}) };
     setMark(null);
+    if (kind === "image") { setPic(null); return; }
+    if (kind === "erase") { erasing.current = new Set(); done.current.push([]); oneStep.current = true; eraseAt(n, at); return; }
+    if (kind === "text") { if (!typing) tapped.current = { n, at }; return; } // a tap outside an open text box only closes it
+    if (kind === "lasso") {
+      const b = picked?.n === n && pickedBox();
+      if (b && at[0] > b.x && at[0] < b.x + b.w && at[1] > b.y && at[1] < b.y + b.h) { moving.current = { from: at, box: b, by: [0, 0] }; return; }
+      setPicked(null);
+      setLasso({ n, pts: [at] });
+      return;
+    }
+    stroke.current = { ...base(n), kind: "drawing", points: [at], ...(kind === "laser" ? { tool: "pen", color: LASER, width: 0.005, style: "glow" }
+      : kind === "marker" ? { tool: kind, color: pen.hl, width: pen.hlW } : kind === "cover" ? { tool: kind, color: coverInk, width: MARKER }
+      : kind === "shape" ? { tool: kind, color: ink, width: penW, style: pen.shape, fill: pen.fill } : { tool: "pen", color: ink, width: penW, style: pen.style, opacity: pen.opacity }) };
     setLiveN(n);
     setLive([at]);
   }
-  function dropStroke() { stroke.current = null; erasing.current = null; setLive([]); setBox(null); setLasso(null); } // also when the system says a touch was a palm
+  const tapped = useRef<{ n: number; at: Pt } | null>(null), moving = useRef<{ from: Pt; box: Rect; by: Pt } | null>(null);
+  function dropStroke() { stroke.current = null; erasing.current = null; oneStep.current = false; tapped.current = null; moving.current = null; setMoveBy([0, 0]); setLive([]); setBox(null); setLasso(null); } // also when the system says a touch was a palm
   function moveStroke(e: React.PointerEvent) {
     if (hand.current?.id !== e.pointerId) return;
     if (lasso) { setLasso({ ...lasso, pts: [...lasso.pts, point(e)] }); return; }
+    if (moving.current) {
+      const m = moving.current, q = point(e), keep = (d: number, from: number, size: number) => Math.max(-from, Math.min(1 - from - size, d)); // stays on the page
+      setMoveBy(m.by = [keep(q[0] - m.from[0], m.box.x, m.box.w), keep(q[1] - m.from[1], m.box.y, m.box.h)]);
+      return;
+    }
     if (box) { const [x, y] = point(e); setBox({ ...box, x1: x, y1: y }); return; }
     if (erasing.current) { const n = +(e.currentTarget.closest(".sheet") as HTMLElement).dataset.page!; eraseAt(n, point(e)); return; }
     if (!stroke.current) return;
+    if (stroke.current.tool === "shape") { stroke.current.points = [stroke.current.points[0], point(e)]; setLive(stroke.current.points); return; }
     const pts = stroke.current.points, sheet = (e.currentTarget as Element).closest(".sheet")!.getBoundingClientRect(), near = 1.2 / sheet.width;
     const seen = e.nativeEvent.getCoalescedEvents?.() ?? []; // every spot the screen felt since the last frame, not only the last one
     for (const c of seen.length ? seen : [e.nativeEvent]) {
       const q = spot(c, sheet), z = pts[pts.length - 1];
       if (Math.hypot(q[0] - z[0], ((q[1] - z[1]) * sheet.height) / sheet.width) >= near) pts.push(q);
     }
-    setLive(stroke.current.tool === "pen" ? steadied(pts, sheet) : [...pts]);
+    setLive(stroke.current.tool === "cover" ? [...pts] : steadied(pts, sheet));
   }
   function endStroke() {
+    if (lasso && draw) { pickInside(lasso.n, lasso.pts); setLasso(null); return; }
     if (lasso) { const xs = lasso.pts.map(q => q[0]), ys = lasso.pts.map(q => q[1]); pickArea({ n: lasso.n, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }); setLasso(null); return; }
     if (box) { pickArea(box); setBox(null); return; }
-    if (erasing.current) { erasing.current = null; if (pen.back) setTool(before.current); return; }
+    if (erasing.current) { erasing.current = null; oneStep.current = false; if (!done.current.at(-1)?.length) done.current.pop(); if (pen.back) setTool(before.current); return; }
+    if (moving.current) {
+      const by = moving.current.by;
+      moving.current = null;
+      setMoveBy([0, 0]);
+      if (by[0] || by[1]) group(() => pickedOnes().forEach(a => save(shifted(a, by))));
+      return;
+    }
+    if (tapped.current) { const { n, at } = tapped.current; tapped.current = null; setTyping({ ...base(n), kind: "drawing", tool: "text", color: ink, width: pen.txt, text: "", points: [at, at] }); return; }
     const st = stroke.current;
-    if (st && st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points) && scribbleOut(st)) { stroke.current = null; setLive([]); return; }
-    if (st && st.tool !== "pen" && st.points.length > 1) {
-      const a = st.points[0], z = st.points.at(-1)!;
-      st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
-      if (st.points.length && st.tool === "cover") snapToLine(st);
-    }
-    if (st?.tool === "pen") {
-      const sheet = sheetAt(st.page);
-      if (st.points.length === 1) st.points = [st.points[0], st.points[0]]; // a tap leaves a dot, as over ي or i
-      else if (sheet) st.points = steadied(st.points, sheet.getBoundingClientRect());
-    }
-    if (st && st.points.length > 1) save(st);
     stroke.current = null;
     setLive([]);
+    if (!st) return;
+    const r = sheetAt(st.page)?.getBoundingClientRect(), z = st.points.at(-1)!, a = st.points[0];
+    if (draw && tool === "laser") { if (r && st.points.length > 1) setBeams(b => [...b, { id: st.id, n: st.page, pts: steadied(st.points, r) }]); return; }
+    if (st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points)) { let hit = false; group(() => { hit = scribbleOut(st); }); if (hit) return; }
+    if (st.tool === "cover" && st.points.length > 1) {
+      st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
+      if (st.points.length) snapToLine(st);
+    }
+    if (st.tool === "marker" && r && st.points.length > 1) {
+      const ys = st.points.map(q => q[1]), low = Math.min(...ys), high = Math.max(...ys);
+      // a line of text marked by hand comes out straight
+      if (Math.abs(z[0] - a[0]) > 0.03 && ((high - low) * r.height) / r.width < st.width * 0.7) st.points = [[a[0], round4((low + high) / 2)], [z[0], round4((low + high) / 2)]];
+      else st.points = steadied(st.points, r);
+    }
+    if (st.tool === "shape" && r && Math.hypot(z[0] - a[0], ((z[1] - a[1]) * r.height) / r.width) < 0.01) return;
+    if (st.tool === "pen") {
+      if (st.points.length === 1) st.points = [a, a]; // a tap leaves a dot, as over ي or i
+      else if (r) st.points = steadied(st.points, r);
+    }
+    if (st.points.length > 1) save(st);
   }
+  // ---- lasso and typed text ----
+  type Item = Drawing;
+  /** Points along a drawing, in shares of the page: what the eraser and the lasso feel. */
+  function trail(a: Item, k = aspect(a.page)): Pt[] {
+    const [p, q] = a.points;
+    if (a.tool === "shape") return shapePoints(a.style ?? "line", [p[0], p[1] * k], [q[0], q[1] * k]).map(([x, y]): Pt => [x, y / k]);
+    if (a.tool === "image" || a.tool === "text") return [p, [q[0], p[1]], q, [p[0], q[1]], p];
+    return a.points;
+  }
+  function boxOf(list: Item[]): Rect | null {
+    if (!list.length) return null;
+    const k = aspect(list[0].page); let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    for (const a of list) { const m = a.tool === "image" || a.tool === "text" ? 0 : a.width / 2; for (const [x, y] of trail(a, k)) { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); y0 = Math.min(y0, y - m / k); y1 = Math.max(y1, y + m / k); } }
+    const pad = 0.008;
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(1, x1 + pad); y1 = Math.min(1, y1 + pad);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+  const drawings = (n: number) => onSheet(n).filter((a): a is Drawing => a.kind === "drawing");
+  const pickedOnes = () => (picked ? drawings(picked.n).filter(a => picked.ids.has(a.id)) : []);
+  const pickedBox = () => boxOf(pickedOnes());
+  const shifted = (a: Item, [dx, dy]: Pt): Item => ({ ...a, points: a.points.map(([x, y]): Pt => [round4(x + dx), round4(y + dy)]) });
+  /** The lasso takes what lies mostly inside its loop; a tap takes the top thing under it. */
+  function pickInside(n: number, loop: Pt[]) {
+    const xs = loop.map(q => q[0]), ys = loop.map(q => q[1]), tap = Math.max(...xs) - Math.min(...xs) < 0.015 && Math.max(...ys) - Math.min(...ys) < 0.015, [x, y] = loop[0];
+    const hit = tap
+      ? drawings(n).sort((a, b) => a.created - b.created).filter(a => { const b = boxOf([a])!; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h; }).slice(-1)
+      : drawings(n).filter(a => { const t = trail(a), dots = t.length > 2 ? t : [t[0], [(t[0][0] + t[1][0]) / 2, (t[0][1] + t[1][1]) / 2] as Pt, t[1]]; return dots.filter(q => inside(q, loop)).length >= dots.length * 0.6; });
+    setPicked(hit.length ? { n, ids: new Set(hit.map(a => a.id)) } : null);
+  }
+  function dupPicked() {
+    const by: Pt = [0.02, 0.02], copies = pickedOnes().map((a, i) => ({ ...shifted(a, by), id: annotationId(), created: Date.now() + i }));
+    group(() => copies.forEach(c => save(c)));
+    if (picked) setPicked({ n: picked.n, ids: new Set(copies.map(c => c.id)) });
+  }
+  const writer = useRef<HTMLDivElement>(null);
+  function endTyping() {
+    const el = writer.current;
+    if (!typing || !el) return;
+    const text = el.innerText.replace(/\s+$/, ""), s = el.closest(".sheet")!.getBoundingClientRect(), b = el.getBoundingClientRect(), [x, y] = typing.points[0];
+    setTyping(null);
+    if (text) save({ ...typing, text, points: [[x, y], [round4(Math.min(1, x + b.width / s.width)), round4(Math.min(1, y + b.height / s.height))]] });
+    else if (notes.some(a => a.id === typing.id)) remove(typing.id);
+  }
+  const stopTyping = useRef(endTyping);
+  stopTyping.current = endTyping;
+  useEffect(() => {
+    if (!typing) return;
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest(".page-text.edit, .reader-top")) stopTyping.current(); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [typing?.id]);
+
+  /** The tool that is on, as the top bar shows it. */
+  const taken = area ? (areaTr ? "translate" : "") : draw ? tool : "hand";
+  const sheets: Partial<Record<string, typeof sheet>> = { pen: "pen", marker: "marker", erase: "erase", translate: "tr", text: "text", cover: "cover", image: "image", shape: "shape" };
+  /** Top bar: the first press takes the tool, the next one opens its settings. */
+  function take(t: PageTool | "hand" | "translate") {
+    if (t !== "text" || taken !== "text") endTyping();
+    if (t === taken) { setSheet(sheet ? "" : sheets[t] ?? ""); return; }
+    if (t === "erase") before.current = draw && tool !== "erase" ? tool : "pen";
+    if (taken === "translate") { hush(); setResult(null); }
+    setPicked(null); setPic(null); clearSelection();
+    setSheet(t === "shape" || t === "image" ? t : "");
+    setArea(t === "translate"); setAreaTr(t === "translate");
+    setDraw(t !== "hand" && t !== "translate");
+    if (t !== "hand" && t !== "translate") setTool(t);
+  }
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => { top.current?.querySelector('.tool-bar [aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [taken]);
+  useEffect(() => { try { localStorage.setItem(railKey, rail ? "open" : "closed"); } catch { /* storage blocked */ } }, [rail]);
   /** Says the text aloud. Same voice on every device: Google's translate voice, played from the student's own browser (no server cost);
    *  if that is blocked or fails it falls back to the voices installed on the device. shortcut: unofficial endpoint, 180 characters per piece, swap for a licensed TTS if it ever stops working. */
   const voice = useRef<HTMLAudioElement | null>(null), stopVoice = useRef<() => void>(() => {});
@@ -995,20 +1138,21 @@ export default function Reader({
     });
     setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: text.replace(/\s+/g, " ").trim() });
   }
-  const erasing = useRef<Set<string> | null>(null), before = useRef<"pen" | "marker" | "cover" | "image">("pen");
-  /** Pen strokes of a page (covers and old markers are left alone). */
+  const erasing = useRef<Set<string> | null>(null), before = useRef<PageTool>("pen");
+  /** Pen strokes of a page: only these are scribbled out. */
   const penStrokes = (n: number) => notes.filter((a): a is Drawing => a.kind === "drawing" && a.page === n && (!a.tool || a.tool === "pen"));
   const aspect = (n: number) => { const s = sheetAt(n); return s ? s.clientHeight / s.clientWidth : 1.4; };
   /** Eraser at point p: Whole removes every stroke it touches, Partial cuts out just the touched part. */
   function eraseAt(n: number, p: [number, number]) {
     const k = aspect(n);
-    for (const a of penStrokes(n)) {
+    for (const a of notes.filter((a): a is Drawing => a.kind === "drawing" && a.page === n && a.tool !== "cover" && a.tool !== "image")) {
       if (erasing.current?.has(a.id)) continue;
       const r = pen.size + a.width / 2;
-      if (!a.points.some((q, i) => segDist(p, q, a.points[i + 1] ?? q, k) < r)) continue;
+      const t = trail(a, k);
+      if (!t.some((q, i) => segDist(p, q, t[i + 1] ?? q, k) < r) && !(a.tool === "text" && inside(p, t))) continue;
       erasing.current?.add(a.id);
       remove(a.id);
-      if (!pen.partial) continue;
+      if (!pen.partial || a.tool === "shape" || a.tool === "text" || a.points.length < 3) continue;
       const pieces: [number, number][][] = [[]];
       for (const q of a.points) { if (segDist(p, q, q, k) < r) pieces.push([]); else pieces.at(-1)!.push(q); }
       for (const piece of pieces) if (piece.length > 1) save({ ...a, id: annotationId(), points: piece });
@@ -1070,11 +1214,6 @@ export default function Reader({
       setResult({ n, r, text: text || "No text found in this picture.", source: text });
     } catch { setResult({ n, r, error: "The picture could not be read." }); }
   }
-  function undoStroke() {
-    const mine = notes.filter(a => a.kind === "drawing" && a.page === page).sort((a, b) => b.created - a.created)[0];
-    if (mine) remove(mine.id);
-  }
-
   // ---- flashcards ----
   /** Select text and press Card front or Card back, in either order; the second half completes the card. */
   function cardSide(side: "front" | "back") {
@@ -1173,41 +1312,48 @@ export default function Reader({
     ));
   }
 
+  const swatches = (value: string, choose: (c: string) => void) => (
+    <div className="pen-colors">
+      {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={value === c} onClick={() => choose(c)} />)}
+      <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={value} onChange={e => choose(e.target.value)} />
+    </div>
+  );
+  /** What moves with the lasso while it is dragged. */
+  const drag = (id: string, w: number, h: number) => (picked?.ids.has(id) && (moveBy[0] || moveBy[1]) ? `translate(${moveBy[0] * w} ${moveBy[1] * h})` : undefined);
+  const shapeEl = (a: Pick<Drawing, "color" | "width" | "style" | "fill">, [p, q]: Pt[], w: number, h: number) => (
+    <path d={path(shapePoints(a.style ?? "line", [p[0], (p[1] * h) / w], [q[0], (q[1] * h) / w]), w, w)} stroke={a.color} strokeWidth={a.width * w} style={{ fill: a.fill && !/line|arrow/.test(a.style ?? "line") ? a.color + "55" : "none" }} />
+  );
   return (
-    <section ref={section} className={"reader " + side + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
+    <section ref={section} className={"reader " + side + (rail ? " rail-on" : "") + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
       {full && barOff && <button className="bar-peek" title={i18n("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
+      <div className="reader-top" ref={top}>
       <div className="reader-bar">
-        <button title={i18n("Files")} aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
-        <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
-        <span className="reader-spacer" />
         <div className="bar-group">
-          <button title={i18n("Previous page")} disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
+          <button title={i18n("Files")} aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
+          <button className="undo" title={i18n("Undo")} disabled={!done.current.length} onClick={() => stepBack(done.current, undone.current, true)}><Undo2 /></button>
+          <button className="redo" title={i18n("Redo")} disabled={!undone.current.length} onClick={() => stepBack(undone.current, done.current, false)}><Redo2 /></button>
+        </div>
+        <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
+        <div className="tool-bar" role="toolbar" aria-label={i18n("Page tools")}>
+          {bar.map(([t, l, Icon]) => (
+            <button key={t} data-tour={t} aria-pressed={taken === t} disabled={!file} title={taken === t && sheets[t] ? i18n("Settings") : i18n(l)} onClick={() => take(t)}>
+              <Icon style={t === "marker" ? { color: pen.hl } : undefined} /><small>{i18n(l)}</small>{taken === t && sheets[t] && <ChevronDown className="caret" />}
+            </button>
+          ))}
+        </div>
+        <div className="bar-end">
+        <div className="bar-group">
+          <button className="page-turn" title={i18n("Previous page")} disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
           <label className="page-box">
             <input aria-label={i18n("Page")} inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
             <span>/ {pages || "–"}</span>
           </label>
-          <button title={i18n("Next page")} disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
+          <button className="page-turn" title={i18n("Next page")} disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
         </div>
         <div className="bar-group">
           <button title={i18n("Zoom out")} onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
           <button className="zoom-label" title={i18n("Fit width")} onClick={fit}>{Math.round(zoom * 100)}%</button>
           <button title={i18n("Zoom in")} onClick={() => zoomBy(1.2)}><ZoomIn /></button>
-        </div>
-        <div className="bar-group">
-          <button title={i18n("Search in file")} aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
-          <span className="bar-menu">
-            <button title={i18n("Page tools")} aria-haspopup="menu" aria-expanded={menu === "tools"} aria-pressed={draw} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><PencilRuler /><ChevronDown className="caret" /></button>
-            {menu === "tools" && (
-              <div ref={onScreen} className="menu-pop" role="menu">
-                <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> {i18n("Bookmark this page")}</button>
-                <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> {i18n("Add a page note")}</button>
-                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); setAreaTr(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? i18n("Stop drawing") : i18n("Draw on the page")}</button>
-                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setAreaTr(false); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? i18n("Stop selecting areas") : i18n("Select an area (scanned books)")}</button>
-              </div>
-            )}
-          </span>
-          <button data-tour="topics" title={i18n("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
-          <button data-tour="layers" title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
         </div>
         <div className="bar-group">
           <button className="ai-btn" title={i18n("Ask Professor AI about this page")} onClick={() => send("Explain", "page", [])}><Sparkles /></button>
@@ -1216,22 +1362,22 @@ export default function Reader({
           <button title={full ? i18n("Exit full screen (Esc)") : i18n("Full screen")} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
           {full && <button title={i18n("Hide this bar")} onClick={() => setBarOff(true)}><ChevronUp /></button>}
         </div>
+        </div>
       </div>
-
-      {draw && (
-        <div className="reader-strip pen-strip draw-strip">
-          <button data-tour="pen" aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> {i18n("Pen")}</button>
-          <button data-tour="cover" aria-pressed={tool === "cover"} title={i18n("A solid bar that hides text; click it later to peek")} onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> {i18n("Cover")}</button>
-          <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> {i18n("Eraser")}</button>
-          {tool === "cover" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
-          {tool === "cover" && <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />}
-          <button data-tour="translate" title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
-          <label className="upload-pic" title="Add a picture from your device to this page"><ImagePlus /> {i18n("Picture")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
-          <button aria-pressed={tool === "image"} title="Move, resize or delete pictures" onClick={() => { setTool("image"); setSheet(""); }}><Move /> {i18n("Select")}</button>
-          <button onClick={undoStroke}><Undo2 /> {i18n("Undo")}</button>
-          <button onClick={() => setDraw(false)}><X /> {i18n("Done")}</button>
-          {sheet && (
-            <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={sheet === "pen" ? "Pen settings" : "Eraser settings"}>
+          {sheet && sheet !== "tr" && (
+            <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={i18n("Settings")}>
+              {sheet === "marker" && <>{swatches(pen.hl, c => setPen({ ...pen, hl: c }))}
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.008} max={0.05} step={0.002} value={pen.hlW} onChange={e => setPen({ ...pen, hlW: +e.target.value })} /></label></>}
+              {sheet === "cover" && swatches(coverInk, setCoverInk)}
+              {sheet === "text" && <>{swatches(typing?.color ?? ink, c => { setInk(c); if (typing) setTyping({ ...typing, color: c }); })}
+                <label className="pen-row"><span>{i18n("Size")}</span><input type="range" min={0.012} max={0.07} step={0.002} value={typing?.width ?? pen.txt} onChange={e => { const v = +e.target.value; setPen({ ...pen, txt: v }); if (typing) setTyping({ ...typing, width: v }); }} /></label></>}
+              {sheet === "shape" && <>
+                <div className="shape-pick">{shapes.map(([k, l]) => <button key={k} aria-pressed={pen.shape === k} title={i18n(l)} onClick={() => setPen({ ...pen, shape: k })}>
+                  <svg viewBox="0 0 60 44" aria-hidden="true"><path d={path(shapePoints(k, [0.12, 0.1], [0.88, 0.63]), 60, 60)} style={{ fill: pen.fill && !/line|arrow/.test(k) ? ink + "55" : "none" }} stroke={ink} strokeWidth={3.5} /></svg><small>{i18n(l)}</small></button>)}</div>
+                {swatches(ink, setInk)}
+                <label className="pen-row"><span>{i18n("Paint the inside")}</span><input type="checkbox" className="switch" checked={pen.fill} onChange={() => setPen({ ...pen, fill: !pen.fill })} /></label>
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label></>}
+              {sheet === "image" && <label className="upload-pic"><ImagePlus /> {i18n("Add a picture to the page")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>}
               {sheet === "erase" && (
                 <div className="pen-modes">
                   {([["Whole", false, "Removes the whole stroke you touch"], ["Partial", true, "Cuts out only the part you touch"]] as const).map(([l, part, tip]) => (
@@ -1252,10 +1398,7 @@ export default function Reader({
                   <button key={k} className="pen-type" aria-pressed={pen.style === k} onClick={() => setPen({ ...pen, style: k })}>
                     <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(k, wave, ink, 8, k)}</svg><b>{i18n(l)}</b>
                   </button>))}</div>
-                <div className="pen-colors">
-                  {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
-                  <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />
-                </div>
+                {swatches(ink, setInk)}
                 <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
                 <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
               </>}
@@ -1264,7 +1407,7 @@ export default function Reader({
                   <button key={l} className="pen-type" aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>
                     <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(l, steady(shaky, r, 1), ink, 6)}</svg><b>{i18n(l)}<small>{i18n(tip)}</small></b>
                   </button>))}</div></div>}
-              {(sheet === "erase" || penTab === "adv") && <><label className="pen-row"><span>{i18n("Auto switch back")}<small>{i18n("When the eraser lifts, the pen comes back by itself")}</small></span>
+              {(sheet === "erase" || (sheet === "pen" && penTab === "adv")) && <><label className="pen-row"><span>{i18n("Auto switch back")}<small>{i18n("When the eraser lifts, the pen comes back by itself")}</small></span>
                 <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
               <label className="pen-row"><span>{i18n("Write with a finger too")}<small>{i18n("Off: only the stylus writes. Your hand never draws, and a finger scrolls the page")}</small></span>
                 <input type="checkbox" className="switch pen-finger" checked={pen.finger} onChange={() => setPen({ ...pen, finger: !pen.finger })} /></label>
@@ -1275,16 +1418,7 @@ export default function Reader({
               <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
             </div>
           )}
-        </div>
-      )}
-      {area && (
-        <div className="reader-strip pen-strip">
-          {areaTr
-            ? <button aria-pressed={sheet === "tr"} title={i18n("Translate settings")} onClick={() => setSheet(sheet === "tr" ? "" : "tr")}><Languages /> {i18n("Translate")} · {languages.find(l => l[0] === tr.to)?.[2]}</button>
-            : <span><Scan /> {i18n("Drag a box around the part you want")}</span>}
-          {areaTr && <span>{i18n(tr.free ? "Draw around the text" : "Drag a box around the text")}</span>}
-          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); setSheet(""); hush(); setResult(null); }}><X /> {i18n("Done")}</button>
-          {areaTr && sheet === "tr" && (
+          {sheet === "tr" && (
             <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={i18n("Translate settings")}>
               <div className="pen-modes">
                 {([["Rectangle", false], ["Freehand", true]] as const).map(([l, free]) => (
@@ -1331,6 +1465,11 @@ export default function Reader({
               <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
             </div>
           )}
+      </div>
+      {area && !areaTr && (
+        <div className="reader-strip">
+          <span><Scan /> {i18n("Drag a box around the part you want")}</span>
+          <button onClick={() => { setArea(false); setSelection(null); }}><X /> {i18n("Done")}</button>
         </div>
       )}
       {pending && (
@@ -1365,6 +1504,18 @@ export default function Reader({
       )}
 
       <div className="reader-body">
+        {rail ? (
+          <div className="reader-rail" role="toolbar" aria-label={i18n("Book bar")}>
+            <button data-tour="topics" title={i18n("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /><small>{i18n("Topics")}</small></button>
+            <button data-tour="layers" title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers /><small>{i18n("Highlights")}</small>{notes.length > 0 && <i className="count">{notes.length}</i>}</button>
+            <button title={i18n("Search in file")} aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /><small>{i18n("Search")}</small></button>
+            <hr />
+            <button title={i18n("Bookmark this page")} disabled={!file} onClick={addBookmark}><BookmarkPlus /><small>{i18n("Bookmark")}</small></button>
+            <button title={i18n("Add a page note")} disabled={!file} onClick={() => addNote()}><StickyNote /><small>{i18n("Note")}</small></button>
+            <button title={i18n("Select an area (scanned books)")} disabled={!file} aria-pressed={area && !areaTr} onClick={() => { endTyping(); setArea(!(area && !areaTr)); setAreaTr(false); setDraw(false); setSheet(""); clearSelection(); }}><Scan /><small>{i18n("Area")}</small></button>
+            <button className="rail-close" title={i18n("Close this bar")} onClick={() => { setRail(false); setPanel(""); }}><PanelLeftClose /></button>
+          </div>
+        ) : <button className="rail-open" title={i18n("Topics and highlights")} onClick={() => setRail(true)}><PanelLeftOpen /></button>}
         <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
           onPointerDownCapture={stylusDown} onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null); }}>
           {error && <p role="alert" className="reader-error">{error}</p>}
@@ -1393,7 +1544,7 @@ export default function Reader({
                   {pictures(n).map(a => {
                     const [p0, p1] = (picLive?.id === a.id ? picLive.points : a.points), x = p0[0] * w, y = p0[1] * h, bw = (p1[0] - p0[0]) * w, bh = (p1[1] - p0[1]) * h, on = pic === a.id && draw && tool === "image";
                     return (
-                      <g key={a.id}>
+                      <g key={a.id} transform={drag(a.id, w, h)}>
                         <image href={a.src} x={x} y={y} width={bw} height={bh} preserveAspectRatio="none" className={"pic" + (draw && tool === "image" ? " editable" : "")} onPointerDown={e => draw && tool === "image" && picDown(e, a, "move", n)} />
                         {on && <>
                           <rect className="pic-frame" x={x} y={y} width={bw} height={bh} />
@@ -1402,7 +1553,7 @@ export default function Reader({
                       </g>
                     );
                   })}
-                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && (a.tool === "cover" ? (() => {
+                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && <g key={a.id} transform={drag(a.id, w, h)}>{a.tool === "cover" ? (() => {
                       const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
                       return (
                         <g key={a.id}>
@@ -1414,13 +1565,33 @@ export default function Reader({
                       );
                     })()
                     : a.tool === "marker"
-                    ? <path key={a.id} className="marker" d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
-                    : strokeEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity)))}
-                  {liveN === n && live.length > 1 && (stroke.current?.tool === "pen" ? strokeEl("live", px(live, w, h), ink, penW * w, pen.style, pen.opacity) : <path className={tool === "cover" ? "cover-live" : "marker"} d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={ink} strokeWidth={MARKER * w} />)}
+                    ? <path key={a.id} className="marker" d={curvePath(px(a.points, w, h))} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
+                    : a.tool === "shape" ? shapeEl(a, a.points, w, h)
+                    : strokeEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity)}</g>)}
+                  {beams.filter(b => b.n === n).map(b => <g key={b.id} className="beam" onAnimationEnd={() => setBeams(l => l.filter(x => x.id !== b.id))}>{strokeEl(b.id, px(b.pts, w, h), LASER, 0.005 * w, "glow")}</g>)}
+                  {picked?.n === n && (() => { const b = pickedBox(); return b && <rect className="area-box picked" transform={`translate(${moveBy[0] * w} ${moveBy[1] * h})`} x={b.x * w} y={b.y * h} width={b.w * w} height={b.h * h} />; })()}
+                  {liveN === n && live.length > 1 && stroke.current && (() => { const st = stroke.current; return st.tool === "pen" ? strokeEl("live", px(live, w, h), st.color, st.width * w, st.style, st.opacity) : st.tool === "shape" ? shapeEl(st, live, w, h)
+                    : st.tool === "marker" ? <path className="marker" d={curvePath(px(live, w, h))} stroke={st.color} strokeWidth={st.width * w} />
+                    : <path className="cover-live" d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={st.color} strokeWidth={MARKER * w} />; })()}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>
+                {here.map(a => a.kind === "drawing" && a.tool === "text" && a.id !== typing?.id && (
+                  <div key={a.id} className={"page-text" + (draw && tool === "text" ? " live" : "")} dir="auto" onClick={() => draw && tool === "text" && !typing && setTyping(a)}
+                    style={{ left: a.points[0][0] * w, top: a.points[0][1] * h, maxWidth: (1 - a.points[0][0]) * w, fontSize: a.width * w, color: a.color, translate: picked?.ids.has(a.id) ? `${moveBy[0] * w}px ${moveBy[1] * h}px` : undefined }}>{a.text}</div>
+                ))}
+                {typing?.page === n && (
+                  <div key={typing.id + "edit"} ref={el => { writer.current = el; if (el && !el.dataset.ready) { el.dataset.ready = "1"; el.textContent = typing.text ?? ""; el.focus(); getSelection()?.selectAllChildren(el); getSelection()?.collapseToEnd(); } }}
+                    className="page-text edit" dir="auto" contentEditable="plaintext-only" role="textbox" aria-multiline="true" aria-label={i18n("Write here")} data-hint={i18n("Write here")} onKeyDown={e => { e.stopPropagation(); if (e.key === "Escape") endTyping(); }}
+                    style={{ left: typing.points[0][0] * w, top: typing.points[0][1] * h, maxWidth: (1 - typing.points[0][0]) * w, fontSize: typing.width * w, color: typing.color }} />
+                )}
+                {picked?.n === n && !moveBy[0] && !moveBy[1] && (() => { const b = pickedBox(); return b && (
+                  <div className="pic-bar" style={{ left: Math.max(0, Math.min(b.x, 0.55)) * 100 + "%", top: b.y * h > 44 ? b.y * h - 42 : (b.y + b.h) * h + 6 }}>
+                    <button onClick={() => { group(() => pickedOnes().forEach(a => remove(a.id))); setPicked(null); }}><Trash2 /> {i18n("Delete")}</button>
+                    <button onClick={dupPicked}><SquareStack /> {i18n("Duplicate")}</button>
+                  </div>
+                ); })()}
                 {draw && tool === "image" && pictures(n).filter(a => a.id === pic).map(a => {
                   const [p0, p1] = picLive?.id === a.id ? picLive.points : a.points;
                   return (

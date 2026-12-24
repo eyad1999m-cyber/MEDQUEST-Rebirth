@@ -68,3 +68,23 @@ export function nibPath(pts: Pt[], width: number, nib: "ball" | "felt"): string 
   });
   return `${curve(left, "M")}${curve(right.reverse(), "L")}Z`;
 }
+
+export const shapes = [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["oval", "Circle"], ["triangle", "Triangle"]] as const;
+/** The outline of a shape dragged from a to b, in the same units as a and b (which must be equally long both ways). */
+export function shapePoints(kind: string, a: Pt, b: Pt): Pt[] {
+  const [x0, y0] = a, [x1, y1] = b;
+  if (kind === "rect") return [a, [x1, y0], b, [x0, y1], a];
+  if (kind === "triangle") return [[(x0 + x1) / 2, y0], b, [x0, y1], [(x0 + x1) / 2, y0]];
+  if (kind === "oval") return Array.from({ length: 49 }, (_, i): Pt => [(x0 + x1) / 2 + ((x1 - x0) / 2) * Math.cos((i * Math.PI) / 24), (y0 + y1) / 2 + ((y1 - y0) / 2) * Math.sin((i * Math.PI) / 24)]);
+  if (kind !== "arrow") return [a, b];
+  const back = Math.atan2(y0 - y1, x0 - x1), long = Math.min(Math.hypot(x1 - x0, y1 - y0) * 0.35, 0.035), tip = (turn: number): Pt => [x1 + long * Math.cos(back + turn), y1 + long * Math.sin(back + turn)];
+  return [a, b, tip(0.5), b, tip(-0.5)];
+}
+export function inside([x, y]: Pt, loop: Pt[]) {
+  let on = false;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const [xi, yi] = loop[i], [xj, yj] = loop[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) on = !on;
+  }
+  return on;
+}
