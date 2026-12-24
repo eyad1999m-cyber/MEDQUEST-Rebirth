@@ -2,6 +2,7 @@
 export const arNoor: Record<string, string> = {
   "Qur'an": "قرآن كريم", "Hadith": "حديث نبوي", "Du'a from the Sunnah": "دعاء مأثور", "Dhikr from the Sunnah": "ذِكر مأثور", "General du'a, not a hadith": "دعاء عام، مش حديث",
   "Grade: sahih (authentic)": "الدرجة: صحيح", "Part of a longer hadith": "جزء من حديث أطول",
+  "Why these words?": "ليه الكلام ده؟",
   "START STUDYING": "ابدأ المذاكرة", "Change or turn off reminders": "غيّر التذكيرات أو اقفلها",
   "How do you feel about studying now?": "حاسس بإيه ناحية المذاكرة دلوقتي؟",
   "I can't start": "مش قادر أبدأ", "Exam anxiety": "قلق الامتحان", "I need motivation": "محتاج حماس", "I want to learn": "محتاج علم",

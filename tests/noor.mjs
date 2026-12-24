@@ -28,7 +28,7 @@ test("every hadith names Bukhari or Muslim, and a general du'a names nobody", ()
     if (i.kind === "ayah") assert.ok(i.surah && !i.hadith, i.id);
     else if (i.kind === "general") { assert.deepEqual(sources(i), [], i.id); assert.ok(!/ﷺ|Prophet|النبي/.test(i.meaning.join()), i.id); }
     else { assert.ok(i.hadith?.length && !i.surah, i.id); for (const h of i.hadith) { assert.ok(["bukhari", "muslim"].includes(h.book)); assert.match(h.no, /^\d+[a-z]?$/); } }
-    for (const s of [i.meaning, i.message]) assert.match(s[1], /[\u0600-\u06ff]/, i.id);
+    for (const s of [i.meaning, i.why, i.message]) assert.match(s[1], /[\u0600-\u06ff]/, i.id);
     assert.ok(i.moments.length + i.moods.length, i.id);
   }
   assert.equal(new Set(items.map((i) => i.id)).size, items.length);

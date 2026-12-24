@@ -12,8 +12,19 @@
 .noor-actions .action { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
 .noor-plain { min-height: 40px; display: grid; place-items: center; padding: 0 14px; background: none; border: 0; font: inherit; font-size: 13px; color: var(--text-3); text-decoration: underline; cursor: pointer; }
 
+/* The premium finish: a gold edge, a soft night glow and framed words. */
+.noor-why { width: 100%; padding: 10px 14px; border-radius: 14px; text-align: start; font-size: 14px; line-height: 1.7; border: 1px solid color-mix(in srgb, var(--gold) 22%, transparent); background: color-mix(in srgb, var(--gold) 7%, transparent); }
+.noor-why b, .noor-why summary { color: var(--gold); font-weight: 800; font-size: 13px; }
+.noor-why summary { cursor: pointer; min-height: 28px; }
+.noor-why p { margin: 4px 0 0; color: var(--text-2); }
+.noor-words blockquote { position: relative; width: 100%; padding: 18px 12px; border-block: 1px solid color-mix(in srgb, var(--gold) 34%, transparent); background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--gold) 11%, transparent), transparent 70%); }
+.noor-words blockquote::before { content: "✦"; position: absolute; top: -.62em; left: 50%; translate: -50%; padding: 0 8px; font-size: 13px; line-height: 1.2; color: var(--gold); }
+.noor-card, dialog:has(.noor-words) { border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: 22px; background: radial-gradient(130% 70% at 50% 0%, color-mix(in srgb, var(--gold) 16%, transparent), transparent 62%), linear-gradient(170deg, rgb(var(--s2)), rgb(var(--s0))); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gold) 35%, transparent), 0 26px 60px -18px #000c, 0 0 34px -12px color-mix(in srgb, var(--gold) 55%, transparent); }
+dialog:has(.noor-words) { width: min(440px, 92vw); }
+.noor-support { border-color: color-mix(in srgb, var(--gold) 30%, var(--line)) !important; }
+
 /* Under the arrival card (70) and the toasts (60). It never covers the page or takes the focus. */
-.noor-card { position: fixed; z-index: 55; inset-inline-end: 20px; bottom: 20px; width: min(360px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; padding: 14px 18px 6px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--gold) 38%, var(--line)); background: linear-gradient(170deg, rgb(var(--s2)), rgb(var(--s1))); box-shadow: 0 18px 44px -14px #000a; animation: noor-in .45s cubic-bezier(.2, .8, .3, 1); }
+.noor-card { position: fixed; z-index: 55; inset-inline-end: 20px; bottom: 20px; width: min(360px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; padding: 14px 18px 6px; border-radius: 18px; animation: noor-in .45s cubic-bezier(.2, .8, .3, 1); }
 .noor-card blockquote { font-size: 20px; }
 .noor-card svg, .noor-support h2 svg { color: var(--gold); }
 .noor-card > .noor-plain { margin-top: 4px; }

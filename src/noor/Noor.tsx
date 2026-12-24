@@ -36,6 +36,8 @@ function Words({ item, short }: { item: Item; short?: boolean }) {
       </p>}
       {!short && <p className="noor-meaning">{say(item.meaning)}</p>}
       <p className="noor-message">{say(item.message)}</p>
+      {short ? <details className="noor-why"><summary>{tr("Why these words?")}</summary><p>{say(item.why)}</p></details>
+        : <div className="noor-why"><b>{tr("Why these words?")}</b><p>{say(item.why)}</p></div>}
     </div>
   );
 }
