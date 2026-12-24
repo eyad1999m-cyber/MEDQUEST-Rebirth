@@ -722,13 +722,14 @@ export default function Reader({
     if (!file) return;
     // The clock stops the moment the student leaves (tab or Professor AI) and resumes on return.
     // Away for more than 3 minutes: that unfinished visit to the page is dropped.
-    // It also counts only while the student does something (move, touch, pen, highlight, scroll, key): 5 minutes without any and it pauses.
+    // It also counts only while the student does something (move, touch, pen, highlight, scroll, key): 4 minutes without any and this visit's time is wiped.
     let secs = 0, away = 0, last = Date.now();
     const seen = () => { last = Date.now(); }, evs = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchstart"];
     evs.forEach(e => document.addEventListener(e, seen, { capture: true, passive: true }));
     const t = setInterval(() => {
-      const counting = document.visibilityState === "visible" && activeRef.current && Date.now() - last < 300000;
+      const idle = Date.now() - last, counting = document.visibilityState === "visible" && activeRef.current && idle < 240000;
       setTiming(counting);
+      if (idle >= 240000) secs = 0; // 4 minutes without any movement: this unfinished visit is wiped
       if (document.visibilityState === "visible" && activeRef.current) { away = 0; if (counting) secs++; } else if (++away === 181) secs = 0;
     }, 1000);
     return () => { clearInterval(t); evs.forEach(e => document.removeEventListener(e, seen, true)); addPageTime(file.id, page, secs); };
