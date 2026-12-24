@@ -284,3 +284,10 @@ PDF(133-135)`);
   const l = parseTopicList("L35. PROM, Amniotic fluid disorders, Fetal birth injuries\n From p 117 to p 118\nFrom p 121 to p123\nFrom p130 to p 131\nPDF(123-124)\nPDF(127-129)\nPDF(136-137)");
   assert.deepEqual(l.map(t => [t.title.slice(0, 3), t.hint, t.ranges]), [["L35", 117, [[123, 124], [127, 129], [136, 137]]]]);
 }
+
+// text pasted from a chat: direction marks, Arabic digits, other dashes
+{
+  const { parseTopicList } = await import("../src/planner/scanTopics.ts");
+  const l = parseTopicList("\u200fL34. Title one\n\u200fPDF\uff08\u0668\u0664\u2014\u0668\u0667\uff09\nPDF(130\u2212131)");
+  assert.deepEqual(l.map(t => t.ranges), [[[84, 87], [130, 131]]]);
+}

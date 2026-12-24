@@ -43,6 +43,8 @@ function pdfRanges(l: string): [number, number][] | null {
 /** Lines the student pastes: "Ectopic pregnancy", or with a page from someone else's copy: "Ectopic pregnancy ... 9" / "Ectopic pregnancy p. 9".
  *  A topic can be followed by "From p47 to p53" (the other copy's pages, only a hint) and "PDF (53-59)" (the pages in the student's own PDF, used as they are). */
 export function parseTopicList(text: string): ListTopic[] {
+  // Text pasted from chats and documents: drop invisible direction marks, read Arabic-Indic digits and the full-width brackets/dashes.
+  text = text.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[\uff08\u3010]/g, "(").replace(/[\uff09\u3011]/g, ")").replace(/[\u2012\u2014\u2212\uff0d]/g, "-");
   const out: ListTopic[] = [], pdfs: { r: [number, number][]; after: number }[] = [], books: { n: number; after: number }[] = [];
   // Several lectures pasted on one line ("L34. ... L35. ...") are separate topics.
   let pagesSeen = true; // page lines seen since the last title
