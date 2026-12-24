@@ -4,7 +4,7 @@ import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../lib
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, Wand2, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Wand2, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
@@ -43,6 +43,7 @@ const metals: Record<string, string[]> = { gold: ["#8a5a00", "#ffd54a", "#fff3b0
 const shapeInks = penStyles.filter(([k]) => !["felt", "fountain", "calligraphy"].includes(k));
 /** What each tool does, in words under its moving picture. */
 const howTo: Record<string, [string, string]> = {
+  words: ["Drag the pen over the words to select them", "Then explain, translate, highlight or make a flashcard. A tap takes one word."],
   marker: ["Drag over the words to highlight them", "A nearly level line straightens itself."],
   cover: ["Drag over the words to hide them", "Tap the cover while reading to check your answer."],
   text: ["Tap the page and type", "Tap your text again to edit it."],
@@ -70,12 +71,6 @@ function underButton(el: HTMLElement | null) {
   const s = strip.getBoundingClientRect(), b = btn.getBoundingClientRect(), rtl = getComputedStyle(strip).direction === "rtl", w = el.offsetWidth;
   el.style.left = Math.max(8, Math.min((rtl ? b.right - w : b.left) - s.left, s.width - w - 8)) + "px";
   el.style.maxHeight = Math.max(160, Math.min(innerHeight, strip.closest(".reader")!.getBoundingClientRect().bottom) - s.bottom - 20) + "px";
-}
-/** Slides a menu back when it would run off the side of a narrow screen. */
-function onScreen(el: HTMLElement | null) {
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  el.style.translate = Math.max(8 - r.left, 0) + Math.min(innerWidth - 8 - r.right, 0) + "px";
 }
 const light = (c: string) => parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5, 7), 16) * 0.11; // 0 black, 255 white
 /** One pen stroke in its pen type, points in pixels (also used for the previews in the pen sheet). */
@@ -149,7 +144,7 @@ const railKey = "medquest.reader.rail.v1";
 const readRail = () => { try { return localStorage.getItem(railKey) ?? (innerWidth > 899 ? "open" : "closed"); } catch { return "open"; } };
 type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser";
 /** The tools of the top bar, in order. "hand" reads and selects; "translate" is the area box. */
-const bar: [PageTool | "hand" | "translate", string, typeof PenLine][] = [["hand", "Read", Hand], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["fill", "Fill", PaintBucket], ["laser", "Laser", Wand2]];
+const bar: [PageTool | "hand" | "words" | "translate", string, typeof PenLine][] = [["hand", "Read", Hand], ["words", "Select text", TextSelect], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["fill", "Fill", PaintBucket], ["laser", "Laser", Wand2]];
 const penKey = "medquest.reader.pen.v1";
 const readPen = (): PenHelp => { try { return { ...defaultPen, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return defaultPen; } };
 /** Distance from p to the segment a-b (units of page width; y is scaled by the page's height/width). */
@@ -173,9 +168,9 @@ function isScribble(pts: [number, number][]) {
   return turns >= 5 && wide < 0.3 && len > 3 * wide;
 }
 const MARKER = 0.022; // bar height, as a share of the page width
-/** The list's sections: covers are drawings with their own section. */
+/** The list's sections: covers are drawings with their own section, and highlighter strokes belong with the highlights. */
 type Chip = Kind | "cover";
-const chipOf = (a: Annotation): Chip => (a.kind === "drawing" && a.tool === "cover" ? "cover" : a.kind);
+const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool === "cover" ? "cover" : a.tool === "marker" ? "highlight" : "drawing");
 const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
@@ -237,24 +232,54 @@ function textOnLine(layer: HTMLElement, x: number, y: number): { node: Node; off
   return best;
 }
 
+/** The characters of a page whose middle lies in a box of the screen; whole: complete words, those with half their letters or more in it. */
+function wordsIn(sheet: Element, box: { left: number; right: number; top: number; bottom: number }, whole = false) {
+  const range = document.createRange();
+  let text = "";
+  sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
+    const t = sp.firstChild, r = sp.getBoundingClientRect();
+    if (t?.nodeType !== Node.TEXT_NODE || r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) return;
+    const s = t.textContent ?? "";
+    const isIn = (i: number) => {
+      range.setStart(t, i); range.setEnd(t, i + 1);
+      const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+      return cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom;
+    };
+    if (whole) for (const w of s.matchAll(/\S+/g)) { if ([...w[0]].filter((_, i) => isIn(w.index + i)).length * 2 >= w[0].length) text += w[0] + " "; }
+    else for (let i = 0; i < s.length; i++) if (isIn(i)) text += s[i];
+    text += " ";
+  });
+  return text.replace(/\s+/g, " ").trim();
+}
+
 /** A mouse or pen drag selects text up to the last word it reached: over white space the selection stays where it was until the button is released.
- *  Starting on white space anchors at the nearest word, not at the top of the page. Touch and double or triple clicks keep the system behaviour. */
-function startSelect(e: React.PointerEvent<HTMLDivElement>) {
-  const layer = e.currentTarget;
+ *  Starting on white space anchors at the nearest word, not at the top of the page. A stylus takes whole words, and a tap of it takes one.
+ *  Touch and double or triple clicks keep the system behaviour. */
+function startSelect(e: React.PointerEvent, layer = e.currentTarget as HTMLElement) {
+  const stylus = e.pointerType === "pen", x0 = e.clientX, y0 = e.clientY;
   layer.classList.add("selecting");
-  addEventListener("pointerup", () => layer.classList.remove("selecting"), { once: true });
+  addEventListener("pointerup", () => layer.classList.remove("selecting", "dragging"), { once: true });
   if (e.pointerType === "touch" || e.detail > 1) return;
-  const from = textPointAt(layer, e.clientX, e.clientY);
+  layer.classList.add("dragging"); // highlighter strokes over the words let the pointer through
+  const from = textPointAt(layer, x0, y0), onWord = document.elementFromPoint(x0, y0) instanceof HTMLSpanElement;
+  layer.classList.remove("dragging");
   if (!from) return;
   e.preventDefault();
-  layer.addEventListener("mousedown", m => m.preventDefault(), { once: true }); // the browser's own drag-selection would fight ours
-  getSelection()?.setBaseAndExtent(from.node, from.offset, from.node, from.offset);
+  e.target.addEventListener("mousedown", m => m.preventDefault(), { once: true }); // the browser's own drag-selection would fight ours
+  type Spot = NonNullable<ReturnType<typeof textPointAt>>;
+  const wordEnd = ({ node, offset }: Spot, d: 1 | -1) => { const t = node.textContent ?? ""; while (stylus && /\S/.test(t[d > 0 ? offset : offset - 1] ?? " ")) offset += d; return offset; };
+  const take = (to: Spot) => {
+    const back = to.node === from.node ? to.offset < from.offset : !!(from.node.compareDocumentPosition(to.node) & Node.DOCUMENT_POSITION_PRECEDING);
+    getSelection()?.setBaseAndExtent(from.node, wordEnd(from, back ? 1 : -1), to.node, wordEnd(to, back ? -1 : 1));
+  };
+  if (stylus && onWord) take(from); else getSelection()?.setBaseAndExtent(from.node, from.offset, from.node, from.offset);
   let focus: HTMLElement | null = from.node.parentElement;
   const move = (m: PointerEvent) => {
+    if (m.pointerId !== e.pointerId || (!layer.classList.contains("dragging") && Math.hypot(m.clientX - x0, m.clientY - y0) < 4)) return; // a tap that shakes a little is still a tap
+    layer.classList.add("dragging");
     const over = document.elementFromPoint(m.clientX, m.clientY), hit = over instanceof HTMLSpanElement && layer.contains(over) ? document.caretRangeFromPoint?.(m.clientX, m.clientY) : null; // the browser also reports the nearest text over white space
     const to = hit && layer.contains(hit.startContainer) && hit.startContainer.nodeType === Node.TEXT_NODE ? { node: hit.startContainer, offset: hit.startOffset } : (() => { const r = focus?.getBoundingClientRect(); return r && m.clientY >= r.top && m.clientY <= r.bottom ? textOnLine(layer, m.clientX, m.clientY) : null; })(); // past the end of the line being selected still counts
-    if (to) focus = to.node.parentElement;
-    if (to) getSelection()?.setBaseAndExtent(from.node, from.offset, to.node, to.offset); // no word under the pointer: keep the last selection
+    if (to) { focus = to.node.parentElement; take(to); } // no word under the pointer: keep the last selection
   };
   addEventListener("pointermove", move);
   for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => removeEventListener("pointermove", move), { once: true });
@@ -306,7 +331,7 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
   }, [near, doc, n, zoom, ocrKey]);
-  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={startSelect} />{reading && <small className="ocr-badge">{i18n("Reading the text…")}</small>}</div>;
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={e => startSelect(e)} />{reading && <small className="ocr-badge">{i18n("Reading the text…")}</small>}</div>;
 }
 
 export default function Reader({
@@ -352,13 +377,14 @@ export default function Reader({
     [favs, setFavs] = useState(readFavs), // pens and highlighters kept for one tap
     [favsOpen, setFavsOpen] = useState(innerWidth > 600),
     [popped, setPopped] = useState<{ tool: PageTool; k: number } | null>(null), // the tool that came back by itself, shown for a moment
+    [picking, setPicking] = useState(false), // the stylus selects words, as a mouse does, instead of writing
     [picked, setPicked] = useState<{ n: number; ids: Set<string> } | null>(null), // what the lasso caught
     [moveBy, setMoveBy] = useState<Pt>([0, 0]),
     [typing, setTyping] = useState<Drawing | null>(null), // the text box being written
     [beams, setBeams] = useState<{ id: string; n: number; pts: Pt[]; color: string; width: number }[]>([]),
     [pic, setPic] = useState<string | null>(null), // the uploaded picture being moved or resized
     [picLive, setPicLive] = useState<{ id: string; points: [[number, number], [number, number]] } | null>(null),
-    [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr" | "marker" | "shape" | "text" | "cover" | "image" | "lasso" | "laser" | "fill">(""),
+    [sheet, setSheet] = useState<"" | "words" | "pen" | "erase" | "tr" | "marker" | "shape" | "text" | "cover" | "image" | "lasso" | "laser" | "fill">(""),
     [penTab, setPenTab] = useState<"basic" | "adv">("basic"),
     [voicePct, setVoicePct] = useState<number | null>(null),
     [tr, setTr] = useState(readTr), // page translator settings
@@ -375,8 +401,7 @@ export default function Reader({
     [mark, setMark] = useState<{ id: string; n: number; x: number; y: number; text: string } | null>(null), // what a clicked marker covers
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Chip | "all">("all"),
-    [colors, setColors] = useState<Set<Category>>(new Set()), // empty: every highlight colour
-    [menu, setMenu] = useState<"" | "colors">(""),
+    [colors, setColors] = useState<Set<string>>(new Set()), // empty: every highlight colour
     [dragging, setDragging] = useState(false),
     [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
     [notice, setNotice] = useState(""),
@@ -398,12 +423,6 @@ export default function Reader({
   const [liveN, setLiveN] = useState(0), liveInk = useRef<{ now: Live | null; draw: () => void }>({ now: null, draw: () => {} });
   function setLive(pts: Pt[], press?: number[]) { liveInk.current.now = stroke.current && pts.length ? { st: stroke.current, pts, press } : null; liveInk.current.draw(); }
 
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: PointerEvent) => { if (!(e.target as Element).closest(".bar-menu")) setMenu(""); };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [menu]);
 
   // ---- files ----
   async function refreshFiles() {
@@ -754,7 +773,7 @@ export default function Reader({
   useEffect(() => {
     const show = (e: Event) => {
       const { panel = "", tool } = (e as CustomEvent<{ panel?: "topics" | "list"; tool?: "pen" | "cover" }>).detail;
-      setPanel(panel); setDraw(!!tool); setArea(false); setAreaTr(false); setMenu(""); setSheet(""); setPicked(null);
+      setPanel(panel); setDraw(!!tool); setArea(false); setAreaTr(false); setSheet(""); setPicked(null);
       if (panel) setRail(true); // the buttons it points at are there
       if (tool) setTool(tool);
     };
@@ -785,7 +804,15 @@ export default function Reader({
     const at = (step[0].now ?? step[0].was)!.page;
     if (at !== page) go(at);
   }
-  async function save(a: Annotation, track = true) {
+  /** The words under a highlighter stroke are its text in the list; read again whenever it is moved or cut. */
+  function withWords(a: Annotation): Annotation {
+    const s = a.kind === "drawing" && a.tool === "marker" ? sheetAt(a.page) : null;
+    if (!s?.querySelector(".textLayer span")) return a;
+    const r = s.getBoundingClientRect(), d = a as Drawing, xs = d.points.map(q => q[0]), ys = d.points.map(q => q[1]), half = (d.width * r.width) / 2;
+    return { ...d, text: wordsIn(s, { left: r.left + Math.min(...xs) * r.width, right: r.left + Math.max(...xs) * r.width, top: r.top + Math.min(...ys) * r.height - half, bottom: r.top + Math.max(...ys) * r.height + half }, true).slice(0, 3000) };
+  }
+  async function save(given: Annotation, track = true) {
+    const a = withWords(given);
     if (track) record({ was: noted.current.find(x => x.id === a.id), now: a });
     noted.current = [...noted.current.filter(x => x.id !== a.id), a];
     setNotes(list => [...list.filter(x => x.id !== a.id), a]);
@@ -830,8 +857,11 @@ export default function Reader({
     setEditing(null);
   }
   const onSheet = (n: number) => notes.filter(a => a.page === n && shown.has(chipOf(a)));
-  const listed = sortForList(notes.filter(a => (filter === "all" || chipOf(a) === filter) && !(a.kind === "highlight" && colors.size && !colors.has(a.category))));
-  const countOf = (c: Category) => notes.filter(a => a.kind === "highlight" && a.category === c).length;
+  /** The colours of the highlights in this book: the four named ones, then every highlighter colour used. */
+  const tint = (a: Annotation) => (a.kind === "highlight" ? a.category : a.kind === "drawing" ? a.color.toLowerCase() : "");
+  const marks = notes.filter(a => chipOf(a) === "highlight"), tints = [...new Set([...Object.keys(categories), ...sortForList(marks).map(tint)])].filter(c => marks.some(a => tint(a) === c));
+  const chosen = tints.filter(c => colors.has(c)); // a colour whose last highlight is gone no longer filters
+  const listed = sortForList(notes.filter(a => (filter === "all" || chipOf(a) === filter) && !(chipOf(a) === "highlight" && chosen.length && !chosen.includes(tint(a)))));
 
   // ---- drawing ----
   function point(e: React.PointerEvent, on: Element = e.currentTarget): [number, number] {
@@ -849,7 +879,7 @@ export default function Reader({
   const lifted = (e: React.PointerEvent) => { if (hand.current?.id !== e.pointerId) return false; hand.current = null; return true; };
   /** A stylus on the page writes at once, as in a notes app, even when the pen is not open. Fingers keep scrolling and selecting. */
   function stylusDown(e: React.PointerEvent) {
-    if (e.pointerType !== "pen" || e.button > 0 || draw || area || !file || !pen.direct) return;
+    if (e.pointerType !== "pen" || e.button > 0 || draw || area || picking || !file || !pen.direct) return;
     const sheet = (e.target as Element).closest(".page-fill")?.closest<HTMLElement>(".sheet"), svg = sheet?.querySelector(".ink-layer");
     if (!sheet || !svg) return;
     e.preventDefault(); e.stopPropagation(); // no text selection under the pen
@@ -864,7 +894,7 @@ export default function Reader({
     const down = (e: PointerEvent) => { stylus = e.pointerType === "pen"; };
     const touch = (e: TouchEvent) => {
       const t = e.changedTouches[0] as (Touch & { touchType?: string }) | undefined; // touchType: Safari only
-      if ((stylus || t?.touchType === "stylus" || hand.current) && (e.target as Element).closest(".page-fill, .sheet.drawing .ink-layer")) e.preventDefault();
+      if ((stylus || t?.touchType === "stylus" || hand.current) && (e.target as Element).closest(".page-fill, .sheet.drawing .ink-layer, path.marker")) e.preventDefault();
     };
     el.addEventListener("pointerdown", down, true);
     el.addEventListener("touchstart", touch, { passive: false });
@@ -1054,8 +1084,8 @@ export default function Reader({
   }, [typing?.id]);
 
   /** The tool that is on, as the top bar shows it. */
-  const taken = area ? (areaTr ? "translate" : "") : draw ? tool : "hand";
-  const sheets: Partial<Record<string, typeof sheet>> = { pen: "pen", marker: "marker", erase: "erase", translate: "tr", text: "text", cover: "cover", image: "image", shape: "shape", lasso: "lasso", laser: "laser", fill: "fill" };
+  const taken = area ? (areaTr ? "translate" : "") : draw ? tool : picking ? "words" : "hand";
+  const sheets: Partial<Record<string, typeof sheet>> = { words: "words", pen: "pen", marker: "marker", erase: "erase", translate: "tr", text: "text", cover: "cover", image: "image", shape: "shape", lasso: "lasso", laser: "laser", fill: "fill" };
   const voiceNotes = useVoice(file?.id, page, setNotice);
   /** While a recording plays, what was written after that moment of it waits, faint. */
   const later = (a: Annotation) => { const p = voiceNotes.playing; return !!p && a.created > p.clip.start + p.at && a.created <= p.clip.start + p.clip.ms; };
@@ -1063,7 +1093,7 @@ export default function Reader({
   useEffect(() => { if (panel) { setSheet(""); setSidePick(false); } }, [panel]); // one open list or settings sheet at a time
   const inkSheet = sheet === "pen" || sheet === "marker";
   /** Top bar: the first press takes the tool, the next one opens its settings. */
-  function take(t: PageTool | "hand" | "translate") {
+  function take(t: PageTool | "hand" | "words" | "translate") {
     if (t !== "text" || taken !== "text") endTyping();
     if (t === taken) { setSheet(sheet ? "" : sheets[t] ?? ""); return; }
     if (t === "erase") before.current = draw && tool !== "erase" ? tool : "pen";
@@ -1071,8 +1101,10 @@ export default function Reader({
     setPicked(null); setPic(null); clearSelection();
     setSheet(t === "shape" || t === "image" ? t : "");
     setArea(t === "translate"); setAreaTr(t === "translate");
-    setDraw(t !== "hand" && t !== "translate");
-    if (t !== "hand" && t !== "translate") setTool(t);
+    setPicking(t === "words");
+    const draws = t !== "hand" && t !== "words" && t !== "translate";
+    setDraw(draws);
+    if (draws) setTool(t);
   }
   useEffect(() => { try { localStorage.setItem(favKey, JSON.stringify(favs)); } catch { /* storage blocked */ } }, [favs]);
   const nowFav = (t: "pen" | "marker"): Fav => t === "pen" ? { tool: t, style: pen.style, color: ink, width: penW, opacity: pen.opacity } : { tool: t, style: pen.hlStyle, color: pen.hl, width: pen.hlW, opacity: pen.hlOp };
@@ -1232,21 +1264,7 @@ export default function Reader({
     st.points = [[Math.round(((left - r.left) / r.width) * 10000) / 10000, fy], [Math.round(((right - r.left) / r.width) * 10000) / 10000, fy]];
     st.width = Math.round((h / r.width) * 10000) / 10000;
     // The words under the bar become its title in the list.
-    let hidden = "";
-    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(el => {
-      const tn = el.firstChild;
-      if (tn?.nodeType !== 3) return;
-      const eb = el.getBoundingClientRect();
-      if (eb.right < left || eb.left > right || eb.bottom < line.top || eb.top > line.bottom) return;
-      const txt = tn.textContent ?? "";
-      for (let i = 0; i < txt.length; i++) {
-        range.setStart(tn, i); range.setEnd(tn, i + 1);
-        const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
-        if (cx >= left && cx <= right && cy >= line.top && cy <= line.bottom) hidden += txt[i];
-      }
-      hidden += " ";
-    });
-    hidden = hidden.replace(/\s+/g, " ").trim().slice(0, 160);
+    const hidden = wordsIn(sheet, { left, right, top: line.top, bottom: line.bottom }).slice(0, 160);
     if (hidden) st.text = hidden;
   }
   /** Click on a marker: show the words under it. */
@@ -1254,23 +1272,10 @@ export default function Reader({
     e.stopPropagation();
     const sheet = e.currentTarget.closest<HTMLElement>(".sheet")!, sr = sheet.getBoundingClientRect(), box = e.currentTarget.getBoundingClientRect(), half = (a.width * sr.width) / 2;
     const bar = { left: box.left, right: box.right, top: box.top - half, bottom: box.bottom + half }; // a flat path has no height of its own
-    let text = "";
-    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
-      const t = sp.firstChild;
-      const r = sp.getBoundingClientRect();
-      if (t?.nodeType !== 3 || r.right < bar.left || r.left > bar.right || r.bottom < bar.top || r.top > bar.bottom) return;
-      const range = document.createRange(), s = t.textContent ?? "";
-      for (let i = 0; i < s.length; i++) {
-        range.setStart(t, i); range.setEnd(t, i + 1);
-        const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
-        if (cx >= bar.left && cx <= bar.right && cy >= bar.top && cy <= bar.bottom) text += s[i];
-      }
-      text += " ";
-    });
-    setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: text.replace(/\s+/g, " ").trim() });
+    setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: wordsIn(sheet, bar) });
   }
   const marking = useRef<(e: React.MouseEvent<SVGPathElement>, a: Drawing) => void>(() => {});
-  marking.current = (e, a) => { if (!draw && !area) showMarker(e, a, a.page); };
+  marking.current = (e, a) => { if (!draw && !area && (e.nativeEvent as PointerEvent).pointerType !== "pen") showMarker(e, a, a.page); };
   const [onMark] = useState(() => (e: React.MouseEvent<SVGPathElement>, a: Drawing) => marking.current(e, a)); // the same function for good, so Ink stays remembered
   const erasing = useRef<Set<string> | null>(null), before = useRef<PageTool>("pen");
   /** Pen strokes of a page: only these are scribbled out. */
@@ -1384,13 +1389,17 @@ export default function Reader({
   const annItem = (a: Annotation) => (
         <li key={a.id} className={a.kind}>
           <div className="row">
-            {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
+            {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "drawing" && a.tool === "marker" ? <i className="dot" style={{ background: a.color }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
             <button className="go" onClick={() => jumpTo(a.page)} title={whereIs(a.page)}><CornerDownLeft /> {trf("Page {n}", { n: a.page })}</button>
             <span className="reader-spacer" />
+            {a.kind === "drawing" && a.tool === "marker" && a.text && <>
+              <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text!, page: a.page }])}><MessageSquarePlus /></button>
+              <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text!, page: a.page }])}><Sparkles /></button>
+            </>}
             {a.kind === "highlight" && (
               <>
                 <select aria-label={i18n("Category")} value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
-                  {Object.keys(categories).map(c => <option key={c}>{c}</option>)}
+                  {Object.keys(categories).map(c => <option key={c} value={c}>{i18n(c)}</option>)}
                 </select>
                 <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
                 <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
@@ -1496,6 +1505,7 @@ export default function Reader({
       </div>
           {sheet && sheet !== "tr" && (
             <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={i18n("Settings")}>
+              {sheet === "words" && <><ToolDemo kind="words" color="#5b8cff" />{explain("words")}</>}
               {(sheet === "cover" || sheet === "text" || sheet === "image") && <><ToolDemo kind={sheet} color={sheet === "cover" ? coverInk : ink} />{explain(sheet)}</>}
               {sheet === "cover" && swatches(coverInk, setCoverInk)}
               {sheet === "text" && <>{swatches(typing?.color ?? ink, c => { setInk(c); if (typing) setTyping({ ...typing, color: c }); })}
@@ -1702,7 +1712,9 @@ export default function Reader({
         </div>}
         {popped && (() => { const Icon = bar.find(([t]) => t === popped.tool)![2]; return <span key={popped.k} className="tool-pop" aria-hidden="true" onAnimationEnd={() => setPopped(null)}><Icon /></span>; })()}
         <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
-          onPointerDownCapture={stylusDown} onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null); }}>
+          onPointerDownCapture={stylusDown} onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null);
+            const words = !draw && !area && (e.target as Element).matches("path.marker") && (e.target as Element).closest(".sheet")?.querySelector<HTMLElement>(".textLayer");
+            if (words) startSelect(e, words); }}>
           {error && <p role="alert" className="reader-error">{error}</p>}
           {!file && (
             <div className="reader-empty">
@@ -1830,7 +1842,7 @@ export default function Reader({
                 </div>
                 <div className="row">
                   {(Object.keys(categories) as Category[]).map(c => (
-                    <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{c}</button>
+                    <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{i18n(c)}</button>
                   ))}
                   <button className="cat" onClick={() => addNote(selection)}><StickyNote /> {i18n("Note")}</button>
                   {!selection.image && (pending ? (
@@ -2016,25 +2028,10 @@ export default function Reader({
             <div className="chips">
               <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>{i18n("All")}</button>
               {kinds.map(([k, name]) => (
-                <span key={k} className="kind-chip bar-menu">
+                <span key={k} className="kind-chip">
                   <button aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                    {name}
-                    {k === "highlight" && [...colors].map(c => <i key={c} className="dot" style={{ background: categories[c] }} />)}
+                    {i18n(name)}
                   </button>
-                  {k === "highlight" && (
-                    <button title={i18n("Filter by colour")} aria-haspopup="menu" aria-expanded={menu === "colors"} onClick={() => setMenu(menu === "colors" ? "" : "colors")}><ChevronDown /></button>
-                  )}
-                  {k === "highlight" && menu === "colors" && (
-                    <div ref={onScreen} className="menu-pop" role="menu">
-                      {(Object.keys(categories) as Category[]).map(c => (
-                        <button key={c} role="menuitemcheckbox" aria-checked={colors.has(c)}
-                          onClick={() => { setColors(s => { const n = new Set(s); n.has(c) ? n.delete(c) : n.add(c); return n; }); if (filter !== "all") setFilter("highlight"); }}>
-                          <i className="dot" style={{ background: categories[c] }} /> {c}<span className="reader-spacer" /><small>{countOf(c)}</small>
-                        </button>
-                      ))}
-                      {colors.size > 0 && <button className="menu-clear" onClick={() => { setColors(new Set()); setMenu(""); }}>{i18n("Show every colour")}</button>}
-                    </div>
-                  )}
                   <button title={(shown.has(k) ? "Hide " : "Show ") + name.toLowerCase()} aria-pressed={!shown.has(k)}
                     onClick={() => setShown(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })}>
                     {shown.has(k) ? <Eye /> : <EyeOff />}
@@ -2042,6 +2039,15 @@ export default function Reader({
                 </span>
               ))}
             </div>
+            {(filter === "all" || filter === "highlight") && tints.length > 1 && <div className="chips tints" role="group" aria-label={i18n("Filter by colour")}>
+              {tints.map(c => (
+                <button key={c} aria-pressed={chosen.includes(c)} aria-label={c in categories ? undefined : trf("Highlighter colour {c}", { c })}
+                  onClick={() => { setColors(new Set(chosen.includes(c) ? chosen.filter(x => x !== c) : [...chosen, c])); setFilter("highlight"); }}>
+                  <i className="dot" style={{ background: categories[c as Category] ?? c }} />{c in categories && i18n(c)} <small>{marks.filter(a => tint(a) === c).length}</small>
+                </button>
+              ))}
+              {!!chosen.length && <button onClick={() => setColors(new Set())}><X /> {i18n("Show every colour")}</button>}
+            </div>}
             {!listed.length && <small>{i18n("Nothing yet. Select text on the page to highlight it or add a note.")}</small>}
             <ul className="notes">
               {groupedList()}

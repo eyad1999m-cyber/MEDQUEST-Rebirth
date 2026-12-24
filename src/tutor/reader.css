@@ -66,8 +66,6 @@
 .menu-pop button svg { width: 16px; height: 16px; }
 .menu-pop small { color: var(--muted); font-size: 12px; }
 .menu-pop .menu-clear { color: var(--text-2); font-size: 12px; border-top: 1px solid rgb(var(--veil) / .07) !important; border-radius: 0 0 8px 8px !important; margin-top: 2px; }
-.chips .menu-pop { inset-inline: 0 auto; }
-.chips .kind-chip .dot { width: 8px; height: 8px; margin-inline-start: 4px; }
 .chips .kind-chip svg { width: 14px; height: 14px; }
 .reader-bar button[aria-pressed="true"], .reader-bar button[aria-expanded="true"] { background: #7047cf55; color: white; }
 .reader-bar button small { font-size: 12px; color: var(--text-2); }
@@ -252,8 +250,8 @@
 .reader-panel .kind-chip > button { border: 0; border-radius: 0; background: none; min-height: 36px; }
 .reader-panel .kind-chip > button:first-of-type { border-start-start-radius: 11px; border-end-start-radius: 11px; font-weight: 700; }
 .reader-panel .kind-chip > button:last-of-type { border-start-end-radius: 11px; border-end-end-radius: 11px; }
-.reader-panel .kind-chip > button + button, .reader-panel .kind-chip > .menu-pop + button { border-inline-start: 1px solid #435176; }
-.reader-panel .chips > button { min-height: 38px; padding-inline: 16px; border-radius: 12px; font-weight: 700; }
+.reader-panel .kind-chip > button + button { border-inline-start: 1px solid #435176; }
+.reader-panel .chips:not(.tints) > button { min-height: 38px; padding-inline: 16px; border-radius: 12px; font-weight: 700; }
 .notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .notes li { padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: rgb(var(--s1)); }
 .notes li .row { gap: 4px; }
@@ -364,7 +362,7 @@
 
 /* Marker: a flat see-through bar; click it (when not drawing) to see the words under it */
 .ink-layer path.marker { mix-blend-mode: multiply; pointer-events: stroke; cursor: pointer; }
-.sheet.drawing .ink-layer path.marker { pointer-events: none; }
+.sheet.drawing .ink-layer path.marker, .sheet:has(.textLayer.dragging) .ink-layer path.marker { pointer-events: none; }
 .ink-custom { width: 26px; height: 26px; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .mark-pop p { margin: 4px 0 8px; max-width: 260px; max-height: 140px; overflow: auto; font-size: 13px; line-height: 1.5; }
 
@@ -763,3 +761,6 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .v-sound { fill: none; stroke: #7c5cff; stroke-width: 2.6; stroke-linecap: round; animation: v-sound 6s ease-out infinite both; }
 @keyframes v-sound { 0%, 62% { opacity: 0; } 67%, 72% { opacity: 1; } 77% { opacity: 0; } 82%, 88% { opacity: 1; } 95%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .voice-demo * { animation: none !important; } .v-pen { transform: translate(140px, 130px); } .v-spark { opacity: 0; } }
+.reader-panel .tints button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+.tints .dot { width: 16px; height: 16px; border: 1px solid #ffffff66; }
+.tints svg { width: 13px; height: 13px; }

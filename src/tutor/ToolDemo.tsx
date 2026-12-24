@@ -6,9 +6,10 @@ import { Eraser, Hand, Highlighter, MousePointer2, PaintBucket, PenLine } from "
 const lines = (ys: number[]) => ys.map((y, i) => <rect key={y} className="demo-line" x="22" y={y} width={i % 2 ? 92 : 116} height="5" rx="2.5" />);
 const tool = (Icon: LucideIcon, cls: string) => <g className={"demo-tool " + cls}><Icon x={0} y={-20} width={20} height={20} /></g>;
 
-export function ToolDemo({ kind, color }: { kind: "marker" | "text" | "cover" | "image" | "fill"; color: string }) {
+export function ToolDemo({ kind, color }: { kind: "words" | "marker" | "text" | "cover" | "image" | "fill"; color: string }) {
   return (
     <svg className={"tool-demo " + kind} viewBox="0 0 160 64" aria-hidden="true" style={{ color }}>
+      {kind === "words" && <>{lines([12, 29, 46])}<rect className="demo-sweep" x="20" y="24" width="98" height="15" rx="2" fill={color} opacity=".45" />{tool(PenLine, "along")}</>}
       {kind === "marker" && <>{lines([12, 29, 46])}<rect className="demo-sweep" x="20" y="24" width="98" height="15" rx="2" fill={color} opacity=".55" />{tool(Highlighter, "along")}</>}
       {kind === "cover" && <>{lines([12, 29, 46])}<rect className="demo-sweep hide" x="20" y="24" width="98" height="15" rx="3" fill={color} />{tool(MousePointer2, "press")}</>}
       {kind === "text" && <><rect className="demo-box" x="26" y="14" width="108" height="36" rx="6" />{["M", "E", "D", "I", "C"].map((c, i) => <text key={c} className="demo-key" x={42 + i * 17} y="39" fill={color} style={{ animationDelay: i * 0.25 + "s" }}>{c}</text>)}<rect className="demo-caret" x="36" y="21" width="2" height="22" /></>}
