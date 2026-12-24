@@ -47,7 +47,13 @@ export const pagesRead = (t: BookTopic, read: number[]) => read.filter(p => p >=
 export function markRead(fileId: string, fileName: string, n: number, storage: Storage = localStorage) {
   const book = readBook(fileId, storage) ?? { fileId, fileName, topics: [], read: [] };
   if (!book.read.includes(n)) writeBook({ ...book, fileName, read: [...book.read, n].sort((a, b) => a - b) }, storage);
+  try { storage.setItem(seenKey + fileId, JSON.stringify({ ...readPageSeen(fileId, storage), [n]: Date.now() })); } catch { /* storage full or blocked */ }
   window.dispatchEvent(new CustomEvent(PAGE_READ, { detail: { fileId, page: n } }));
+}
+const seenKey = "medquest.pageseen.v1.";
+/** When each page was last read (ms), so the Study Plan can tell which lectures were not opened for long. */
+export function readPageSeen(fileId: string, storage: Pick<Storage, "getItem"> = localStorage): Record<number, number> {
+  try { const o = JSON.parse(storage.getItem(seenKey + fileId) ?? "{}"); return o && typeof o === "object" ? o : {}; } catch { return {}; }
 }
 
 const timeKey = "medquest.pagetime.v1.";

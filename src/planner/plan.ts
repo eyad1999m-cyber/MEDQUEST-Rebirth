@@ -268,3 +268,38 @@ export function focused(plan: Plan, sessions: { topic: string; minutes: number; 
   }
   return { byDay, byTopic };
 }
+
+/** Why a lecture is worth a review now: the student's own rating, or not opened for STALE_DAYS (days: how long). */
+export type Idea = { topicId: string; why: "hard" | "half" | "stale"; days: number };
+export const STALE_DAYS = 14;
+/** Days to leave a lecture alone after a review of it, by reason. */
+const GAP = { hard: 2, half: 5, stale: STALE_DAYS };
+/** Reviews to suggest, hardest first. known: per topic id, the student's rating and when the lecture was last read or rated (ms).
+ *  Nothing is suggested when a review is already planned within the gap, or was ticked done within it. */
+export function reviewIdeas(plan: Plan, now: string, known: Record<string, { rate?: "got" | "half" | "hard"; last?: number }>): Idea[] {
+  if (now >= plan.examDate) return [];
+  const order = ["hard", "half", "stale"];
+  return plan.topics.flatMap((t): Idea[] => {
+    const { rate, last } = known[t.id] ?? {}, mine = plan.tasks.filter(x => x.topicId === t.id);
+    const seen = [...mine.filter(x => x.done).map(x => x.day), ...(last ? [dayKey(new Date(last))] : [])].sort().at(-1), days = seen ? Math.max(0, daysBetween(seen, now)) : 0;
+    const why = rate === "hard" || rate === "half" ? rate : days >= STALE_DAYS ? "stale" : null;
+    if (!why) return [];
+    const near = (d: string) => Math.abs(daysBetween(now, d)) < GAP[why];
+    if (mine.some(x => x.kind !== "study" && near(x.day) && (x.done || x.day >= now))) return [];
+    return [{ topicId: t.id, why, days }];
+  }).sort((a, b) => order.indexOf(a.why) - order.indexOf(b.why) || b.days - a.days);
+}
+/** Puts the suggested reviews on the plan, each on the first study day with room under the daily time (the emptiest of the next 7 when none has).
+ *  Pinned, so Replan keeps them. */
+export function addReviews(plan: Plan, ideas: Idea[], now: string): Plan {
+  const days = studyDays(now > plan.start ? now : plan.start, plan.examDate, plan.offDays), tasks = [...plan.tasks];
+  const load = (d: string) => tasks.filter(t => t.day === d).reduce((a, t) => a + t.minutes, 0);
+  for (const i of ideas) {
+    const topic = plan.topics.find(t => t.id === i.topicId);
+    if (!topic || !days.length) continue;
+    const minutes = Math.max(10, Math.round(topic.minutes * (i.why === "hard" ? 0.2 : 0.1)));
+    const day = days.find(d => load(d) + minutes <= plan.dailyMinutes) ?? days.slice(0, 7).reduce((a, d) => (load(d) < load(a) ? d : a));
+    tasks.push({ id: newId("K-"), topicId: topic.id, day, kind: "review", minutes, pinned: true });
+  }
+  return { ...plan, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
+}

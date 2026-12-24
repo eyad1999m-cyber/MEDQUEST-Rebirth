@@ -1,6 +1,7 @@
 // Local-only persistence for the reader: PDFs and annotations in IndexedDB,
 // small reading/layout state in localStorage. Nothing here leaves the browser.
 import type { Annotation } from "./annotations";
+import { readShelf } from "../library/shelf.ts";
 
 export type StoredFile = { id: string; name: string; size: number; added: number; bytes: ArrayBuffer };
 export type FileInfo = Omit<StoredFile, "bytes">;
@@ -39,12 +40,16 @@ export async function checkPdf(file: Blob) {
   if (!(await file.slice(0, 1024).text()).includes("%PDF-")) throw new Error("This file is not a PDF.");
 }
 
+/** The id a book already had here or in a restored backup (same name and size), so its highlights and lectures find it again; else a new one.
+ *  A copy of the same file often carries another modification time. */
+const knownId = (f: File) => { const own = fileId(f), all = Object.keys(readShelf(localStorage)); return all.includes(own) ? own : all.find(id => id.startsWith(`${f.name}:${f.size}:`)) ?? own; };
 export async function saveFile(file: File) {
   await checkPdf(file);
-  const record: StoredFile = { id: fileId(file), name: file.name, size: file.size, added: Date.now(), bytes: await file.arrayBuffer() };
+  const record: StoredFile = { id: knownId(file), name: file.name, size: file.size, added: Date.now(), bytes: await file.arrayBuffer() };
   await run("files", "readwrite", s => s.put(record));
   return record;
 }
+export const putFile = (f: StoredFile) => run("files", "readwrite", s => s.put(f));
 export const loadFile = (id: string) => run<StoredFile | undefined>("files", "readonly", s => s.get(id));
 export async function listFiles(): Promise<FileInfo[]> {
   const all = await run<StoredFile[]>("files", "readonly", s => s.getAll());
@@ -58,6 +63,7 @@ export async function deleteFile(id: string) {
 
 export const listAnnotations = (fileId: string) =>
   run<Annotation[]>("annotations", "readonly", s => s.index("fileId").getAll(fileId));
+export const allAnnotations = () => run<Annotation[]>("annotations", "readonly", s => s.getAll());
 export const putAnnotation = (a: Annotation) => run("annotations", "readwrite", s => s.put(a));
 export const deleteAnnotation = (id: string) => run("annotations", "readwrite", s => s.delete(id));
 

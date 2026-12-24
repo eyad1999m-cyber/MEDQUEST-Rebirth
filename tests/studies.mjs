@@ -106,3 +106,15 @@ const { readLinks, toggleLink, linkedTo } = await import("../src/studies/progres
   if (r([{ subject: "Med", file: "b.pdf", page: 12, due: 0 }]).state !== "none") throw new Error("FAIL review outside");
   console.log("review ok");
 }
+
+// The student's own rating sits beside the marks and neither wipes the other.
+{
+  const { setRate } = await import("../src/studies/progress.ts"), m = new Map(), s = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  setRate(s, "b|a", "hard", 5);
+  assert.deepEqual(readMarks(s)["b|a"], { studied: undefined, mastered: undefined, rate: "hard", rated: 5 });
+  setMark(s, "b|a", "studied", true, 7);
+  setMark(s, "b|a", "studied", false);
+  assert.equal(readMarks(s)["b|a"].rate, "hard");
+  setRate(s, "b|a");
+  assert.equal(readMarks(s)["b|a"], undefined);
+}

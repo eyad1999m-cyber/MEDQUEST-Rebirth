@@ -315,3 +315,20 @@ PDF(133-135)`);
   assert.deepEqual(topicReading({ ranges: [[1, 2], [5, 6]] }, { 1: 120, 2: 5, 3: 600, 5: 240 }), { pages: 2, minutes: 6, perPage: 3 }); // page 2 under 30 s and page 3 outside the ranges are left out
   assert.equal(topicReading({ from: 1, to: 3 }, {}), null);
 }
+
+// Suggested reviews: the student's rating first, then lectures not opened for long; quiet once a review is planned or just done.
+{
+  const { reviewIdeas, addReviews } = await import("../src/planner/plan.ts"), day = d => new Date(2027, 0, d, 12).getTime();
+  const plan = { id: "p", exam: "E", examDate: "2027-02-10", start: "2027-01-01", dailyMinutes: 60, offDays: [], revisionShare: 0, mode: "auto", tasks: [],
+    topics: ["got", "stale", "half", "hard", "new"].map(id => ({ id, title: id, minutes: 100 })) };
+  const known = { got: { rate: "got", last: day(19) }, stale: { last: day(2) }, half: { rate: "half", last: day(20) }, hard: { rate: "hard", last: day(20) } }, now = "2027-01-20";
+  const ideas = reviewIdeas(plan, now, known);
+  assert.deepEqual(ideas.map(i => [i.topicId, i.why, i.days]), [["hard", "hard", 0], ["half", "half", 0], ["stale", "stale", 18]]);
+  const next = addReviews({ ...plan, tasks: [{ id: "x", topicId: "got", day: now, kind: "study", minutes: 45 }] }, ideas, now), added = next.tasks.filter(t => t.kind === "review");
+  assert.deepEqual(added.map(t => [t.topicId, t.day, t.minutes, t.pinned]).sort(), [["half", now, 10, true], ["hard", "2027-01-21", 20, true], ["stale", "2027-01-21", 10, true]]);
+  assert.deepEqual(reviewIdeas(next, now, known), []);
+  const ticked = { ...next, tasks: next.tasks.map(t => ({ ...t, done: true })) };
+  assert.deepEqual(reviewIdeas(ticked, "2027-01-22", known), []);
+  assert.deepEqual(reviewIdeas(ticked, "2027-01-23", known).map(i => i.topicId), ["hard"]); // hard comes back after 2 days, half after 5
+  assert.deepEqual(reviewIdeas(plan, plan.examDate, known), []);
+}

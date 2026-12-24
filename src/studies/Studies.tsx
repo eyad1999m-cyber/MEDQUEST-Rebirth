@@ -5,9 +5,10 @@ import { bySubject, openBook, readShelf } from "../library/shelf";
 import { listFiles, loadFile, readLayout, readState, type FileInfo } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
 import { href } from "../navigation";
-import { cleanTitle, lectures, percent, readMarks, resume, type Status } from "./progress";
+import { cleanTitle, lectures, markKey, percent, readMarks, resume, type Status } from "./progress";
 import { readPlans } from "../planner/plan";
 import KnowledgeMap from "./KnowledgeMap";
+import { RatePick } from "./RatePick";
 import Universe from "./Universe";
 import "./studies.css";
 import { tr } from "../i18n";
@@ -71,7 +72,7 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
           {list.map(l => {
             const Icon = l.mastered ? Star : icons[l.status];
             return (
-              <li key={l.id}>
+              <li key={l.id} className="ms-row">
                 <button className={"ms-lecture " + l.status + (l.mastered ? " mastered" : "")} onClick={() => openBook(file.id, l.next)}
                   title={l.read >= l.pages ? trf("Open at page {n}", { n: l.next }) : trf("Continue at page {n}", { n: l.next })}>
                   <Icon aria-label={l.mastered ? tr("Mastered") : tr(labels[l.status])} />
@@ -79,6 +80,7 @@ function Book({ file, book, refresh, open, map }: { file: FileInfo; book: Book |
                   <progress value={l.read} max={l.pages} aria-label={trf("Pages read in {t}", { t: l.title })} />
                   <small>{trf("{r}/{n} p", { r: l.read, n: l.pages })}</small>
                 </button>
+                <RatePick id={markKey(file.id, l.id)} title={cleanTitle(l.title)} changed={refresh} />
               </li>
             );
           })}

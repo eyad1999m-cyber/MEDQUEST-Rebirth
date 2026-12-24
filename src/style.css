@@ -911,7 +911,8 @@ a.notice:hover, a.notice:focus-visible { border-color: var(--n); }
 .theme-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .theme-pick button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .theme-pick button.on { border-color: var(--cyan); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
-.settings-sound label.theme-muted { display: flex; gap: 10px; }
+.settings-sound label.theme-muted, .set-backup label.row { display: flex; gap: 10px; }
+.set-backup label.row input { flex: none; width: auto; margin: 0; }
 .theme-muted input { width: auto; }
 /* Light theme: text that was tuned for dark panels only. */
 :root[data-theme="light"] :is(.shop-hero-bar h2, .stats-hero h2) { background: none; color: var(--text); }

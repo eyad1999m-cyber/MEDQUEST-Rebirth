@@ -17,6 +17,8 @@ function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBReques
     tx.onerror = tx.onabort = () => reject(tx.error ?? req.error);
   }));
 }
+export const allClips = () => run<Clip[]>("readonly", s => s.getAll());
+export const putClip = (c: Clip) => run("readwrite", s => s.put(c));
 const clipsOf = (fileId: string) => run<Clip[]>("readonly", s => s.index("fileId").getAll(fileId));
 export async function deleteClips(fileId: string) { for (const c of await clipsOf(fileId)) await run("readwrite", s => s.delete(c.id)); }
 

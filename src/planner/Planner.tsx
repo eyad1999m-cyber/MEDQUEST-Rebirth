@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from "lucide-react";
-import { indexEntries, readBook, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
+import { indexEntries, readBook, readPageSeen, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, openBook as openInReader, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
 import { pageCount, pagesLabel, pageWeights, topicRanges, topicWeight } from "./scanTopics";
@@ -13,7 +13,10 @@ import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
   PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
-import { topicReading } from "./plan";
+import { addReviews, reviewIdeas, topicReading, type Idea } from "./plan";
+import { cleanTitle, markKey, readMarks } from "../studies/progress";
+import { RatePick } from "../studies/RatePick";
+import { trf } from "../hospital/words";
 import { readRemind, writeRemind } from "../notify/plan";
 import { bumpMax } from "../achievements/engine";
 import "./planner.css";
@@ -540,6 +543,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
         </p>)}
       {!!check?.short && <p className="pl-warn" role="alert">The content does not fit before the revision days: {hours(check.short)} are left out. About {hours(check.need)} a day would fit it, or move the exam date or drop topics.</p>}
       {missed > 0 && <Backlog plan={plan} now={now} name={name} update={update} />}
+      <ReviewIdeas ideas={reviewIdeas(plan, now, known(plan))} name={name} add={list => { const p = addReviews(plan, list, now), had = new Set(plan.tasks.map(t => t.id)); update(p); const first = p.tasks.find(t => !had.has(t.id)); if (first) setTimeout(() => showDay(first.day)); }} />
       {plan.mode === "manual" && !plan.tasks.length && <p className="pl-hint">Your own plan: drag a topic from Topics onto a day (or use Add a task on a day), or let MEDQUEST fill the plan.</p>}
 
       <div className="pl-grid">
@@ -577,6 +581,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
                   <button className="pl-delete" aria-label={`Remove topic ${t.title}`} title={tr("Remove this topic and its tasks")}
                     onClick={() => { if (confirm(`Remove "${t.title}" and its tasks from this plan?`)) update({ ...plan, topics: plan.topics.filter(x => x.id !== t.id), tasks: plan.tasks.filter(x => x.topicId !== t.id) }); }}><Trash2 /></button>
                   <small>{hours(spent)} focused of {hours(t.minutes)}{unplaced(plan, t.id) ? ` · ${hours(unplaced(plan, t.id))} not on a day yet` : ""}{book ? ` · ${book.read.filter(n => topicRanges(t).some(([x, y]) => n >= x && n <= y)).length}/${pageCount(t)} pages` : ""}{rd ? <><br />{tr("Reading history")}: {tr("{m} in the reader, {n} pages, {p} min a page").replace("{m}", hours(rd.minutes)).replace("{n}", String(rd.pages)).replace("{p}", String(rd.perPage))}</> : null}</small>
+                  <RatePick id={rateKey(t)} title={t.title} changed={() => update({ ...plan })} />
                 </li>
               );
             })}
@@ -584,6 +589,35 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
         </section>
       </div>
     </div>
+  );
+}
+
+/** A lecture's mark key: shared with My Studies when it comes from a book's topics, its own otherwise. */
+const rateKey = (t: PlanTopic) => (t.fileId && t.ref ? markKey(t.fileId, t.ref) : markKey("plan", t.id));
+/** What the student said about each lecture, and when they last read a page of it or marked it. */
+function known(plan: Plan) {
+  const marks = readMarks(localStorage), books = Object.fromEntries(plan.topics.flatMap(t => (t.fileId ? [[t.fileId, readPageSeen(t.fileId)]] : [])));
+  return Object.fromEntries(plan.topics.map(t => {
+    const m = marks[rateKey(t)] ?? {}, seen = t.fileId ? topicRanges(t).flatMap(([a, b]) => Object.entries(books[t.fileId!]).filter(([n]) => +n >= a && +n <= b).map(([, ms]) => ms)) : [];
+    return [t.id, { rate: m.rate, last: Math.max(0, m.rated ?? 0, m.studied ?? 0, m.mastered ?? 0, ...seen) || undefined }];
+  }));
+}
+const whyText = (i: Idea) => (i.why === "hard" ? tr("You said it's hard") : i.why === "half" ? tr("You said so-so") : trf("Not opened for {n} days", { n: i.days }));
+/** Lectures worth a review now. Nothing changes until the student adds one. */
+function ReviewIdeas({ ideas, name, add }: { ideas: Idea[]; name: (id: string) => string; add: (list: Idea[]) => void }) {
+  if (!ideas.length) return null;
+  return (
+    <section className="pl-card pl-ideas" aria-label={tr("Review these next")}>
+      <div className="pl-bl-head">
+        <span className="pl-bl-icon"><RefreshCw /></span>
+        <div><h3>{tr("Review these next")}</h3><small>{tr("From your own rating and the lectures you left for long.")}</small></div>
+        {ideas.length > 1 && <button className="pl-primary" onClick={() => add(ideas)}><Plus /> {tr("Add all to my plan")}</button>}
+      </div>
+      <ul>{ideas.map(i => (
+        <li key={i.topicId}><span><b data-own>{cleanTitle(name(i.topicId))}</b><small className={"pl-why-" + i.why}>{whyText(i)}</small></span>
+          <button onClick={() => add([i])} aria-label={trf("Add a review of {t}", { t: name(i.topicId) })}><Plus /> {tr("Add review")}</button></li>
+      ))}</ul>
+    </section>
   );
 }
 

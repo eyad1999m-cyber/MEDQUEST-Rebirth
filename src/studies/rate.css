@@ -1,0 +1,11 @@
+.rate-pick { display: inline-flex; flex: none; gap: 4px; }
+.rate-pick button { --tone: var(--mint); min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.rate-pick .rate-half { --tone: var(--gold); }
+.rate-pick .rate-hard { --tone: #ff8b98; }
+.rate-pick button:hover, .rate-pick button:focus-visible { border-color: var(--tone); }
+.rate-pick button[aria-pressed="true"] { border-color: var(--tone); color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
+.ms-row { display: flex; align-items: center; gap: 8px; }
+.ms-row .ms-lecture { flex: 1; min-width: 0; }
+.km-card .rate-pick { margin-top: 10px; }
+.pl-progress .rate-pick { grid-column: 1 / -1; }
+@media (max-width: 740px) { .ms-row { flex-wrap: wrap; } .ms-row .ms-lecture { flex-basis: 100%; } .ms-row .rate-pick { margin-inline-start: 34px; } .rate-pick button { min-height: 38px; } }

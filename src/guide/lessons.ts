@@ -59,7 +59,8 @@ export const lessons: Record<string, Step[]> = {
     stop("My Studies", [".my-studies"], ["What this section is for", "القسم ده بيعمل إيه"], [
       ["It shows how far you got in every study book, lecture by lecture.", "بيوريك وصلت لفين في كل كتاب مذاكرة، محاضرة محاضرة."],
       ["Open a book's row to see its lectures and the pages you read, and press one to continue from where you stopped.", "افتح سطر الكتاب تشوف محاضراته وقريت كام صفحة، واضغط على أي محاضرة تكمّل من مكان ما وقفت."],
-      ["The lectures come from the book index in Professor AI. No lectures? Read the index there first.", "المحاضرات بتيجي من فهرس الكتاب في الأستاذ الذكي. مفيش محاضرات؟ اقرا الفهرس من هناك الأول."]]),
+      ["The lectures come from the book index in Professor AI. No lectures? Read the index there first.", "المحاضرات بتيجي من فهرس الكتاب في الأستاذ الذكي. مفيش محاضرات؟ اقرا الفهرس من هناك الأول."],
+      ["Beside each lecture say how well you know it: I know it, So-so or It's hard. The Study Plan then suggests reviewing the hard ones first.", "جنب كل محاضرة قول فاهمها قد إيه: فاهمها، نص نص، أو صعبة. وخطة المذاكرة هتقترح تراجع الصعب الأول."]]),
     stop("My Studies", [".uv:has(.uv-map)", ".my-studies"], ["Galaxies and planets", "المجرات والكواكب"], [
       ["Every book is a galaxy, every chapter a sun, and every lecture a planet around it. A lecture of 1 or 2 pages is a star.", "كل كتاب مجرة، وكل فصل شمس، وكل محاضرة كوكب بيلف حواليها. والمحاضرة اللي صفحة أو اتنين نجمة."],
       ["Bigger planet means more pages.", "الكوكب الأكبر يعني صفحات أكتر."],
@@ -153,6 +154,7 @@ export const lessons: Record<string, Step[]> = {
     stop("Study Plan", [".planner"], ["4. Every day", "4. كل يوم"], [
       ["Open today, start a task in Focus Lab from its button, and tick it when you finish.", "افتح النهارده، وابدأ المهمة في المعمل من زرارها، وعلّم عليها لما تخلص."],
       ["Drag a task to move it to another day.", "اسحب أي مهمة عشان تنقلها ليوم تاني."],
+      ["Review these next: lectures you rated hard or so-so, and ones not opened for 14 days. Press Add review and it goes on a day.", "راجع دول الأول: المحاضرات اللي قلت عليها صعبة أو نص نص، واللي متفتحتش من 14 يوم. اضغط ضيف مراجعة وهتتحط في يوم."],
       ["Missed a day? Press Replan and the rest is spread again from today.", "فاتك يوم؟ اضغط أعد التخطيط والباقي هيتوزع من النهارده."]]),
     stop("Study Plan", [".planner"], ["Why the plan learns your speed", "ليه الخطة بتتعلم سرعتك"], [
       ["1. Guess: when you make the plan, the site guesses 3 minutes a page and spreads your lectures over the days.", "1. تخمين: لما بتعمل الخطة، الموقع بيخمّن 3 دقايق للصفحة وبيوزع محاضراتك على الأيام."],
@@ -369,6 +371,9 @@ export const lessons: Record<string, Step[]> = {
       ["Other students can open them from your card, unless you hide them in Friends, under Privacy.", "باقي الطلاب يقدروا يفتحوهم من الكارنيه بتاعك، إلا لو خبيتهم من الأصدقاء، تبويب الخصوصية."]]),
   ],
   Settings: [
+    stop("Settings", [".set-backup"], ["Backup", "النسخة الاحتياطية"], [
+      ["Make a backup puts your books, highlights, notebooks, flashcards, questions and plans in one file. Save it somewhere safe.", "اعمل نسخة بيحط كتبك وتظليلاتك والنوت بوك والبطاقات والأسئلة والخطط في ملف واحد. احفظه في مكان آمن."],
+      ["Restore from a file brings them back, here or on another device. It only adds what is missing.", "رجّع من ملف بيرجعهم، هنا أو على جهاز تاني. وبيضيف الناقص بس."]]),
     stop("Settings", [".set-theme"], ["The look", "الشكل"], [
       ["Three looks: default, dark and light. Tap one to open it. Muted colours are easier on the eyes.", "3 أشكال: افتراضي وداكن وفاتح. اضغط على أي واحد يفتح. والألوان الهادية أريح للعين."]]),
     stop("Settings", [".settings-stack"], ["Language and no internet", "اللغة ومن غير نت"], [

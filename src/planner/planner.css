@@ -376,3 +376,12 @@
 .pl-listcard > summary h2 { display: inline-flex; gap: 8px; margin: 0; }
 .pl-listcard[open] > summary { margin-bottom: 8px; }
 .pl-speedtile .pl-row { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Suggested reviews */
+.pl-ideas .pl-bl-icon { background: linear-gradient(135deg, #9be8ff, #3f7fd0); }
+.pl-ideas ul { display: grid; gap: 6px; max-height: 320px; margin: 12px 0 0; padding: 0; overflow: auto; list-style: none; }
+.pl-ideas li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.pl-ideas li > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pl-ideas li small { color: var(--muted); }
+.pl-ideas li .pl-why-hard { color: #ff8b98; }
+.pl-ideas li .pl-why-half { color: var(--gold); }
+.pl-ideas li button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid #38dfef66; border-radius: 9px; color: var(--cyan); }
