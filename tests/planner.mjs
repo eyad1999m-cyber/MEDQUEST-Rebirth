@@ -191,7 +191,7 @@ console.log("planner ok");
 {
   const { parseTopicList, matchTopics } = await import("../src/planner/scanTopics.ts");
   const l = parseTopicList("L31. GDM, cardiac disease, Vomiting, UTI in pregnancy\nFrom p47 to p53\nPDF (53-59)\nL32. Something else\nFrom p54 to p60\nPDF 60-66");
-  assert.deepEqual(l, [{ title: "L31. GDM, cardiac disease, Vomiting, UTI in pregnancy", hint: 47, pdf: [53, 59] }, { title: "L32. Something else", hint: 54, pdf: [60, 66] }]);
+  assert.deepEqual(l, [{ title: "L31. GDM, cardiac disease, Vomiting, UTI in pregnancy", hint: 47, ranges: [[53, 59]] }, { title: "L32. Something else", hint: 54, ranges: [[60, 66]] }]);
   const r = matchTopics(l, Array.from({ length: 70 }, () => "text"));
   assert.deepEqual(r.map(t => [t.from, t.to]), [[53, 59], [60, 66]]);
 }
@@ -200,14 +200,14 @@ console.log("planner ok");
 {
   const { parseTopicList } = await import("../src/planner/scanTopics.ts");
   const l = parseTopicList("L31. GDM\nL32. Pre\nL33. Third\nFrom p78 to p81\nFrom p124 to p125\nFrom p127 to p129\nPDF(84-87)\nPDF(130-131)\nPDF(133-135)");
-  assert.deepEqual(l.map(t => [t.hint, t.pdf]), [[78, [84, 87]], [124, [130, 131]], [127, [133, 135]]]);
+  assert.deepEqual(l.map(t => [t.hint, t.ranges]), [[78, [[84, 87]]], [124, [[130, 131]]], [127, [[133, 135]]]]);
 }
 
 // page lines alone make topics; a short or partial name finds its page
 {
   const { parseTopicList, matchTopics } = await import("../src/planner/scanTopics.ts");
   const only = parseTopicList("PDF(84-87)\nPDF(130-131)");
-  assert.deepEqual(only.map(t => t.pdf), [[84, 87], [130, 131]]);
+  assert.deepEqual(only.map(t => t.ranges), [[[84, 87]], [[130, 131]]]);
   assert.deepEqual(matchTopics(only, Array.from({ length: 140 }, () => "x")).map(t => [t.title, t.from, t.to]), [["Pages 84–87", 84, 87], ["Pages 130–131", 130, 131]]);
   const body = t => `${t}\n` + "Lorem ipsum dolor sit amet. ".repeat(40);
   const pages = [body("Foreword"), body("Gestational diabetes mellitus"), body("Urinary tract infection UTI in pregnancy"), body("Other")];
@@ -226,19 +226,61 @@ console.log("planner ok");
 {
   const { parseTopicList } = await import("../src/planner/scanTopics.ts");
   const l = parseTopicList("L34. Assessment of fetal well-being, asphyxia L35. Prophylaxis, labor L36. Third one\nFrom p78 to p81\nFrom p124 to p125\nFrom p127 to p129\nPDF(84-87)\nPDF(130-131)\nPDF(133-135)");
-  assert.deepEqual(l.map(t => [t.title.slice(0, 3), t.pdf]), [["L34", [84, 87]], ["L35", [130, 131]], ["L36", [133, 135]]]);
+  assert.deepEqual(l.map(t => [t.title.slice(0, 3), t.ranges]), [["L34", [[84, 87]]], ["L35", [[130, 131]]], ["L36", [[133, 135]]]]);
 }
 
 // more PDF lines than titles: the extra pages become page-only topics
 {
   const { parseTopicList } = await import("../src/planner/scanTopics.ts");
   const l = parseTopicList("L34. Only one title\nPDF(84-87)\nPDF(130-131)");
-  assert.deepEqual(l.map(t => [t.title, t.pdf]), [["L34. Only one title", [84, 87]], ["", [130, 131]]]);
+  assert.deepEqual(l.map(t => [t.title, t.ranges]), [["L34. Only one title", [[84, 87], [130, 131]]]]);
 }
 
 // dash-bulleted lines, one-page PDF lines and "From p99 to" with no end
 {
   const { parseTopicList } = await import("../src/planner/scanTopics.ts");
   const l = parseTopicList("L31. GDM, cardiac disease\nL32. Second\nL33. Third\n-From p99 to\n-From p118 to\n-P126\n-PDF(105-106)\n-PDF(124-127)\n-PDF(132)");
-  assert.deepEqual(l.map(t => [t.title.slice(0, 3), t.pdf]), [["L31", [105, 106]], ["L32", [124, 127]], ["L33", [132, 132]]]);
+  assert.deepEqual(l.map(t => [t.title.slice(0, 3), t.ranges]), [["L31", [[105, 106]]], ["L32", [[124, 127]]], ["L33", [[132, 132]]]]);
+}
+
+// the owner's real list: each lecture has several book ranges and several PDF ranges; the next title may follow a PDF line on the same line
+{
+  const { parseTopicList, matchTopics, pageCount, pagesLabel } = await import("../src/planner/scanTopics.ts");
+  const l = parseTopicList(`L31. GDM, cardiac disease, Vomiting, UTI in pregnancy
+From p47 to p53
+PDF (53-59)
+L32. RH incompatibility, Anemia , DVT, Thyroid & CNS
+disorders
+From p50 to p51
+From p54 to p59
+PDF(56-57)
+PDF(60-65) L33.Preterm & posterm labor, Macrosomia, Shoulder
+distocia
+-From p99 to p100
+-From p118 to
+-P126
+-PDF(105-106)
+-PDF(124-127)
+-PDF(132)
+L34. Assessment of fetal well-being
+From p78 to p81
+From p124 to p125
+From p127 to p129
+PDF(84-87)
+PDF(130-131)
+PDF(133-135)`);
+  const t = l.filter(x => x.ranges);
+  assert.deepEqual(t.map(x => x.ranges), [[[53, 59]], [[56, 57], [60, 65]], [[105, 106], [124, 127], [132, 132]], [[84, 87], [130, 131], [133, 135]]]);
+  assert.equal(t.map(x => x.title.slice(0, 3)).join(), "L31,L32,L33,L34");
+  const r = matchTopics(l, Array.from({ length: 140 }, () => "x")).filter(x => x.ranges);
+  assert.equal(r.length, 4);
+  assert.equal(pageCount(r[3]), 4 + 2 + 3);
+  assert.equal(pagesLabel(r[2].ranges), "105–106, 124–127, 132");
+}
+
+// the owner's L35 sample: spaces after "p", a title that ends the previous PDF line
+{
+  const { parseTopicList } = await import("../src/planner/scanTopics.ts");
+  const l = parseTopicList("L35. PROM, Amniotic fluid disorders, Fetal birth injuries\n From p 117 to p 118\nFrom p 121 to p123\nFrom p130 to p 131\nPDF(123-124)\nPDF(127-129)\nPDF(136-137)");
+  assert.deepEqual(l.map(t => [t.title.slice(0, 3), t.hint, t.ranges]), [["L35", 117, [[123, 124], [127, 129], [136, 137]]]]);
 }

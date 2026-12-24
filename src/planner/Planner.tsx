@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, Grip
 import { indexEntries, readBook, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
+import { pageCount, pagesLabel, topicRanges } from "./scanTopics";
 import { bookPageTexts, matchTopics, parsePages, parseTopicList, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
 import { OPEN_CARDS, OPEN_CARDS_KEY, OPEN_DECK_KEY } from "../practice/reminders";
 import { findDeck, readCards } from "../practice/cards";
@@ -167,11 +168,12 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
   function addBook() {
     const have = new Set(topics.filter(t => t.fileId === bookId).map(t => t.title.toLowerCase()));
     add(picked.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
-      id: newId("P-"), title: t.title.trim(), fileId: bookId, ref: t.ref, from: t.from, to: t.to,
-      minutes: t.questions ? Math.max(1, Math.round(t.questions * mpq)) : t.from && t.to ? fromPages(t.from, t.to) : 60,
+      id: newId("P-"), title: t.title.trim(), fileId: bookId, ref: t.ref, from: t.from, to: t.to, ...(t.ranges ? { ranges: t.ranges } : {}),
+      minutes: t.questions ? Math.max(1, Math.round(t.questions * mpq)) : t.from && t.to ? Math.round(pageCount(t) * mpp) : 60,
     })));
   }
   /** The student's own list of topics (copied from anywhere): look each one up in the chosen book, tick the ones found with their pages here. */
+  const plannedTitles = topics.filter(t => t.fileId === bookId).map(t => t.title.trim().toLowerCase());
   async function findList() {
     const wanted = parseTopicList(list);
     if (!bookId) return setListNote(tr("Choose a book above first."));
@@ -181,10 +183,16 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
       const f = await loadFile(bookId), book = f && await bookPageTexts(f);
       if (!book) return setListNote(tr("Could not read this book."));
       const texts = book.texts;
-      if (book.scanned && !wanted.every(t => t.pdf)) return setListNote(tr("This book has no text to search (scanned). Use Read with AI, add topics by hand, or give each topic a PDF (53-59) line."));
-      const topics = matchTopics(wanted, texts), hit = topics.filter(t => t.from).length;
-      setFound(topics.map(t => ({ ...t, on: !!t.from }))); setQuery(""); setSource("contents");
-      setListNote(hit ? tr("Found {n} of {m} in your book. The rest are in the list unticked, with no pages.").replace("{n}", String(hit)).replace("{m}", String(topics.length)) : tr("None of these topics were found in this book."));
+      if (book.scanned && !wanted.every(t => t.ranges)) return setListNote(tr("This book has no text to search (scanned). Use Read with AI, add topics by hand, or give each topic a PDF (53-59) line."));
+      const topics = matchTopics(wanted, texts), hit = topics.filter(t => t.from), miss = topics.filter(t => !t.from);
+      const have = new Set(plannedTitles);
+      add(hit.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
+        id: newId("P-"), title: t.title.trim(), fileId: bookId, from: t.from, to: t.to, ...(t.ranges ? { ranges: t.ranges } : {}), minutes: Math.round(pageCount(t) * mpp),
+      })));
+      setList(miss.map(t => t.title).join("\n"));
+      setListNote(hit.length
+        ? tr("Added {n} topics with their pages to the plan below.").replace("{n}", String(hit.length)) + (miss.length ? " " + tr("Not found in your book (kept here): {names}").replace("{names}", miss.map(t => t.title).join(" | ")) : "")
+        : tr("None of these topics were found in this book."));
     } catch { setListNote(tr("Could not read this book.")); }
   }
   function addPasted() {
@@ -299,7 +307,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
                       <input type="checkbox" aria-label={`${tr("Use")} ${t.title}`} checked={t.on} onChange={e => { if (guard.current) return; shift.current = false; toggle(i, e.target.checked); }} />
                       <input aria-label={tr("Topic name")} maxLength={120} value={t.title} readOnly={editing !== i} autoFocus={editing === i} title={tr("Double-click to rename")}
                         onDoubleClick={() => setEditing(i)} onBlur={() => setEditing(-1)} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                      <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${t.from}–${t.to} · ${hours(fromPages(t.from, t.to!))}` : ""}</small>
+                      <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${pagesLabel(topicRanges(t))} · ${hours(Math.round(pageCount(t) * mpp))}` : ""}</small>
                     </li>
                   ))}
                   {!shown.length && <li className="off"><small>{tr("No topic matches.")}</small></li>}
@@ -327,7 +335,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
         <ol className="pl-topics">
           {topics.map(t => (
             <li key={t.id}>
-              <span>{t.title}{t.from ? <small> · p. {t.from}–{t.to}</small> : null}</span>
+              <span>{t.title}{t.from ? <small> · p. {pagesLabel(topicRanges(t))}</small> : null}</span>
               <input aria-label={`Minutes for ${t.title}`} type="number" min="1" value={t.minutes}
                 onChange={e => setTopics(topics.map(x => (x.id === t.id ? { ...x, minutes: Math.max(1, Math.round(+e.target.value || 1)) } : x)))} />
               <small>{tr("min")}</small>
@@ -343,7 +351,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
         <small>{tr("Write or paste the topics you need, one per line. Add a line PDF (53-59) under a topic to give its pages in your PDF; otherwise the site finds the topic inside your book above.")}</small>
         <textarea rows={6} value={list} placeholder={"Ectopic pregnancy\nPreeclampsia\nPlacenta previa"} onChange={e => setList(e.target.value)} aria-label={tr("Your book's topics")} />
         <div className="pl-row">
-          <button type="button" className="pl-primary" disabled={!list.trim()} onClick={findList}>{tr("Find them in my book")}</button>
+          <button type="button" className="pl-primary" disabled={!list.trim()} onClick={findList}>{tr("Find them in my book and add to the plan")}</button>
         </div>
         <p role="status" className="pl-hint">{listNote}</p>
       </section>
@@ -531,7 +539,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
                   <progress max={t.minutes} value={Math.min(spent, t.minutes)} aria-label={`${t.title}: focus minutes of planned`} />
                   <button className="pl-delete" aria-label={`Remove topic ${t.title}`} title={tr("Remove this topic and its tasks")}
                     onClick={() => { if (confirm(`Remove "${t.title}" and its tasks from this plan?`)) update({ ...plan, topics: plan.topics.filter(x => x.id !== t.id), tasks: plan.tasks.filter(x => x.topicId !== t.id) }); }}><Trash2 /></button>
-                  <small>{hours(spent)} focused of {hours(t.minutes)}{unplaced(plan, t.id) ? ` · ${hours(unplaced(plan, t.id))} not on a day yet` : ""}{book ? ` · ${book.read.filter(n => n >= t.from! && n <= t.to!).length}/${t.to! - t.from! + 1} pages` : ""}</small>
+                  <small>{hours(spent)} focused of {hours(t.minutes)}{unplaced(plan, t.id) ? ` · ${hours(unplaced(plan, t.id))} not on a day yet` : ""}{book ? ` · ${book.read.filter(n => topicRanges(t).some(([x, y]) => n >= x && n <= y)).length}/${pageCount(t)} pages` : ""}</small>
                 </li>
               );
             })}

@@ -1,7 +1,7 @@
 // Pure helpers for reading a scanned book's topics with the AI (kept free of PDF.js so tests can load them).
 import { topicsFromOutline } from "../bookTopics.ts";
 
-export type FoundTopic = { title: string; ref?: string; from?: number; to?: number; questions?: number };
+export type FoundTopic = { title: string; ref?: string; from?: number; to?: number; questions?: number; ranges?: [number, number][] };
 
 /** Page numbers from text like "1-3, 5" (at most `max`, within the book). */
 export function parsePages(text: string, numPages: number, max = 4) {
@@ -30,40 +30,53 @@ export function topicsFromAi(reply: string, numPages: number): FoundTopic[] {
 const STOP = new Set(["the", "and", "for", "with", "of", "in", "to", "a", "an", "on", "its", "from", "during"]);
 const words = (s: string) => s.toLowerCase().replace(/^\s*(?:lecture|lec|l)\s*\d+\s*[.:)\-]*/, "").replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").split(" ").filter(w => w && !STOP.has(w));
 
-export type ListTopic = { title: string; hint?: number; pdf?: [number, number] };
-const RANGE = "(\\d{1,4})(?:\\s*(?:-|\u2013|to)\\s*p?\\.?\\s*(\\d{1,4}))?"; // one page, a range, or "from p99 to" with no end
-const PDF_LINE = new RegExp("^\\s*pdf\\b[\\s:(=-]*" + RANGE, "i"), BOOK_LINE = new RegExp("^\\s*(?:from\\s+)?(?:pp?\\.?|pages?)\\s*" + RANGE, "i");
+export type ListTopic = { title: string; hint?: number; ranges?: [number, number][] };
+const BOOK_LINE = /^\s*(?:from\s+)?(?:pp?\.?|pages?)\s*(\d{1,4})/i;
+/** "PDF(56-57)", "PDF 60", "PDF (56-57, 60-65)": every page or range after the word PDF, in order. null when the line is not a PDF line. */
+function pdfRanges(l: string): [number, number][] | null {
+  const m = l.match(/^\s*pdf\b(.*)$/i);
+  if (!m) return null;
+  const rest = m[1].replace(/\bto\b/gi, "-").split(/[a-z]/i)[0]; // numbers only up to the first word (a title may follow on the same line)
+  const rs = [...rest.matchAll(/(\d{1,4})(?:\s*(?:-|\u2013|to)\s*(\d{1,4}))?/g)].map(x => [+x[1], Math.max(+x[1], +(x[2] ?? x[1]))] as [number, number]);
+  return rs.length ? rs : null;
+}
 /** Lines the student pastes: "Ectopic pregnancy", or with a page from someone else's copy: "Ectopic pregnancy ... 9" / "Ectopic pregnancy p. 9".
  *  A topic can be followed by "From p47 to p53" (the other copy's pages, only a hint) and "PDF (53-59)" (the pages in the student's own PDF, used as they are). */
 export function parseTopicList(text: string): ListTopic[] {
-  const out: ListTopic[] = [], pdfs: { r: [number, number]; after: number }[] = [], books: { n: number; after: number }[] = [];
+  const out: ListTopic[] = [], pdfs: { r: [number, number][]; after: number }[] = [], books: { n: number; after: number }[] = [];
   // Several lectures pasted on one line ("L34. ... L35. ...") are separate topics.
-  for (const raw of text.split(/\r?\n/).flatMap(x => x.split(/\s+(?=L\s?\d{1,3}\s*[.:)]\s)/))) {
+  let pagesSeen = true; // page lines seen since the last title
+  for (const raw of text.split(/\r?\n/).flatMap(x => x.split(/\s+(?=L\s?\d{1,3}\s*[.:)]\s*[A-Za-z])/))) {
     const l = raw.replace(/^\s*(?:[-*\u2022\u2013\u2014]+|\d{1,2}[.)])\s*/, "").trim();
     if (!l) continue;
-    const pdf = l.match(PDF_LINE), book = l.match(BOOK_LINE);
+    const pdf = pdfRanges(l), book = l.match(BOOK_LINE);
     const orphan = !out.length || out[out.length - 1].title === ""; // only page lines: each one is a topic by itself
-    if (pdf && orphan) { out.push({ title: "", pdf: [+pdf[1], Math.max(+pdf[1], +(pdf[2] ?? pdf[1]))] }); continue; }
+    if (pdf || book) pagesSeen = true;
+    if (pdf && orphan) { out.push({ title: "", ranges: pdf }); continue; }
     if (book && orphan) continue; // the other copy's pages alone say nothing about this PDF
-    if (pdf && out.length) { pdfs.push({ r: [+pdf[1], Math.max(+pdf[1], +(pdf[2] ?? pdf[1]))], after: out.length }); continue; }
+    if (pdf && out.length) { pdfs.push({ r: pdf, after: out.length }); continue; }
     if (book && out.length) { books.push({ n: +book[1], after: out.length }); continue; }
+    // A numbered lecture title that wrapped onto the next line ("L32. RH incompatibility, Anemia" / "disorders") continues the title.
+    const last = out[out.length - 1];
+    if (last && !pagesSeen && /^L\s?\d/i.test(last.title) && !/^L\s?\d/i.test(l)) { last.title += " " + l; continue; }
+    pagesSeen = false;
     const m = l.match(/^(.*?)[\s.\u2026_\-:]*(?:p\.?|pp\.?|page)?\s*(\d{1,4})\s*$/i);
     const t = m && m[1].trim().length >= 3 ? { title: m[1].trim().replace(/[\s.\u2026_\-:]+$/, ""), hint: +m[2] } : { title: l.replace(/[\s.\u2026_\-:]+$/, "") };
     if (t.title.length >= 2) out.push(t);
   }
   // The page lines follow their topic, or come as a block after all topics, in the same order.
   if (out.length && out.every(t => t.title === "")) return out;
-  // More page lines than titles, all after the last title: the first ones belong to the titles in order, the rest are topics of pages only.
-  if (pdfs.length > out.length && pdfs.every(x => x.after === out.length)) {
-    const n = out.length;
-    pdfs.forEach((x, k) => { if (k < n) out[k].pdf = x.r; else out.push({ title: "", pdf: x.r }); });
-    books.slice(0, n).forEach((x, k) => { out[k].hint = x.n; });
+  // A topic's page lines follow it (several lines = several ranges of the same topic), or come as one block after all topics, in the same order.
+  const block = out.length > 1 && pdfs.every(x => x.after === out.length);
+  if (block && pdfs.length > out.length) { // more page lines than titles: the first ones belong to the titles, the rest are topics of pages only
+    pdfs.forEach((x, k) => { if (k < out.length) out[k].ranges = x.r; else out.push({ title: "", ranges: x.r }); });
+    books.slice(0, out.length).forEach((x, k) => { out[k].hint = x.n; });
     return out;
   }
-  const at = <T extends { after: number }>(a: T[], k: number) => (a.length === out.length ? a[k] : a.find(x => x.after === k + 1));
   out.forEach((t, k) => {
-    const pd = at(pdfs, k), bk = at(books, k);
-    if (pd) t.pdf = pd.r;
+    const mine = block && pdfs.length === out.length ? [pdfs[k]] : pdfs.filter(x => x.after === k + 1);
+    if (mine.length) t.ranges = mine.flatMap(x => x.r);
+    const bk = block && books.length === out.length && books.every(x => x.after === out.length) ? books[k] : books.find(x => x.after === k + 1);
     if (bk) t.hint = bk.n;
   });
   return out;
@@ -101,10 +114,17 @@ export function matchTopics(list: ListTopic[], pages: string[]): FoundTopic[] {
   const start = list.map((t, i) => (t.hint ? best(score[i], j => crowded[j], t.hint + offset) : first[i]));
   const order = start.flatMap((p, i) => (p ? [p] : [])).sort((a, b) => a - b);
   return list.map((t, i) => {
-    if (t.pdf && t.pdf[0] <= pages.length) return { title: t.title || `Pages ${t.pdf[0]}\u2013${Math.min(t.pdf[1], pages.length)}`, from: t.pdf[0], to: Math.min(t.pdf[1], pages.length) }; // the student's own PDF pages
+    const rs = (t.ranges ?? []).filter(x => x[0] <= pages.length).map(x => [x[0], Math.min(x[1], pages.length)] as [number, number]); // the student's own PDF pages, as given
+    if (rs.length) return { title: t.title || `Pages ${pagesLabel(rs)}`, from: rs[0][0], to: rs[rs.length - 1][1], ranges: rs };
     const from = start[i];
     if (!from) return { title: t.title };
     const next = order.find(p => p > from);
     return { title: t.title, from, to: Math.max(from, (next ?? pages.length + 1) - 1) };
   });
 }
+
+/** Pages a topic covers: its separate ranges when it has them, else from..to. */
+export const topicRanges = (t: { from?: number; to?: number; ranges?: [number, number][] }): [number, number][] => t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to]] : [];
+export const pageCount = (t: { from?: number; to?: number; ranges?: [number, number][] }) => topicRanges(t).reduce((a, [x, y]) => a + y - x + 1, 0);
+/** "56–57, 60–65" (a single page shows once). */
+export const pagesLabel = (rs: [number, number][]) => rs.map(([x, y]) => (x === y ? String(x) : `${x}\u2013${y}`)).join(", ");

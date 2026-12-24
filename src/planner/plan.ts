@@ -2,7 +2,7 @@
 // Pure functions plus localStorage, so the algorithm runs in node tests.
 
 /** fileId/ref/from/to link a topic to a book topic in the reader (ref is its id; pages read count as progress). */
-export type PlanTopic = { id: string; title: string; minutes: number; fileId?: string; ref?: string; from?: number; to?: number };
+export type PlanTopic = { id: string; title: string; minutes: number; fileId?: string; ref?: string; from?: number; to?: number; /** separate page ranges of the same lecture; from/to are the first start and the last end */ ranges?: [number, number][] };
 export type TaskKind = "study" | "review" | "revision";
 /** day: local date "YYYY-MM-DD". */
 /** pinned: the student placed or changed it by hand, so Replan keeps it where it is. */
@@ -229,9 +229,10 @@ export function tickFromSessions(plan: Plan, sessions: { topic: string; complete
 export function learnedPace(plan: Plan, times: Record<string, Record<number, number>>) {
   let pages = 0, planned = 0, real = 0;
   for (const t of plan.topics) {
-    if (!t.fileId || !t.from || !t.to) continue;
-    const size = t.to - t.from + 1, perPage = t.minutes / size;
-    for (let n = t.from; n <= t.to; n++) { const s = times[t.fileId]?.[n]; if (s) { pages++; planned += perPage; real += s / 60; } }
+    const rs = t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to]] : [];
+    if (!t.fileId || !rs.length) continue;
+    const perPage = t.minutes / rs.reduce((a, [x, y]) => a + y - x + 1, 0);
+    for (const [x, y] of rs) for (let n = x; n <= y; n++) { const s = times[t.fileId]?.[n]; if (s) { pages++; planned += perPage; real += s / 60; } }
   }
   if (pages < 10 || planned <= 0) return null;
   return Math.round(Math.min(2.5, Math.max(0.5, real / planned)) * 20) / 20;
