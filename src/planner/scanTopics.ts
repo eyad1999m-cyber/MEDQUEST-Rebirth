@@ -37,7 +37,8 @@ const PDF_LINE = new RegExp("^\\s*pdf\\b[\\s:(=-]*" + RANGE, "i"), BOOK_LINE = n
  *  A topic can be followed by "From p47 to p53" (the other copy's pages, only a hint) and "PDF (53-59)" (the pages in the student's own PDF, used as they are). */
 export function parseTopicList(text: string): ListTopic[] {
   const out: ListTopic[] = [], pdfs: { r: [number, number]; after: number }[] = [], books: { n: number; after: number }[] = [];
-  for (const raw of text.split(/\r?\n/)) {
+  // Several lectures pasted on one line ("L34. ... L35. ...") are separate topics.
+  for (const raw of text.split(/\r?\n/).flatMap(x => x.split(/\s+(?=L\s?\d{1,3}\s*[.:)]\s)/))) {
     const l = raw.replace(/^\s*(?:[-*\u2022]|\d{1,2}[.)])\s+/, "").trim();
     if (!l) continue;
     const pdf = l.match(PDF_LINE), book = l.match(BOOK_LINE);
@@ -52,6 +53,13 @@ export function parseTopicList(text: string): ListTopic[] {
   }
   // The page lines follow their topic, or come as a block after all topics, in the same order.
   if (out.length && out.every(t => t.title === "")) return out;
+  // More page lines than titles, all after the last title: the first ones belong to the titles in order, the rest are topics of pages only.
+  if (pdfs.length > out.length && pdfs.every(x => x.after === out.length)) {
+    const n = out.length;
+    pdfs.forEach((x, k) => { if (k < n) out[k].pdf = x.r; else out.push({ title: "", pdf: x.r }); });
+    books.slice(0, n).forEach((x, k) => { out[k].hint = x.n; });
+    return out;
+  }
   const at = <T extends { after: number }>(a: T[], k: number) => (a.length === out.length ? a[k] : a.find(x => x.after === k + 1));
   out.forEach((t, k) => {
     const pd = at(pdfs, k), bk = at(books, k);

@@ -221,3 +221,17 @@ console.log("planner ok");
   const body = t => `${t}\n` + "Lorem ipsum dolor sit amet. ".repeat(40);
   assert.equal(matchTopics(parseTopicList("L32. Preeclampsia"), [body("Foreword"), body("Preeclampsia")])[0].from, 2);
 }
+
+// lectures pasted on one line are split at each "Lnn."
+{
+  const { parseTopicList } = await import("../src/planner/scanTopics.ts");
+  const l = parseTopicList("L34. Assessment of fetal well-being, asphyxia L35. Prophylaxis, labor L36. Third one\nFrom p78 to p81\nFrom p124 to p125\nFrom p127 to p129\nPDF(84-87)\nPDF(130-131)\nPDF(133-135)");
+  assert.deepEqual(l.map(t => [t.title.slice(0, 3), t.pdf]), [["L34", [84, 87]], ["L35", [130, 131]], ["L36", [133, 135]]]);
+}
+
+// more PDF lines than titles: the extra pages become page-only topics
+{
+  const { parseTopicList } = await import("../src/planner/scanTopics.ts");
+  const l = parseTopicList("L34. Only one title\nPDF(84-87)\nPDF(130-131)");
+  assert.deepEqual(l.map(t => [t.title, t.pdf]), [["L34. Only one title", [84, 87]], ["", [130, 131]]]);
+}
