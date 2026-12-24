@@ -8,7 +8,7 @@ import { readBank, scanQuestions } from "../qbook/bank";
 import { splitChapters } from "../qbook/parse";
 import type { Shelf } from "../library/shelf";
 import { topicsFromAi, type FoundTopic } from "./scanTopics.ts";
-export { parsePages, type FoundTopic } from "./scanTopics.ts";
+export { parsePages, parseTopicList, matchTopics, type FoundTopic } from "./scanTopics.ts";
 
 export type Found = { source: "contents" | "headings" | "questions" | "scanned" | "none" | "ai"; topics: FoundTopic[]; pages?: number };
 
@@ -80,4 +80,10 @@ export async function readScanned(file: { id: string; name: string; bytes: Array
     }
     return topics;
   } finally { doc.loadingTask.destroy(); }
+}
+
+/** The text of every page of a Library book (index 0 = page 1); null when it has no text layer (scanned). */
+export async function bookPageTexts(file: { bytes: ArrayBuffer }) {
+  const doc = await openPdf(file.bytes);
+  try { const t = await pageTexts(doc); return t.every(x => !x.trim()) ? null : t; } finally { doc.loadingTask.destroy(); }
 }

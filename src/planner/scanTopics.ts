@@ -26,3 +26,52 @@ export function topicsFromAi(reply: string, numPages: number): FoundTopic[] {
   return items.map(t => ({ title: t.title }));
 }
 
+
+const STOP = new Set(["the", "and", "for", "with", "of", "in", "to", "a", "an", "on", "its", "from", "during"]);
+const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").split(" ").filter(w => w && !STOP.has(w));
+
+/** Lines the student pastes: "Ectopic pregnancy", or with a page from someone else's copy: "Ectopic pregnancy ... 9" / "Ectopic pregnancy p. 9". */
+export function parseTopicList(text: string): { title: string; hint?: number }[] {
+  return text.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*\u2022]|\d{1,2}[.)])\s+/, "").trim()).filter(Boolean).map(l => {
+    const m = l.match(/^(.*?)[\s.\u2026_\-:]*(?:p\.?|pp\.?|page)?\s*(\d{1,4})\s*$/i);
+    return m && m[1].trim().length >= 3 ? { title: m[1].trim().replace(/[\s.\u2026_\-:]+$/, ""), hint: +m[2] } : { title: l.replace(/[\s.\u2026_\-:]+$/, "") };
+  }).filter(t => t.title.length >= 2);
+}
+
+/** Finds each pasted topic in the book's own page texts (index 0 = page 1) and gives it the pages of the student's copy.
+ *  A page that matches many of the topics is the contents page and is not a start page. A topic runs until the next found topic starts.
+ *  Page hints only break ties (shifted by the offset the confident matches show), so another edition's numbers do not need to match. */
+export function matchTopics(list: { title: string; hint?: number }[], pages: string[]): FoundTopic[] {
+  const pw = pages.map(p => new Set(words(p))), pt = pages.map(p => words(p.slice(0, 400)).join(" "));
+  const score = list.map(t => {
+    const w = words(t.title), phrase = w.join(" ");
+    return pages.map((_, i) => {
+      if (!w.length) return 0;
+      const frac = w.filter(x => pw[i].has(x)).length / w.length;
+      if (frac < 0.75) return 0;
+      return frac + (pt[i].includes(phrase) ? 2 : 0) + (pages[i].length < 3000 ? 0.1 : 0);
+    });
+  });
+  // Contents or index pages mention most of the list: leave them out.
+  const full = pages.map(p => words(p).join(" ")), phrases = list.map(t => words(t.title).join(" "));
+  const crowded = pages.map((p, i) => (p.match(/(?:\.{3,}|\u2026|\s)\s*\d{1,4}\s*(?:\n|$)/g) ?? []).length >= 6 && /\.{3,}|\u2026/.test(p) ||
+    phrases.filter(ph => ph && full[i].includes(ph)).length > Math.max(1, list.length * 0.4));
+  const best = (s: number[], skip: (i: number) => boolean, near?: number) => {
+    let at = -1;
+    for (let i = 0; i < s.length; i++) {
+      if (skip(i) || s[i] <= 0) continue;
+      if (at < 0 || s[i] > s[at] + 0.05 || (Math.abs(s[i] - s[at]) <= 0.05 && near !== undefined && Math.abs(i + 1 - near) < Math.abs(at + 1 - near))) at = i;
+    }
+    return at + 1 || undefined;
+  };
+  const first = score.map(s => best(s, i => crowded[i]));
+  const shifts = list.flatMap((t, i) => t.hint && first[i] ? [first[i]! - t.hint] : []).sort((a, b) => a - b), offset = shifts.length ? shifts[(shifts.length - 1) >> 1] : 0;
+  const start = list.map((t, i) => (t.hint ? best(score[i], j => crowded[j], t.hint + offset) : first[i]));
+  const order = start.flatMap((p, i) => (p ? [p] : [])).sort((a, b) => a - b);
+  return list.map((t, i) => {
+    const from = start[i];
+    if (!from) return { title: t.title };
+    const next = order.find(p => p > from);
+    return { title: t.title, from, to: Math.max(from, (next ?? pages.length + 1) - 1) };
+  });
+}

@@ -175,3 +175,14 @@ console.log("planner ok");
   assert.equal(learnedPace(plan, { f: secs(90) }), 0.5);
   assert.equal(learnedPace(plan, { f: { 1: 400, 2: 400 } }), null);
 }
+
+// pasted topic lists are matched to the student's own book, whatever page numbers the list says
+{
+  const { parseTopicList, matchTopics } = await import("../src/planner/scanTopics.ts");
+  assert.deepEqual(parseTopicList("1. Ectopic pregnancy ........ 9\n- Preeclampsia p. 21\nPlacenta previa"),
+    [{ title: "Ectopic pregnancy", hint: 9 }, { title: "Preeclampsia", hint: 21 }, { title: "Placenta previa" }]);
+  const body = t => `${t}\n` + "Lorem ipsum dolor sit amet. ".repeat(40);
+  const pages = ["Contents\nEctopic pregnancy\nPreeclampsia\nPlacenta previa\nGestational diabetes", body("Foreword"), body("Ectopic Pregnancy"), body("More on the tubes"), body("Preeclampsia and eclampsia"), body("Placenta Previa")];
+  const r = matchTopics(parseTopicList("Ectopic pregnancy ... 9\nPreeclampsia ... 21\nPlacenta previa ... 30\nGestational diabetes"), pages);
+  assert.deepEqual(r.map(t => [t.from, t.to]), [[3, 4], [5, 5], [6, 6], [undefined, undefined]]); // contents page skipped; shifted numbers still match; last one runs to the end
+}

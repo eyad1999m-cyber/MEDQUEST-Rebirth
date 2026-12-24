@@ -362,3 +362,9 @@
 .pl-addtopic button { display: inline-flex; justify-content: center; align-items: center; gap: 6px; border-radius: 10px; }
 .pl-addtopic button svg { width: 14px; height: 14px; }
 .pl-editing { margin: 0 0 4px; padding: 12px 16px; border-radius: 14px; border: 1px solid rgb(var(--veil) / .1); background: linear-gradient(160deg, rgb(var(--veil) / .06), rgb(var(--veil) / .015)); color: var(--muted); font-size: 13px; grid-column: 1 / -1; }
+
+.pl-listcard { display: grid; gap: 10px; align-content: start; }
+.pl-listcard h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.pl-listcard textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.pl-listcard .pl-hint:empty { display: none; }
+@media (min-width: 820px) { .pl-setup .pl-listcard { grid-column: 2; } }

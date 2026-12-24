@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, Grip
 import { indexEntries, readBook, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
-import { parsePages, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
+import { bookPageTexts, matchTopics, parsePages, parseTopicList, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
 import { OPEN_CARDS, OPEN_CARDS_KEY, OPEN_DECK_KEY } from "../practice/reminders";
 import { findDeck, readCards } from "../practice/cards";
 import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
@@ -102,6 +102,8 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
     [scan, setScan] = useState({ pages: 0, which: "1-4", busy: false, note: "" }),
     [reading, setReading] = useState(""),
     [pasted, setPasted] = useState(""),
+    [list, setList] = useState(""),
+    [listNote, setListNote] = useState(""),
     [lastPage, setLastPage] = useState(""),
     [title, setTitle] = useState(""),
     [minutes, setMinutes] = useState("60"),
@@ -168,6 +170,20 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
       id: newId("P-"), title: t.title.trim(), fileId: bookId, ref: t.ref, from: t.from, to: t.to,
       minutes: t.questions ? Math.max(1, Math.round(t.questions * mpq)) : t.from && t.to ? fromPages(t.from, t.to) : 60,
     })));
+  }
+  /** The student's own list of topics (copied from anywhere): look each one up in the chosen book, tick the ones found with their pages here. */
+  async function findList() {
+    const wanted = parseTopicList(list);
+    if (!bookId) return setListNote(tr("Choose a book above first."));
+    if (!wanted.length) return setListNote(tr("Write or paste your topics first, one per line."));
+    setListNote(tr("Reading your book…"));
+    try {
+      const f = await loadFile(bookId), texts = f && await bookPageTexts(f);
+      if (!texts) return setListNote(tr("This book has no text to search (scanned). Use Read with AI, or add topics by hand."));
+      const topics = matchTopics(wanted, texts), hit = topics.filter(t => t.from).length;
+      setFound(topics.map(t => ({ ...t, on: !!t.from }))); setQuery(""); setSource("contents");
+      setListNote(hit ? tr("Found {n} of {m} in your book. The rest are in the list unticked, with no pages.").replace("{n}", String(hit)).replace("{m}", String(topics.length)) : tr("None of these topics were found in this book."));
+    } catch { setListNote(tr("Could not read this book.")); }
   }
   function addPasted() {
     const last = Math.max(+lastPage || 0, ...entries.map(e => e.page));
@@ -318,6 +334,16 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
           ))}
         </ol>
         {!!topics.length && <small>{topics.length} topics · {hours(topics.reduce((a, t) => a + t.minutes, 0))} of study</small>}
+      </section>
+
+      <section className="pl-card pl-listcard">
+        <h2><BookOpen /> {tr("Your book's topics")}</h2>
+        <small>{tr("Write or paste the topics you need, one per line (a page number is optional). The site finds each one inside your book above and gives it the right pages.")}</small>
+        <textarea rows={6} value={list} placeholder={"Ectopic pregnancy\nPreeclampsia\nPlacenta previa"} onChange={e => setList(e.target.value)} aria-label={tr("Your book's topics")} />
+        <div className="pl-row">
+          <button type="button" className="pl-primary" disabled={!list.trim()} onClick={findList}>{tr("Find them in my book")}</button>
+        </div>
+        <p role="status" className="pl-hint">{listNote}</p>
       </section>
 
       <div className="pl-actions">

@@ -8,5 +8,9 @@ export const arPlanner: Record<string, string> = {
   "Edit plan setup": "تعديل إعداد الخطة", "Back to setup": "رجوع للإعداد", "Go back to the plan setup: change dates and hours, add topics from a book": "ارجع لإعداد الخطة: غيّر المواعيد والساعات أو ضيف مواضيع من كتاب",
   "Forgot a topic? Add it": "نسيت موضوع؟ ضيفه", "Save and replan from today": "احفظ وأعد التخطيط من النهارده", "Save changes": "احفظ التغييرات", "Cancel": "إلغاء",
   "Editing your plan: add topics from a book or change the details. Finished and placed tasks stay.": "بتعدّل خطتك: ضيف مواضيع من كتاب أو غيّر التفاصيل. المهام المخلّصة والمثبتة بتفضل زي ما هي.",
+  "Your book's topics": "مواضيع كتابك", "Choose a book above first.": "اختار كتاب من فوق الأول.", "Write or paste your topics first, one per line.": "اكتب أو الزق مواضيعك الأول، موضوع في كل سطر.", "Reading your book…": "بقرا الكتاب…",
+  "This book has no text to search (scanned). Use Read with AI, or add topics by hand.": "الكتاب ده مفيهوش نص للبحث (مصوّر). استخدم القراءة بالذكاء الاصطناعي أو ضيف المواضيع بإيدك.",
+  "Found {n} of {m} in your book. The rest are in the list unticked, with no pages.": "لقيت {n} من {m} في كتابك. الباقي في القائمة من غير تحديد وبدون صفحات.", "None of these topics were found in this book.": "ولا موضوع من دول اتلاقى في الكتاب ده.", "Could not read this book.": "مقدرتش أقرأ الكتاب ده.",
+  "Write or paste the topics you need, one per line (a page number is optional). The site finds each one inside your book above and gives it the right pages.": "اكتب أو الزق المواضيع اللي محتاجها، موضوع في كل سطر (رقم الصفحة اختياري). الموقع بيدوّر على كل واحد جوه كتابك فوق ويحط له الصفحات الصح.", "Find them in my book": "دوّر عليهم في كتابي",
   "Shift-click to pick a range.": "اضغط Shift وانت بتحدد عشان تختار مجموعة ورا بعض.", "No topic matches.": "مفيش موضوع مطابق.",
 };
