@@ -8,6 +8,7 @@ import { CARDS_EVENT, readCards } from "../practice/cards";
 import { href } from "../navigation";
 import { warm, warmHospital } from "../hospital/Views";
 import type { Say } from "./tips";
+import { HomeSteps } from "./HomeScreen";
 import { LESSON_EVENT, place, READER_EVENT, readTour, saveTour, steps, TOUR_EVENT, type Box, type Step } from "./tour";
 import "./guide.css";
 
@@ -188,7 +189,7 @@ function Card({ list, at, go }: { list: Step[]; at: number; go: (n: number | nul
         <i style={{ left: 0, top: h.y, width: h.x, height: h.h }} /><i style={{ left: h.x + h.w, right: 0, top: h.y, height: h.h }} />
         <b className="tour-light" style={{ left: h.x, top: h.y, width: h.w, height: h.h }} />
       </> : <i className="tour-dim" style={{ inset: 0 }} />}
-      <div ref={card} className="tour-card" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-body" tabIndex={-1} style={view ? { left: view.x, top: view.y } : { visibility: "hidden" }}>
+      <div ref={card} className={"tour-card" + (step.home ? " wide" : "")} role="dialog" aria-labelledby="tour-title" aria-describedby="tour-body" tabIndex={-1} style={view ? { left: view.x, top: view.y } : { visibility: "hidden" }}>
         <div className="split">
           <small>{tr("Step")} {at + 1} / {list.length}</small>
           <button className="tour-x" aria-label={close} title={close} onClick={() => go(null)}><X /></button>
@@ -197,6 +198,7 @@ function Card({ list, at, go }: { list: Step[]; at: number; go: (n: number | nul
         <div key={at} className={"tour-say" + (way.current.back ? " back" : "")}>
           <h2 id="tour-title">{say(step.title)}</h2>
           <p id="tour-body">{say(step.body)}</p>
+          {step.home && <HomeSteps />}
           {tour && at === 0 && <LangPick />}
         </div>
         <div className="split">

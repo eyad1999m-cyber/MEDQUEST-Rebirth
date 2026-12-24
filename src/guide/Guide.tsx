@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, ChevronDown, Compass, Lightbulb, Sparkles } from 
 import { CardContext } from "../cloud/card";
 import { getLang, t, tr } from "../i18n";
 import { groups, href, menu, pages } from "../navigation";
+import { HomeScreen } from "./HomeScreen";
 import { lessons } from "./lessons";
 import { news, sections, seenKey, type Say } from "./tips";
 import { LESSON_EVENT, saveTour } from "./tour";
@@ -23,6 +24,7 @@ export default function Guide() {
         </div>
         <button className="action" onClick={() => saveTour(localStorage, no, 0)}>{tr("Start the tour")}</button>
       </article>
+      <HomeScreen />
       <h3 className="row"><Sparkles /> {tr("What's new")}</h3>
       <ul className="guide-news">
         {news.map(({ page, text }) => {

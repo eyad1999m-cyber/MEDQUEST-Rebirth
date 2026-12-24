@@ -72,3 +72,47 @@ dialog > .tour > :not(.tour-card) { display: none; }
 .guide details h4 { font-size: 16px; }
 .guide details > h4 { margin: 12px 0 4px; margin-inline-start: 49px; }
 .guide details > h4 svg { color: var(--cyan); }
+/* Home Screen steps (HomeScreen.tsx): an iPad drawn for each step, the finger shows where to press. */
+.home-body { display: grid; gap: 12px; }
+.home-body.list { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; padding: 4px 16px 16px; }
+.home-devices, .home-body > .home-note { grid-column: 1 / -1; }
+.home-devices { display: flex; flex-wrap: wrap; gap: 6px; }
+.home-devices button { min-height: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 12px; font-weight: 700; }
+.home-devices [aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
+.home-line { display: flex; gap: 10px; align-items: start; min-height: 3.4em; font-weight: 600; line-height: 1.7; }
+.home-line b { color: var(--cyan); }
+.home-body .home-note { color: var(--text-2); font-size: 14px; line-height: 1.7; }
+.home-show { display: grid; gap: 10px; align-content: start; }
+.home-scene { width: 100%; height: auto; max-height: 46svh; display: block; margin: auto; }
+.home-body.list .home-scene { max-height: none; }
+.home-body .home-scene.phone { max-width: 270px; }
+.tour-card.wide { width: min(480px, calc(100vw - 28px)); }
+.home-keys { display: flex; justify-content: center; gap: 8px; }
+.home-keys button { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 12px; }
+.home-keys button:disabled { opacity: .35; }
+[dir="rtl"] .home-keys button:not(:nth-child(2)) svg { scale: -1 1; }
+.guide .home-how ol, [dir="rtl"] .guide .home-how ol { display: grid; gap: 6px; padding: 0; align-content: start; }
+.home-how ol button { width: 100%; display: flex; gap: 12px; align-items: center; text-align: start; padding: 10px 12px; min-height: 44px; border: 1px solid transparent; border-radius: 12px; font-weight: 500; line-height: 1.6; }
+.home-how ol button > b { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); font-size: 13px; }
+.home-how ol [aria-current] { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 10%, transparent); }
+.home-how ol [aria-current] > b { background: var(--cyan); border-color: var(--cyan); color: var(--on-accent, #04121f); }
+@media (max-width: 820px) { .home-body.list { grid-template-columns: minmax(0, 1fr); } }
+.home-scene * { transform-box: fill-box; transform-origin: center; }
+.home-pop { animation: home-pop .45s .1s cubic-bezier(.2, .9, .3, 1.15) backwards; }
+.home-hot { animation: home-hot 1.4s ease-in-out infinite; }
+.home-icon { animation: home-pop .6s .35s cubic-bezier(.2, .9, .3, 1.4) backwards; }
+.home-open { animation: home-open .7s cubic-bezier(.2, .8, .2, 1) backwards; }
+.home-tap { animation: home-tap 1s .9s ease-out backwards; }
+.home-two { animation: home-two 3.4s .9s ease-in-out both; }
+.home-ring { animation: home-ring 1.4s 1.7s ease-out infinite backwards; }
+.home-switch { animation: home-switch .3s 1.7s backwards; }
+.home-knob { animation: home-knob .3s 1.7s backwards; }
+@keyframes home-pop { from { opacity: 0; transform: scale(.7); } }
+@keyframes home-hot { 50% { opacity: .35; } }
+@keyframes home-open { from { opacity: 0; transform: scale(.12); } }
+@keyframes home-tap { from { opacity: 0; transform: translate(60px, 90px); } 70% { transform: scale(1.15); } }
+@keyframes home-two { 0% { opacity: 0; transform: translate(60px, 90px); } 20%, 55% { opacity: 1; transform: none; } 85%, 100% { opacity: 1; transform: translate(17px, -136px); } }
+@keyframes home-ring { from { opacity: 1; transform: scale(.7); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes home-switch { from { fill: #c4cbdc; } }
+@keyframes home-knob { from { transform: translateX(-20px); } }
+@media (prefers-reduced-motion: reduce) { .home-scene * { animation: none !important; } }

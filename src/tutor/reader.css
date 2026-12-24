@@ -352,10 +352,8 @@
 .reader.full { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100dvh; }
 html:has(.reader.full) { overflow: hidden; overscroll-behavior: none; } /* a drag on the bars must not pull the page behind it */
 .reader.full .tool-bar button small { display: none; } /* icons only: more room for the book */
-.home-tip { position: absolute; inset: 0; z-index: 40; margin: auto; width: min(420px, calc(100% - 32px)); height: fit-content; display: grid; gap: 12px; padding: 20px; border: 1px solid #435176; border-radius: 16px; background: rgb(var(--s2)); box-shadow: 0 20px 60px #000a; }
-.home-tip b { font-size: 18px; }
-.home-tip ol { margin: 0; padding-inline-start: 22px; display: grid; gap: 8px; line-height: 1.6; }
-.home-tip small { line-height: 1.6; color: var(--text-2); text-transform: none; letter-spacing: 0; }
+.home-tip { max-height: calc(100% - 32px); overflow: auto; position: absolute; inset: 0; z-index: 40; margin: auto; width: min(420px, calc(100% - 32px)); height: fit-content; display: grid; gap: 12px; padding: 20px; border: 1px solid #435176; border-radius: 16px; background: rgb(var(--s2)); box-shadow: 0 20px 60px #000a; }
+.home-tip > b { font-size: 18px; }
 .reader-strip .card-meta { max-width: 170px; padding: 5px 8px; font-size: 12px; }
 /* Continuous scrolling: every page in one column */
 .reader-scroll { position: relative; }

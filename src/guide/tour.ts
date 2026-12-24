@@ -26,6 +26,8 @@ export type Step = {
   /** Passed over until the student has a study book. */
   book?: true;
   next?: Say;
+  /** Draws how to put the site on the Home Screen inside the card. */
+  home?: true;
 };
 export const READER_EVENT = "medquest:tour-reader";
 /** Starts one section's lesson; detail: its steps (lessons.ts). */

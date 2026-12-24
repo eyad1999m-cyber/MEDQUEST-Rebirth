@@ -62,4 +62,9 @@ export const readerLesson: Step[] = [
   { ...stop("Professor AI", [".reader", ".study-split"], ["Left or right?", "يمين ولا شمال؟"], [
     ["Choose the side of this bar. Professor AI always opens on the other side.", "اختار ناحية الشريط ده. والأستاذ الذكي بيفتح دايمًا في الناحية التانية."],
     ["The button under it closes the bar when you want more room.", "والزرار اللي تحته بيقفل الشريط لما تحب مساحة أكبر."]]), reader: { side: true }, point: '[data-tour="side"]' },
+  { ...stop("Professor AI", [".reader", ".study-split"], ["Full screen", "ملء الشاشة"], [
+    ["The glowing button makes the book fill the screen. Press it again to come back.", "الزرار المنوّر بيخلّي الكتاب يملا الشاشة. اضغطه تاني عشان ترجع."],
+    ["The small arrow beside it then hides the tools too, for reading only.", "والسهم الصغير اللي جنبه ساعتها بيخفي الأدوات كمان، للقراية بس."]]), reader: {}, point: '[data-tour="full"]' },
+  { page: "Professor AI", home: true, title: ["Hide the browser's bars too", "اخفي شريط المتصفح كمان"],
+    body: ["The browser's own bars go only when MEDQUEST opens from your Home Screen. Do this once:", "شريط المتصفح نفسه بيختفي بس لما تفتح MEDQUEST من الشاشة الرئيسية. اعملها مرة واحدة:"] },
 ];

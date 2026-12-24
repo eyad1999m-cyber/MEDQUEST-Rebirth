@@ -1,4 +1,5 @@
 import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
+import { HomeSteps } from "../guide/HomeScreen";
 import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
@@ -1490,8 +1491,7 @@ export default function Reader({
     <section ref={section} className={"reader " + side + (rail ? " rail-on" : "") + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
       {full && homeTip && <div className="home-tip" role="dialog" aria-label={i18n("Hide Safari's bars")}>
         <b>{i18n("Hide Safari's bars")}</b>
-        <ol>{["Press Share at the top of Safari.", "Choose Add to Home Screen, and leave Open as Web App on.", "Open MEDQUEST from its new icon: no bars, and only the button leaves full screen."].map(l => <li key={l}>{i18n(l)}</li>)}</ol>
-        <small>{i18n("The icon starts empty: sign in there and add your books again. Highlights and notes in books you opened in Safari stay in Safari.")}</small>
+        <HomeSteps />
         <button className="pen-done" onClick={() => { setHomeTip(false); try { localStorage.setItem(homeKey, "seen"); } catch { /* storage blocked */ } }}>{i18n("Got it")}</button>
       </div>}
       {full && barOff && <button className="bar-peek" title={i18n("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
@@ -1528,7 +1528,7 @@ export default function Reader({
         <div className="bar-group">
           <button className="ai-btn" title={i18n("Ask Professor AI about this page")} onClick={() => send("Explain", "page", [])}><Sparkles /></button>
           <button data-tour="chat" title={chat ? i18n("Hide chat") : i18n("Show chat beside the book")} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
-          <button title={full ? i18n("Exit full screen (Esc)") : i18n("Full screen")} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
+          <button title={full ? i18n("Exit full screen (Esc)") : i18n("Full screen")} data-tour="full" aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
           {full && <button title={i18n("Hide this bar")} onClick={() => setBarOff(true)}><ChevronUp /></button>}
         </div>
         </div>
