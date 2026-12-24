@@ -708,7 +708,7 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .voice-panel > small { line-height: 1.5; text-transform: none; letter-spacing: 0; }
 .tutor .mic-button { display: grid; justify-items: center; gap: 8px; padding: 18px; border-radius: 18px; background: linear-gradient(160deg, #2563eb, #4338ca); color: #fff; }
 .mic-button span { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: #ffffff2e; }
-.mic-button svg { width: 28px; height: 28px; }
+.tutor .mic-button svg { width: 28px; height: 28px; }
 .mic-button.on span { background: #ff3b5c; animation: mic-on 1.4s ease-out infinite; }
 @keyframes mic-on { from { box-shadow: 0 0 0 0 #ff3b5c88; } to { box-shadow: 0 0 0 20px #ff3b5c00; } }
 .clips { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -719,8 +719,8 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .clips span small { text-transform: none; letter-spacing: 0; }
 .clips i { display: block; height: 3px; border-radius: 2px; background: #ffd84a; }
 .search-show { display: grid; justify-items: center; gap: 10px; padding: 34px 10px; text-align: center; color: #8fb4ff; }
-.search-show svg:first-child { width: 74px; height: 74px; stroke-width: 1.2; }
-.search-show svg:nth-child(2) { width: 40px; height: 40px; margin: -58px 0 0 34px; color: #ffd84a; animation: look 3s ease-in-out infinite; }
+.tutor .search-show svg:first-child { width: 74px; height: 74px; stroke-width: 1.2; }
+.tutor .search-show svg:nth-child(2) { width: 40px; height: 40px; margin: -58px 0 0 34px; color: #ffd84a; animation: look 3s ease-in-out infinite; }
 @keyframes look { 0%, 100% { transform: translate(0, 6px); } 30% { transform: translate(-34px, -14px); } 60% { transform: translate(-8px, -24px); } }
 .demo-pour { transform-box: fill-box; transform-origin: bottom; animation: demo-pour 3s ease-in-out infinite; }
 @keyframes demo-pour { 0%, 18% { transform: scaleY(0); } 55%, 100% { transform: scaleY(1); } }
@@ -733,3 +733,33 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .tool-demo, .row-demo { direction: ltr; }
 .sheet-say :is(b, small) { display: block; }
 .sheet-say small { margin-top: 3px; }
+/* The voice panel's scene: six seconds, writing for four, then the playback */
+.tutor .voice-panel .voice-demo { flex: none; width: 100%; height: 210px; direction: ltr; }
+.voice-panel .voice-say { text-align: center; }
+.v-cloud { fill: #dfeaff; transform-box: fill-box; transform-origin: center; animation: v-cloud 6s ease-in-out infinite; }
+@keyframes v-cloud { 50% { transform: scale(1.03, .97) rotate(-1.5deg); } }
+.v-cable { fill: none; stroke: #8fb4ff; stroke-width: 2; stroke-linecap: round; }
+.v-spark { fill: none; stroke: #ff5d73; stroke-width: 3; stroke-linecap: round; stroke-dasharray: .09 1; animation: v-spark 1.5s linear infinite; }
+@keyframes v-spark { from { stroke-dashoffset: .09; } to { stroke-dashoffset: -1; } }
+.v-bar { fill: #f5a623; transform-box: fill-box; transform-origin: center; animation: v-bar .9s ease-in-out infinite; }
+@keyframes v-bar { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1.25); } }
+.v-row { fill: #fff; }
+.v-dot { fill: #2563eb; transform-box: fill-box; transform-origin: center; animation: v-dot 6s ease-out infinite both; }
+@keyframes v-dot { 0% { transform: scale(0); } 5% { transform: scale(1.35); } 9%, 100% { transform: none; } }
+.v-ink { fill: none; stroke: #1e3a8a; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 1 2; animation: 6s linear infinite both; }
+.v0 { animation-name: v-ink0; } .v1 { animation-name: v-ink1; } .v2 { animation-name: v-ink2; }
+@keyframes v-ink0 { 0%, 2% { stroke-dashoffset: 1.06; } 18%, 96% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes v-ink1 { 0%, 22% { stroke-dashoffset: 1.06; } 38%, 96% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes v-ink2 { 0%, 42% { stroke-dashoffset: 1.06; } 58%, 96% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.v-pen { animation: v-pen 6s linear infinite; }
+@keyframes v-pen { 0%, 2% { transform: translate(98px, 78px); } 6% { transform: translate(108px, 75px); } 10% { transform: translate(119px, 80px); } 14% { transform: translate(130px, 75px); } 18% { transform: translate(140px, 78px); }
+  22% { transform: translate(98px, 104px); } 26% { transform: translate(108px, 101px); } 30% { transform: translate(119px, 106px); } 34% { transform: translate(130px, 101px); } 38% { transform: translate(140px, 104px); }
+  42% { transform: translate(98px, 130px); } 46% { transform: translate(108px, 127px); } 50% { transform: translate(119px, 132px); } 54% { transform: translate(130px, 127px); } 58% { transform: translate(140px, 130px); }
+  66%, 94% { transform: translate(152px, 66px) rotate(8deg); } 100% { transform: translate(98px, 78px); } }
+.v-mic { transform-box: fill-box; transform-origin: 50% 100%; animation: v-mic 1.5s ease-in-out infinite; }
+@keyframes v-mic { 0%, 100% { transform: rotate(16deg); } 50% { transform: rotate(24deg) scale(1.05); } }
+.v-speaker { transform-box: fill-box; transform-origin: 100% 50%; animation: v-speaker 6s ease-in-out infinite; }
+@keyframes v-speaker { 0%, 62%, 96%, 100% { transform: none; } 68%, 78%, 88% { transform: scale(1.18); } 73%, 83%, 93% { transform: scale(1); } }
+.v-sound { fill: none; stroke: #7c5cff; stroke-width: 2.6; stroke-linecap: round; animation: v-sound 6s ease-out infinite both; }
+@keyframes v-sound { 0%, 62% { opacity: 0; } 67%, 72% { opacity: 1; } 77% { opacity: 0; } 82%, 88% { opacity: 1; } 95%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .voice-demo * { animation: none !important; } .v-pen { transform: translate(140px, 130px); } .v-spark { opacity: 0; } }

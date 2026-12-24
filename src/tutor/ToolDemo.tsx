@@ -38,3 +38,22 @@ export function RowDemo({ kind, icon: Icon }: { kind: "back" | "finger" | "direc
     </svg>
   );
 }
+
+/** Talking and writing at once: the wave moves, the pen fills the lines one after another, then the speaker plays them back. */
+export const VoiceDemo = () => (
+  <svg className="voice-demo" viewBox="0 0 240 180" aria-hidden="true">
+    <path className="v-cloud" d="M34 104C14 66 34 28 76 24C104 21 112 34 136 22C172 5 206 24 206 62C206 88 226 100 214 130C200 164 150 170 112 164C72 158 48 134 34 104Z" />
+    <path className="v-cable" d="M196 128C186 150 206 166 178 164C146 160 188 112 176 84C168 62 176 40 160 42" />
+    <path className="v-spark" pathLength={1} d="M196 128C186 150 206 166 178 164C146 160 188 112 176 84C168 62 176 40 160 42" />
+    {Array.from({ length: 21 }, (_, i) => { const h = 6 + 18 * Math.abs(Math.sin(i * 0.9)) * (1 - Math.abs(i - 10) / 14); return <rect key={i} className="v-bar" x={72 + i * 4.2} y={44 - h / 2} width="2.2" height={h} rx="1.1" style={{ animationDelay: -((i * 37) % 90) / 100 + "s" }} />; })}
+    {[68, 94, 120].map((y, i) => <g key={y}>
+      <rect className="v-row" x="78" y={y} width="78" height="19" rx="4" />
+      <circle className="v-dot" cx="88" cy={y + 9.5} r="4" style={{ animationDelay: i * 1.2 + "s" }} />
+      <path className={"v-ink v" + i} pathLength={1} d={`M98 ${y + 10}c3-7 5 6 8 0s5 5 8 0 5 6 9 0 5 5 8 0 4 4 9 0`} />
+    </g>)}
+    <g className="v-pen"><path d="M0 0L3-9L22-28L28-22L9-3Z" fill="#4f8bff" /><path d="M0 0L3-9L9-3Z" fill="#ffd84a" /></g>
+    <g className="v-mic"><rect x="190" y="88" width="20" height="26" rx="10" fill="#4f8bff" /><path d="M192 97H208M192 104H208" stroke="#cfe2ff" strokeWidth="1.6" /><path d="M194 114H206L203 132H197Z" fill="#2f5fd0" /></g>
+    <g className="v-speaker"><path d="M44 126H52L64 116V146L52 136H44Z" fill="#7c5cff" /></g>
+    {[0, 1, 2].map(i => <path key={i} className="v-sound" d={`M${36 - i * 7} ${123 - i * 4}Q${30 - i * 9} 131 ${36 - i * 7} ${139 + i * 4}`} style={{ animationDelay: i * 0.15 + "s" }} />)}
+  </svg>
+);

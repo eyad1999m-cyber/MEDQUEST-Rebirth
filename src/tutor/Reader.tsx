@@ -14,7 +14,7 @@ import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
 import { closedArea, curvePath, inside, nibPath, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
 import { effect, writing } from "./penSound";
-import { RowDemo, ScribbleDemo, ToolDemo } from "./ToolDemo";
+import { RowDemo, ScribbleDemo, ToolDemo, VoiceDemo } from "./ToolDemo";
 import { clock, deleteClips, useVoice } from "./voice";
 import "./reader.css";
 import {
@@ -1842,7 +1842,8 @@ export default function Reader({
             <div className="split"><h3>{i18n("Voice recordings")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
             <button className={"mic-button" + (voiceNotes.recording ? " on" : "")} onClick={() => (voiceNotes.recording ? voiceNotes.stop() : voiceNotes.start())}>
               <span>{voiceNotes.recording ? <Square /> : <Mic />}</span><b>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</b></button>
-            <small>{i18n(voiceNotes.recording ? "Keep writing. Press again to stop." : "Record while you write. When you play it, your writing comes back with the voice. It stays on this device.")}</small>
+            <VoiceDemo />
+            <small className="voice-say">{i18n(voiceNotes.recording ? "Keep writing. Press again to stop." : "Record while you write. When you play it, your writing comes back with the voice. It stays on this device.")}</small>
             <ol className="clips">{voiceNotes.clips.map(c => { const on = voiceNotes.playing?.clip.id === c.id ? voiceNotes.playing : null; return (
               <li key={c.id}><button className="clip-play" aria-label={i18n(on ? "Stop" : "Play")} onClick={() => { if (!on && c.page !== page) go(c.page); voiceNotes.play(c); }}>{on ? <Square /> : <Play />}</button>
                 <span><b>{i18n("Page")} {c.page}</b><small>{new Date(c.start).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {on ? clock(on.at) + " / " : ""}{clock(c.ms)}</small><i style={{ width: on ? Math.min(100, (on.at / Math.max(1, c.ms)) * 100) + "%" : 0 }} /></span>
