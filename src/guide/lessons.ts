@@ -154,6 +154,11 @@ export const lessons: Record<string, Step[]> = {
       ["Open today, start a task in Focus Lab from its button, and tick it when you finish.", "افتح النهارده، وابدأ المهمة في المعمل من زرارها، وعلّم عليها لما تخلص."],
       ["Drag a task to move it to another day.", "اسحب أي مهمة عشان تنقلها ليوم تاني."],
       ["Missed a day? Press Replan and the rest is spread again from today.", "فاتك يوم؟ اضغط أعد التخطيط والباقي هيتوزع من النهارده."]]),
+    stop("Study Plan", [".planner"], ["Why the plan learns your speed", "ليه الخطة بتتعلم سرعتك"], [
+      ["1. Guess: when you make the plan, the site guesses 3 minutes a page and spreads your lectures over the days.", "1. تخمين: لما بتعمل الخطة، الموقع بيخمّن 3 دقايق للصفحة وبيوزع محاضراتك على الأيام."],
+      ["2. Measure: while you read in Professor AI, it times each page (only while you move, scroll or write). Example: 8 pages in one hour is 7.5 minutes a page, slower than the guess.", "2. قياس: وانت بتقرا في الأستاذ الذكي، بيحسب وقت كل صفحة (وانت بتتحرك أو بتسكرول أو بتكتب بس). مثلا 8 صفحات في ساعة يعني 7.5 دقيقة للصفحة، أبطأ من التخمين."],
+      ["3. Fix: press Use my speed in the Your reading speed tile and the plan is spread again, so no day asks for more than you can do and the exam does not surprise you.", "3. تصحيح: اضغط استخدم سرعتي في مربع سرعة قراءتك والخطة بتتوزع تاني، فمفيش يوم يطلب أكتر من طاقتك والامتحان ما يفاجئكش."],
+      ["You do not need to finish many pages together: every page counts on its own. 3 pages are enough to measure, and after 10 the plan offers to fit itself.", "مش لازم تخلص صفحات كتير مع بعض: كل صفحة بتتحسب لوحدها. 3 صفحات تكفي للقياس، وبعد 10 الخطة بتقترح تظبط نفسها."]]),
     stop("Study Plan", [".planner"], ["The drink at the end of the day", "مشروب آخر اليوم"], [
       ["Finish every task of a day and you get a drink.", "خلّص كل مهام اليوم وخد مشروب."],
       ["The longer the day, the better the chance of a rare one: less than 2 hours, then 2, then 4, and the best from 6 hours.", "كل ما اليوم أطول، فرصة المشروب النادر أحسن: أقل من ساعتين، وبعدين ساعتين، وبعدين 4، وأحسن فرصة من 6 ساعات."],
