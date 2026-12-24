@@ -13,8 +13,8 @@ export const resetApplied = (storage: Pick<Storage, "getItem">, epoch: string) =
  *  Settings such as theme, sound and mute go on purpose: a new account starts with the defaults. */
 const kept = ["lang", "offline.v1", "feedback.sent", "feedback.min", "ai.free-usage.v1", "piper.ready"].map((k) => "medquest." + k);
 
-// Book files and notes (src/tutor/readerStore.ts), the OCR cache and saved infographics: emptied, not deleted, so an open page can't block it.
-const stores: [db: string, names: string[]][] = [["medquest-reader", ["files", "annotations"]], ["medquest-ocr", ["pages"]], ["medquest-infographics", ["images"]]];
+// Book files and notes (src/tutor/readerStore.ts), voice recordings, the OCR cache and saved infographics: emptied, not deleted, so an open page can't block it.
+const stores: [db: string, names: string[]][] = [["medquest-reader", ["files", "annotations"]], ["medquest-voice", ["clips"]], ["medquest-ocr", ["pages"]], ["medquest-infographics", ["images"]]];
 function empty(db: string, names: string[]) {
   return new Promise<void>((done, fail) => {
     const req = indexedDB.open(db);

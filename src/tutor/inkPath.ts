@@ -48,16 +48,19 @@ function curve(pts: Pt[], start: "M" | "L") {
 }
 export const curvePath = (pts: Pt[]) => curve(pts, "M");
 
-/** The outline of a stroke whose width changes along the way. ball: thinner where the hand is fast and at both ends. felt: a slanted flat nib, wide one way and narrow the other. */
-export function nibPath(pts: Pt[], width: number, nib: "ball" | "felt"): string {
+/** The outline of a stroke whose width changes along the way. ball: thinner where the hand is fast and at both ends. felt: a slanted flat nib, wide one way and narrow the other; fountain: the same, sharper. calligraphy: heavy going down, a hair going across, pointed ends. */
+export function nibPath(pts: Pt[], width: number, nib: "ball" | "felt" | "fountain" | "calligraphy"): string {
   const p = pts.filter((q, i) => !i || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 0.3), last = p.length - 1;
   if (last < 2) return "";
   const step = p.map((q, i) => (i ? Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0)), long = step.reduce((a, b) => a + b, 0), usual = long / last;
   let run = 0;
   const size = p.map((_, i) => {
     run += step[i];
-    if (nib === "felt") { const a = p[Math.max(0, i - 1)], b = p[Math.min(last, i + 1)]; return 0.72 + 0.6 * Math.abs(Math.sin(Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 4)); }
-    const end = Math.min(1, 0.45 + Math.min(run, long - run) / Math.max(1, Math.min(width * 3, long / 3)));
+    const a = p[Math.max(0, i - 1)], b = p[Math.min(last, i + 1)], turn = Math.atan2(b[1] - a[1], b[0] - a[0]), near = Math.min(run, long - run) / Math.max(1, Math.min(width * 3, long / 3));
+    if (nib === "felt") return 0.72 + 0.6 * Math.abs(Math.sin(turn + Math.PI / 4));
+    if (nib === "fountain") return 0.35 + 1.05 * Math.abs(Math.sin(turn + Math.PI / 4));
+    if (nib === "calligraphy") return Math.min(1, 0.12 + near) * (0.4 + 1.1 * Math.max(0, Math.sin(turn)) + 0.35 * Math.max(0, -Math.sin(turn)));
+    const end = Math.min(1, 0.45 + near);
     return end * Math.max(0.72, Math.min(1.2, 1.3 - 0.3 * ((step[i] || usual) / usual)));
   });
   const left: Pt[] = [], right: Pt[] = [];
@@ -87,4 +90,44 @@ export function inside([x, y]: Pt, loop: Pt[]) {
     if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) on = !on;
   }
   return on;
+}
+
+/** The outline of the closed area around (x, y) on a small picture of the page (wall: 1 where a line is), or null when it leaks out to the edge. */
+export function closedArea(wall: Uint8Array, w: number, h: number, x: number, y: number): Pt[] | null {
+  const area = new Uint8Array(w * h), todo = [y * w + x];
+  if (wall[todo[0]]) return null;
+  area[todo[0]] = 1;
+  for (let at = todo.pop(); at !== undefined; at = todo.pop()) {
+    const cx = at % w, cy = (at - cx) / w;
+    if (!cx || !cy || cx === w - 1 || cy === h - 1) return null;
+    for (const next of [at - 1, at + 1, at - w, at + w]) if (!wall[next] && !area[next]) { area[next] = 1; todo.push(next); }
+  }
+  // Walk around it along the pixel borders, always with the area on the right hand.
+  const first = area.indexOf(1), sx = first % w, sy = (first - sx) / w, turns: Pt[] = [[1, 0], [0, 1], [-1, 0], [0, -1]], out: Pt[] = [];
+  const has = (px: number, py: number) => area[py * w + px] === 1;
+  let px = sx, py = sy, d = 0;
+  do {
+    out.push([px, py]);
+    px += turns[d][0]; py += turns[d][1];
+    const right = d === 0 ? has(px, py) : d === 1 ? has(px - 1, py) : d === 2 ? has(px - 1, py - 1) : has(px, py - 1);
+    const left = d === 0 ? has(px, py - 1) : d === 1 ? has(px, py) : d === 2 ? has(px - 1, py) : has(px - 1, py - 1);
+    d = !right ? (d + 1) % 4 : left ? (d + 3) % 4 : d;
+  } while (px !== sx || py !== sy);
+  out.push([sx, sy]);
+  return simpler(out, 0.8);
+}
+/** Drops the points a line does not need, staying within `off` of it. */
+function simpler(pts: Pt[], off: number): Pt[] {
+  const keep = new Uint8Array(pts.length), todo: Pt[] = [[0, pts.length - 1]];
+  keep[0] = keep[pts.length - 1] = 1;
+  for (let part = todo.pop(); part; part = todo.pop()) {
+    const [a, b] = part, [ax, ay] = pts[a], dx = pts[b][0] - ax, dy = pts[b][1] - ay, long = dx * dx + dy * dy;
+    let far = off, at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const t = long ? Math.max(0, Math.min(1, ((pts[i][0] - ax) * dx + (pts[i][1] - ay) * dy) / long)) : 0, q = Math.hypot(pts[i][0] - ax - t * dx, pts[i][1] - ay - t * dy);
+      if (q > far) { far = q; at = i; }
+    }
+    if (at > 0) { keep[at] = 1; todo.push([a, at], [at, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
 }

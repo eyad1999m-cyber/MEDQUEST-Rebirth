@@ -4,15 +4,18 @@ import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../lib
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, Shapes, Type, Wand2, Upload,
-  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, Wand2, Upload,
+  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
-import { curvePath, inside, nibPath, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
+import { closedArea, curvePath, inside, nibPath, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
+import { effect, writing } from "./penSound";
+import { RowDemo, ScribbleDemo, ToolDemo } from "./ToolDemo";
+import { clock, deleteClips, useVoice } from "./voice";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
@@ -33,9 +36,21 @@ import { trf } from "../hospital/words";
 const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older versions; may still be remembered as the last file
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
-type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean; hl: string; hlW: number; shape: string; fill: boolean; txt: number }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
-export const penStyles: [string, string][] = [["ball", "Ball pen"], ["felt", "Felt tip"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["outline", "Outline"], ["shadow", "Shadow"], ["glow", "Glow"]];
-const palette = ["#111111", "#444444", "#9aa3b2", "#ffffff", "#ff5d73", "#e8321f", "#ff9f43", "#ffd84a", "#f5c518", "#c9a227", "#4be6a0", "#2e9d4f", "#1f6b3a", "#38dfef", "#38a4ff", "#2563eb", "#1e2a8a", "#7c5cff", "#a855f7", "#ec4899", "#f9a8d4", "#8b5a2b", "#5b3a1a", "#0f766e"];
+type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number; sound: boolean; fx: boolean; pop: boolean; laser: string; laserW: number; paint: string; paintOp: number; loop: "box" | "free"; takePen: boolean; takeMark: boolean; takeBox: boolean; shapeInk: string; shapeOp: number; shape: string; fill: boolean; txt: number }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
+export const penStyles: [string, string][] = [["ball", "Ball pen"], ["dashed", "Dashed"], ["fountain", "Fountain pen"], ["dotted", "Dotted"], ["calligraphy", "Calligraphy"], ["outline", "Outline"], ["tape", "Patterned tape"], ["shadow", "Shadow"], ["felt", "Felt tip"], ["pencil", "Writing pencil"], ["sketch", "Sketch pencil"], ["water", "Water brush"], ["glow", "Glow"], ["gold", "Golden"], ["rainbow", "Rainbow"], ["peach", "Peach"]]; // shown in two rows, column by column
+const metals: Record<string, string[]> = { gold: ["#8a5a00", "#ffd54a", "#fff3b0", "#e0a100", "#8a5a00"], rainbow: ["#ff3b5c", "#ffb020", "#ffe94a", "#33d17a", "#2f8cff", "#a04bff", "#ff3b5c"], peach: ["#e2475f", "#ff9a86", "#ffd9c2", "#ff7d8a", "#e2475f"] }; // these carry their own colours
+/** Pens a shape can be drawn with: not the ones whose width follows the hand. */
+const shapeInks = penStyles.filter(([k]) => !["felt", "fountain", "calligraphy"].includes(k));
+/** Highlighter types: two drawn freely, two always a straight line. */
+const markStyles: [string, string][] = [["free", "Freehand"], ["real", "Real marker"], ["round", "Round line"], ["square", "Square line"]];
+const straight = (style?: string) => style === "round" || style === "square";
+/** A pen or highlighter kept for one-tap use, in every book. */
+type Fav = { tool: "pen" | "marker"; style: string; color: string; width: number; opacity: number };
+const favKey = "medquest.reader.favourites.v1", sameFav = (a: Fav, b: Fav) => a.tool === b.tool && a.style === b.style && a.color === b.color && a.width === b.width && a.opacity === b.opacity;
+const readFavs = (): Fav[] => { try { const l = JSON.parse(localStorage.getItem(favKey) ?? "[]"); return Array.isArray(l) ? l.filter(f => f && (f.tool === "pen" || f.tool === "marker") && typeof f.color === "string") : []; } catch { return []; } };
+/** Four shades to a column. */
+const palette = ("111111 444444 9aa3b2 ffffff 7f1d1d e8321f ff5d73 fda4af 9a3412 f2590d ff9f43 fdc58b 7a5200 c9a227 f5c518 ffd84a 3f6212 65a30d a3e635 ffff3d 1f6b3a 2e9d4f 4be6a0 a7f3d0 0f766e 14b8a6 38dfef a5f3fc "
+  + "12385c 2563eb 38a4ff a9d5ff 1e2a8a 4338ca 7c5cff c4b5fd 4a0e78 7e22ce a855f7 dcb8ff 7a0b52 c2187a ec4899 f9a8d4 5b3a1a 8b5a2b b98a5c ead3b5 0b1f3a 334e68 6b8aa8 c9d6e2").split(" ").map(c => "#" + c);
 /** Lines a settings sheet up under the button that opened it (the pressed one in its strip), on either side of the screen, without leaving the strip; what does not fit above the bottom of the reader scrolls. */
 function underButton(el: HTMLElement | null) {
   const strip = el?.parentElement, btn = strip?.querySelector('.tool-bar button[aria-pressed="true"]');
@@ -52,20 +67,35 @@ function onScreen(el: HTMLElement | null) {
 }
 const light = (c: string) => parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5, 7), 16) * 0.11; // 0 black, 255 white
 /** One pen stroke in its pen type, points in pixels (also used for the previews in the pen sheet). */
-function strokeEl(key: string, pts: Pt[], color: string, sw: number, style = "ball", opacity = 1) {
-  const d = curvePath(pts), line = (w: number, more?: React.SVGProps<SVGPathElement>) => <path d={d} stroke={color} strokeWidth={w} {...more} />;
+function strokeEl(key: string, pts: Pt[], color: string, sw: number, style = "ball", opacity = 1, sharp?: string) { // sharp: the exact path of a shape, corners kept
+  const d = sharp ?? curvePath(pts), line = (w: number, more?: React.SVGProps<SVGPathElement>) => <path d={d} stroke={color} strokeWidth={w} {...more} />;
   const long = pts.some(q => Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) > sw); // a tap is a dot in every pen
-  const nib = long && (style === "ball" || style === "felt") ? nibPath(pts, sw * 0.8, style) : "";
-  const body = nib ? <>{line(sw * 0.5)}<path d={nib} stroke={color} strokeWidth={sw * 0.2} style={{ fill: color }} /></> // the thin line under the shape closes the gaps a sharp turn leaves
+  const nib = long && !sharp && (style === "ball" || style === "felt" || style === "fountain" || style === "calligraphy") ? nibPath(pts, sw * 0.8, style) : "";
+  const inked = "ink-" + key, pattern = (size: number, inside: React.ReactNode) => <pattern id={inked} width={size} height={size} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 8})`}>{inside}</pattern>;
+  const body = nib ? <>{line(sw * (style === "calligraphy" ? 0.12 : style === "fountain" ? 0.3 : 0.5))}<path d={nib} stroke={color} strokeWidth={sw * (style === "calligraphy" ? 0.08 : 0.2)} style={{ fill: color }} /></> // the thin line under the shape closes the gaps a sharp turn leaves
     : !long ? line(sw)
     : style === "dashed" ? line(sw, { strokeDasharray: `${sw * 3} ${sw * 2.6}` })
     : style === "dotted" ? line(sw * 1.25, { strokeDasharray: `0 ${sw * 2.4}` })
     : style === "outline" ? (light(color) < 60 ? <>{line(sw * 1.9 + 1)}{line(sw * 1.5 + 0.6, { stroke: "#fff" })}{line(sw)}</> : <>{line(sw * 1.6 + 1, { stroke: "#111" })}{line(sw)}</>) // a dark ink needs a white gap to show its border
+    : style === "tape" ? <>{pattern(5, <path d="M0 0L5 5M5 0L0 5" stroke={color} strokeWidth={0.9} />)}{line(sw * 2)}{line(sw * 1.8, { stroke: "#fff" })}{line(sw * 1.8, { stroke: `url(#${inked})` })}</>
+    : style === "sketch" || style === "pencil" ? <>{pattern(36, <use href="#ink-grain" fill={color} />)}{line(sw * (style === "sketch" ? 1.8 : 1), { stroke: `url(#${inked})` })}{line(sw * (style === "sketch" ? 1.2 : 0.7), { strokeOpacity: style === "sketch" ? 0.18 : 0.5 })}</>
+    : style === "water" ? <>{line(sw * 3.2, { strokeOpacity: 0.08 })}{line(sw * 2.7, { strokeOpacity: 0.1 })}{line(sw * 2.2, { strokeOpacity: 0.12 })}{line(sw * 1.6, { strokeOpacity: 0.12 })}</>
+    : metals[style] ? <><linearGradient id={inked} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={sw * 14} y2={sw * 14} spreadMethod="repeat">{metals[style].map((c, i, all) => <stop key={i} offset={i / (all.length - 1)} stopColor={c} />)}</linearGradient>
+      <g transform={`translate(${sw * 0.12} ${sw * 0.22})`}>{line(sw * 1.1, { stroke: "#000", strokeOpacity: 0.3 })}</g>{line(sw * 1.1, { stroke: `url(#${inked})` })}<g transform={`translate(${-sw * 0.12} ${-sw * 0.2})`}>{line(sw * 0.22, { stroke: "#fff", strokeOpacity: 0.7 })}</g></>
     : style === "shadow" ? <><g transform={`translate(${sw * 0.35} ${sw * 0.55})`}>{line(sw * 1.5, { stroke: "#000", strokeOpacity: 0.12 })}{line(sw, { stroke: "#000", strokeOpacity: 0.25 })}</g>{line(sw)}</>
     : style === "glow" ? <>{line(sw * 3.4, { strokeOpacity: 0.13 })}{line(sw * 2.3, { strokeOpacity: 0.2 })}{line(sw * 1.5, { strokeOpacity: 0.45 })}{line(sw)}{line(sw * 0.4, { stroke: "#fff", strokeOpacity: 0.85 })}</>
     : line(sw);
   return <g key={key} opacity={opacity * (style === "felt" ? 0.85 : 1)}>{body}</g>;
 }
+/** One highlighter stroke, points in pixels. */
+function markerEl(key: string, pts: Pt[], color: string, sw: number, style = "free", opacity = 0.5, onClick?: React.MouseEventHandler<SVGPathElement>) {
+  const d = curvePath(pts), cap = style === "round" || style === "real" ? "round" : "butt", own = { className: "marker", d, strokeWidth: sw };
+  return <g key={key}><path {...own} stroke={color} style={{ opacity: opacity * (style === "real" ? 0.75 : 1), strokeLinecap: cap }} onClick={onClick} />
+    {style === "real" && <><pattern id={"ink-" + key} width={36} height={36} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 26} ${sw / 60})`}><use href="#ink-grain" fill={color} /></pattern>
+      <path {...own} stroke={`url(#ink-${key})`} style={{ opacity: opacity * 0.6, strokeLinecap: cap, pointerEvents: "none" }} /></>}</g>;
+}
+/** The grain of pencils and of the real marker: about half the cells of a small tile, always the same ones. */
+const grain = (() => { let seed = 7, d = ""; for (let i = 0; i < 24 * 24; i++) { seed = (seed * 16807) % 2147483647; if (seed % 100 < 48) d += `M${(i % 24) * 1.5} ${Math.floor(i / 24) * 1.5}h1.5v1.5h-1.5z`; } return d; })();
 /** The preview lines of the pen sheet: a letter-like wave, and the same wave written by a shaky hand. */
 const wave: Pt[] = Array.from({ length: 41 }, (_, i) => [12 + i * 3.4, 32 - Math.sin(i / 4.2) * 17 * (1 - i / 75)]);
 const shaky: Pt[] = Array.from({ length: 137 }, (_, i) => [12 + i, 32 - Math.sin(i / 21) * 15 + Math.sin(i * 1.3) * 3.2 + Math.sin(i * 0.42) * 0.9]);
@@ -73,13 +103,12 @@ const isPhone = () => innerWidth <= 899; // the width where book and chat become
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
 const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
-const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, shape: "rect", fill: false, txt: 0.022 };
-const LASER = "#ff2d3f";
+const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, hlStyle: "free", hlOp: 0.5, sound: false, fx: true, pop: true, laser: "#ff2d3f", laserW: 0.005, paint: "#38a4ff", paintOp: 0.5, loop: "free", takePen: true, takeMark: true, takeBox: true, shapeInk: "ball", shapeOp: 1, shape: "rect", fill: false, txt: 0.022 };
 const railKey = "medquest.reader.rail.v1";
 const readRail = () => { try { return localStorage.getItem(railKey) ?? (innerWidth > 899 ? "open" : "closed"); } catch { return "open"; } };
-type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "laser";
+type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser";
 /** The tools of the top bar, in order. "hand" reads and selects; "translate" is the area box. */
-const bar: [PageTool | "hand" | "translate", string, typeof PenLine][] = [["hand", "Read", Hand], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["laser", "Laser", Wand2]];
+const bar: [PageTool | "hand" | "translate", string, typeof PenLine][] = [["hand", "Read", Hand], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["fill", "Fill", PaintBucket], ["laser", "Laser", Wand2]];
 const penKey = "medquest.reader.pen.v1";
 const readPen = (): PenHelp => { try { return { ...defaultPen, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return defaultPen; } };
 /** Distance from p to the segment a-b (units of page width; y is scaled by the page's height/width). */
@@ -265,7 +294,7 @@ export default function Reader({
     [error, setError] = useState(""),
     [notes, setNotes] = useState<Annotation[]>([]),
     [shown, setShown] = useState<Set<Chip>>(() => new Set(kinds.map(k => k[0]))),
-    [panel, setPanel] = useState<"" | "files" | "search" | "list" | "topics">(""),
+    [panel, setPanel] = useState<"" | "files" | "search" | "list" | "topics" | "voice">(""),
     [query, setQuery] = useState(""),
     [texts, setTexts] = useState<string[]>([]),
     [hit, setHit] = useState(0),
@@ -279,13 +308,16 @@ export default function Reader({
     [tool, setTool] = useState<PageTool>("pen"),
     [rail, setRail] = useState(() => readRail() === "open"), // the left bar with topics, highlights and search
     [coverInk, setCoverInk] = useState(COVER_INK),
+    [favs, setFavs] = useState(readFavs), // pens and highlighters kept for one tap
+    [favsOpen, setFavsOpen] = useState(innerWidth > 600),
+    [popped, setPopped] = useState<{ tool: PageTool; k: number } | null>(null), // the tool that came back by itself, shown for a moment
     [picked, setPicked] = useState<{ n: number; ids: Set<string> } | null>(null), // what the lasso caught
     [moveBy, setMoveBy] = useState<Pt>([0, 0]),
     [typing, setTyping] = useState<Drawing | null>(null), // the text box being written
-    [beams, setBeams] = useState<{ id: string; n: number; pts: Pt[] }[]>([]),
+    [beams, setBeams] = useState<{ id: string; n: number; pts: Pt[]; color: string; width: number }[]>([]),
     [pic, setPic] = useState<string | null>(null), // the uploaded picture being moved or resized
     [picLive, setPicLive] = useState<{ id: string; points: [[number, number], [number, number]] } | null>(null),
-    [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr" | "marker" | "shape" | "text" | "cover" | "image">(""),
+    [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr" | "marker" | "shape" | "text" | "cover" | "image" | "lasso" | "laser" | "fill">(""),
     [penTab, setPenTab] = useState<"basic" | "adv">("basic"),
     [voicePct, setVoicePct] = useState<number | null>(null),
     [tr, setTr] = useState(readTr), // page translator settings
@@ -811,6 +843,7 @@ export default function Reader({
     setMark(null);
     if (kind === "image") { setPic(null); return; }
     if (kind === "erase") { erasing.current = new Set(); done.current.push([]); oneStep.current = true; eraseAt(n, at); return; }
+    if (kind === "fill") { hand.current = null; paintAt(n, at); return; }
     if (kind === "text") { if (!typing) tapped.current = { n, at }; return; } // a tap outside an open text box only closes it
     if (kind === "lasso") {
       const b = picked?.n === n && pickedBox();
@@ -819,17 +852,42 @@ export default function Reader({
       setLasso({ n, pts: [at] });
       return;
     }
-    stroke.current = { ...base(n), kind: "drawing", points: [at], ...(kind === "laser" ? { tool: "pen", color: LASER, width: 0.005, style: "glow" }
-      : kind === "marker" ? { tool: kind, color: pen.hl, width: pen.hlW } : kind === "cover" ? { tool: kind, color: coverInk, width: MARKER }
-      : kind === "shape" ? { tool: kind, color: ink, width: penW, style: pen.shape, fill: pen.fill } : { tool: "pen", color: ink, width: penW, style: pen.style, opacity: pen.opacity }) };
+    stroke.current = { ...base(n), kind: "drawing", points: [at], ...(kind === "laser" ? { tool: "pen", color: pen.laser, width: pen.laserW, style: "glow" }
+      : kind === "marker" ? { tool: kind, color: pen.hl, width: pen.hlW, style: pen.hlStyle, opacity: pen.hlOp } : kind === "cover" ? { tool: kind, color: coverInk, width: MARKER }
+      : kind === "shape" ? { tool: kind, color: ink, width: penW, style: pen.shape, fill: pen.fill, ink: pen.shapeInk, opacity: pen.shapeOp } : { tool: "pen", color: ink, width: penW, style: pen.style, opacity: pen.opacity }) };
     setLiveN(n);
     setLive([at]);
+  }
+  /** Paints the closed area under a tap: between drawn lines, or the lines printed on the page. A painted area only changes its colour. */
+  function paintAt(n: number, at: Pt) {
+    setNotice("");
+    const old = drawings(n).filter(a => a.tool === "fill" && inside(at, a.points)).at(-1);
+    if (old) { group(() => save({ ...old, color: pen.paint, opacity: pen.paintOp })); return; }
+    const w = 700, k = aspect(n), h = Math.round(w * k), c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true })!;
+    c.width = w; c.height = h;
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    const printed = sheetAt(n)?.querySelector("canvas");
+    if (printed?.width) g.drawImage(printed, 0, 0, w, h);
+    g.strokeStyle = "#000"; g.lineCap = g.lineJoin = "round";
+    for (const a of drawings(n)) {
+      if (a.tool && a.tool !== "pen" && a.tool !== "shape") continue;
+      g.lineWidth = Math.max(2, a.width * w);
+      g.beginPath();
+      trail(a, k).forEach(([x, y], i) => (i ? g.lineTo(x * w, y * h) : g.moveTo(x * w, y * h)));
+      g.stroke();
+    }
+    const dots = g.getImageData(0, 0, w, h).data, wall = new Uint8Array(w * h);
+    for (let i = 0; i < wall.length; i++) wall[i] = dots[i * 4] * 0.3 + dots[i * 4 + 1] * 0.59 + dots[i * 4 + 2] * 0.11 < 185 ? 1 : 0;
+    const x = Math.min(w - 1, Math.floor(at[0] * w)), y = Math.min(h - 1, Math.floor(at[1] * h)), edge = closedArea(wall, w, h, x, y);
+    if (!edge) { setNotice(wall[y * w + x] ? "Tap the empty space, not the line." : "This area is open. Close its line, then tap inside again."); return; }
+    save({ ...base(n), kind: "drawing", tool: "fill", color: pen.paint, opacity: pen.paintOp, width: 0.003, points: edge.map(([px, py]): Pt => [round4(px / w), round4(py / h)]) });
+    if (pen.fx) effect("pop");
   }
   const tapped = useRef<{ n: number; at: Pt } | null>(null), moving = useRef<{ from: Pt; box: Rect; by: Pt } | null>(null);
   function dropStroke() { stroke.current = null; erasing.current = null; oneStep.current = false; tapped.current = null; moving.current = null; setMoveBy([0, 0]); setLive([]); setBox(null); setLasso(null); } // also when the system says a touch was a palm
   function moveStroke(e: React.PointerEvent) {
     if (hand.current?.id !== e.pointerId) return;
-    if (lasso) { setLasso({ ...lasso, pts: [...lasso.pts, point(e)] }); return; }
+    if (lasso) { const q = point(e), a = lasso.pts[0]; setLasso({ ...lasso, pts: draw && pen.loop === "box" ? [a, [q[0], a[1]], q, [a[0], q[1]], a] : [...lasso.pts, q] }); return; }
     if (moving.current) {
       const m = moving.current, q = point(e), keep = (d: number, from: number, size: number) => Math.max(-from, Math.min(1 - from - size, d)); // stays on the page
       setMoveBy(m.by = [keep(q[0] - m.from[0], m.box.x, m.box.w), keep(q[1] - m.from[1], m.box.y, m.box.h)]);
@@ -839,19 +897,25 @@ export default function Reader({
     if (erasing.current) { const n = +(e.currentTarget.closest(".sheet") as HTMLElement).dataset.page!; eraseAt(n, point(e)); return; }
     if (!stroke.current) return;
     if (stroke.current.tool === "shape") { stroke.current.points = [stroke.current.points[0], point(e)]; setLive(stroke.current.points); return; }
-    const pts = stroke.current.points, sheet = (e.currentTarget as Element).closest(".sheet")!.getBoundingClientRect(), near = 1.2 / sheet.width;
+    if (stroke.current.tool === "marker" && straight(stroke.current.style)) {
+      const a = stroke.current.points[0], q = point(e), k = aspect(stroke.current.page);
+      if (Math.abs(q[1] - a[1]) * k < Math.abs(q[0] - a[0]) * 0.12) q[1] = a[1]; // nearly level comes out level, along the words
+      stroke.current.points = [a, q]; setLive(stroke.current.points); return;
+    }
+    const pts = stroke.current.points, before = pts[pts.length - 1], sheet = (e.currentTarget as Element).closest(".sheet")!.getBoundingClientRect(), near = 1.2 / sheet.width;
     const seen = e.nativeEvent.getCoalescedEvents?.() ?? []; // every spot the screen felt since the last frame, not only the last one
     for (const c of seen.length ? seen : [e.nativeEvent]) {
       const q = spot(c, sheet), z = pts[pts.length - 1];
       if (Math.hypot(q[0] - z[0], ((q[1] - z[1]) * sheet.height) / sheet.width) >= near) pts.push(q);
     }
+    if (pen.sound && tool !== "laser" && stroke.current.tool !== "cover") { const z = pts[pts.length - 1]; writing(Math.hypot(z[0] - before[0], z[1] - before[1]) * sheet.width); }
     setLive(stroke.current.tool === "cover" ? [...pts] : steadied(pts, sheet));
   }
   function endStroke() {
     if (lasso && draw) { pickInside(lasso.n, lasso.pts); setLasso(null); return; }
     if (lasso) { const xs = lasso.pts.map(q => q[0]), ys = lasso.pts.map(q => q[1]); pickArea({ n: lasso.n, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }); setLasso(null); return; }
     if (box) { pickArea(box); setBox(null); return; }
-    if (erasing.current) { erasing.current = null; oneStep.current = false; if (!done.current.at(-1)?.length) done.current.pop(); if (pen.back) setTool(before.current); return; }
+    if (erasing.current) { erasing.current = null; oneStep.current = false; if (!done.current.at(-1)?.length) done.current.pop(); if (pen.back) { setTool(before.current); if (pen.pop) setPopped({ tool: before.current, k: Date.now() }); } return; }
     if (moving.current) {
       const by = moving.current.by;
       moving.current = null;
@@ -865,8 +929,8 @@ export default function Reader({
     setLive([]);
     if (!st) return;
     const r = sheetAt(st.page)?.getBoundingClientRect(), z = st.points.at(-1)!, a = st.points[0];
-    if (draw && tool === "laser") { if (r && st.points.length > 1) setBeams(b => [...b, { id: st.id, n: st.page, pts: steadied(st.points, r) }]); return; }
-    if (st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points)) { let hit = false; group(() => { hit = scribbleOut(st); }); if (hit) return; }
+    if (draw && tool === "laser") { if (r && st.points.length > 1) setBeams(b => [...b, { id: st.id, n: st.page, pts: steadied(st.points, r), color: st.color, width: st.width }]); return; }
+    if (st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points)) { let hit = false; group(() => { hit = scribbleOut(st); }); if (hit) { if (pen.fx) effect("rub"); return; } }
     if (st.tool === "cover" && st.points.length > 1) {
       st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
       if (st.points.length) snapToLine(st);
@@ -883,6 +947,7 @@ export default function Reader({
       else if (r) st.points = steadied(st.points, r);
     }
     if (st.points.length > 1) save(st);
+    if (st.tool === "shape" && pen.fx) effect("pop");
   }
   // ---- lasso and typed text ----
   type Item = Drawing;
@@ -908,9 +973,10 @@ export default function Reader({
   /** The lasso takes what lies mostly inside its loop; a tap takes the top thing under it. */
   function pickInside(n: number, loop: Pt[]) {
     const xs = loop.map(q => q[0]), ys = loop.map(q => q[1]), tap = Math.max(...xs) - Math.min(...xs) < 0.015 && Math.max(...ys) - Math.min(...ys) < 0.015, [x, y] = loop[0];
+    const can = drawings(n).filter(a => a.tool === "text" || a.tool === "image" ? pen.takeBox : a.tool === "marker" || a.tool === "cover" || a.tool === "fill" ? pen.takeMark : pen.takePen);
     const hit = tap
-      ? drawings(n).sort((a, b) => a.created - b.created).filter(a => { const b = boxOf([a])!; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h; }).slice(-1)
-      : drawings(n).filter(a => { const t = trail(a), dots = t.length > 2 ? t : [t[0], [(t[0][0] + t[1][0]) / 2, (t[0][1] + t[1][1]) / 2] as Pt, t[1]]; return dots.filter(q => inside(q, loop)).length >= dots.length * 0.6; });
+      ? can.sort((a, b) => a.created - b.created).filter(a => { const b = boxOf([a])!; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h; }).slice(-1)
+      : can.filter(a => { const t = trail(a), dots = t.length > 2 ? t : [t[0], [(t[0][0] + t[1][0]) / 2, (t[0][1] + t[1][1]) / 2] as Pt, t[1]]; return dots.filter(q => inside(q, loop)).length >= dots.length * 0.6; });
     setPicked(hit.length ? { n, ids: new Set(hit.map(a => a.id)) } : null);
   }
   function dupPicked() {
@@ -938,7 +1004,13 @@ export default function Reader({
 
   /** The tool that is on, as the top bar shows it. */
   const taken = area ? (areaTr ? "translate" : "") : draw ? tool : "hand";
-  const sheets: Partial<Record<string, typeof sheet>> = { pen: "pen", marker: "marker", erase: "erase", translate: "tr", text: "text", cover: "cover", image: "image", shape: "shape" };
+  const sheets: Partial<Record<string, typeof sheet>> = { pen: "pen", marker: "marker", erase: "erase", translate: "tr", text: "text", cover: "cover", image: "image", shape: "shape", lasso: "lasso", laser: "laser", fill: "fill" };
+  const voiceNotes = useVoice(file?.id, page, setNotice);
+  /** While a recording plays, what was written after that moment of it waits, faint. */
+  const later = (a: Annotation) => { const p = voiceNotes.playing; return !!p && a.created > p.clip.start + p.at && a.created <= p.clip.start + p.clip.ms; };
+  const [sidePick, setSidePick] = useState(false);
+  useEffect(() => { if (panel) { setSheet(""); setSidePick(false); } }, [panel]); // one open list or settings sheet at a time
+  const inkSheet = sheet === "pen" || sheet === "marker";
   /** Top bar: the first press takes the tool, the next one opens its settings. */
   function take(t: PageTool | "hand" | "translate") {
     if (t !== "text" || taken !== "text") endTyping();
@@ -950,6 +1022,14 @@ export default function Reader({
     setArea(t === "translate"); setAreaTr(t === "translate");
     setDraw(t !== "hand" && t !== "translate");
     if (t !== "hand" && t !== "translate") setTool(t);
+  }
+  useEffect(() => { try { localStorage.setItem(favKey, JSON.stringify(favs)); } catch { /* storage blocked */ } }, [favs]);
+  const nowFav = (t: "pen" | "marker"): Fav => t === "pen" ? { tool: t, style: pen.style, color: ink, width: penW, opacity: pen.opacity } : { tool: t, style: pen.hlStyle, color: pen.hl, width: pen.hlW, opacity: pen.hlOp };
+  function takeFav(f: Fav) {
+    if (taken !== f.tool) take(f.tool);
+    setSheet("");
+    if (f.tool === "pen") { setInk(f.color); setPenW(f.width); setPen({ ...pen, style: f.style, opacity: f.opacity }); }
+    else setPen({ ...pen, hl: f.color, hlW: f.width, hlStyle: f.style, hlOp: f.opacity });
   }
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => { top.current?.querySelector('.tool-bar [aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [taken]);
@@ -1152,7 +1232,8 @@ export default function Reader({
       if (!t.some((q, i) => segDist(p, q, t[i + 1] ?? q, k) < r) && !(a.tool === "text" && inside(p, t))) continue;
       erasing.current?.add(a.id);
       remove(a.id);
-      if (!pen.partial || a.tool === "shape" || a.tool === "text" || a.points.length < 3) continue;
+      if (pen.fx) effect("rub");
+      if (!pen.partial || a.tool === "shape" || a.tool === "text" || a.tool === "fill" || a.points.length < 3) continue;
       const pieces: [number, number][][] = [[]];
       for (const q of a.points) { if (segDist(p, q, q, k) < r) pieces.push([]); else pieces.at(-1)!.push(q); }
       for (const piece of pieces) if (piece.length > 1) save({ ...a, id: annotationId(), points: piece });
@@ -1320,12 +1401,14 @@ export default function Reader({
   );
   /** What moves with the lasso while it is dragged. */
   const drag = (id: string, w: number, h: number) => (picked?.ids.has(id) && (moveBy[0] || moveBy[1]) ? `translate(${moveBy[0] * w} ${moveBy[1] * h})` : undefined);
-  const shapeEl = (a: Pick<Drawing, "color" | "width" | "style" | "fill">, [p, q]: Pt[], w: number, h: number) => (
-    <path d={path(shapePoints(a.style ?? "line", [p[0], (p[1] * h) / w], [q[0], (q[1] * h) / w]), w, w)} stroke={a.color} strokeWidth={a.width * w} style={{ fill: a.fill && !/line|arrow/.test(a.style ?? "line") ? a.color + "55" : "none" }} />
-  );
+  const shapeEl = (key: string, a: Pick<Drawing, "color" | "width" | "style" | "fill" | "ink" | "opacity">, [p, q]: Pt[], w: number, h: number) => {
+    const pts = shapePoints(a.style ?? "line", [p[0], (p[1] * h) / w], [q[0], (q[1] * h) / w]), d = path(pts, w, w);
+    return <g key={key}>{a.fill && !/line|arrow/.test(a.style ?? "line") && <path d={d} stroke="none" opacity={a.opacity} style={{ fill: a.color + "55" }} />}{strokeEl(key, px(pts, w, w), a.color, a.width * w, a.ink, a.opacity, d)}</g>;
+  };
   return (
     <section ref={section} className={"reader " + side + (rail ? " rail-on" : "") + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
       {full && barOff && <button className="bar-peek" title={i18n("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
+      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true"><defs><path id="ink-grain" d={grain} /></defs></svg>
       <div className="reader-top" ref={top}>
       <div className="reader-bar">
         <div className="bar-group">
@@ -1357,7 +1440,6 @@ export default function Reader({
         </div>
         <div className="bar-group">
           <button className="ai-btn" title={i18n("Ask Professor AI about this page")} onClick={() => send("Explain", "page", [])}><Sparkles /></button>
-          {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
           <button data-tour="chat" title={chat ? i18n("Hide chat") : i18n("Show chat beside the book")} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
           <button title={full ? i18n("Exit full screen (Esc)") : i18n("Full screen")} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
           {full && <button title={i18n("Hide this bar")} onClick={() => setBarOff(true)}><ChevronUp /></button>}
@@ -1366,17 +1448,36 @@ export default function Reader({
       </div>
           {sheet && sheet !== "tr" && (
             <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={i18n("Settings")}>
-              {sheet === "marker" && <>{swatches(pen.hl, c => setPen({ ...pen, hl: c }))}
-                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.008} max={0.05} step={0.002} value={pen.hlW} onChange={e => setPen({ ...pen, hlW: +e.target.value })} /></label></>}
+              {(sheet === "cover" || sheet === "text" || sheet === "image") && <ToolDemo kind={sheet} color={sheet === "cover" ? coverInk : ink} />}
               {sheet === "cover" && swatches(coverInk, setCoverInk)}
               {sheet === "text" && <>{swatches(typing?.color ?? ink, c => { setInk(c); if (typing) setTyping({ ...typing, color: c }); })}
                 <label className="pen-row"><span>{i18n("Size")}</span><input type="range" min={0.012} max={0.07} step={0.002} value={typing?.width ?? pen.txt} onChange={e => { const v = +e.target.value; setPen({ ...pen, txt: v }); if (typing) setTyping({ ...typing, width: v }); }} /></label></>}
               {sheet === "shape" && <>
                 <div className="shape-pick">{shapes.map(([k, l]) => <button key={k} aria-pressed={pen.shape === k} title={i18n(l)} onClick={() => setPen({ ...pen, shape: k })}>
-                  <svg viewBox="0 0 60 44" aria-hidden="true"><path d={path(shapePoints(k, [0.12, 0.1], [0.88, 0.63]), 60, 60)} style={{ fill: pen.fill && !/line|arrow/.test(k) ? ink + "55" : "none" }} stroke={ink} strokeWidth={3.5} /></svg><small>{i18n(l)}</small></button>)}</div>
+                  <svg viewBox="0 0 60 44" aria-hidden="true"><path pathLength={1} d={path(shapePoints(k, [0.12, 0.1], [0.88, 0.63]), 60, 60)} style={{ fill: pen.fill && !/line|arrow/.test(k) ? ink + "55" : "none" }} stroke={ink} strokeWidth={3.5} /></svg><small>{i18n(l)}</small></button>)}</div>
+                <div className="pen-types many">{shapeInks.map(([k, l]) => (
+                  <button key={k} className="pen-type" aria-pressed={pen.shapeInk === k} onClick={() => setPen({ ...pen, shapeInk: k })}>
+                    <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(k, wave, ink, 8, k, pen.shapeOp)}</svg><b>{i18n(k === "ball" ? "Plain" : l)}</b>
+                  </button>))}</div>
                 {swatches(ink, setInk)}
                 <label className="pen-row"><span>{i18n("Paint the inside")}</span><input type="checkbox" className="switch" checked={pen.fill} onChange={() => setPen({ ...pen, fill: !pen.fill })} /></label>
-                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label></>}
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
+                <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.shapeOp} onChange={e => setPen({ ...pen, shapeOp: +e.target.value })} /></label></>}
+              {sheet === "fill" && <><ToolDemo kind="fill" color={pen.paint} />
+                <p className="sheet-say"><b>{i18n("Tap inside a closed area to paint it")}</b><small>{i18n("Tap a painted area again to change its colour.")}</small></p>
+                {swatches(pen.paint, c => setPen({ ...pen, paint: c }))}
+                <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.paintOp} onChange={e => setPen({ ...pen, paintOp: +e.target.value })} /></label></>}
+              {sheet === "laser" && <>
+                <svg className="laser-show" viewBox="0 0 160 60" aria-hidden="true">{strokeEl("laser", wave, pen.laser, pen.laserW * 700, "glow")}</svg>
+                {swatches(pen.laser, c => setPen({ ...pen, laser: c }))}
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.002} max={0.014} step={0.001} value={pen.laserW} onChange={e => setPen({ ...pen, laserW: +e.target.value })} /></label></>}
+              {sheet === "lasso" && <>
+                <div className="pen-modes">{([["Rectangle", "box"], ["Freehand", "free"]] as const).map(([l, k]) => (
+                  <button key={k} className="pen-mode" aria-pressed={pen.loop === k} onClick={() => setPen({ ...pen, loop: k })}>
+                    <svg viewBox="0 0 120 56" className="pen-demo carry" aria-hidden="true"><g className="carried"><path className="carry-ink" d="M30 30C38 14 46 44 54 28S68 20 72 28" />{k === "box" ? <rect className="carry-loop" pathLength={1} x="20" y="10" width="62" height="36" rx="3" /> : <path className="carry-loop" pathLength={1} d="M22 32C14 12 36 4 50 10C64 16 82 6 86 24C90 44 68 40 56 46C40 52 28 46 22 32Z" />}</g></svg><b>{i18n(l)}</b>
+                  </button>))}</div>
+                {([["takePen", "Pick up pen strokes", "Pens and shapes"], ["takeMark", "Pick up highlighter strokes", "Highlighter and covers"], ["takeBox", "Pick up boxes", "Typed text and pictures"]] as const).map(([k, l, tip]) => (
+                  <label key={k} className="pen-row"><RowDemo kind="grab" icon={{ takePen: PenLine, takeMark: Highlighter, takeBox: Type }[k]} /><span>{i18n(l)}<small>{i18n(tip)}</small></span><input type="checkbox" className={"switch " + k} checked={pen[k]} onChange={() => setPen({ ...pen, [k]: !pen[k] })} /></label>))}</>}
               {sheet === "image" && <label className="upload-pic"><ImagePlus /> {i18n("Add a picture to the page")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>}
               {sheet === "erase" && (
                 <div className="pen-modes">
@@ -1392,9 +1493,9 @@ export default function Reader({
                 </div>
               )}
               {sheet === "erase" && <label className="pen-row"><span>{i18n("Size")}</span><input type="range" min={0.004} max={0.04} step={0.002} value={pen.size} onChange={e => setPen({ ...pen, size: +e.target.value })} /><output>{Math.round(pen.size * 1000)}</output></label>}
-              {sheet === "pen" && <div className="pen-tabs"><button aria-pressed={penTab === "basic"} onClick={() => setPenTab("basic")}>{i18n("Basic")}</button><button aria-pressed={penTab === "adv"} onClick={() => setPenTab("adv")}>{i18n("Advanced settings")}</button></div>}
+              {inkSheet && <div className="pen-tabs"><button aria-pressed={penTab === "basic"} onClick={() => setPenTab("basic")}>{i18n("Basic")}</button><button aria-pressed={penTab === "adv"} onClick={() => setPenTab("adv")}>{i18n("Advanced settings")}</button></div>}
               {sheet === "pen" && penTab === "basic" && <>
-                <div className="pen-types">{penStyles.map(([k, l]) => (
+                <div className="pen-types many">{penStyles.map(([k, l]) => (
                   <button key={k} className="pen-type" aria-pressed={pen.style === k} onClick={() => setPen({ ...pen, style: k })}>
                     <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(k, wave, ink, 8, k)}</svg><b>{i18n(l)}</b>
                   </button>))}</div>
@@ -1402,18 +1503,33 @@ export default function Reader({
                 <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
                 <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
               </>}
-              {sheet === "pen" && penTab === "adv" && <div className="pen-row col"><span>{i18n("Smooth my writing")}<small>{i18n("Steadies a shaky hand or a finger")}</small></span>
+              {sheet === "marker" && penTab === "basic" && <>
+                <ToolDemo kind="marker" color={pen.hl} />
+                <div className="pen-types marks">{markStyles.map(([k, l]) => (
+                  <button key={k} className="pen-type" aria-pressed={pen.hlStyle === k} onClick={() => setPen({ ...pen, hlStyle: k })}>
+                    <svg viewBox="0 0 160 60" aria-hidden="true">{markerEl("show-" + k, straight(k) ? [[22, 30], [138, 30]] : wave, pen.hl, 18, k, pen.hlOp)}</svg><b>{i18n(l)}</b>
+                  </button>))}</div>
+                {swatches(pen.hl, c => setPen({ ...pen, hl: c }))}
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.008} max={0.05} step={0.002} value={pen.hlW} onChange={e => setPen({ ...pen, hlW: +e.target.value })} /></label>
+                <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={0.8} step={0.05} value={pen.hlOp} onChange={e => setPen({ ...pen, hlOp: +e.target.value })} /></label>
+              </>}
+              {inkSheet && penTab === "basic" && (() => { const f = nowFav(sheet as "pen" | "marker"), kept = favs.some(x => sameFav(x, f)); return (
+                <button className="fav-add" aria-pressed={kept} disabled={!kept && favs.length >= 8} onClick={() => { setFavs(kept ? favs.filter(x => !sameFav(x, f)) : [...favs, f]); setFavsOpen(true); }}>
+                  <Star /> {i18n(kept ? "Remove from favourites" : "Add to favourites")}{!kept && favs.length >= 8 && <small>{i18n("Eight at most")}</small>}</button>); })()}
+              {inkSheet && penTab === "adv" && <div className="pen-row col"><span>{i18n("Smooth my writing")}<small>{i18n("Steadies a shaky hand or a finger")}</small></span>
                 <div className="pen-types">{smoothing.map(([l, r, tip], i) => (
                   <button key={l} className="pen-type" aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>
                     <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(l, steady(shaky, r, 1), ink, 6)}</svg><b>{i18n(l)}<small>{i18n(tip)}</small></b>
                   </button>))}</div></div>}
-              {(sheet === "erase" || (sheet === "pen" && penTab === "adv")) && <><label className="pen-row"><span>{i18n("Auto switch back")}<small>{i18n("When the eraser lifts, the pen comes back by itself")}</small></span>
+              {(sheet === "erase" || (inkSheet && penTab === "adv")) && <>{inkSheet && ([["sound", "Writing sound", "The sound of a pen on paper while you write"], ["fx", "Sound effects", "A short sound for shapes and for the eraser"], ["pop", "Show the tool that comes back", "Its icon appears when the app changes the tool by itself"]] as const).map(([k, l, tip]) => (
+                <label key={k} className="pen-row"><RowDemo kind="pulse" icon={{ sound: Volume2, fx: Shapes, pop: PenLine }[k]} /><span>{i18n(l)}<small>{i18n(tip)}</small></span><input type="checkbox" className={"switch pen-" + k} checked={pen[k]} onChange={() => setPen({ ...pen, [k]: !pen[k] })} /></label>))}
+              <label className="pen-row"><RowDemo kind="back" /><span>{i18n("Auto switch back")}<small>{i18n("When the eraser lifts, the pen comes back by itself")}</small></span>
                 <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
-              <label className="pen-row"><span>{i18n("Write with a finger too")}<small>{i18n("Off: only the stylus writes. Your hand never draws, and a finger scrolls the page")}</small></span>
+              <label className="pen-row"><RowDemo kind="finger" /><span>{i18n("Write with a finger too")}<small>{i18n("Off: only the stylus writes. Your hand never draws, and a finger scrolls the page")}</small></span>
                 <input type="checkbox" className="switch pen-finger" checked={pen.finger} onChange={() => setPen({ ...pen, finger: !pen.finger })} /></label>
-              <label className="pen-row"><span>{i18n("The stylus writes at once")}<small>{i18n("It writes as soon as it touches the page, without opening the pen. Off: it selects text")}</small></span>
+              <label className="pen-row"><RowDemo kind="direct" /><span>{i18n("The stylus writes at once")}<small>{i18n("It writes as soon as it touches the page, without opening the pen. Off: it selects text")}</small></span>
                 <input type="checkbox" className="switch pen-direct" checked={pen.direct} onChange={() => setPen({ ...pen, direct: !pen.direct })} /></label>
-              <label className="pen-row"><span>{i18n("Scribble out to erase")}<small>{i18n("Scribble over your writing with the pen to erase it")}</small></span>
+              <label className="pen-row"><ScribbleDemo /><span>{i18n("Scribble out to erase")}<small>{i18n("Scribble over your writing with the pen to erase it")}</small></span>
                 <input type="checkbox" className="switch" checked={pen.scribble} onChange={() => setPen({ ...pen, scribble: !pen.scribble })} /></label></>}
               <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
             </div>
@@ -1513,9 +1629,28 @@ export default function Reader({
             <button title={i18n("Bookmark this page")} disabled={!file} onClick={addBookmark}><BookmarkPlus /><small>{i18n("Bookmark")}</small></button>
             <button title={i18n("Add a page note")} disabled={!file} onClick={() => addNote()}><StickyNote /><small>{i18n("Note")}</small></button>
             <button title={i18n("Select an area (scanned books)")} disabled={!file} aria-pressed={area && !areaTr} onClick={() => { endTyping(); setArea(!(area && !areaTr)); setAreaTr(false); setDraw(false); setSheet(""); clearSelection(); }}><Scan /><small>{i18n("Area")}</small></button>
-            <button className="rail-close" title={i18n("Close this bar")} onClick={() => { setRail(false); setPanel(""); }}><PanelLeftClose /></button>
+            <button className={voiceNotes.recording ? "on-air" : undefined} title={i18n("Voice recordings")} disabled={!file} aria-expanded={panel === "voice"} onClick={() => setPanel(panel === "voice" ? "" : "voice")}><Mic /><small>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</small></button>
+            <button className="rail-set" title={i18n("Bar settings")} aria-expanded={sidePick} onClick={() => setSidePick(!sidePick)}><Settings /><small>{i18n("Settings")}</small></button>
+            <button className="rail-close" title={i18n("Close this bar")} onClick={() => { setRail(false); setPanel(""); setSidePick(false); }}><PanelLeftClose /></button>
           </div>
         ) : <button className="rail-open" title={i18n("Topics and highlights")} onClick={() => setRail(true)}><PanelLeftOpen /></button>}
+        {rail && sidePick && <div className="side-pick" role="dialog" aria-label={i18n("Where should this bar be?")}>
+          <b>{i18n("Where should this bar be?")}</b><small>{i18n("Professor AI always opens on the other side.")}</small>
+          <div>{(["left", "right"] as const).map(s => (
+            <button key={s} aria-pressed={side === s} onClick={() => { if (side !== s) swap(); }}>
+              <svg viewBox="0 0 96 72" className={s} aria-hidden="true"><rect className="bit" x="4" y="4" width="88" height="10" rx="3" /><g className="moves"><rect className="its-bar" x="4" y="18" width="10" height="50" rx="3" /><rect className="bit" x="18" y="18" width="42" height="50" rx="3" /><rect className="prof" x="64" y="18" width="28" height="50" rx="3" /></g></svg>
+              {i18n(s === "left" ? "On the left" : "On the right")}
+            </button>))}</div>
+          <button className="pen-done" onClick={() => setSidePick(false)}>{i18n("Done")}</button>
+        </div>}
+        {!!favs.length && <div className="fav-dock" role="toolbar" aria-label={i18n("Favourite tools")}>
+          <button title={i18n("Favourite tools")} aria-expanded={favsOpen} onClick={() => setFavsOpen(!favsOpen)}><Star /></button>
+          {favsOpen && favs.map((f, i) => { const on = taken === f.tool && sameFav(f, nowFav(f.tool)); return (
+            <button key={i} className="fav" aria-pressed={on} title={i18n((f.tool === "pen" ? penStyles : markStyles).find(([k]) => k === f.style)?.[1] ?? "Pen")} onClick={() => takeFav(f)}>
+              <svg viewBox="0 0 160 160" className={light(f.color) > 190 && f.tool === "pen" ? "on-dark" : undefined} aria-hidden="true"><g transform="translate(0 50)">{f.tool === "pen" ? strokeEl("fav" + i, wave, f.color, 8 + f.width * 1200, f.style, f.opacity) : markerEl("fav" + i, straight(f.style) ? [[22, 30], [138, 30]] : wave, f.color, 14 + f.width * 700, f.style, f.opacity)}</g></svg>
+            </button>); })}
+        </div>}
+        {popped && (() => { const Icon = bar.find(([t]) => t === popped.tool)![2]; return <span key={popped.k} className="tool-pop" aria-hidden="true" onAnimationEnd={() => setPopped(null)}><Icon /></span>; })()}
         <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
           onPointerDownCapture={stylusDown} onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null); }}>
           {error && <p role="alert" className="reader-error">{error}</p>}
@@ -1553,7 +1688,7 @@ export default function Reader({
                       </g>
                     );
                   })}
-                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && <g key={a.id} transform={drag(a.id, w, h)}>{a.tool === "cover" ? (() => {
+                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}>{a.tool === "fill" ? <path className="painted" d={path(a.points, w, h) + "Z"} stroke={a.color} strokeWidth={a.width * w} style={{ fill: a.color, opacity: a.opacity }} /> : a.tool === "cover" ? (() => {
                       const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
                       return (
                         <g key={a.id}>
@@ -1565,13 +1700,13 @@ export default function Reader({
                       );
                     })()
                     : a.tool === "marker"
-                    ? <path key={a.id} className="marker" d={curvePath(px(a.points, w, h))} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
-                    : a.tool === "shape" ? shapeEl(a, a.points, w, h)
+                    ? markerEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity, e => !draw && !area && showMarker(e, a, n))
+                    : a.tool === "shape" ? shapeEl(a.id, a, a.points, w, h)
                     : strokeEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity)}</g>)}
-                  {beams.filter(b => b.n === n).map(b => <g key={b.id} className="beam" onAnimationEnd={() => setBeams(l => l.filter(x => x.id !== b.id))}>{strokeEl(b.id, px(b.pts, w, h), LASER, 0.005 * w, "glow")}</g>)}
+                  {beams.filter(b => b.n === n).map(b => <g key={b.id} className="beam" onAnimationEnd={() => setBeams(l => l.filter(x => x.id !== b.id))}>{strokeEl(b.id, px(b.pts, w, h), b.color, b.width * w, "glow")}</g>)}
                   {picked?.n === n && (() => { const b = pickedBox(); return b && <rect className="area-box picked" transform={`translate(${moveBy[0] * w} ${moveBy[1] * h})`} x={b.x * w} y={b.y * h} width={b.w * w} height={b.h * h} />; })()}
-                  {liveN === n && live.length > 1 && stroke.current && (() => { const st = stroke.current; return st.tool === "pen" ? strokeEl("live", px(live, w, h), st.color, st.width * w, st.style, st.opacity) : st.tool === "shape" ? shapeEl(st, live, w, h)
-                    : st.tool === "marker" ? <path className="marker" d={curvePath(px(live, w, h))} stroke={st.color} strokeWidth={st.width * w} />
+                  {liveN === n && live.length > 1 && stroke.current && (() => { const st = stroke.current; return st.tool === "pen" ? strokeEl("live", px(live, w, h), st.color, st.width * w, st.style, st.opacity) : st.tool === "shape" ? shapeEl("live", st, live, w, h)
+                    : st.tool === "marker" ? markerEl("live", px(live, w, h), st.color, st.width * w, st.style, st.opacity)
                     : <path className="cover-live" d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={st.color} strokeWidth={MARKER * w} />; })()}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
@@ -1696,10 +1831,22 @@ export default function Reader({
                       <small>{(f.size / 1048576).toFixed(1)} MB{read ? ` · ${read} page${read > 1 ? "s" : ""} read` : ""}</small>
                     </span>
                   </button>
-                  <button className="file-remove" title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
+                  <button className="file-remove" title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); await deleteClips(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
                 </div>
               );
             })}
+          </aside>
+        )}
+        {panel === "voice" && (
+          <aside className="reader-panel voice-panel">
+            <div className="split"><h3>{i18n("Voice recordings")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
+            <button className={"mic-button" + (voiceNotes.recording ? " on" : "")} onClick={() => (voiceNotes.recording ? voiceNotes.stop() : voiceNotes.start())}>
+              <span>{voiceNotes.recording ? <Square /> : <Mic />}</span><b>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</b></button>
+            <small>{i18n(voiceNotes.recording ? "Keep writing. Press again to stop." : "Record while you write. When you play it, your writing comes back with the voice. It stays on this device.")}</small>
+            <ol className="clips">{voiceNotes.clips.map(c => { const on = voiceNotes.playing?.clip.id === c.id ? voiceNotes.playing : null; return (
+              <li key={c.id}><button className="clip-play" aria-label={i18n(on ? "Stop" : "Play")} onClick={() => { if (!on && c.page !== page) go(c.page); voiceNotes.play(c); }}>{on ? <Square /> : <Play />}</button>
+                <span><b>{i18n("Page")} {c.page}</b><small>{new Date(c.start).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {on ? clock(on.at) + " / " : ""}{clock(c.ms)}</small><i style={{ width: on ? Math.min(100, (on.at / Math.max(1, c.ms)) * 100) + "%" : 0 }} /></span>
+                <button title={i18n("Delete")} onClick={() => { if (confirm(i18n("Delete this recording? This can't be undone."))) void voiceNotes.remove(c); }}><Trash2 /></button></li>); })}</ol>
           </aside>
         )}
         {panel === "search" && (
@@ -1708,11 +1855,12 @@ export default function Reader({
             <input type="search" autoFocus placeholder={i18n("Search this file")} aria-label={i18n("Search this file")} value={query}
               onChange={e => { setQuery(e.target.value); setHit(0); }} onKeyDown={e => e.key === "Enter" && step(e.shiftKey ? -1 : 1)} />
             <div className="row">
-              <small>{query.trim().length < 2 ? "Type 2+ letters" : `${matches.length} result${matches.length === 1 ? "" : "s"}`}</small>
+              <small>{query.trim().length < 2 ? i18n("Type two letters or more") : `${matches.length} result${matches.length === 1 ? "" : "s"}`}</small>
               <span className="reader-spacer" />
               <button title={i18n("Previous result")} disabled={!matches.length} onClick={() => step(-1)}><ChevronLeft /></button>
               <button title={i18n("Next result")} disabled={!matches.length} onClick={() => step(1)}><ChevronRight /></button>
             </div>
+            {query.trim().length < 2 && <div className="search-show"><FileText /><Search /><small>{i18n("Finds words in the text of this book.")}</small></div>}
             <ol className="results">
               {matches.map((m, i) => (
                 <li key={i}><button className={i === hit ? "chosen" : ""} onClick={() => { setHit(i); go(m.page); }}><b>p. {m.page}</b> {m.snippet}</button></li>

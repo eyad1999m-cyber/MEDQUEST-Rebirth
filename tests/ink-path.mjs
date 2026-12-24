@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { curvePath, inside, nibPath, shapePoints, shapes, smoothing, steady } from "../src/tutor/inkPath.ts";
+import { closedArea, curvePath, inside, nibPath, shapePoints, shapes, smoothing, steady } from "../src/tutor/inkPath.ts";
 
 const shaky = Array.from({ length: 201 }, (_, i) => [0.1 + i * 0.003, 0.5 + (i % 2 ? 0.003 : -0.003)]);
 const shake = (pts) => Math.max(...pts.slice(20, -20).map((p) => Math.abs(p[1] - 0.5)));
@@ -21,7 +21,7 @@ test("a letter-sized loop keeps its size on Silky", () => {
 test("dots and tiny strokes give a path without broken numbers", () => {
   assert.equal(curvePath([[5, 5], [5, 5]]), "M5 5L5 5");
   assert.equal(nibPath([[5, 5], [5, 5]], 4, "ball"), "");
-  for (const nib of ["ball", "felt"]) assert.doesNotMatch(nibPath([[0, 0], [5, 0], [5, 5], [0, 5], [0, 0]], 4, nib), /NaN|Infinity/);
+  for (const nib of ["ball", "felt", "fountain", "calligraphy"]) assert.doesNotMatch(nibPath([[0, 0], [5, 0], [5, 5], [0, 5], [0, 0]], 4, nib), /NaN|Infinity/);
 });
 
 test("shapes stay in the box that was drawn, and the lasso only takes what is inside it", () => {
@@ -31,4 +31,18 @@ test("shapes stay in the box that was drawn, and the lasso only takes what is in
   const corner = [[0, 0], [1, 0], [1, 0.2], [0.2, 0.2], [0.2, 1], [0, 1]];
   assert.ok(inside([0.1, 0.9], corner) && inside([0.9, 0.1], corner));
   assert.ok(!inside([0.6, 0.6], corner) && !inside([1.1, 0.1], corner));
+});
+
+test("a tap paints a closed area only, and its outline follows the lines", () => {
+  const w = 40, h = 30, wall = new Uint8Array(w * h), box = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x === x0 || x === x1 || y === y0 || y === y1) wall[y * w + x] = 1; };
+  box(5, 5, 25, 20); box(12, 10, 15, 13); // a box with a letter in it
+  const edge = closedArea(wall, w, h, 8, 8);
+  assert.deepEqual(edge, [[6, 6], [25, 6], [25, 20], [6, 20], [6, 6]]);
+  assert.equal(closedArea(wall, w, h, 30, 25), null); // outside
+  assert.equal(closedArea(wall, w, h, 5, 5), null); // on the line
+  wall[5 * w + 10] = 0; // a gap in the top line
+  assert.equal(closedArea(wall, w, h, 8, 8), null);
+  wall.fill(1);
+  for (const [x, y] of [[3, 3], [4, 3], [4, 4], [5, 4], [5, 5], [4, 5], [3, 5], [3, 4 + 2]]) wall[y * w + x] = 0;
+  assert.ok(closedArea(wall, w, h, 3, 3).length >= 4); // a crooked area ends its walk
 });
