@@ -6,14 +6,14 @@ import type { Say } from "./tips";
 const say = (s: Say) => s[getLang() === "ar" ? 1 : 0];
 
 type Device = "ipad" | "iphone" | "android" | "huawei";
-/** `pick` is the menu line to press, or the button in the window. The other lines are drawn grey: they differ from phone to phone. */
-type Shot = { at: "bar" | "menu" | "window" | "home" | "app"; pick?: string; text: Say };
+/** `photo` is a real screenshot (public/guide), cut to 244 x 404 with nothing personal in it, and where to press on the drawing. `pick` is the menu line to press, or the button in the window. The other lines are drawn grey: they differ from phone to phone. */
+type Shot = { at: "bar" | "menu" | "window" | "home" | "app"; pick?: string; text: Say; photo?: { src: string; press: [x: number, y: number] } };
 const home: Shot = { at: "home", text: ["MEDQUEST is now an icon on your Home Screen. Open it from there.", "MEDQUEST بقى أيقونة على الشاشة الرئيسية. افتحه منها."] };
 const app = (browser: Say): Shot => ({ at: "app", text: [`No ${browser[0]} bars and no tab names. In the reader, press the button to leave full screen.`, `من غير شريط ${browser[1]} ولا أسماء تابات. وفي القارئ اضغط الزرار عشان تخرج من ملء الشاشة.`] });
 const webApp: Shot = { at: "window", pick: "Add", text: ["Turn Open as Web App on, then press Add.", "شغّل Open as Web App، وبعدها دوس إضافة (Add)."] };
 const ownBooks: Say = ["The icon starts empty: it keeps its own books, apart from Safari. Sign in there and add your books again. Your old highlights stay in Safari.", "الأيقونة بتبدأ فاضية: ليها كتبها لوحدها بعيد عن سفاري. سجّل دخول فيها وضيف كتبك تاني. وتظليلاتك القديمة بتفضل في سفاري."];
 
-/** Button names stay in English beside the Arabic, as the device may be in either. iPad: Apple's guide; iPhone: MacRumors for iOS 26. */
+/** Button names stay in English beside the Arabic, as the device may be in either. iPad: Apple's guide; iPhone: the owner's own screenshots, iOS 26. */
 const devices: Record<Device, { name: Say; shots: Shot[]; note: Say }> = {
   ipad: { name: ["iPad", "آيباد"], note: ownBooks, shots: [
     { at: "bar", text: ["Open MEDQUEST in Safari and press Share, the square with an arrow.", "افتح MEDQUEST في سفاري ودوس مشاركة (Share)، المربع اللي طالع منه سهم."] },
@@ -22,9 +22,10 @@ const devices: Record<Device, { name: Say; shots: Shot[]; note: Say }> = {
     webApp, home, app(["Safari", "سفاري"])] },
   iphone: { name: ["iPhone", "آيفون"], note: ownBooks, shots: [
     { at: "bar", text: ["Open MEDQUEST in Safari and press the three dots beside the address.", "افتح MEDQUEST في سفاري ودوس التلات نقط اللي جنب العنوان."] },
-    { at: "menu", pick: "Share", text: ["Press Share.", "دوس مشاركة (Share)."] },
-    { at: "menu", pick: "Add to Home Screen", text: ["Go down the list and choose Add to Home Screen.", "انزل في القايمة واختار إضافة إلى الشاشة الرئيسية (Add to Home Screen)."] },
-    webApp, home, app(["Safari", "سفاري"])] },
+    { at: "menu", photo: { src: "iphone-share", press: [190, 255] }, text: ["Press Share.", "دوس مشاركة (Share)."] },
+    { at: "menu", photo: { src: "iphone-more", press: [228, 363] }, text: ["Press View More.", "دوس عرض المزيد (View More)."] },
+    { at: "menu", photo: { src: "iphone-add", press: [178, 243] }, text: ["Choose Add to Home Screen.", "اختار إضافة إلى الشاشة الرئيسية (Add to Home Screen)."] },
+    { at: "window", photo: { src: "iphone-done", press: [237, 42] }, text: ["Leave Open as Web App on, then press Add.", "سيب Open as Web App شغّال، وبعدها دوس إضافة (Add)."] }, home, app(["Safari", "سفاري"])] },
   android: { name: ["Android", "أندرويد"], note: ["Your books in Chrome are there in the icon too. In Samsung's browser: the three lines, Add page to, Home screen, then Add.", "كتبك اللي في كروم هتلاقيها في الأيقونة كمان. وفي متصفح سامسونج: التلات شرط، بعدها Add page to، بعدها Home screen، بعدها Add."], shots: [
     { at: "bar", text: ["Open MEDQUEST in Chrome and press the three dots at the top.", "افتح MEDQUEST في كروم ودوس التلات نقط اللي فوق."] },
     { at: "menu", pick: "Add to Home screen", text: ["Choose Add to Home screen. Some phones call it Install app.", "اختار إضافة إلى الشاشة الرئيسية (Add to Home screen). في موبايلات اسمها Install app."] },
@@ -50,13 +51,14 @@ function Scene({ device, shot }: { device: Device; shot: Shot }) {
   const barY = low ? 370 : 18, by = barY + 26, bx = pad ? 546 : W - 42;
   const mw = pad ? 256 : 228, mx = W - mw - (pad ? 48 : 24), my = low ? 200 : 76, row = my + 116; // the menu and its last line
   const dw = pad ? 300 : 232, dx = mid - dw / 2, dy = 110, ios = pad || device === "iphone";
-  const press: [number, number] | null = shot.at === "bar" ? [bx, by] : shot.at === "menu" ? [mx + mw - 34, row + 17] : shot.at === "window" ? (ios ? [dx + dw - 46, dy + 162] : [dx + dw - 46, dy + 158]) : shot.at === "home" ? [mid, 204] : null;
+  const press: [number, number] | null = shot.photo ? shot.photo.press : shot.at === "bar" ? [bx, by] : shot.at === "menu" ? [mx + mw - 34, row + 17] : shot.at === "window" ? (ios ? [dx + dw - 46, dy + 162] : [dx + dw - 46, dy + 158]) : shot.at === "home" ? [mid, 204] : null;
   return (
     <svg className={"home-scene" + (pad ? "" : " phone")} viewBox={`0 0 ${W} 440`} direction="ltr" data-own role="img" aria-label={say(shot.text)}>
       <rect x="4" y="4" width={W - 8} height="432" rx="30" fill="#0b0f1a" stroke="#5b6784" strokeWidth="3" />
       <clipPath id={"home-" + device}><rect x="18" y="18" width={W - 36} height="404" rx="18" /></clipPath>
       <g clipPath={`url(#home-${device})`}>
-        {shot.at !== "home" && shot.at !== "app" && <>
+        {shot.photo && <image href={`./guide/${shot.photo.src}.webp`} x="18" y="18" width="244" height="404" />}
+        {!shot.photo && shot.at !== "home" && shot.at !== "app" && <>
           <rect x="18" y="18" width={W - 36} height="404" fill="#f7f8fc" /><Lines x={pad ? 150 : 44} y={low ? 60 : 110} w={pad ? 340 : W - 88} n={13} />
           <rect x="18" y={barY} width={W - 36} height="52" fill="#e8ebf3" />
           <rect x={pad ? 190 : 32} y={barY + 12} width={pad ? 260 : W - 104} height="28" rx="14" fill="#fff" /><text x={pad ? 320 : 32 + (W - 104) / 2} y={barY + 31} textAnchor="middle" fontSize="13" fill="#39435c">medquest-rebirth</text>
@@ -65,13 +67,13 @@ function Scene({ device, shot }: { device: Device; shot: Shot }) {
             <path d={`M${bx - 5} ${by - 4}h-3v12h16v-12h-3M${bx} ${by + 2}v-14m-4 4 4-4 4 4`} fill="none" stroke="#0a7aff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </> : [-7, 0, 7].map((d) => <circle key={d} cx={bx + (low ? d : 0)} cy={by + (low ? 0 : d)} r="2.4" fill="#26304a" />)}
         </>}
-        {shot.at === "menu" && <g className="home-pop">
+        {!shot.photo && shot.at === "menu" && <g className="home-pop">
           <rect x={mx} y={my} width={mw} height="158" rx="16" fill="#fff" stroke="#c4cbdc" />
           {[150, 110, 130].map((w, i) => <rect key={w} x={mx + 20} y={my + 22 + i * 32} width={w} height="9" rx="4.5" fill="#d5dbe8" />)}
           <rect className="home-hot" x={mx + 8} y={row} width={mw - 16} height="34" rx="9" fill="#0a7aff" fillOpacity=".18" />
           <text x={mx + 20} y={row + 22} fontSize="15" fontWeight="700" fill="#101828">{shot.pick}</text>
         </g>}
-        {shot.at === "window" && <>
+        {!shot.photo && shot.at === "window" && <>
           <rect x="18" y="18" width={W - 36} height="404" fill="#0b0f1a" fillOpacity=".45" />
           <g className="home-pop">
             <rect x={dx} y={dy} width={dw} height="196" rx="20" fill="#fff" />
@@ -94,7 +96,7 @@ function Scene({ device, shot }: { device: Device; shot: Shot }) {
           <rect x={pad ? 60 : 30} y="74" width={W - (pad ? 120 : 60)} height="360" fill="#fff" /><rect x={pad ? 150 : 46} y="96" width={pad ? 210 : 130} height="16" rx="6" fill="#18233d" /><Lines x={pad ? 150 : 46} y={138} w={pad ? 340 : W - 92} n={12} />
           <rect className="home-hot" x={W - 64} y="27" width="28" height="24" rx="7" fill="#7c5cff" /><path d={`M${W - 44} 33l-5 5m0-4v4h4M${W - 56} 45l5-5m0 4v-4h-4`} fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
         </g>}
-        {press && <g transform={`translate(${press.join(" ")})`}><g className={shot.at === "window" && ios ? "home-tap home-two" : "home-tap"}><circle className="home-ring" r="20" fill="none" stroke="#ff7a1f" strokeWidth="3" /><circle r="14" fill="#ff8a3d" fillOpacity=".35" stroke="#ff7a1f" strokeWidth="2.5" /></g></g>}
+        {press && <g transform={`translate(${press.join(" ")})`}><g className={!shot.photo && shot.at === "window" && ios ? "home-tap home-two" : "home-tap"}><circle className="home-ring" r="20" fill="none" stroke="#ff7a1f" strokeWidth="3" /><circle r="14" fill="#ff8a3d" fillOpacity=".35" stroke="#ff7a1f" strokeWidth="2.5" /></g></g>}
       </g>
     </svg>
   );
