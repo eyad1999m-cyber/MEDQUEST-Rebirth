@@ -1094,9 +1094,10 @@ export default function Reader({
   const idle = useRef(false); // the last finger only touched the page: it drew nothing
   const flip = (id: string) => setRevealed(r => { const s = new Set(r); if (!s.delete(id)) s.add(id); return s; });
   /** Opens or closes the cover under a tap while a tool is open. */
-  function tapCover(n: number, [x, y]: Pt) {
+  function tapCover(n: number, [x, y]: Pt): boolean {
     const hit = drawings(n).filter(a => { if (a.tool !== "cover") return false; const b = boxOf([a])!; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h; }).at(-1);
     if (hit) flip(hit.id);
+    return !!hit;
   }
   function endStroke() {
     if (lasso && draw) { pickInside(lasso.n, lasso.pts); setLasso(null); return; }
@@ -1110,7 +1111,7 @@ export default function Reader({
       if (by[0] || by[1]) group(() => pickedOnes().forEach(a => save(shifted(a, by))));
       return;
     }
-    if (tapped.current) { const { n, at } = tapped.current; tapped.current = null; setTyping({ ...base(n), kind: "drawing", tool: "text", color: ink, width: pen.txt, text: "", points: [at, at] }); return; }
+    if (tapped.current) { const { n, at } = tapped.current; tapped.current = null; if (!tapCover(n, at)) setTyping({ ...base(n), kind: "drawing", tool: "text", color: ink, width: pen.txt, text: "", points: [at, at] }); return; }
     const st = stroke.current;
     stroke.current = null;
     setLive([]);
@@ -1118,7 +1119,8 @@ export default function Reader({
     const r = sheetAt(st.page)?.getBoundingClientRect(), z = st.points.at(-1)!, a = st.points[0];
     if (draw && tool === "laser") { if (r && st.points.length > 1) setBeams(b => [...b, { id: st.id, n: st.page, pts: steadied(st.points, r), color: st.color, width: st.width }]); return; }
     if (st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points)) { let hit = false; group(() => { hit = scribbleOut(st); }); if (hit) { if (pen.fx) effect("rub"); return; } }
-    if (st.tool === "cover" && Math.abs(z[0] - a[0]) < 0.01) { tapCover(st.page, a); return; }
+    // With any tool that writes, a tap on a cover opens or closes it. In screen pixels: a finger or a pencil wobbles a few on every tap.
+    if (r && st.points.every(q => Math.hypot((q[0] - a[0]) * r.width, (q[1] - a[1]) * r.height) < 8) && (tapCover(st.page, a) || st.tool === "cover")) return;
     if (st.tool === "cover" && st.points.length > 1) {
       st.points = [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
       snapToLine(st);
