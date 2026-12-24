@@ -115,7 +115,7 @@ export function PreferencePanel({
         }}
       >
         <p>
-          {tr("Session settings for future tutoring. Scripted replies stay the same.")}
+          {tr("Professor AI uses these in its next answers, until you reload.")}
         </p>
         {Object.entries(draft).map(([key, value]) => (
           <label key={key}>

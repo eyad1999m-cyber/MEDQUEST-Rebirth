@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { sizeOfText, sizeOfMessage, depthRules } from "../src/tutor/depth.ts";
-import { chatPrompt, demoService, historyText, livePrompt } from "../src/tutor/service.ts";
+import { aboutStudent, chatPrompt, demoService, historyText, livePrompt } from "../src/tutor/service.ts";
 import { professorGuidelines } from "../src/tutor/guidelines.ts";
 
 const sentence = "It occurs in the distal 1/3 of the Fallopian tube, within the first 24 hours after ovulation.";
@@ -32,6 +32,16 @@ assert.ok(historyText(turns, 4, 3000).includes(sentence) && !historyText(turns, 
 const base = { mode: "Professor Mode", preferences: prefs };
 assert.deepEqual(rulesIn(chatPrompt({ ...base, prompt: "مش فاهم", turns })), ["confused"]);
 assert.deepEqual(rulesIn(chatPrompt({ ...base, prompt: "مش فاهم", turns: [] })), ["question"]);
+
+// The settings the student changed reach the AI; the untouched examples do not.
+const { defaults } = await import("../src/tutor/model.ts");
+assert.equal(aboutStudent(defaults), "");
+const mine = { ...defaults, "Academic year": "Year 5", "Clinical correlation": false };
+assert.match(chatPrompt({ ...base, preferences: mine, prompt: "Preeclampsia", turns: [] }), /Academic year: Year 5\.\n.*clinical correlation off/);
+assert.doesNotMatch(aboutStudent(mine), /Cardiology/);
+
+// The teaching rules asked for by the owner are in what Gemini gets.
+for (const rule of ["Egyptian Arabic", "WHY and HOW", "Pathophysiology", "Clinical practice", "Earlier messages are context"]) assert.ok(professorGuidelines.includes(rule), rule);
 
 // A typed message reaches the AI once, with its history, and no question is answered from a script.
 const store = {}, sent = [];

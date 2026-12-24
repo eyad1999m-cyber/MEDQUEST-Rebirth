@@ -94,7 +94,7 @@ async function askOnce(system: string, prompt: string, signal: AbortSignal, imag
 
 export type Site = "ChatGPT" | "Claude" | "Gemini";
 export const sites: Site[] = ["ChatGPT", "Claude", "Gemini"];
-const MAX_URL = 6000;
+const MAX_URL = 8000; // the usual limit of a web server; the prompt is on the clipboard too
 
 /** Link that opens the site with the prompt filled in, or its home page when the prompt is too long for a URL. */
 export function siteUrl(site: Site, prompt: string) {

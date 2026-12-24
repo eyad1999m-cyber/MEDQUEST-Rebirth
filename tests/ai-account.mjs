@@ -22,6 +22,6 @@ assert.equal(accessToken(sb), "jwt");
 assert.equal(accessToken({ length: 0, key: () => null, getItem: () => null }), undefined);
 
 assert.equal(siteUrl("ChatGPT", "a b"), "https://chatgpt.com/?q=a%20b");
-assert.equal(siteUrl("Claude", "x".repeat(7000)), "https://claude.ai/new"); // too long for a URL: home page, prompt copied
+assert.equal(siteUrl("Claude", "x".repeat(9000)), "https://claude.ai/new"); // too long for a URL: home page, prompt copied
 assert.equal(siteUrl("Gemini", "a"), "https://gemini.google.com/app");
 console.log("ai-account ok");

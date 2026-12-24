@@ -1,4 +1,5 @@
 import {
+  defaults,
   modes,
   type Chat,
   type Preferences,
@@ -95,6 +96,16 @@ Reply in exactly this format and nothing else:
   return { source: m ? m[1].trim() : text ?? "", text: (m ? m[2] : reply).trim() };
 }
 
+/** What the student changed in Learning preferences. The untouched values are only examples, so they are not sent. */
+export function aboutStudent(p: Preferences) {
+  const said = (["Academic year", "Subject", "Difficulty", "Detail"] as const).filter(k => p[k]?.trim() && p[k] !== defaults[k]).map(k => `${k}: ${p[k].trim().slice(0, 80)}`);
+  return [
+    said.length ? `The student's own settings (they shape the wording and examples, the Depth rule still sets the length): ${said.join("; ")}.` : "",
+    p["Clinical correlation"] === false ? "The student turned clinical correlation off: leave it out unless they ask for it." : "",
+    p["Interactive questions"] === false ? "The student turned interactive questions off: do not end by asking them a question." : "",
+  ].filter(Boolean).join("\n");
+}
+
 /** Repeated beside every request: with a long English source the light model otherwise answers in English. */
 const answerIn = "Answer in Markdown, in Egyptian Arabic with the medical terms in English, even though the source is in English (unless the student asked for another language).";
 
@@ -135,17 +146,18 @@ export function chatPrompt({ prompt, turns, mode, preferences }: Pick<TutorReque
   return [
     history && `Earlier in this conversation:\n${history}`,
     mode === "Professor Mode" ? "" : `Tutor mode chosen by the student: ${mode}. ${modes[mode]}`,
+    aboutStudent(preferences),
     language === "Egyptian Arabic" ? "" : `The student set the explanation language to ${language}.`,
     `The student now writes:\n${prompt}`,
     `${language === "Egyptian Arabic" ? answerIn : "Answer in Markdown."}\nDepth: ${depthRules[size === "confused" && !history ? "question" : size]}`,
   ].filter(Boolean).join("\n\n");
 }
 
-async function liveReply(c: ReaderContext, turns: Turn[], signal: AbortSignal, onText?: (partial: string) => void): Promise<Reply | null> {
+async function liveReply(c: ReaderContext, turns: Turn[], preferences: Preferences, signal: AbortSignal, onText?: (partial: string) => void): Promise<Reply | null> {
   const images = c.quotes.flatMap(q => q.image ? [q.image] : []), translate = c.tool === "Translate";
-  const before = translate ? "" : historyText(turns, 2, 600);
+  const before = translate ? "" : historyText(turns, 2, 600), about = translate ? "" : aboutStudent(preferences);
   const text = await askAI(translate ? "translate" : "professor",
-    (before && `Earlier in this conversation (context only, the request below stands on its own):\n${before}\n\n`) + livePrompt(c), signal, images, onText && (t => onText(`### ${c.tool}\n\n${t}`)));
+    (before && `Earlier in this conversation (context only, the request below stands on its own):\n${before}\n\n`) + (about && about + "\n\n") + livePrompt(c), signal, images, onText && (t => onText(`### ${c.tool}\n\n${t}`)));
   return text ? { text: `### ${c.tool}\n\n${text}`, refs: readerRefs(c), live: true } : null;
 }
 
@@ -168,7 +180,7 @@ export function readerReply(c: ReaderContext): Reply {
 export const demoService: TutorService = {
   async respond({ prompt, context, turns, mode, preferences }, signal, onText) {
     if (context) {
-      const live = await liveReply(context, turns, signal, onText);
+      const live = await liveReply(context, turns, preferences, signal, onText);
       if (live) return live;
     } else {
       if (prompt.length > 45_000) throw new Error("That text is too long for one message. Send it in two or three parts."); // the server refuses prompts over 60k characters
