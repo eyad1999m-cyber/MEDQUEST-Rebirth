@@ -315,16 +315,19 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
       const pdf = await pdfjs();
       const p = await doc.getPage(n);
       if (cancelled) return;
-      const viewport = p.getViewport({ scale: zoom }), ratio = window.devicePixelRatio || 1;
-      c.width = Math.floor(viewport.width * ratio);
-      c.height = Math.floor(viewport.height * ratio);
-      c.style.width = viewport.width + "px";
-      c.style.height = viewport.height + "px";
-      task = p.render({ canvas: c, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
+      const viewport = p.getViewport({ scale: zoom }), ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / (viewport.width * viewport.height))); // an iPad draws nothing on a larger canvas
+      // Drawn aside, then shown at once: until then the page keeps its old picture, stretched, instead of flashing white.
+      const fresh = document.createElement("canvas");
+      fresh.width = Math.floor(viewport.width * ratio);
+      fresh.height = Math.floor(viewport.height * ratio);
+      task = p.render({ canvas: fresh, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
       t.replaceChildren();
       const tl = new pdf.TextLayer({ textContentSource: p.streamTextContent(), container: t, viewport });
       layer = tl;
-      await Promise.all([task.promise, tl.render()]);
+      await Promise.all([task.promise.then(() => {
+        if (!cancelled) { c.width = fresh.width; c.height = fresh.height; c.getContext("2d")!.drawImage(fresh, 0, 0); }
+        fresh.width = fresh.height = 0;
+      }), tl.render()]);
       if (!cancelled) cb.current.drawn();
       // A scanned page has no text: read it on this device (once, then it is kept) and lay invisible words over the picture.
       const own = (t.textContent ?? "").trim();
@@ -586,9 +589,57 @@ export default function Reader({
   }, [file]);
   // Zoom changes every page's height: stay at the same place on the same page.
   useLayoutEffect(() => {
+    if (pinched.current) { holdSpot(pinched.current); pinched.current = null; return; }
     const el = sheetAt(anchor.current.page);
     if (el && scroller.current && pendingGo.current === null) scroller.current.scrollTop = el.offsetTop - 8 + anchor.current.frac * el.offsetHeight;
   }, [zoom]);
+
+  // Two fingers zoom the page around the spot between them. While they move, the pages near it are only stretched; they are drawn again on the lift.
+  type Spot = { n: number; u: number; v: number; x: number; y: number }; // a point of page n (shares of its size) and where it is on the screen
+  const pinched = useRef<Spot | null>(null), zoomNow = useRef(zoom);
+  zoomNow.current = zoom;
+  /** Scrolls so that the point of the page is at its place on the screen. */
+  function holdSpot(p: Spot) {
+    const r = sheetAt(p.n)?.getBoundingClientRect(), el = scroller.current;
+    if (r && el) { el.scrollLeft += r.left + p.u * r.width - p.x; el.scrollTop += r.top + p.v * r.height - p.y; }
+  }
+  useEffect(() => {
+    const el = scroller.current!;
+    let from: { gap: number; spot: Spot; sheets: HTMLElement[]; on: boolean; f: number } | null = null;
+    const look = ([a, b]: TouchList | Touch[]) => ({ gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 2) { end(); return; }
+      if (hand.current || [...e.touches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus" || !el.contains(t.target as Node))) return;
+      const { gap, x, y } = look(e.touches), all = [...el.querySelectorAll<HTMLElement>(".sheet")];
+      const i = all.findIndex(s => s.getBoundingClientRect().bottom + 12 > y);
+      if (i < 0 || !gap) return;
+      const r = all[i].getBoundingClientRect();
+      from = { gap, spot: { n: i + 1, u: (x - r.left) / r.width, v: (y - r.top) / r.height, x, y }, sheets: all.slice(Math.max(0, i - 4), i + 5), on: false, f: 1 };
+    };
+    const move = (e: TouchEvent) => {
+      if (!from || e.touches.length !== 2) return;
+      if (hand.current) { from = null; return; } // the pen came down: those were a palm
+      if (e.cancelable) e.preventDefault();
+      const { gap, x, y } = look(e.touches), { spot, sheets } = from;
+      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; setSelection(null); getSelection()?.removeAllRanges(); } // a resting hand is no pinch
+      const f = from.f = Math.min(4 / zoomNow.current, Math.max(0.4 / zoomNow.current, gap / from.gap)), box = el.getBoundingClientRect();
+      Object.assign(spot, { x, y });
+      const left = (s: HTMLElement) => box.left + s.offsetLeft - el.scrollLeft, top = (s: HTMLElement) => box.top + s.offsetTop - el.scrollTop, on = sheetAt(spot.n)!;
+      const X = left(on) + spot.u * on.offsetWidth, Y = top(on) + spot.v * on.offsetHeight;
+      for (const s of sheets) { s.style.transformOrigin = "0 0"; s.style.transform = `translate(${x + f * (left(s) - X) - left(s)}px, ${y + f * (top(s) - Y) - top(s)}px) scale(${f})`; }
+    };
+    const end = () => {
+      const p = from; from = null;
+      if (!p?.on) return;
+      for (const s of p.sheets) s.style.transform = s.style.transformOrigin = "";
+      const z = Math.min(4, Math.max(0.4, Math.round(zoomNow.current * p.f * 100) / 100));
+      if (z === zoomNow.current) holdSpot(p.spot); else { pinched.current = p.spot; setZoom(z); }
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+    return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remember page and zoom per file.
   useEffect(() => {

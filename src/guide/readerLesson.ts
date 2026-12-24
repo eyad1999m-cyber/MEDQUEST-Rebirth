@@ -25,7 +25,7 @@ export const readerLesson: Step[] = [
     ["To write again, press Pen or Read.", "عشان ترجع تكتب اضغط قلم أو قراءة."]]), reader: { tool: "words", sheet: true }, point: '[data-tour="words"]' },
   { ...stop("Professor AI", [".reader", ".study-split"], ["The pen", "القلم"], [
     ["16 kinds of pen. Press the pen again to choose the kind, colour and width.", "16 نوع قلم. اضغط على القلم تاني تختار النوع واللون والعرض."],
-    ["With a stylus the line gets thicker as you press. Your fingers only scroll, and your resting hand draws nothing.", "مع قلم الآيباد الخط بيتخن لما تضغط. وصوابعك بتنزّل الصفحة بس، وإيدك المسنودة مش بترسم."],
+    ["With a stylus the line gets thicker as you press. One finger scrolls, two fingers zoom in and out, and your resting hand draws nothing.", "مع قلم الآيباد الخط بيتخن لما تضغط. صباع واحد بينزّل الصفحة، وصباعين بيقرّبوا ويبعّدوا، وإيدك المسنودة مش بترسم."],
     ["Press the star to keep a pen you like in the favourites beside the page.", "اضغط على النجمة تحفظ القلم اللي عجبك في المفضلة جنب الصفحة."]]), reader: { tool: "pen", sheet: true }, point: '[data-tour="pen"]' },
   { ...stop("Professor AI", [".reader", ".study-split"], ["The highlighter", "الهايلايتر"], [
     ["Drag over the words. Freehand, real marker, or a line that is always straight.", "اسحب على الكلام. حر، أو ماركر حقيقي، أو خط مستقيم على طول."],
