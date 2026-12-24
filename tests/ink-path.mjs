@@ -56,3 +56,11 @@ test("a harder press makes a wider line, and pressure can be turned off", () => 
   const line = Array.from({ length: 40 }, (_, i) => [i * 3, 50]), tall = (press) => { const ys = nibPath(line, 10, "ball", press).match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2); return Math.max(...ys) - 50; };
   assert.ok(tall(line.map(() => 1.5)) > 1.8 * tall(line.map(() => 0.6)));
 });
+
+{ // a shaky underline comes out straight and level; a letter-sized or curved stroke is left alone
+  const { ruled } = await import("../src/tutor/inkPath.ts");
+  const line = ruled([[0.1, 0.5], [0.3, 0.502], [0.5, 0.501]], 800, 1000);
+  assert.ok(line && line.length === 3 && line[0][1] === line[2][1]);
+  assert.equal(ruled([[0.1, 0.5], [0.12, 0.5]], 800, 1000), null);
+  assert.equal(ruled([[0.1, 0.5], [0.3, 0.56], [0.5, 0.5]], 800, 1000), null);
+}

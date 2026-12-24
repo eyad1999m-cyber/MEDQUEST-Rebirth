@@ -36,6 +36,14 @@ export function steady(raw: Pt[], r: number, k: number): Pt[] {
   return once.map(([x, y], i) => [Math.round((2 * x - twice[i][0]) * 1e4) / 1e4, Math.round(((2 * y - twice[i][1]) / k) * 1e4) / 1e4]); // adding back what the second pass took keeps loops their size
 }
 
+/** A long stroke that hardly leaves the straight line between its ends, made straight (and level when nearly level), else null. `w`, `h`: the page in screen pixels. */
+export function ruled(pts: Pt[], w: number, h: number): Pt[] | null {
+  const [ax, ay] = pts[0], [zx, zy] = pts[pts.length - 1], dx = (zx - ax) * w, dy = (zy - ay) * h, long = Math.hypot(dx, dy);
+  if (long < 45 || pts.some(([x, y]) => Math.abs((x - ax) * w * dy - (y - ay) * h * dx) / long > Math.max(4, long * 0.035))) return null;
+  const level = Math.abs(dy) < Math.abs(dx) * 0.08, a: Pt = [ax, level ? (ay + zy) / 2 : ay], z: Pt = [zx, level ? (ay + zy) / 2 : zy];
+  return [a, [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2], z]; // three points: the shaped nibs need them
+}
+
 const n = (v: number) => Math.round(v * 100) / 100;
 const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 

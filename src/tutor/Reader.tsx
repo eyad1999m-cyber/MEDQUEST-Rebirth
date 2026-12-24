@@ -14,7 +14,7 @@ import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPic
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
-import { closedArea, curvePath, inside, nibPath, pressed, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
+import { closedArea, curvePath, inside, nibPath, pressed, ruled, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
 import { effect, writing } from "./penSound";
 import { RowDemo, ScribbleDemo, ToolDemo, VoiceDemo } from "./ToolDemo";
 import { NotePaper, Notebook } from "./Notebook";
@@ -39,7 +39,7 @@ import { trf } from "../hospital/words";
 const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older versions; may still be remembered as the last file
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
-type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number; sound: boolean; fx: boolean; pop: boolean; feel: number; laser: string; laserW: number; paint: string; paintOp: number; loop: "box" | "free"; takePen: boolean; takeMark: boolean; takeBox: boolean; shapeInk: string; shapeOp: number; shape: string; fill: boolean; txt: number }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
+type PenHelp = { smooth: number; steady: number; guides: "" | "lines" | "grid"; gap: number; ruler: boolean; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number; sound: boolean; fx: boolean; pop: boolean; feel: number; laser: string; laserW: number; paint: string; paintOp: number; loop: "box" | "free"; takePen: boolean; takeMark: boolean; takeBox: boolean; shapeInk: string; shapeOp: number; shape: string; fill: boolean; txt: number }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
 export const penStyles: [string, string][] = [["ball", "Ball pen"], ["dashed", "Dashed"], ["fountain", "Fountain pen"], ["dotted", "Dotted"], ["calligraphy", "Calligraphy"], ["outline", "Outline"], ["tape", "Patterned tape"], ["shadow", "Shadow"], ["felt", "Felt tip"], ["pencil", "Writing pencil"], ["sketch", "Sketch pencil"], ["water", "Water brush"], ["glow", "Glow"], ["gold", "Golden"], ["rainbow", "Rainbow"], ["peach", "Peach"]]; // shown in two rows, column by column
 const metals: Record<string, string[]> = { gold: ["#8a5a00", "#ffd54a", "#fff3b0", "#e0a100", "#8a5a00"], rainbow: ["#ff3b5c", "#ffb020", "#ffe94a", "#33d17a", "#2f8cff", "#a04bff", "#ff3b5c"], peach: ["#e2475f", "#ff9a86", "#ffd9c2", "#ff7d8a", "#e2475f"] }; // these carry their own colours
 /** Pens a shape can be drawn with: not the ones whose width follows the hand. */
@@ -150,7 +150,7 @@ const isPhone = () => innerWidth <= 899; // the width where book and chat become
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
 const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
-const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, hlStyle: "free", hlOp: 0.5, sound: false, fx: true, pop: true, feel: 1, laser: "#ff2d3f", laserW: 0.005, paint: "#38a4ff", paintOp: 0.5, loop: "free", takePen: true, takeMark: true, takeBox: true, shapeInk: "ball", shapeOp: 1, shape: "rect", fill: false, txt: 0.022 };
+const defaultPen: PenHelp = { smooth: 1, steady: 0, guides: "", gap: 0.045, ruler: false, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, hlStyle: "free", hlOp: 0.5, sound: false, fx: true, pop: true, feel: 1, laser: "#ff2d3f", laserW: 0.005, paint: "#38a4ff", paintOp: 0.5, loop: "free", takePen: true, takeMark: true, takeBox: true, shapeInk: "ball", shapeOp: 1, shape: "rect", fill: false, txt: 0.022 };
 const railKey = "medquest.reader.rail.v1";
 const readRail = () => { try { return localStorage.getItem(railKey) ?? (innerWidth > 899 ? "open" : "closed"); } catch { return "open"; } };
 type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser";
@@ -969,7 +969,7 @@ export default function Reader({
     const up = (e as PointerEvent & { altitudeAngle?: number }).altitudeAngle ?? Math.PI / 2 - (Math.hypot(e.tiltX, e.tiltY) * Math.PI) / 180;
     return pressed(e.pressure, pen.feel, pen.style === "sketch" ? Math.max(0, Math.min(1, (0.85 - up) / 0.5)) : 0);
   }
-  const steadied = (pts: Pt[], r: DOMRect) => steady(pts, (smoothing[pen.smooth]?.[1] ?? 0) / r.width, r.height / r.width);
+  const steadied = (pts: Pt[], r: DOMRect) => steady(pts, ((smoothing[pen.smooth]?.[1] ?? 0) + pen.steady) / r.width, r.height / r.width);
   const hand = useRef<{ id: number; type: string } | null>(null); // the one pointer that is drawing: a palm or a second finger must not touch its line
   const lifted = (e: React.PointerEvent) => { if (hand.current?.id !== e.pointerId) return false; hand.current = null; return true; };
   /** A stylus on the page writes at once, as in a notes app, even when the pen is not open. Fingers keep scrolling and selecting. */
@@ -1134,7 +1134,8 @@ export default function Reader({
     if (st.tool === "shape" && r && Math.hypot(z[0] - a[0], ((z[1] - a[1]) * r.height) / r.width) < 0.01) return;
     if (st.tool === "pen") {
       if (st.points.length === 1) { st.points = [a, a]; if (st.press) st.press = [st.press[0], st.press[0]]; } // a tap leaves a dot, as over ي or i
-      else if (r) st.points = steadied(st.points, r);
+      else if (r) st.points = (pen.ruler && ruled(st.points, r.width, r.height)) || steadied(st.points, r);
+      if (st.press && st.press.length !== st.points.length) st.press = st.points.map(() => st.press![0]);
     }
     if (st.points.length > 1) save(st);
     if (st.tool === "shape" && pen.fx) effect("pop");
@@ -1703,6 +1704,14 @@ export default function Reader({
                   <button key={l} className="pen-type" aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>
                     <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(l, steady(shaky, r, 1), ink, 6)}</svg><b>{i18n(l)}<small>{i18n(tip)}</small></b>
                   </button>))}</div></div>}
+              {inkSheet && penTab === "adv" && <>
+                <label className="pen-row"><span>{i18n("Extra steadiness")}<small>{i18n("More help for messy handwriting. Lower it if small letters lose their shape")}</small></span>
+                  <input type="range" className="pen-steady" min={0} max={30} step={3} value={pen.steady} onChange={e => setPen({ ...pen, steady: +e.target.value })} /></label>
+                <div className="pen-row col"><span>{i18n("Writing lines")}<small>{i18n("Faint lines on the page to keep your writing straight. They are not saved")}</small></span>
+                  <div className="pen-tabs">{([["", "None"], ["lines", "Ruled"], ["grid", "Squares"]] as const).map(([k, l]) => <button key={l} className={"pen-guides-" + l} aria-pressed={pen.guides === k} onClick={() => setPen({ ...pen, guides: k })}>{i18n(l)}</button>)}</div></div>
+                {pen.guides && <label className="pen-row"><span>{i18n("Line spacing")}</span><input type="range" min={0.025} max={0.08} step={0.005} value={pen.gap} onChange={e => setPen({ ...pen, gap: +e.target.value })} /></label>}
+                <label className="pen-row"><span>{i18n("Straighten lines")}<small>{i18n("A nearly straight long line comes out straight, for underlining and tables")}</small></span>
+                  <input type="checkbox" className="switch pen-ruler" checked={pen.ruler} onChange={() => setPen({ ...pen, ruler: !pen.ruler })} /></label></>}
               {(sheet === "erase" || (inkSheet && penTab === "adv")) && <>{inkSheet && ([["sound", "Writing sound", "The sound of a pen on paper while you write"], ["fx", "Sound effects", "A short sound for shapes and for the eraser"], ["pop", "Show the tool that comes back", "Its icon appears when the app changes the tool by itself"]] as const).map(([k, l, tip]) => (
                 <label key={k} className="pen-row"><RowDemo kind="pulse" icon={{ sound: Volume2, fx: Shapes, pop: PenLine }[k]} /><span>{i18n(l)}<small>{i18n(tip)}</small></span><input type="checkbox" className={"switch pen-" + k} checked={pen[k]} onChange={() => setPen({ ...pen, [k]: !pen[k] })} /></label>))}
               <label className="pen-row"><RowDemo kind="back" /><span>{i18n("Auto switch back")}<small>{i18n("When the eraser lifts, the pen comes back by itself")}</small></span>
@@ -1860,6 +1869,7 @@ export default function Reader({
                     ? a.rects.map((r, i) => <i key={a.id + i} title={tintName(a.category)} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: tintColor(a.category) }} />)
                     : [])}
                 </div>
+                {pen.guides && <i className={"guides " + pen.guides} aria-hidden="true" style={{ backgroundSize: `${pen.guides === "grid" ? Math.round(w * pen.gap) + "px" : "100%"} ${Math.round(w * pen.gap)}px` }} />}
                 <svg className="ink-layer" width={w} height={h} onClick={e => { if (draw && idle.current) tapCover(n, spot(e, e.currentTarget.getBoundingClientRect())); }} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else if (e.pointerType === "touch") dropStroke(); else endStroke(); }}>
                   {pictures(n).map(a => {
                     const [p0, p1] = (picLive?.id === a.id ? picLive.points : a.points), x = p0[0] * w, y = p0[1] * h, bw = (p1[0] - p0[0]) * w, bh = (p1[1] - p0[1]) * h, on = pic === a.id && draw && tool === "image";
