@@ -186,3 +186,38 @@ console.log("planner ok");
   const r = matchTopics(parseTopicList("Ectopic pregnancy ... 9\nPreeclampsia ... 21\nPlacenta previa ... 30\nGestational diabetes"), pages);
   assert.deepEqual(r.map(t => [t.from, t.to]), [[3, 4], [5, 5], [6, 6], [undefined, undefined]]); // contents page skipped; shifted numbers still match; last one runs to the end
 }
+
+// a topic followed by "From p47 to p53" and "PDF (53-59)" uses the PDF pages as given
+{
+  const { parseTopicList, matchTopics } = await import("../src/planner/scanTopics.ts");
+  const l = parseTopicList("L31. GDM, cardiac disease, Vomiting, UTI in pregnancy\nFrom p47 to p53\nPDF (53-59)\nL32. Something else\nFrom p54 to p60\nPDF 60-66");
+  assert.deepEqual(l, [{ title: "L31. GDM, cardiac disease, Vomiting, UTI in pregnancy", hint: 47, pdf: [53, 59] }, { title: "L32. Something else", hint: 54, pdf: [60, 66] }]);
+  const r = matchTopics(l, Array.from({ length: 70 }, () => "text"));
+  assert.deepEqual(r.map(t => [t.from, t.to]), [[53, 59], [60, 66]]);
+}
+
+// the page lines may also come as blocks after all topics, in the same order
+{
+  const { parseTopicList } = await import("../src/planner/scanTopics.ts");
+  const l = parseTopicList("L31. GDM\nL32. Pre\nL33. Third\nFrom p78 to p81\nFrom p124 to p125\nFrom p127 to p129\nPDF(84-87)\nPDF(130-131)\nPDF(133-135)");
+  assert.deepEqual(l.map(t => [t.hint, t.pdf]), [[78, [84, 87]], [124, [130, 131]], [127, [133, 135]]]);
+}
+
+// page lines alone make topics; a short or partial name finds its page
+{
+  const { parseTopicList, matchTopics } = await import("../src/planner/scanTopics.ts");
+  const only = parseTopicList("PDF(84-87)\nPDF(130-131)");
+  assert.deepEqual(only.map(t => t.pdf), [[84, 87], [130, 131]]);
+  assert.deepEqual(matchTopics(only, Array.from({ length: 140 }, () => "x")).map(t => [t.title, t.from, t.to]), [["Pages 84–87", 84, 87], ["Pages 130–131", 130, 131]]);
+  const body = t => `${t}\n` + "Lorem ipsum dolor sit amet. ".repeat(40);
+  const pages = [body("Foreword"), body("Gestational diabetes mellitus"), body("Urinary tract infection UTI in pregnancy"), body("Other")];
+  const r = matchTopics(parseTopicList("L31. GDM, gestational diabetes, cardiac disease, UTI"), pages);
+  assert.equal(r[0].from, 2);
+}
+
+// a lecture number in front of the name ("L32. Preeclampsia") is not searched for
+{
+  const { parseTopicList, matchTopics } = await import("../src/planner/scanTopics.ts");
+  const body = t => `${t}\n` + "Lorem ipsum dolor sit amet. ".repeat(40);
+  assert.equal(matchTopics(parseTopicList("L32. Preeclampsia"), [body("Foreword"), body("Preeclampsia")])[0].from, 2);
+}

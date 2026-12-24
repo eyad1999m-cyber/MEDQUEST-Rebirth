@@ -178,8 +178,10 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
     if (!wanted.length) return setListNote(tr("Write or paste your topics first, one per line."));
     setListNote(tr("Reading your book…"));
     try {
-      const f = await loadFile(bookId), texts = f && await bookPageTexts(f);
-      if (!texts) return setListNote(tr("This book has no text to search (scanned). Use Read with AI, or add topics by hand."));
+      const f = await loadFile(bookId), book = f && await bookPageTexts(f);
+      if (!book) return setListNote(tr("Could not read this book."));
+      const texts = book.texts;
+      if (book.scanned && !wanted.every(t => t.pdf)) return setListNote(tr("This book has no text to search (scanned). Use Read with AI, add topics by hand, or give each topic a PDF (53-59) line."));
       const topics = matchTopics(wanted, texts), hit = topics.filter(t => t.from).length;
       setFound(topics.map(t => ({ ...t, on: !!t.from }))); setQuery(""); setSource("contents");
       setListNote(hit ? tr("Found {n} of {m} in your book. The rest are in the list unticked, with no pages.").replace("{n}", String(hit)).replace("{m}", String(topics.length)) : tr("None of these topics were found in this book."));
@@ -338,7 +340,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
 
       <section className="pl-card pl-listcard">
         <h2><BookOpen /> {tr("Your book's topics")}</h2>
-        <small>{tr("Write or paste the topics you need, one per line (a page number is optional). The site finds each one inside your book above and gives it the right pages.")}</small>
+        <small>{tr("Write or paste the topics you need, one per line. Add a line PDF (53-59) under a topic to give its pages in your PDF; otherwise the site finds the topic inside your book above.")}</small>
         <textarea rows={6} value={list} placeholder={"Ectopic pregnancy\nPreeclampsia\nPlacenta previa"} onChange={e => setList(e.target.value)} aria-label={tr("Your book's topics")} />
         <div className="pl-row">
           <button type="button" className="pl-primary" disabled={!list.trim()} onClick={findList}>{tr("Find them in my book")}</button>

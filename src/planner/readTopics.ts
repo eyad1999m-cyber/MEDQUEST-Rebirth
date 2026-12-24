@@ -82,8 +82,8 @@ export async function readScanned(file: { id: string; name: string; bytes: Array
   } finally { doc.loadingTask.destroy(); }
 }
 
-/** The text of every page of a Library book (index 0 = page 1); null when it has no text layer (scanned). */
+/** The text of every page of a Library book (index 0 = page 1); scanned: it has no text layer, so titles cannot be searched in it. */
 export async function bookPageTexts(file: { bytes: ArrayBuffer }) {
   const doc = await openPdf(file.bytes);
-  try { const t = await pageTexts(doc); return t.every(x => !x.trim()) ? null : t; } finally { doc.loadingTask.destroy(); }
+  try { const texts = await pageTexts(doc); return { texts, scanned: texts.every(x => !x.trim()) }; } finally { doc.loadingTask.destroy(); }
 }
