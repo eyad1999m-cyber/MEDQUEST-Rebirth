@@ -33,6 +33,7 @@ const origin = (s: Sample) => s.friends ? "friends" : s.id.startsWith("room-") ?
 // Rotor speeds in degrees per second: at full speed, and just before it settles with the sample at the front.
 const TOP_SPEED = 1080, CREEP = 150;
 const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
+const openBlock = 30 * 60000;
 export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const [subject, subjectSet] = useState(tr("General")),
     [topic, topicSet] = useState(tr("Focus session")),
@@ -40,6 +41,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     [breakMinutes, breakSet] = useState("20"),
     [autoBreak, autoBreakSet] = useState(() => localStorage.getItem("medquest.lab.autobreak") === "1"),
     [autoNext, autoNextSet] = useState(() => localStorage.getItem("medquest.lab.autonext") === "1"); // start the next focus session when a break ends
+  // Keep going: the session does not end at the set time but runs on until the student presses Finish (a plan task starts it this way).
+  const [keepGoing, keepGoingSet] = useState(false), openRef = useRef(false), openBase = useRef(0);
   const [session, setSession] = useState<StudySession | null>(null),
     [samples, list] = useState<ReturnType<typeof cabinetSamples>>([]),
     [last, completed] = useState<Sample | null>(null),
@@ -118,6 +121,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     if (!phase) setPetHappy(Date.now());
     setRang(true); setTimeout(() => setRang(false), 6000); // flash the header clock so the student notices it finished
     if (phase === 1 && autoNext && valid && !pending && !localStorage.getItem(roomStatusKey)) setTimeout(start, 0); // not while in a study room: the room starts the next round
+    if (!phase && session && openRef.current) {
+      openBase.current += timerRef.current.total; // the block that just ran out (the set time first, then 30 minutes each); the set time passed: the student is still studying, so the timer goes on
+      notify("Your planned time is over. The timer keeps going until you press Finish.");
+      setTimeout(() => timer.start(openBlock, 0), 0);
+      return;
+    }
     if (!phase && session) {
       counting.current = false;
       const read = sessionPages.current.size;
@@ -167,6 +176,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       subjectSet(p.subject.slice(0, 80));
       topicSet(p.topic.slice(0, 120));
       duration(String(Math.min(720, Math.max(1, Math.round(p.minutes)))));
+      keepGoingSet(true);
     };
     window.addEventListener(PLAN_FOCUS, onPlan);
     return () => window.removeEventListener(PLAN_FOCUS, onPlan);
@@ -285,6 +295,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     linked.current = chosenTopic ? { fileId: bookId, from: chosenTopic.from, to: chosenTopic.to } : book ? { fileId: bookId, from: 1, to: Infinity } : null;
     sessionPages.current = new Set();
     counting.current = true;
+    openRef.current = keepGoing; openBase.current = 0;
     setSession({
       id,
       subject: subject.trim(),
@@ -317,13 +328,26 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     stageSet("braking");
 
     timer.reset(0);
+    openRef.current = false;
     counting.current = false;
     setSession(null);
     completed(null);
     notify("Session stopped.");
   }
+  /** Ends a keep-going session now: it is stored with the minutes really studied. */
+  function finishNow() {
+    if (!session || !openRef.current) return;
+    const done = Math.max(1, Math.round((openBase.current + timer.total - timer.remaining) / 60000));
+    openRef.current = false;
+    setSession({ ...session, minutes: done });
+    setTimeout(() => timer.start(1, 0), 150); // the timer ends and the normal finish stores the sample
+  }
+  const studiedMs = openBase.current + timer.total - timer.remaining;
+  const overPlan = !!session && openRef.current && timer.phase === 0 && openBase.current > 0;
   const time =
-    (!active || stage === "loading" || (stage === "closing" && !timer.running && timer.remaining === timer.total)) && timer.phase === 0 && valid
+    session && openRef.current && timer.phase === 0
+      ? [Math.floor(studiedMs / 3600000), Math.floor(studiedMs / 60000) % 60, Math.floor(studiedMs / 1000) % 60].map((x) => String(x).padStart(2, "0")).join(":")
+      : (!active || stage === "loading" || (stage === "closing" && !timer.running && timer.remaining === timer.total)) && timer.phase === 0 && valid
       ? String(+minutes).padStart(2, "0") + ":00"
       : timer.phase === 1 && !timer.running && timer.remaining === timer.total && breakValid
         ? String(+breakMinutes).padStart(2, "0") + ":00"
@@ -703,6 +727,15 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                     onChange={(e) => duration(e.target.value)}
                   />
                 </label>
+                <label className="fl-keep">
+                  <input type="checkbox" disabled={active} checked={keepGoing} onChange={(e) => keepGoingSet(e.target.checked)} />
+                  {tr("Keep going past this time until I press Finish")}
+                </label>
+                {session && openRef.current && timer.phase === 0 && (
+                  <button type="button" className="fl-finish" onClick={finishNow}>
+                    {tr("Finish now")} ({Math.max(1, Math.round(studiedMs / 60000))} min{overPlan ? ", " + tr("over the plan") : ""})
+                  </button>
+                )}
                 <label>
                   {tr("Break (minutes)")}
                   <input

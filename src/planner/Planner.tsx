@@ -14,6 +14,7 @@ import {
   PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import { topicReading } from "./plan";
+import { readRemind, writeRemind } from "../notify/plan";
 import { bumpMax } from "../achievements/engine";
 import "./planner.css";
 import { tr } from "../i18n";
@@ -400,6 +401,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
   const byDay = (d: string) => plan.tasks.filter(t => t.day === d);
   const missed = plan.tasks.filter(t => !t.done && t.day < now).length;
   const left = daysBetween(now, plan.examDate);
+  const [remind, setRemind] = useState(readRemind);
   const bookTimes = Object.fromEntries(plan.topics.flatMap(t => t.fileId ? [[t.fileId, readPageTimes(t.fileId)]] : [])), speedBook = plan.topics.find(t => t.fileId);
   const mine = measuredPace(Object.fromEntries(Object.values(bookTimes).flatMap(o => Object.values(o)).map((v, i) => [i + 1, v])), 1), fit = learnedPace(plan, bookTimes, 3);
   const learned = plan.mode === "auto" ? learnedPace(plan, Object.fromEntries(plan.topics.flatMap(t => t.fileId ? [[t.fileId, readPageTimes(t.fileId)]] : []))) : null, cur = plan.pace ?? 1;
@@ -507,6 +509,10 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
             {fit !== null && fit !== (plan.pace ?? 1) && <button type="button" onClick={() => { bumpMax(localStorage, "plan.speed", 1); const p = { ...plan, pace: fit }; update(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p); }}>{tr("Use my speed (×{p})").replace("{p}", String(fit))}</button>}
           </div>
         </div>}
+        <label className="pl-review-days">{tr("Remind me at")}
+          <input type="time" value={remind} onChange={e => { setRemind(e.target.value); writeRemind(e.target.value); if (e.target.value && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission(); }} />
+          <small>{tr("The bell tells you about the day's tasks at this time, while the site is open.")}</small>
+        </label>
         <label className="pl-review-days">Hours a day (most)
           <input type="number" min="0.25" max="16" step="0.25" defaultValue={plan.dailyMinutes / 60}
             onBlur={e => { const m = Math.round(+e.target.value * 60); if (m >= 15 && m <= 960 && m !== plan.dailyMinutes) update({ ...plan, dailyMinutes: m }); else e.target.value = String(plan.dailyMinutes / 60); }} />

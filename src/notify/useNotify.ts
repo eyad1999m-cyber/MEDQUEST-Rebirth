@@ -7,7 +7,7 @@ import { rows } from "../achievements/engine";
 import { achievements as battleRows, readRecord } from "../battle/achievements";
 import { monsters } from "../battle/fight";
 import { playNotice } from "./sounds";
-import { planDue, type PlanDue } from "./plan";
+import { planDue, readRemind, REMIND_EVENT, remindReached, type PlanDue } from "./plan";
 
 // What was already told, so a reload stays quiet: the day of the plan sound, and how many requests were waiting.
 const KEY = "medquest.notified.v1";
@@ -41,11 +41,13 @@ function useWatch<T>(read: () => T, start: T, events: string[]) {
 
 /** Study Plan lines for the bell. Rings once a day, with its own sound when an earlier day was left unfinished. */
 export function usePlanDue(ring: () => void): PlanDue[] {
-  const due = useWatch(() => planDue(readPlans(), readSamples(localStorage), today()), [], []);
+  // Nothing is told before the student's reminder time of the day (none set: as soon as the site is open).
+  const due = useWatch(() => (remindReached(readRemind()) ? planDue(readPlans(), readSamples(localStorage), today()) : []), [], [REMIND_EVENT]);
   useEffect(() => {
     if (!due.length || readTold().plan === today()) return;
     writeTold({ plan: today() });
     playNotice(due.some((p) => p.missed) ? "missed" : "plan");
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("MEDQUEST: " + due[0].exam, { body: due.map((p) => p.tasks.length + " tasks today").join(", ") });
     ring();
   }, [due]); // eslint-disable-line react-hooks/exhaustive-deps
   return due;
