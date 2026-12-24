@@ -1197,3 +1197,8 @@ main:has(.benchlab) > .heading {
 .sample-more summary svg { width: 1em; height: 1em; }
 .sample-more[open] summary svg { rotate: 180deg; }
 .sample-more dl { margin-top: .6rem; }
+
+.benchlab .fl-keep { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.35; }
+.benchlab .fl-keep input { width: 18px; height: 18px; flex: none; margin: 1px 0 0; padding: 0; accent-color: var(--mint, #5eead4); }
+.benchlab .fl-finish { justify-self: stretch; padding: 9px 12px; border-radius: 10px; border: 1px solid rgb(94 234 212 / .5); background: rgb(94 234 212 / .12); color: var(--text); font-weight: 700; cursor: pointer; }
+.benchlab .fl-finish:disabled { opacity: .5; cursor: default; background: transparent; border-color: var(--line, rgb(255 255 255 / .15)); font-weight: 500; }

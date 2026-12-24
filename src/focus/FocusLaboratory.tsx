@@ -732,7 +732,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   {tr("Keep going past this time until I press Finish")}
                 </label>
                 {session && timer.phase === 0 && stage !== "loading" && (
-                  <button type="button" className="fl-finish" onClick={finishNow}>
+                  <button type="button" className="fl-finish" disabled={studiedMs < 120000} title={studiedMs < 120000 ? tr("Available after 2 minutes of study") : undefined} onClick={finishNow}>
                     {tr("Finish now")} ({Math.max(1, Math.round(studiedMs / 60000))} min{overPlan ? ", " + tr("over the plan") : ""})
                   </button>
                 )}
