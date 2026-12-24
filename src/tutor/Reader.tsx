@@ -415,7 +415,7 @@ export default function Reader({
     [dragging, setDragging] = useState(false),
     [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
     [notice, setNotice] = useState(""),
-    [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number } | null>(null), // half-made flashcard
+    [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number; image?: string } | null>(null), // half-made flashcard
     [cardPick, setCardPick] = useState(false), // the popup's Flashcard button is open (Front / Back)
     [newDeck, setNewDeck] = useState(false), // typing a new deck name instead of picking one
     [homeTip, setHomeTip] = useState(false),
@@ -1393,9 +1393,9 @@ export default function Reader({
   }
   // ---- flashcards ----
   /** Select text and press Card front or Card back, in either order; the second half completes the card. */
-  function cardSide(side: "front" | "back") {
+  async function cardSide(side: "front" | "back") {
     if (!selection || !file) return;
-    const half = { side, text: selection.text, page: selection.page };
+    const half = { side, text: selection.text, page: selection.page, image: selection.image && await shrinkImage("data:image/jpeg;base64," + selection.image) }; // an area goes on the card as its picture
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
       if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || findDeck(localStorage, readShelf(localStorage)[file.id]?.subject ?? i18n("Unsorted")), lecture: lecture(half.page) ?? "" });
@@ -1403,7 +1403,7 @@ export default function Reader({
     }
     const [front, back] = side === "back" ? [pending, half] : [half, pending];
     const subject = cardMeta.subject.trim() || "Unsorted";
-    const ok = putCard(localStorage, { id: newCardId(), subject, lecture: cardMeta.lecture, front: front.text, back: back.text, file: file.name, page: front.page });
+    const ok = putCard(localStorage, { id: newCardId(), subject, lecture: cardMeta.lecture, front: front.image ? "" : front.text, back: back.image ? "" : back.text, frontImage: front.image, backImage: back.image, file: file.name, page: front.page });
     if (ok) localStorage.setItem("medquest.flashcards.lastdeck", subject); // the next card starts in the same deck
     setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${cardMeta.lecture ? " · " + cardMeta.lecture : ""}).` : i18n("Could not save the card in this browser."));
     setPending(null);
@@ -1889,7 +1889,7 @@ export default function Reader({
                   ))}
                   <button className="cat" onClick={() => { setPanel("list"); setFilter("highlight"); setTintEdit(true); }}><Palette /> {i18n("Customise colours")}</button>
                   <button className="cat" onClick={() => addNote(selection)}><StickyNote /> {i18n("Note")}</button>
-                  {!selection.image && (pending ? (
+                  {pending ? (
                     <button className="cat card-go" onClick={() => cardSide(pending.side === "front" ? "back" : "front")}><SquareStack /> Save as card {pending.side === "front" ? "back" : "front"}</button>
                   ) : cardPick ? (
                     <>
@@ -1898,7 +1898,7 @@ export default function Reader({
                     </>
                   ) : (
                     <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> {i18n("Flashcard")}</button>
-                  ))}
+                  )}
                   <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> {i18n("Topic")}</button>
                 </div>
               </div>

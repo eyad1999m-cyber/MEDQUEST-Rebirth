@@ -1,5 +1,6 @@
 /* Book + chat split */
 .study-split { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.study-split:not(:has(.reader.full)) { isolation: isolate; } /* its own layers stay under the site header, its menus and the side menu */
 .study-split.book-right, [dir="rtl"] .study-split.book-left { flex-direction: row-reverse; }
 [dir="rtl"] .study-split.book-right { flex-direction: row; } /* left and right are the sides of the screen, in Arabic too */
 .study-split.with-book > .reader { flex: 0 0 var(--book); }
