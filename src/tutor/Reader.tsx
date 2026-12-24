@@ -1592,8 +1592,8 @@ export default function Reader({
           <button className="undo" title={i18n("Undo")} disabled={!done.current.length} onClick={() => stepBack(done.current, undone.current, true)}><Undo2 /></button>
           <button className="redo" title={i18n("Redo")} disabled={!undone.current.length} onClick={() => stepBack(undone.current, done.current, false)}><Redo2 /></button>
         </div>
-        <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
         {file && <i className={"time-dot" + (timing ? " on" : "")} role="status" title={timing ? i18n("Timing this page for your Study Plan") : i18n("Page timer paused: move, scroll or write to resume")} />}
+        <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
         <div className="tool-bar" role="toolbar" aria-label={i18n("Page tools")}>
           {bar.map(([t, l, Icon]) => (
             <button key={t} data-tour={t} aria-pressed={taken === t} disabled={!file} title={taken === t && sheets[t] ? i18n("Settings") : i18n(l)} onClick={() => take(t)}>
