@@ -103,16 +103,10 @@ dialog > .tour > :not(.tour-card) { display: none; }
 .home-icon { animation: home-pop .6s .35s cubic-bezier(.2, .9, .3, 1.4) backwards; }
 .home-open { animation: home-open .7s cubic-bezier(.2, .8, .2, 1) backwards; }
 .home-tap { animation: home-tap 1s .9s ease-out backwards; }
-.home-two { animation: home-two 3.4s .9s ease-in-out both; }
 .home-ring { animation: home-ring 1.4s 1.7s ease-out infinite backwards; }
-.home-switch { animation: home-switch .3s 1.7s backwards; }
-.home-knob { animation: home-knob .3s 1.7s backwards; }
 @keyframes home-pop { from { opacity: 0; transform: scale(.7); } }
 @keyframes home-hot { 50% { opacity: .35; } }
 @keyframes home-open { from { opacity: 0; transform: scale(.12); } }
 @keyframes home-tap { from { opacity: 0; transform: translate(60px, 90px); } 70% { transform: scale(1.15); } }
-@keyframes home-two { 0% { opacity: 0; transform: translate(60px, 90px); } 20%, 55% { opacity: 1; transform: none; } 85%, 100% { opacity: 1; transform: translate(17px, -136px); } }
 @keyframes home-ring { from { opacity: 1; transform: scale(.7); } to { opacity: 0; transform: scale(1.9); } }
-@keyframes home-switch { from { fill: #c4cbdc; } }
-@keyframes home-knob { from { transform: translateX(-20px); } }
 @media (prefers-reduced-motion: reduce) { .home-scene * { animation: none !important; } }
