@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, Grip
 import { indexEntries, readBook, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
 import { OPEN_BOOK, openBook as openInReader, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
-import { pageCount, pagesLabel, topicRanges } from "./scanTopics";
+import { pageCount, pagesLabel, pageWeights, topicRanges, topicWeight } from "./scanTopics";
 import { bookPageTexts, matchTopics, parsePages, parseTopicList, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
 import { OPEN_CARDS, OPEN_CARDS_KEY, OPEN_DECK_KEY } from "../practice/reminders";
 import { findDeck, readCards } from "../practice/cards";
@@ -187,12 +187,13 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
       if (book.scanned && !wanted.every(t => t.ranges)) return setListNote(tr("This book has no text to search (scanned). Use Read with AI, add topics by hand, or give each topic a PDF (53-59) line."));
       const topics = matchTopics(wanted, texts), hit = topics.filter(t => t.from), miss = topics.filter(t => !t.from);
       const have = new Set(plannedTitles);
+      const weights = pageWeights(texts); // dense pages take longer, light ones less
       add(hit.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
-        id: newId("P-"), title: t.title.trim(), fileId: bookId, from: t.from, to: t.to, ...(t.ranges ? { ranges: t.ranges } : {}), minutes: Math.round(pageCount(t) * mpp),
+        id: newId("P-"), title: t.title.trim(), fileId: bookId, from: t.from, to: t.to, ...(t.ranges ? { ranges: t.ranges } : {}), minutes: Math.max(1, Math.round(pageCount(t) * mpp * topicWeight(t, weights))),
       })));
       setList(miss.map(t => t.title).join("\n"));
       setListNote(hit.length
-        ? tr("Added {n} topics with their pages to the plan below.").replace("{n}", String(hit.length)) + (miss.length ? " " + tr("Not found in your book (kept here): {names}").replace("{names}", miss.map(t => t.title).join(" | ")) : "")
+        ? tr("Added {n} topics with their pages to the plan below. Time follows how dense their pages are.").replace("{n}", String(hit.length)) + (miss.length ? " " + tr("Not found in your book (kept here): {names}").replace("{names}", miss.map(t => t.title).join(" | ")) : "")
         : tr("None of these topics were found in this book."));
     } catch { setListNote(tr("Could not read this book.")); }
   }

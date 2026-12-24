@@ -125,6 +125,20 @@ export function matchTopics(list: ListTopic[], pages: string[]): FoundTopic[] {
   });
 }
 
+/** How heavy each page is to study, from how much text it holds against the book's usual page (median): 1 = usual, between 0.6 and 1.8.
+ *  A text-packed page takes longer than a page with a figure and a few lines. All 1 when the book has no text (scanned). */
+export function pageWeights(pages: string[]): number[] {
+  const counts = pages.map(p => (p.trim() ? p.trim().split(/\s+/).length : 0)), full = counts.filter(c => c > 20).sort((a, b) => a - b);
+  if (full.length < 5) return pages.map(() => 1);
+  const usual = full[(full.length - 1) >> 1];
+  return counts.map(c => Math.round(Math.min(1.8, Math.max(0.6, c / usual)) * 100) / 100);
+}
+/** The average weight of a topic's pages. */
+export const topicWeight = (t: { from?: number; to?: number; ranges?: [number, number][] }, w: number[]) => {
+  const ps = topicRanges(t).flatMap(([x, y]) => Array.from({ length: y - x + 1 }, (_, i) => w[x + i - 1] ?? 1));
+  return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : 1;
+};
+
 /** Pages a topic covers: its separate ranges when it has them, else from..to. */
 export const topicRanges = (t: { from?: number; to?: number; ranges?: [number, number][] }): [number, number][] => t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to]] : [];
 export const pageCount = (t: { from?: number; to?: number; ranges?: [number, number][] }) => topicRanges(t).reduce((a, [x, y]) => a + y - x + 1, 0);

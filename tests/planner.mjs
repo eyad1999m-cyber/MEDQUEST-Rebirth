@@ -298,3 +298,14 @@ PDF(133-135)`);
   assert.deepEqual(measuredPace({ 1: 240, 2: 300, 3: 270, 4: 5 }, 3), { pages: 3, minutes: 4.5, pace: 1.5 }); // 4 min, 4.5 min, 5 min: median 4.5; the 5 s skim is ignored
   assert.equal(measuredPace({ 1: 240, 2: 300 }, 3), null);
 }
+
+// page weights: dense pages weigh more than light ones, scanned books weigh 1
+{
+  const { pageWeights, topicWeight } = await import("../src/planner/scanTopics.ts");
+  const dense = Array(100).fill("word").join(" "), light = Array(50).fill("word").join(" ");
+  const pages = [dense, dense, dense, dense, dense, dense, light, light, dense, dense];
+  const w = pageWeights(pages);
+  assert.deepEqual([w[0], w[6]], [1, 0.6]);
+  assert.ok(topicWeight({ from: 7, to: 8 }, w) < topicWeight({ from: 1, to: 2 }, w));
+  assert.deepEqual(pageWeights(["", "", ""]), [1, 1, 1]);
+}
