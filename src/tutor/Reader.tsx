@@ -727,9 +727,9 @@ export default function Reader({
     const seen = () => { last = Date.now(); }, evs = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchstart"];
     evs.forEach(e => document.addEventListener(e, seen, { capture: true, passive: true }));
     const t = setInterval(() => {
-      const idle = Date.now() - last, counting = document.visibilityState === "visible" && activeRef.current && idle < 240000;
+      const idle = Date.now() - last, limit = document.hasFocus() ? 240000 : 600000, counting = document.visibilityState === "visible" && activeRef.current && idle < limit; // shortcut: split screen (page visible, other app focused) gets 10 min, as the student studies beside it
       setTiming(counting);
-      if (idle >= 240000) secs = 0; // 4 minutes without any movement: this unfinished visit is wiped
+      if (idle >= limit) secs = 0; // 4 minutes without any movement: this unfinished visit is wiped
       if (document.visibilityState === "visible" && activeRef.current) { away = 0; if (counting) secs++; } else if (++away === 181) secs = 0;
     }, 1000);
     return () => { clearInterval(t); evs.forEach(e => document.removeEventListener(e, seen, true)); addPageTime(file.id, page, secs); };
