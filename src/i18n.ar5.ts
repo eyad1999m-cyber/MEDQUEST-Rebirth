@@ -1,5 +1,14 @@
 // Arabic strings, part 5: sweep of remaining UI text (errors, rooms, reader, specialties, legal fragments).
 export const ar5: Record<string, string> = {
+  "Global room": "غرفة عامة",
+  "Global rooms": "الغرف العامة",
+  "Make global": "خليها عامة",
+  "Stop listing": "وقف العرض",
+  "Refresh": "تحديث",
+  "players": "لاعبين",
+  "The host closed the room.": "صاحب الغرفة قفل الغرفة.",
+  "Leave the room? It closes for everyone.": "تخرج من الغرفة؟ هتتقفل لكل اللي فيها.",
+  "No global rooms right now. Open one and others can join you.": "مفيش غرف عامة دلوقتي. افتح واحدة وغيرك يدخل معاك.",
   "A natural voice was found on this device.": "لقينا صوت طبيعي على جهازك.",
   "About this demo": "عن النسخة التجريبية",
   "Account created. Open the confirmation link we emailed you, then sign in here.": "الحساب اتعمل. افتح رابط التأكيد اللي بعتناهولك على الإيميل وبعدين سجّل دخول هنا.",
