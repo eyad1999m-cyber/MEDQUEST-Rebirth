@@ -10,7 +10,7 @@ import {
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
-import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
+import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
@@ -299,7 +299,7 @@ function startSelect(e: React.PointerEvent, layer = e.currentTarget as HTMLEleme
 /** One page's picture and text, drawn only while it is near the screen. */
 function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), text = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false), [reading, setReading] = useState(false), cb = useRef({ drawn, failed, found });
+  const [near, setNear] = useState(false), [reading, setReading] = useState<"" | "now" | "failed">(""), cb = useRef({ drawn, failed, found });
   cb.current = { drawn, failed, found };
   useEffect(() => {
     const el = box.current!;
@@ -327,22 +327,23 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
       await Promise.all([task.promise, tl.render()]);
       if (!cancelled) cb.current.drawn();
       // A scanned page has no text: read it on this device (once, then it is kept) and lay invisible words over the picture.
-      if (!cancelled && (t.textContent ?? "").trim().length < 3) {
-        setReading(true);
+      const own = (t.textContent ?? "").trim();
+      if (!cancelled && onlyPicture(own)) {
+        setReading("now");
         try {
           let words = await cachedWords(ocrKey, n);
           if (!words) {
             words = (await readPicture(() => pictureOf(p), () => !cancelled)) ?? undefined;
-            if (words) cacheWords(ocrKey, n, words);
+            if (words?.length) cacheWords(ocrKey, n, words); // an empty answer may be a page that failed to draw: try again next time
           }
-          if (words && !cancelled) { paintWords(t, words, viewport.width, viewport.height); cb.current.found(n, ocrText(words)); }
-        } catch { /* the page stays a picture: Select an area still works */ }
-        setReading(false);
+          setReading("");
+          if (words && !cancelled && ocrText(words).length > own.length) { paintWords(t, words, viewport.width, viewport.height); cb.current.found(n, ocrText(words)); }
+        } catch (e) { console.warn("ocr", e); setReading("failed"); } // the page stays a picture: Select an area still works
       }
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
   }, [near, doc, n, zoom, ocrKey]);
-  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={e => startSelect(e)} />{reading && <small className="ocr-badge">{i18n("Reading the text…")}</small>}</div>;
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={e => startSelect(e)} />{reading && <small className="ocr-badge">{i18n(reading === "now" ? "Reading the text…" : "The text of this page could not be read. Use Select an area.")}</small>}</div>;
 }
 
 export default function Reader({
@@ -760,7 +761,7 @@ export default function Reader({
   }
 
   /** A scanned page was read: its text joins search and the AI's page context. */
-  function foundText(n: number, text: string) { setTexts(l => (l[n - 1]?.trim() ? l : Object.assign([...l], { [n - 1]: text }))); }
+  function foundText(n: number, text: string) { setTexts(l => (!onlyPicture(l[n - 1] ?? "") ? l : Object.assign([...l], { [n - 1]: text }))); }
 
   // ---- selection ----
   function captureSelection() {
@@ -770,7 +771,8 @@ export default function Reader({
     const t = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>(".textLayer"), s = t?.closest<HTMLElement>(".sheet");
     if (!t || !s) return; // not inside one page's text
     const n = +s.dataset.page!;
-    const text = sel.toString().replace(/\s+/g, " ").trim();
+    // Words read from a scan are placed one by one, and the browser drops the spaces between them: take the text itself.
+    const text = (t.querySelector(".ocr-word") ? range.cloneContents().textContent ?? "" : sel.toString()).replace(/\s+/g, " ").trim();
     if (!text) return;
     const box = s.getBoundingClientRect(), rects = [...range.getClientRects()];
     const last = rects.filter(r => r.width > 0.5).at(-1); // a triple click ends in an empty rect at the next block: skip it

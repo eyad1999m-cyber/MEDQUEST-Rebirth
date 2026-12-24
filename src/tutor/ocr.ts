@@ -90,17 +90,20 @@ export function ocrText(words: OcrWord[]) {
   }).join("")).join("\n");
 }
 
+/** A page is still a picture when all its text is a stamp: scanner apps print a line such as "Scanned with CamScanner", and some add a page number. */
+export const onlyPicture = (text: string) => text.trim().length < 40;
+
 /** Reads the first pages of a book that has no text, so its contents can be found. Already-read pages come from the cache. */
 export async function readFront(doc: PDFDocumentProxy, fileId: string, texts: string[], count = 24) {
   const out = [...texts];
   let seen = false; // contents pages are in a row: stop at the first page after them
   for (let i = 0; i < Math.min(count, out.length); i++) {
     if (seen && indexEntries(out[i - 1]).length < 3) break;
-    if (out[i].trim().length > 3) continue;
+    if (!onlyPicture(out[i])) continue;
     let words = await cachedWords(fileId, i + 1);
     if (!words) {
       words = (await readPicture(async () => pictureOf(await doc.getPage(i + 1)), () => true)) ?? undefined;
-      if (words) cacheWords(fileId, i + 1, words);
+      if (words?.length) cacheWords(fileId, i + 1, words);
     }
     if (words) out[i] = ocrText(words);
     if (indexEntries(out[i]).length >= 3) seen = true;
@@ -111,18 +114,18 @@ export async function readFront(doc: PDFDocumentProxy, fileId: string, texts: st
 export async function readAhead(doc: PDFDocumentProxy, fileId: string, texts: string[], from: number, count = 3, careful = false) {
   const out = [...texts];
   for (let i = from; i < Math.min(from + count, out.length); i++) {
-    if (out[i].trim().length > 3 && !careful) continue;
+    if (!onlyPicture(out[i]) && !careful) continue;
     // careful (pages the student chose): read again, larger and with more contrast, ignoring an earlier quick reading
     let words = careful ? undefined : await cachedWords(fileId, i + 1);
     if (!words) {
       words = (await readPicture(async () => pictureOf(await doc.getPage(i + 1), careful ? 2600 : 1800, careful), () => true)) ?? undefined;
-      if (words) cacheWords(fileId, i + 1, words);
+      if (words?.length) cacheWords(fileId, i + 1, words);
     }
     if (words) out[i] = ocrText(words);
   }
   return out;
 }
 /** True when the first pages carry no text at all: a scanned book. */
-export const looksScanned = (texts: string[]) => texts.length > 0 && texts.slice(0, 8).filter(t => t.trim().length < 3).length >= Math.min(6, texts.length);
+export const looksScanned = (texts: string[]) => texts.length > 0 && texts.slice(0, 8).filter(onlyPicture).length >= Math.min(6, texts.length);
 
 export { cleanWords, columnOrder } from "./ocrWords";
