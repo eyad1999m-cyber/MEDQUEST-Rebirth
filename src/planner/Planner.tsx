@@ -13,6 +13,7 @@ import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
   PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
+import { bump } from "../achievements/engine";
 import "./planner.css";
 import { tr } from "../i18n";
 
@@ -242,7 +243,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
             <button type="button" disabled={!bookId} onClick={() => {
               const r = measuredPace(readPageTimes(bookId), mpp);
               if (!r) return setTestNote(tr("Not enough yet: read at least 3 pages for 30 seconds or more each."));
-              setPace(String(r.pace));
+              setPace(String(r.pace)); bump(localStorage, "plan.speed");
               setTestNote(tr("You take about {m} min a page ({n} pages). Pace set to ×{p}.").replace("{m}", String(r.minutes)).replace("{n}", String(r.pages)).replace("{p}", String(r.pace)));
             }}>{tr("Check my result")}</button>
           </div>
@@ -502,7 +503,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
           <small>{mine ? tr("You take about {m} min a page ({n} pages measured). The plan uses ×{p}.").replace("{m}", String(mine.minutes)).replace("{n}", String(mine.pages)).replace("{p}", String(plan.pace ?? 1)) : tr("Not measured yet. Read 3 pages in the reader (30 seconds or more each); the reader times every page.")}</small>
           <div className="pl-row">
             <button type="button" onClick={() => openInReader(speedBook.fileId!, speedBook.from)}>{tr("Start a test in the reader")}</button>
-            {fit !== null && fit !== (plan.pace ?? 1) && <button type="button" onClick={() => { const p = { ...plan, pace: fit }; update(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p); }}>{tr("Use my speed (×{p})").replace("{p}", String(fit))}</button>}
+            {fit !== null && fit !== (plan.pace ?? 1) && <button type="button" onClick={() => { bump(localStorage, "plan.speed"); const p = { ...plan, pace: fit }; update(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p); }}>{tr("Use my speed (×{p})").replace("{p}", String(fit))}</button>}
           </div>
         </div>}
         <label className="pl-review-days">Hours a day (most)

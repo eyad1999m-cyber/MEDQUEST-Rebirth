@@ -715,7 +715,7 @@ export default function Reader({
     }, READ_AFTER_MS);
     return () => clearTimeout(t);
   }, [file, page, active]);
-  const activeRef = useRef(active);
+  const activeRef = useRef(active), [timing, setTiming] = useState(false);
   activeRef.current = active;
   // Time on each page (while the tab is visible) feeds the Study Plan's pace.
   useEffect(() => {
@@ -727,7 +727,9 @@ export default function Reader({
     const seen = () => { last = Date.now(); }, evs = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchstart"];
     evs.forEach(e => document.addEventListener(e, seen, { capture: true, passive: true }));
     const t = setInterval(() => {
-      if (document.visibilityState === "visible" && activeRef.current) { away = 0; if (Date.now() - last < 300000) secs++; } else if (++away === 181) secs = 0;
+      const counting = document.visibilityState === "visible" && activeRef.current && Date.now() - last < 300000;
+      setTiming(counting);
+      if (document.visibilityState === "visible" && activeRef.current) { away = 0; if (counting) secs++; } else if (++away === 181) secs = 0;
     }, 1000);
     return () => { clearInterval(t); evs.forEach(e => document.removeEventListener(e, seen, true)); addPageTime(file.id, page, secs); };
   }, [file, page]);
@@ -1586,6 +1588,7 @@ export default function Reader({
           <button className="redo" title={i18n("Redo")} disabled={!undone.current.length} onClick={() => stepBack(undone.current, done.current, false)}><Redo2 /></button>
         </div>
         <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
+        {file && <i className={"time-dot" + (timing ? " on" : "")} role="status" title={timing ? i18n("Timing this page for your Study Plan") : i18n("Page timer paused: move, scroll or write to resume")} />}
         <div className="tool-bar" role="toolbar" aria-label={i18n("Page tools")}>
           {bar.map(([t, l, Icon]) => (
             <button key={t} data-tour={t} aria-pressed={taken === t} disabled={!file} title={taken === t && sheets[t] ? i18n("Settings") : i18n(l)} onClick={() => take(t)}>

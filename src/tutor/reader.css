@@ -563,6 +563,8 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 }
 
 /* Top bar: the page tools in the middle, like a notes app */
+.time-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--muted, #8a93a8); opacity: .55; }
+.time-dot.on { background: #5eead4; opacity: 1; box-shadow: 0 0 8px #5eead4; }
 .reader-top { position: relative; z-index: 8; container-type: inline-size; }
 .reader-top .reader-bar { flex-wrap: nowrap; gap: 8px; padding: 6px 10px; }
 .reader-top .reader-name { flex: 0 1 140px; }

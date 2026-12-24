@@ -365,6 +365,7 @@ export const ar5: Record<string, string> = {
   "The games ask you questions from your own books. Add a question book in the Library and its lectures show up here.": "الألعاب بتسألك من كتبك أنت. ضيف كتاب أسئلة في المكتبة ومحاضراته هتظهر هنا.",
   "Already added one? The games need questions with four choices or more and an answer key.": "ضفت كتاب خلاص؟ الألعاب محتاجة أسئلة ليها أربع اختيارات أو أكتر ومعاها الإجابات.",
   "No book open": "مفيش كتاب مفتوح",
+  "Timing this page for your Study Plan": "بيتحسب وقت الصفحة دي لخطة المذاكرة", "Page timer paused: move, scroll or write to resume": "عدّاد الصفحة واقف: حرّك أو اسكرول أو اكتب عشان يكمّل",
   "Open a PDF here, or add your books in the Library. Then select any words to explain or translate them.": "افتح ملف PDF من هنا، أو ضيف كتبك في المكتبة. وبعدها حدد أي كلام عشان تشرحه أو تترجمه.",
   "Type a word, a question or a whole paragraph.": "اكتب كلمة أو سؤال أو فقرة كاملة.",
   "Answer {n} questions right before you lose {h} hearts.": "جاوب {n} سؤال صح قبل ما تخسر {h} قلوب.", "Hint: see {lecture}.": "تلميح: شوف {lecture}.",

@@ -88,7 +88,7 @@ export const steps: Step[] = [
     body: ["A planet changes colour as you go: viewed, studied, then mastered. Tap one to open its page, mark it and earn coins and XP, or link it to a related topic. A planet with cards due asks to be reviewed.", "لون الكوكب بيتغير معاك: شفتها، وبعدين ذاكرتها، وبعدين أتقنتها. اضغط على الكوكب تفتح صفحته أو تعلّم عليه وتاخد كوينز وXP، أو تربطه بموضوع قريب منه. والكوكب اللي عليه بطاقات ميعادها جه بيطلب مراجعة."] },
   tips("My Studies", ".my-studies", [["My Studies", 0], ["My Studies", 2]]),
   { page: "Study Plan", at: [".planner"], title: ["Study Plan", "خطة المذاكرة"],
-    body: ["You can make your study plan from here whenever you like.", "تقدر تعمل خطة مذاكرتك من هنا في أي وقت."] },
+    body: ["You can make your study plan from here whenever you like. It learns your reading speed by itself while you read in Professor AI.", "تقدر تعمل خطة مذاكرتك من هنا في أي وقت. وبتتعلم سرعة قراءتك لوحدها وانت بتقرا في الأستاذ الذكي."] },
   { page: "Practice", at: [".pr-modes"], title: ["Practice in peace", "اتدرب براحتك"],
     body: ["Solve your question book chapter by chapter, and review your flashcards. Practice is for learning only: no XP and no coins.", "حل كتاب الأسئلة بتاعك فصل فصل، وراجع بطاقاتك. التدريب للتعلّم بس: من غير XP ولا كوينز."] },
   tips("Practice", ".pr-modes", [["Practice", 0], ["Practice", 1]]),
