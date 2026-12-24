@@ -56,6 +56,9 @@ export const readerLesson: Step[] = [
     ["Highlights, notes, bookmarks and covers in one list, by lecture and page. The eye hides a kind from the page, your drawings too.", "التظليلات والملاحظات والعلامات والأغلفة في قايمة واحدة، بالمحاضرة والصفحة. والعين بتخفي أي نوع من الصفحة، ورسوماتك كمان."],
     ["Press a colour to see only its highlights. You can press more than one.", "اضغط على لون تشوف تظليلاته بس. وتقدر تختار أكتر من لون."],
     ["Customise colours: add a colour of your own and name it.", "خصّص الألوان: ضيف لون من عندك وسمّيه."]]), reader: { panel: "list" }, point: '[data-tour="layers"]' },
+  { ...stop("Professor AI", [".reader", ".study-split"], ["Your study notebook", "دفتر المذاكرة"], [
+    ["Lined pages beside the book. Write on them with the pen, a finger or the mouse.", "صفحات مسطرة جنب الكتاب. اكتب فيها بالقلم أو بصباعك أو بالماوس."],
+    ["Every page is saved with your notes, with the number of the book page you were on.", "كل صفحة بتتحفظ مع ملاحظاتك، ومعاها رقم صفحة الكتاب اللي كنت فيها."]]), reader: {}, point: '[data-tour="notebook"]' },
   { ...stop("Professor AI", [".reader", ".study-split"], ["Record while you write", "سجّل وأنت بتكتب"], [
     ["Press the microphone and keep writing. When you play it, your writing comes back with the voice.", "اضغط على المايك وكمّل كتابة. لما تشغّل التسجيل، كتابتك بترجع مع الصوت."],
     ["The recording stays on this device.", "التسجيل بيفضل على جهازك."]]), reader: { panel: "voice" }, point: '[data-tour="voice"]' },

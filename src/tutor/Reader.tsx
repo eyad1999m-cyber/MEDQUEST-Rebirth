@@ -7,7 +7,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
-  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
@@ -17,11 +17,12 @@ import { loadPiper, piperReady, piperSay } from "./piper";
 import { closedArea, curvePath, inside, nibPath, pressed, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
 import { effect, writing } from "./penSound";
 import { RowDemo, ScribbleDemo, ToolDemo, VoiceDemo } from "./ToolDemo";
+import { NotePaper, Notebook } from "./Notebook";
 import { clock, deleteClips, useVoice } from "./voice";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
-  type Annotation, type Category, type Drawing, type Highlight, type Kind, type Level, type Quote, type ReaderContext,
+  type Annotation, type Category, type Drawing, type Highlight, type Kind, type Level, type Note, type Quote, type ReaderContext,
   type Rect, type Tool,
 } from "./annotations";
 import {
@@ -369,6 +370,7 @@ export default function Reader({
     [zoom, setZoom] = useState(1),
     [error, setError] = useState(""),
     [notes, setNotes] = useState<Annotation[]>([]),
+    [inkPage, setInkPage] = useState<Note | null>(null), // the notebook is open, starting at this page
     [shown, setShown] = useState<Set<Chip>>(() => new Set(kinds.map(k => k[0]))),
     [panel, setPanel] = useState<"" | "files" | "search" | "list" | "topics" | "voice">(""),
     [query, setQuery] = useState(""),
@@ -488,6 +490,7 @@ export default function Reader({
         // First open of a book with its own contents: list them as topics straight away.
         if (!readBook(id)?.topics.length && entries.length) saveBook({ fileId: id, fileName: name, read: saved?.read ?? [], topics: topicsFromOutline(entries, doc.numPages) });
       }, () => setOutline([]));
+      setInkPage(null);
       setNotes(await listAnnotations(id).catch(() => []));
     } catch (e) {
       console.error("Reader: PDF open failed", e);
@@ -814,7 +817,7 @@ export default function Reader({
   function group(run: () => void) { done.current.push([]); oneStep.current = true; run(); oneStep.current = false; if (!done.current.at(-1)?.length) done.current.pop(); }
   function record(c: Change) {
     const a = c.now ?? c.was;
-    if (a?.kind !== "drawing" && a?.kind !== "highlight") return; // notes and bookmarks are edited in their own list
+    if (a?.kind !== "drawing" && a?.kind !== "highlight" && !(a?.kind === "note" && a.ink)) return; // typed notes and bookmarks are edited in their own list
     if (oneStep.current && done.current.length) done.current.at(-1)!.push(c); else done.current.push([c]);
     if (done.current.length > 200) done.current.shift();
     undone.current = [];
@@ -1427,6 +1430,9 @@ export default function Reader({
 
   /** Jumps to a page from the list; on a phone the list covers the page, so it closes. */
   const jumpTo = (n: number) => { go(n); if (isPhone()) setPanel(""); };
+  /** The study notebook at one of its pages; with none given, the last page written for this book page, or a new one. */
+  const inkNotes = sortForList(notes).filter((a): a is Note => a.kind === "note" && !!a.ink), freshInk = (): Note => ({ ...base(), kind: "note", body: "", ink: [] });
+  const openBook = (a?: Note) => { if (!file) return; endTyping(); clearSelection(); setPanel(""); setInkPage(a ?? inkNotes.filter(x => x.page === page).at(-1) ?? freshInk()); };
   const annItem = (a: Annotation) => (
         <li key={a.id} className={a.kind}>
           <div className="row">
@@ -1458,6 +1464,8 @@ export default function Reader({
               <div className="row"><button className="primary">{i18n("Save")}</button><button type="button" onClick={() => setEditing(null)}>{i18n("Cancel")}</button></div>
             </form>
           ) : (
+            a.kind === "note" && a.ink ? <button className="nb-thumb" title={i18n("Open the notebook")} onClick={() => openBook(a)}>
+              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} draw={strokeEl} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
             <p dir="auto" data-own={a.kind === "drawing" && !a.text ? undefined : ""} onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
               {label(a) || <em>{i18n("Empty note. Click to write.")}</em>}
             </p>
@@ -1734,6 +1742,7 @@ export default function Reader({
             <hr />
             <button title={i18n("Bookmark this page")} disabled={!file} onClick={addBookmark}><BookmarkPlus /><small>{i18n("Bookmark")}</small></button>
             <button title={i18n("Add a page note")} disabled={!file} onClick={() => addNote()}><StickyNote /><small>{i18n("Note")}</small></button>
+            <button data-tour="notebook" title={i18n("Study notebook: write with the pen")} disabled={!file} aria-pressed={!!inkPage} onClick={() => inkPage ? setInkPage(null) : openBook()}><NotebookPen /><small>{i18n("Notebook")}</small></button>
             <button title={i18n("Select an area (scanned books)")} disabled={!file} aria-pressed={area && !areaTr} onClick={() => { endTyping(); setArea(!(area && !areaTr)); setAreaTr(false); setDraw(false); setSheet(""); clearSelection(); }}><Scan /><small>{i18n("Area")}</small></button>
             <button className={voiceNotes.recording ? "on-air" : undefined} data-tour="voice" title={i18n("Voice recordings")} disabled={!file} aria-expanded={panel === "voice"} onClick={() => setPanel(panel === "voice" ? "" : "voice")}><Mic /><small>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</small></button>
             <button className="rail-help" title={i18n("The tools of the reader, one by one")} disabled={!file} onClick={() => dispatchEvent(new CustomEvent(LESSON_EVENT, { detail: readerLesson }))}><CircleHelp /><small>{i18n("How to use")}</small></button>
@@ -1857,7 +1866,7 @@ export default function Reader({
                 {here.map((a, i) => a.kind === "note" || a.kind === "bookmark" ? (
                   <button key={a.id} className={"pin " + a.kind} title={label(a) || "Empty note"}
                     style={a.kind === "note" && a.rects?.[0] ? { left: `calc(${(a.rects[0].x + a.rects[0].w) * 100}% + 2px)`, top: a.rects[0].y * 100 + "%" } : { right: 6, top: 6 + i * 30 }}
-                    onClick={() => { setPanel("list"); setFilter(a.kind); setEditing({ id: a.id, value: label(a) }); }}>
+                    onClick={() => { if (a.kind === "note" && a.ink) { openBook(a); return; } setPanel("list"); setFilter(a.kind); setEditing({ id: a.id, value: label(a) }); }}>
                     {a.kind === "note" ? <StickyNote /> : <Bookmark />}
                   </button>
                 ) : null)}
@@ -2070,6 +2079,8 @@ export default function Reader({
             </ul>
           </aside>
         )}
+        {inkPage && file && <Notebook key={inkPage.id} pages={inkNotes} start={inkPage} fresh={freshInk} save={a => save(a, false)} remove={id => { remove(id); setNotice(i18n("Notebook page deleted. Undo at the top brings it back.")); }}
+          close={() => setInkPage(null)} go={go} draw={strokeEl} pen={pen} />}
         {panel === "list" && (
           <aside className="reader-panel">
             <div className="split"><h3>{i18n("Annotations")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
