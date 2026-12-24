@@ -235,3 +235,10 @@ console.log("planner ok");
   const l = parseTopicList("L34. Only one title\nPDF(84-87)\nPDF(130-131)");
   assert.deepEqual(l.map(t => [t.title, t.pdf]), [["L34. Only one title", [84, 87]], ["", [130, 131]]]);
 }
+
+// dash-bulleted lines, one-page PDF lines and "From p99 to" with no end
+{
+  const { parseTopicList } = await import("../src/planner/scanTopics.ts");
+  const l = parseTopicList("L31. GDM, cardiac disease\nL32. Second\nL33. Third\n-From p99 to\n-From p118 to\n-P126\n-PDF(105-106)\n-PDF(124-127)\n-PDF(132)");
+  assert.deepEqual(l.map(t => [t.title.slice(0, 3), t.pdf]), [["L31", [105, 106]], ["L32", [124, 127]], ["L33", [132, 132]]]);
+}

@@ -31,7 +31,7 @@ const STOP = new Set(["the", "and", "for", "with", "of", "in", "to", "a", "an", 
 const words = (s: string) => s.toLowerCase().replace(/^\s*(?:lecture|lec|l)\s*\d+\s*[.:)\-]*/, "").replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").split(" ").filter(w => w && !STOP.has(w));
 
 export type ListTopic = { title: string; hint?: number; pdf?: [number, number] };
-const RANGE = "(\\d{1,4})\\s*(?:-|\u2013|to)\\s*p?\\.?\\s*(\\d{1,4})";
+const RANGE = "(\\d{1,4})(?:\\s*(?:-|\u2013|to)\\s*p?\\.?\\s*(\\d{1,4}))?"; // one page, a range, or "from p99 to" with no end
 const PDF_LINE = new RegExp("^\\s*pdf\\b[\\s:(=-]*" + RANGE, "i"), BOOK_LINE = new RegExp("^\\s*(?:from\\s+)?(?:pp?\\.?|pages?)\\s*" + RANGE, "i");
 /** Lines the student pastes: "Ectopic pregnancy", or with a page from someone else's copy: "Ectopic pregnancy ... 9" / "Ectopic pregnancy p. 9".
  *  A topic can be followed by "From p47 to p53" (the other copy's pages, only a hint) and "PDF (53-59)" (the pages in the student's own PDF, used as they are). */
@@ -39,13 +39,13 @@ export function parseTopicList(text: string): ListTopic[] {
   const out: ListTopic[] = [], pdfs: { r: [number, number]; after: number }[] = [], books: { n: number; after: number }[] = [];
   // Several lectures pasted on one line ("L34. ... L35. ...") are separate topics.
   for (const raw of text.split(/\r?\n/).flatMap(x => x.split(/\s+(?=L\s?\d{1,3}\s*[.:)]\s)/))) {
-    const l = raw.replace(/^\s*(?:[-*\u2022]|\d{1,2}[.)])\s+/, "").trim();
+    const l = raw.replace(/^\s*(?:[-*\u2022\u2013\u2014]+|\d{1,2}[.)])\s*/, "").trim();
     if (!l) continue;
     const pdf = l.match(PDF_LINE), book = l.match(BOOK_LINE);
     const orphan = !out.length || out[out.length - 1].title === ""; // only page lines: each one is a topic by itself
-    if (pdf && orphan) { out.push({ title: "", pdf: [+pdf[1], Math.max(+pdf[1], +pdf[2])] }); continue; }
-    if (book && orphan) { out.push({ title: "", pdf: [+book[1], Math.max(+book[1], +book[2])] }); continue; }
-    if (pdf && out.length) { pdfs.push({ r: [+pdf[1], Math.max(+pdf[1], +pdf[2])], after: out.length }); continue; }
+    if (pdf && orphan) { out.push({ title: "", pdf: [+pdf[1], Math.max(+pdf[1], +(pdf[2] ?? pdf[1]))] }); continue; }
+    if (book && orphan) continue; // the other copy's pages alone say nothing about this PDF
+    if (pdf && out.length) { pdfs.push({ r: [+pdf[1], Math.max(+pdf[1], +(pdf[2] ?? pdf[1]))], after: out.length }); continue; }
     if (book && out.length) { books.push({ n: +book[1], after: out.length }); continue; }
     const m = l.match(/^(.*?)[\s.\u2026_\-:]*(?:p\.?|pp\.?|page)?\s*(\d{1,4})\s*$/i);
     const t = m && m[1].trim().length >= 3 ? { title: m[1].trim().replace(/[\s.\u2026_\-:]+$/, ""), hint: +m[2] } : { title: l.replace(/[\s.\u2026_\-:]+$/, "") };
