@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closedArea, curvePath, inside, nibPath, shapePoints, shapes, smoothing, steady } from "../src/tutor/inkPath.ts";
+import { closedArea, curvePath, inside, nibPath, pressed, shapePoints, shapes, smoothing, steady } from "../src/tutor/inkPath.ts";
 
 const shaky = Array.from({ length: 201 }, (_, i) => [0.1 + i * 0.003, 0.5 + (i % 2 ? 0.003 : -0.003)]);
 const shake = (pts) => Math.max(...pts.slice(20, -20).map((p) => Math.abs(p[1] - 0.5)));
@@ -45,4 +45,14 @@ test("a tap paints a closed area only, and its outline follows the lines", () =>
   wall.fill(1);
   for (const [x, y] of [[3, 3], [4, 3], [4, 4], [5, 4], [5, 5], [4, 5], [3, 5], [3, 4 + 2]]) wall[y * w + x] = 0;
   assert.ok(closedArea(wall, w, h, 3, 3).length >= 4); // a crooked area ends its walk
+});
+
+test("a harder press makes a wider line, and pressure can be turned off", () => {
+  const widths = [0.05, 0.2, 0.35, 0.6, 1].map((f) => pressed(f, 1));
+  assert.deepEqual([...widths].sort((a, b) => a - b), widths);
+  assert.ok(widths[0] < 0.6 && widths[4] > 1.4 && Math.abs(widths[2] - 1) < 0.1);
+  assert.equal(pressed(0.9, 0), 1);
+  assert.ok(pressed(0.3, 1, 1) > 2 * pressed(0.3, 1));
+  const line = Array.from({ length: 40 }, (_, i) => [i * 3, 50]), tall = (press) => { const ys = nibPath(line, 10, "ball", press).match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2); return Math.max(...ys) - 50; };
+  assert.ok(tall(line.map(() => 1.5)) > 1.8 * tall(line.map(() => 0.6)));
 });

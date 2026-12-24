@@ -48,21 +48,28 @@ function curve(pts: Pt[], start: "M" | "L") {
 }
 export const curvePath = (pts: Pt[]) => curve(pts, "M");
 
+/** How wide the line is under this much pressure, against the chosen width: a light touch about half, everyday writing about the chosen width, a hard press half as much again. `feel`: 0 no change with pressure, 1 the whole of it. A pencil laid on its side (tilt 0 to 1) also gets wider. */
+export function pressed(force: number, feel: number, tilt = 0) {
+  return Math.round((1 + (0.4 + 1.15 * Math.min(1, Math.max(0, force)) ** 0.7 - 1) * feel) * (1 + tilt * 1.6) * 100) / 100;
+}
+
 /** The outline of a stroke whose width changes along the way. ball: thinner where the hand is fast and at both ends. felt: a slanted flat nib, wide one way and narrow the other; fountain: the same, sharper. calligraphy: heavy going down, a hair going across, pointed ends. */
-export function nibPath(pts: Pt[], width: number, nib: "ball" | "felt" | "fountain" | "calligraphy"): string {
-  const p = pts.filter((q, i) => !i || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 0.3), last = p.length - 1;
+export function nibPath(pts: Pt[], width: number, nib: "ball" | "felt" | "fountain" | "calligraphy", press?: number[]): string {
+  const kept = pts.map((_, i) => i).filter(i => !i || Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > 0.3), p = kept.map(i => pts[i]), last = p.length - 1;
   if (last < 2) return "";
   const step = p.map((q, i) => (i ? Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0)), long = step.reduce((a, b) => a + b, 0), usual = long / last;
   let run = 0;
-  const size = p.map((_, i) => {
+  const thick = (i: number) => {
     run += step[i];
     const a = p[Math.max(0, i - 1)], b = p[Math.min(last, i + 1)], turn = Math.atan2(b[1] - a[1], b[0] - a[0]), near = Math.min(run, long - run) / Math.max(1, Math.min(width * 3, long / 3));
     if (nib === "felt") return 0.72 + 0.6 * Math.abs(Math.sin(turn + Math.PI / 4));
     if (nib === "fountain") return 0.35 + 1.05 * Math.abs(Math.sin(turn + Math.PI / 4));
     if (nib === "calligraphy") return Math.min(1, 0.12 + near) * (0.4 + 1.1 * Math.max(0, Math.sin(turn)) + 0.35 * Math.max(0, -Math.sin(turn)));
+    if (press) return Math.min(1, 0.6 + near); // the hand itself makes it thick and thin
     const end = Math.min(1, 0.45 + near);
     return end * Math.max(0.72, Math.min(1.2, 1.3 - 0.3 * ((step[i] || usual) / usual)));
-  });
+  };
+  const size = p.map((_, i) => thick(i) * (press?.[kept[i]] ?? 1));
   const left: Pt[] = [], right: Pt[] = [];
   p.forEach((q, i) => {
     const near = size.slice(Math.max(0, i - 3), i + 4), half = (width / 2) * (near.reduce((a, b) => a + b, 0) / near.length); // no sudden steps in width

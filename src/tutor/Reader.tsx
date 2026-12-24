@@ -1,7 +1,7 @@
 import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
 import { READER_EVENT } from "../guide/tour";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, Wand2, Upload,
@@ -12,7 +12,7 @@ import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanv
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
-import { closedArea, curvePath, inside, nibPath, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
+import { closedArea, curvePath, inside, nibPath, pressed, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
 import { effect, writing } from "./penSound";
 import { RowDemo, ScribbleDemo, ToolDemo, VoiceDemo } from "./ToolDemo";
 import { clock, deleteClips, useVoice } from "./voice";
@@ -36,7 +36,7 @@ import { trf } from "../hospital/words";
 const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older versions; may still be remembered as the last file
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
-type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number; sound: boolean; fx: boolean; pop: boolean; laser: string; laserW: number; paint: string; paintOp: number; loop: "box" | "free"; takePen: boolean; takeMark: boolean; takeBox: boolean; shapeInk: string; shapeOp: number; shape: string; fill: boolean; txt: number }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
+type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number; sound: boolean; fx: boolean; pop: boolean; feel: number; laser: string; laserW: number; paint: string; paintOp: number; loop: "box" | "free"; takePen: boolean; takeMark: boolean; takeBox: boolean; shapeInk: string; shapeOp: number; shape: string; fill: boolean; txt: number }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
 export const penStyles: [string, string][] = [["ball", "Ball pen"], ["dashed", "Dashed"], ["fountain", "Fountain pen"], ["dotted", "Dotted"], ["calligraphy", "Calligraphy"], ["outline", "Outline"], ["tape", "Patterned tape"], ["shadow", "Shadow"], ["felt", "Felt tip"], ["pencil", "Writing pencil"], ["sketch", "Sketch pencil"], ["water", "Water brush"], ["glow", "Glow"], ["gold", "Golden"], ["rainbow", "Rainbow"], ["peach", "Peach"]]; // shown in two rows, column by column
 const metals: Record<string, string[]> = { gold: ["#8a5a00", "#ffd54a", "#fff3b0", "#e0a100", "#8a5a00"], rainbow: ["#ff3b5c", "#ffb020", "#ffe94a", "#33d17a", "#2f8cff", "#a04bff", "#ff3b5c"], peach: ["#e2475f", "#ff9a86", "#ffd9c2", "#ff7d8a", "#e2475f"] }; // these carry their own colours
 /** Pens a shape can be drawn with: not the ones whose width follows the hand. */
@@ -79,12 +79,15 @@ function onScreen(el: HTMLElement | null) {
 }
 const light = (c: string) => parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5, 7), 16) * 0.11; // 0 black, 255 white
 /** One pen stroke in its pen type, points in pixels (also used for the previews in the pen sheet). */
-function strokeEl(key: string, pts: Pt[], color: string, sw: number, style = "ball", opacity = 1, sharp?: string) { // sharp: the exact path of a shape, corners kept
+function strokeEl(key: string, pts: Pt[], color: string, sw: number, style = "ball", opacity = 1, sharp?: string, press?: number[]) { // sharp: the exact path of a shape, corners kept
   const d = sharp ?? curvePath(pts), line = (w: number, more?: React.SVGProps<SVGPathElement>) => <path d={d} stroke={color} strokeWidth={w} {...more} />;
   const long = pts.some(q => Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) > sw); // a tap is a dot in every pen
-  const nib = long && !sharp && (style === "ball" || style === "felt" || style === "fountain" || style === "calligraphy") ? nibPath(pts, sw * 0.8, style) : "";
+  const pencil = style === "pencil" || style === "sketch", thin = press?.length ? Math.min(...press) : 1;
+  if (!long && press?.length) sw *= [...press].sort((a, b) => a - b)[press.length >> 1];
+  const nib = !long || sharp ? "" : style === "ball" || style === "felt" || style === "fountain" || style === "calligraphy" ? nibPath(pts, sw * 0.8, style, press) : pencil && press ? nibPath(pts, sw * (style === "sketch" ? 1.8 : 1), "ball", press) : "";
   const inked = "ink-" + key, pattern = (size: number, inside: React.ReactNode) => <pattern id={inked} width={size} height={size} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 8})`}>{inside}</pattern>;
-  const body = nib ? <>{line(sw * (style === "calligraphy" ? 0.12 : style === "fountain" ? 0.3 : 0.5))}<path d={nib} stroke={color} strokeWidth={sw * (style === "calligraphy" ? 0.08 : 0.2)} style={{ fill: color }} /></> // the thin line under the shape closes the gaps a sharp turn leaves
+  const body = nib && pencil ? <>{pattern(36, <use href="#ink-grain" fill={color} />)}<path d={nib} stroke="none" style={{ fill: `url(#${inked})` }} /><path d={nib} stroke="none" fillOpacity={style === "sketch" ? 0.18 : 0.5} style={{ fill: color }} /></>
+    : nib ? <>{line(sw * thin * (style === "calligraphy" ? 0.12 : style === "fountain" ? 0.3 : 0.5))}<path d={nib} stroke={color} strokeWidth={sw * (style === "calligraphy" ? 0.08 : 0.2)} style={{ fill: color }} /></> // the thin line under the shape closes the gaps a sharp turn leaves
     : !long ? line(sw)
     : style === "dashed" ? line(sw, { strokeDasharray: `${sw * 3} ${sw * 2.6}` })
     : style === "dotted" ? line(sw * 1.25, { strokeDasharray: `0 ${sw * 2.4}` })
@@ -106,6 +109,32 @@ function markerEl(key: string, pts: Pt[], color: string, sw: number, style = "fr
     {style === "real" && <><pattern id={"ink-" + key} width={36} height={36} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 26} ${sw / 60})`}><use href="#ink-grain" fill={color} /></pattern>
       <path {...own} stroke={`url(#ink-${key})`} style={{ opacity: opacity * 0.6, strokeLinecap: cap, pointerEvents: "none" }} /></>}</g>;
 }
+const px = (pts: Pt[], w: number, h: number) => pts.map(([x, y]): Pt => [x * w, y * h]);
+const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
+const shapeEl = (key: string, a: Pick<Drawing, "color" | "width" | "style" | "fill" | "ink" | "opacity">, [p, q]: Pt[], w: number, h: number) => {
+  const pts = shapePoints(a.style ?? "line", [p[0], (p[1] * h) / w], [q[0], (q[1] * h) / w]), d = path(pts, w, w);
+  return <g key={key}>{a.fill && !/line|arrow/.test(a.style ?? "line") && <path d={d} stroke="none" opacity={a.opacity} style={{ fill: a.color + "55" }} />}{strokeEl(key, px(pts, w, w), a.color, a.width * w, a.ink, a.opacity, d)}</g>;
+};
+/** One saved drawing. Remembered, so a page full of handwriting is not drawn again for every new stroke. */
+const Ink = memo(function Ink({ a, w, h, onMark }: { a: Drawing; w: number; h: number; onMark: (e: React.MouseEvent<SVGPathElement>, a: Drawing) => void }) {
+  return a.tool === "fill" ? <path className="painted" d={path(a.points, w, h) + "Z"} stroke={a.color} strokeWidth={a.width * w} style={{ fill: a.color, opacity: a.opacity }} />
+    : a.tool === "marker" ? markerEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity, e => onMark(e, a))
+    : a.tool === "shape" ? shapeEl(a.id, a, a.points, w, h)
+    : strokeEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity, undefined, a.press);
+});
+/** The stroke being drawn. It redraws itself alone, so the line keeps up with the pen on a full page. */
+type Live = { st: Drawing; pts: Pt[]; press?: number[] };
+function LiveInk({ from, w, h }: { from: React.RefObject<{ now: Live | null; draw: () => void }>; w: number; h: number }) {
+  const [, again] = useState(0);
+  useLayoutEffect(() => { const f = from.current; f.draw = () => again(n => n + 1); again(n => n + 1); return () => { f.draw = () => {}; }; }, [from]);
+  const live = from.current.now;
+  if (!live || live.pts.length < 2) return null;
+  const { st, pts, press } = live;
+  return st.tool === "pen" ? strokeEl("live", px(pts, w, h), st.color, st.width * w, st.style, st.opacity, undefined, press)
+    : st.tool === "shape" ? shapeEl("live", st, pts, w, h)
+    : st.tool === "marker" ? markerEl("live", px(pts, w, h), st.color, st.width * w, st.style, st.opacity)
+    : <path className="cover-live" d={path([pts[0], [pts.at(-1)![0], pts[0][1]]], w, h)} stroke={st.color} strokeWidth={MARKER * w} />;
+}
 /** The grain of pencils and of the real marker: about half the cells of a small tile, always the same ones. */
 const grain = (() => { let seed = 7, d = ""; for (let i = 0; i < 24 * 24; i++) { seed = (seed * 16807) % 2147483647; if (seed % 100 < 48) d += `M${(i % 24) * 1.5} ${Math.floor(i / 24) * 1.5}h1.5v1.5h-1.5z`; } return d; })();
 /** The preview lines of the pen sheet: a letter-like wave, and the same wave written by a shaky hand. */
@@ -115,7 +144,7 @@ const isPhone = () => innerWidth <= 899; // the width where book and chat become
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
 const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
-const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, hlStyle: "free", hlOp: 0.5, sound: false, fx: true, pop: true, laser: "#ff2d3f", laserW: 0.005, paint: "#38a4ff", paintOp: 0.5, loop: "free", takePen: true, takeMark: true, takeBox: true, shapeInk: "ball", shapeOp: 1, shape: "rect", fill: false, txt: 0.022 };
+const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, hlStyle: "free", hlOp: 0.5, sound: false, fx: true, pop: true, feel: 1, laser: "#ff2d3f", laserW: 0.005, paint: "#38a4ff", paintOp: 0.5, loop: "free", takePen: true, takeMark: true, takeBox: true, shapeInk: "ball", shapeOp: 1, shape: "rect", fill: false, txt: 0.022 };
 const railKey = "medquest.reader.rail.v1";
 const readRail = () => { try { return localStorage.getItem(railKey) ?? (innerWidth > 899 ? "open" : "closed"); } catch { return "open"; } };
 type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser";
@@ -366,7 +395,8 @@ export default function Reader({
     anchor = useRef({ page: 1, frac: 0 }), // where we are in the page, to stay put when the zoom changes
     current = useRef<PDFDocumentProxy | null>(null),
     needsFit = useRef(false);
-  const [live, setLive] = useState<[number, number][]>([]), [liveN, setLiveN] = useState(0);
+  const [liveN, setLiveN] = useState(0), liveInk = useRef<{ now: Live | null; draw: () => void }>({ now: null, draw: () => {} });
+  function setLive(pts: Pt[], press?: number[]) { liveInk.current.now = stroke.current && pts.length ? { st: stroke.current, pts, press } : null; liveInk.current.draw(); }
 
   useEffect(() => {
     if (!menu) return;
@@ -809,6 +839,11 @@ export default function Reader({
     return spot(e, r);
   }
   const spot = (e: { clientX: number; clientY: number }, r: DOMRect): Pt => [round4((e.clientX - r.left) / r.width), round4((e.clientY - r.top) / r.height)];
+  /** The width a stylus asks for: from its pressure, and for the sketch pencil from its tilt. */
+  function force(e: PointerEvent) {
+    const up = (e as PointerEvent & { altitudeAngle?: number }).altitudeAngle ?? Math.PI / 2 - (Math.hypot(e.tiltX, e.tiltY) * Math.PI) / 180;
+    return pressed(e.pressure, pen.feel, pen.style === "sketch" ? Math.max(0, Math.min(1, (0.85 - up) / 0.5)) : 0);
+  }
   const steadied = (pts: Pt[], r: DOMRect) => steady(pts, (smoothing[pen.smooth]?.[1] ?? 0) / r.width, r.height / r.width);
   const hand = useRef<{ id: number; type: string } | null>(null); // the one pointer that is drawing: a palm or a second finger must not touch its line
   const lifted = (e: React.PointerEvent) => { if (hand.current?.id !== e.pointerId) return false; hand.current = null; return true; };
@@ -864,7 +899,7 @@ export default function Reader({
       setLasso({ n, pts: [at] });
       return;
     }
-    stroke.current = { ...base(n), kind: "drawing", points: [at], ...(kind === "laser" ? { tool: "pen", color: pen.laser, width: pen.laserW, style: "glow" }
+    stroke.current = { ...base(n), kind: "drawing", points: [at], ...(stylus && pen.feel && (kind === "pen") ? { press: [force(e.nativeEvent)] } : {}), ...(kind === "laser" ? { tool: "pen", color: pen.laser, width: pen.laserW, style: "glow" }
       : kind === "marker" ? { tool: kind, color: pen.hl, width: pen.hlW, style: pen.hlStyle, opacity: pen.hlOp } : kind === "cover" ? { tool: kind, color: coverInk, width: MARKER }
       : kind === "shape" ? { tool: kind, color: ink, width: penW, style: pen.shape, fill: pen.fill, ink: pen.shapeInk, opacity: pen.shapeOp } : { tool: "pen", color: ink, width: penW, style: pen.style, opacity: pen.opacity }) };
     setLiveN(n);
@@ -918,10 +953,14 @@ export default function Reader({
     const seen = e.nativeEvent.getCoalescedEvents?.() ?? []; // every spot the screen felt since the last frame, not only the last one
     for (const c of seen.length ? seen : [e.nativeEvent]) {
       const q = spot(c, sheet), z = pts[pts.length - 1];
-      if (Math.hypot(q[0] - z[0], ((q[1] - z[1]) * sheet.height) / sheet.width) >= near) pts.push(q);
+      if (Math.hypot(q[0] - z[0], ((q[1] - z[1]) * sheet.height) / sheet.width) >= near) { pts.push(q); stroke.current.press?.push(force(c)); }
     }
     if (pen.sound && tool !== "laser" && stroke.current.tool !== "cover") { const z = pts[pts.length - 1]; writing(Math.hypot(z[0] - before[0], z[1] - before[1]) * sheet.width); }
-    setLive(stroke.current.tool === "cover" ? [...pts] : steadied(pts, sheet));
+    if (stroke.current.tool === "cover") { setLive([...pts]); return; }
+    // Where the browser guesses the pen will be when the screen is painted: shown, never saved.
+    const ahead = e.pointerType === "pen" ? (e.nativeEvent.getPredictedEvents?.() ?? []).slice(0, 2).map(c => spot(c, sheet)) : [], press = stroke.current.press;
+    const smooth = steadied(pts, sheet);
+    setLive(ahead.length ? [...smooth, ...ahead] : smooth, press && [...press, ...ahead.map(() => press[press.length - 1])]);
   }
   function endStroke() {
     if (lasso && draw) { pickInside(lasso.n, lasso.pts); setLasso(null); return; }
@@ -955,7 +994,7 @@ export default function Reader({
     }
     if (st.tool === "shape" && r && Math.hypot(z[0] - a[0], ((z[1] - a[1]) * r.height) / r.width) < 0.01) return;
     if (st.tool === "pen") {
-      if (st.points.length === 1) st.points = [a, a]; // a tap leaves a dot, as over ي or i
+      if (st.points.length === 1) { st.points = [a, a]; if (st.press) st.press = [st.press[0], st.press[0]]; } // a tap leaves a dot, as over ي or i
       else if (r) st.points = steadied(st.points, r);
     }
     if (st.points.length > 1) save(st);
@@ -1230,6 +1269,9 @@ export default function Reader({
     });
     setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: text.replace(/\s+/g, " ").trim() });
   }
+  const marking = useRef<(e: React.MouseEvent<SVGPathElement>, a: Drawing) => void>(() => {});
+  marking.current = (e, a) => { if (!draw && !area) showMarker(e, a, a.page); };
+  const [onMark] = useState(() => (e: React.MouseEvent<SVGPathElement>, a: Drawing) => marking.current(e, a)); // the same function for good, so Ink stays remembered
   const erasing = useRef<Set<string> | null>(null), before = useRef<PageTool>("pen");
   /** Pen strokes of a page: only these are scribbled out. */
   const penStrokes = (n: number) => notes.filter((a): a is Drawing => a.kind === "drawing" && a.page === n && (!a.tool || a.tool === "pen"));
@@ -1246,9 +1288,9 @@ export default function Reader({
       remove(a.id);
       if (pen.fx) effect("rub");
       if (!pen.partial || a.tool === "shape" || a.tool === "text" || a.tool === "fill" || a.points.length < 3) continue;
-      const pieces: [number, number][][] = [[]];
-      for (const q of a.points) { if (segDist(p, q, q, k) < r) pieces.push([]); else pieces.at(-1)!.push(q); }
-      for (const piece of pieces) if (piece.length > 1) save({ ...a, id: annotationId(), points: piece });
+      const pieces: number[][] = [[]];
+      a.points.forEach((q, i) => { if (segDist(p, q, q, k) < r) pieces.push([]); else pieces.at(-1)!.push(i); });
+      for (const piece of pieces) if (piece.length > 1) save({ ...a, id: annotationId(), points: piece.map(i => a.points[i]), press: a.press && piece.map(i => a.press![i]) });
     }
   }
   /** A scribble over earlier strokes erases them (and is not kept). Returns false when it touched nothing. */
@@ -1336,8 +1378,6 @@ export default function Reader({
     });
     clearSelection();
   }
-  const px = (pts: Pt[], w: number, h: number) => pts.map(([x, y]): Pt => [x * w, y * h]);
-  const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
 
   /** Jumps to a page from the list; on a phone the list covers the page, so it closes. */
   const jumpTo = (n: number) => { go(n); if (isPhone()) setPanel(""); };
@@ -1413,10 +1453,6 @@ export default function Reader({
   );
   /** What moves with the lasso while it is dragged. */
   const drag = (id: string, w: number, h: number) => (picked?.ids.has(id) && (moveBy[0] || moveBy[1]) ? `translate(${moveBy[0] * w} ${moveBy[1] * h})` : undefined);
-  const shapeEl = (key: string, a: Pick<Drawing, "color" | "width" | "style" | "fill" | "ink" | "opacity">, [p, q]: Pt[], w: number, h: number) => {
-    const pts = shapePoints(a.style ?? "line", [p[0], (p[1] * h) / w], [q[0], (q[1] * h) / w]), d = path(pts, w, w);
-    return <g key={key}>{a.fill && !/line|arrow/.test(a.style ?? "line") && <path d={d} stroke="none" opacity={a.opacity} style={{ fill: a.color + "55" }} />}{strokeEl(key, px(pts, w, w), a.color, a.width * w, a.ink, a.opacity, d)}</g>;
-  };
   return (
     <section ref={section} className={"reader " + side + (rail ? " rail-on" : "") + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
       {full && barOff && <button className="bar-peek" title={i18n("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
@@ -1528,6 +1564,8 @@ export default function Reader({
               {inkSheet && penTab === "basic" && (() => { const f = nowFav(sheet as "pen" | "marker"), kept = favs.some(x => sameFav(x, f)); return (
                 <button className="fav-add" aria-pressed={kept} disabled={!kept && favs.length >= 8} onClick={() => { setFavs(kept ? favs.filter(x => !sameFav(x, f)) : [...favs, f]); setFavsOpen(true); }}>
                   <Star /> {i18n(kept ? "Remove from favourites" : "Add to favourites")}{!kept && favs.length >= 8 && <small>{i18n("Eight at most")}</small>}</button>); })()}
+              {sheet === "pen" && penTab === "adv" && <label className="pen-row"><span>{i18n("Pen pressure")}<small>{i18n("Press lightly for a thin line, harder for a thick one. For a stylus only")}</small></span>
+                <input type="range" className="pen-feel" min={0} max={1.5} step={0.1} value={pen.feel} onChange={e => setPen({ ...pen, feel: +e.target.value })} /></label>}
               {inkSheet && penTab === "adv" && <div className="pen-row col"><span>{i18n("Smooth my writing")}<small>{i18n("Steadies a shaky hand or a finger")}</small></span>
                 <div className="pen-types">{smoothing.map(([l, r, tip], i) => (
                   <button key={l} className="pen-type" aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>
@@ -1700,7 +1738,7 @@ export default function Reader({
                       </g>
                     );
                   })}
-                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}>{a.tool === "fill" ? <path className="painted" d={path(a.points, w, h) + "Z"} stroke={a.color} strokeWidth={a.width * w} style={{ fill: a.color, opacity: a.opacity }} /> : a.tool === "cover" ? (() => {
+                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}>{a.tool === "cover" ? (() => {
                       const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
                       return (
                         <g key={a.id}>
@@ -1711,15 +1749,10 @@ export default function Reader({
                         </g>
                       );
                     })()
-                    : a.tool === "marker"
-                    ? markerEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity, e => !draw && !area && showMarker(e, a, n))
-                    : a.tool === "shape" ? shapeEl(a.id, a, a.points, w, h)
-                    : strokeEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity)}</g>)}
+                    : <Ink a={a} w={w} h={h} onMark={onMark} />}</g>)}
                   {beams.filter(b => b.n === n).map(b => <g key={b.id} className="beam" onAnimationEnd={() => setBeams(l => l.filter(x => x.id !== b.id))}>{strokeEl(b.id, px(b.pts, w, h), b.color, b.width * w, "glow")}</g>)}
                   {picked?.n === n && (() => { const b = pickedBox(); return b && <rect className="area-box picked" transform={`translate(${moveBy[0] * w} ${moveBy[1] * h})`} x={b.x * w} y={b.y * h} width={b.w * w} height={b.h * h} />; })()}
-                  {liveN === n && live.length > 1 && stroke.current && (() => { const st = stroke.current; return st.tool === "pen" ? strokeEl("live", px(live, w, h), st.color, st.width * w, st.style, st.opacity) : st.tool === "shape" ? shapeEl("live", st, live, w, h)
-                    : st.tool === "marker" ? markerEl("live", px(live, w, h), st.color, st.width * w, st.style, st.opacity)
-                    : <path className="cover-live" d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={st.color} strokeWidth={MARKER * w} />; })()}
+                  {liveN === n && <LiveInk from={liveInk} w={w} h={h} />}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
