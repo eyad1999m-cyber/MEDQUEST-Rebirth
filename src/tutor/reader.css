@@ -108,6 +108,7 @@
 .ink-layer { z-index: 2; pointer-events: none; overflow: visible; width: 100%; height: 100%; }
 .ink-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .sheet.drawing .ink-layer { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.sheet.drawing.stylus .ink-layer { touch-action: pan-x pan-y; } /* fingers scroll; the stylus is held back in Reader.tsx */
 .sheet.drawing .textLayer { pointer-events: none; }
 
 /* PDF.js text layer (subset of pdf_viewer.css) */
