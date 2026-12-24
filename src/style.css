@@ -766,6 +766,14 @@ dialog::backdrop,
 .battle-card .action { text-decoration: none; }
 .battle-card h2 em.red { color: #ff4b3e; }
 .battle-card h2 em.glass { color: #8fe6ff; text-shadow: 0 0 18px rgba(143, 230, 255, .6); }
+.doctors-card { margin-top: 16px; overflow: hidden; border-radius: 18px; border: 1px solid rgba(255, 200, 61, .35); background: #0a1226; color: #eef4ff; text-align: center; }
+.doctors-banner { display: block; width: 100%; height: auto; }
+.doctors-card > div { display: grid; justify-items: center; gap: 10px; padding: 4px 20px 26px; }
+.doctors-logo { width: min(420px, 90%); height: auto; margin-top: -4px; }
+.doctors-card h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.doctors-soon { padding: 4px 18px; border-radius: 999px; background: #ffc83d; color: #2a0c10; font-weight: 900; }
+.doctors-card p { margin: 0; font-size: 18px; font-weight: 700; }
+.doctors-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; opacity: .85; }
 .settings-sound { display: grid; gap: 18px; max-width: 560px; padding: 20px; border-radius: 18px; background: rgb(var(--veil) / .04); border: 1px solid rgb(var(--veil) / .08); }
 .settings-sound h3 { margin: 0; }
 .settings-sound label { display: grid; gap: 8px; }
