@@ -3,6 +3,8 @@ import { sections } from "./tips.ts";
 // Pure data and geometry, so it also runs in node tests. Every text is [English, Egyptian Arabic].
 import type { Say } from "./tips.ts";
 
+/** What the reader opens: a side list, a tool (sheet: with its settings and moving picture), or the choice of side for its bar. */
+export type ReaderShow = { panel?: "topics" | "list" | "voice"; tool?: "words" | "pen" | "marker" | "erase" | "translate" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser"; sheet?: true; side?: true };
 export type Step = {
   title: Say; body: Say;
   /** Page the step happens on; the tour opens it. */
@@ -14,7 +16,7 @@ export type Step = {
   /** Pressed one after another (the first one on screen each time) until `at[0]` shows: the tour walks in by itself. */
   enter?: string[];
   /** What the book reader opens for this step (Reader listens for READER_EVENT). */
-  reader?: { panel?: "topics" | "list"; tool?: "pen" | "cover" };
+  reader?: ReaderShow;
   /** One button to make glow inside the lit area. */
   point?: string;
   /** The student does this step on the real button; Next presses it for them. */
@@ -65,7 +67,7 @@ export const steps: Step[] = [
     body: ["Drag over an answer or a definition to hide it. Try to remember it, then tap the bar to peek.", "اسحب على إجابة أو تعريف عشان تخبيه. حاول تفتكره، وبعدها اضغط على الشريط تبص."] },
   { page: "Professor AI", at: [".reader"], reader: { tool: "pen" }, point: '[data-tour="pen"]', title: ["The pen", "القلم"],
     body: ["Write and draw on the page like paper. Press the pen again to change its type, colour and thickness. Eraser and Undo are beside it.", "اكتب وارسم على الصفحة كأنها ورقة. اضغط على القلم تاني تغيّر نوعه ولونه وسُمكه. والممحاة والتراجع جنبه."] },
-  { page: "Professor AI", at: [".reader"], reader: { panel: "list" }, point: '[data-tour="layers"]', title: ["Layers: everything you marked", "اللايرز: كل اللي علّمت عليه"],
+  { page: "Professor AI", at: [".reader"], reader: { panel: "list" }, point: '[data-tour="layers"]', title: ["Highlights: everything you marked", "التظليلات: كل اللي علّمت عليه"],
     body: ["Your highlights, notes, bookmarks, drawings and covers are all here, sorted by lecture and page. Choose which kinds show on the page.", "تعليمك وملاحظاتك وعلاماتك ورسمك وأغطيتك كلها هنا، مترتبة بالمحاضرة والصفحة. واختار أنهي نوع يظهر على الصفحة."] },
   { page: "Professor AI", at: [".reader"], reader: { tool: "pen" }, point: '[data-tour="translate"]', title: ["Translate on the page", "الترجمة على الصفحة"],
     body: ["Press Translate and draw a box around any text: the Arabic appears over the page. You can also select words and press Translate.", "اضغط ترجمة وارسم مربع حوالين أي كلام: العربي بيظهر فوق الصفحة. وممكن كمان تحدد الكلام وتضغط ترجمة."] },

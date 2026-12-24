@@ -684,7 +684,7 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .tutor .reader.right .rail-open { left: auto; right: 0; border-radius: 12px 0 0 12px; border: 1px solid rgb(var(--veil) / .14); border-right: 0; }
 .reader.right :is(.rail-open, .rail-close) svg { transform: scaleX(-1); }
 .reader.right .fav-dock { right: auto; left: 14px; }
-.reader-rail .rail-set { margin-top: auto; }
+.reader-rail .rail-help { margin-top: auto; }
 .reader-rail .rail-close { margin-top: 0 !important; }
 .tutor .reader-rail .on-air { color: #ff5d73; }
 .reader-rail .on-air svg { animation: on-air 1.2s ease-in-out infinite; }

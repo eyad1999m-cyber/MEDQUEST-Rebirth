@@ -1,10 +1,11 @@
 import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
-import { READER_EVENT } from "../guide/tour";
+import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
+import { readerLesson } from "../guide/readerLesson";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, Wand2, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
@@ -615,7 +616,7 @@ export default function Reader({
   }
   useEffect(() => { if (!full) setBarOff(false); }, [full]);
   // On a phone the pen and the area tools take the whole window, so nothing around the page moves under the finger.
-  useEffect(() => { if ((draw || area) && isPhone()) setFull(true); }, [draw, area]);
+  useEffect(() => { if ((draw || area) && isPhone() && !document.querySelector(".tour")) setFull(true); } /* the tour's card would be behind it */, [draw, area]);
   useEffect(() => {
     if (!full) return;
     const onChange = () => { if (!document.fullscreenElement) setFull(false); };
@@ -777,10 +778,13 @@ export default function Reader({
   // The first-run tour opens the panel or tool it is talking about.
   useEffect(() => {
     const show = (e: Event) => {
-      const { panel = "", tool } = (e as CustomEvent<{ panel?: "topics" | "list"; tool?: "pen" | "cover" }>).detail;
-      setPanel(panel); setDraw(!!tool); setArea(false); setAreaTr(false); setSheet(""); setPicked(null);
-      if (panel) setRail(true); // the buttons it points at are there
-      if (tool) setTool(tool);
+      const { panel = "", tool, sheet, side } = (e as CustomEvent<ReaderShow>).detail, draws = tool !== "words" && tool !== "translate" && tool;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      setFull(false); // the tour is drawn over the app, not over a reader that fills the window
+      setPanel(panel); setDraw(!!draws); setPicking(tool === "words"); setArea(tool === "translate"); setAreaTr(tool === "translate"); setPicked(null); setSidePick(!!side);
+      setSheet(!sheet || !tool ? "" : tool === "translate" ? "tr" : tool);
+      if (panel || side) setRail(true); // the buttons it points at are there
+      if (draws) setTool(draws);
     };
     addEventListener(READER_EVENT, show);
     return () => removeEventListener(READER_EVENT, show);
@@ -1696,8 +1700,9 @@ export default function Reader({
             <button title={i18n("Bookmark this page")} disabled={!file} onClick={addBookmark}><BookmarkPlus /><small>{i18n("Bookmark")}</small></button>
             <button title={i18n("Add a page note")} disabled={!file} onClick={() => addNote()}><StickyNote /><small>{i18n("Note")}</small></button>
             <button title={i18n("Select an area (scanned books)")} disabled={!file} aria-pressed={area && !areaTr} onClick={() => { endTyping(); setArea(!(area && !areaTr)); setAreaTr(false); setDraw(false); setSheet(""); clearSelection(); }}><Scan /><small>{i18n("Area")}</small></button>
-            <button className={voiceNotes.recording ? "on-air" : undefined} title={i18n("Voice recordings")} disabled={!file} aria-expanded={panel === "voice"} onClick={() => setPanel(panel === "voice" ? "" : "voice")}><Mic /><small>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</small></button>
-            <button className="rail-set" title={i18n("Bar settings")} aria-expanded={sidePick} onClick={() => setSidePick(!sidePick)}><Settings /><small>{i18n("Settings")}</small></button>
+            <button className={voiceNotes.recording ? "on-air" : undefined} data-tour="voice" title={i18n("Voice recordings")} disabled={!file} aria-expanded={panel === "voice"} onClick={() => setPanel(panel === "voice" ? "" : "voice")}><Mic /><small>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</small></button>
+            <button className="rail-help" title={i18n("The tools of the reader, one by one")} disabled={!file} onClick={() => dispatchEvent(new CustomEvent(LESSON_EVENT, { detail: readerLesson }))}><CircleHelp /><small>{i18n("How to use")}</small></button>
+            <button className="rail-set" data-tour="side" title={i18n("Bar settings")} aria-expanded={sidePick} onClick={() => setSidePick(!sidePick)}><Settings /><small>{i18n("Settings")}</small></button>
             <button className="rail-close" title={i18n("Close this bar")} onClick={() => { setRail(false); setPanel(""); setSidePick(false); }}><PanelLeftClose /></button>
           </div>
         ) : <button className="rail-open" title={i18n("Topics and highlights")} onClick={() => setRail(true)}><PanelLeftOpen /></button>}

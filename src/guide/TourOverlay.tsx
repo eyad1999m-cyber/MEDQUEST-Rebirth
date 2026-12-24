@@ -146,7 +146,8 @@ function Card({ list, at, go }: { list: Step[]; at: number; go: (n: number | nul
       box.style.height = "auto";
       const tall = box.offsetHeight;
       const r = main?.getBoundingClientRect(),
-        pos = place(hole, { w: box.offsetWidth, h: tall }, { w: innerWidth, h: innerHeight }, main?.closest("dialog") ? innerWidth : r && r.left + r.width / 2);
+        open = step.reader && frame([...document.querySelectorAll(".pen-sheet, .side-pick, .reader-panel")].filter(shown)), // what the step opened in the reader: the card stands beside it
+        pos = place(open ? (step.reader!.side ? open : { ...open, y: 0, h: open.y + open.h }) : hole, /* not above a sheet: its button is there */ { w: box.offsetWidth, h: tall }, { w: innerWidth, h: innerHeight }, main?.closest("dialog") ? innerWidth : r && r.left + r.width / 2);
       // The card can change sides while the page scrolls, or a late picture can push the target away: glide there as well.
       if (aim !== null && Math.abs(pos.y - aim) > 60) { from = now.current; start = t; }
       aim = pos.y;

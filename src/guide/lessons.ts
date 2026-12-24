@@ -1,15 +1,10 @@
 import type { Say } from "./tips.ts";
+import { readerLesson, stop, top } from "./readerLesson.ts";
 import type { Step } from "./tour.ts";
 // Every section explained from zero: read in the Guide, or shown step by step on the section itself (TourOverlay).
 // Every text is [English, Egyptian Arabic]. The numbers repeat rules in the code; tests/guide.mjs checks the ones that would mislead.
 
 const hs = (n: number) => `.hs-tabs [role="tab"]:nth-child(${n})`;
-const top = "main > .heading + *";
-/** One stop: what to light up (first match wins, the page's first block when nothing matches) and its lines, one idea each. */
-const stop = (page: string, at: string[], title: Say, lines: Say[], enter?: string[]): Step => ({
-  page, at: [...at, top], title, ...(enter ? { enter } : {}),
-  body: [lines.map((l) => "• " + l[0]).join("\n"), lines.map((l) => "• " + l[1]).join("\n")],
-});
 
 const CARDS_TAB = '.pr-modes button:nth-child(2)[aria-pressed="false"]', QUESTIONS_TAB = '.pr-modes button:nth-child(1)[aria-pressed="false"]';
 const FIRST_BOOK = '.pr-sources:not(:has([aria-checked="true"]:nth-child(n+2))) > button:nth-child(2)';
@@ -53,21 +48,7 @@ export const lessons: Record<string, Step[]> = {
       ["Your study book opens here, with the chat beside it.", "كتاب المذاكرة بيفتح هنا، والشات جنبه."],
       ["No book yet? Upload one from the Library first.", "لسه مفيش كتاب؟ ارفع واحد من المكتبة الأول."],
       ["A page counts as read after you stay on it for 30 seconds. My Studies uses that.", "الصفحة بتتحسب إنك قريتها بعد ما تقعد عليها 30 ثانية. ودراستي بتبني على كده."]]),
-    { ...stop("Professor AI", [".reader", ".study-split"], ["The book index", "فهرس الكتاب"], [
-      ["The glowing button shows your book's lectures. Tap one to jump to it.", "الزرار المنوّر بيعرض محاضرات كتابك. اضغط على أي واحدة تروح لها."],
-      ["Nothing there? Read the contents pages from the same list, or add a lecture by hand with its first and last page.", "مفيش حاجة؟ اقرا صفحات المحتويات من نفس القايمة، أو ضيف المحاضرة بإيدك بأول وآخر صفحة ليها."],
-      ["Do this once: the same lectures then appear in Focus Lab, My Studies and Study Plan.", "اعملها مرة واحدة: نفس المحاضرات هتظهر في المعمل ودراستي وخطة المذاكرة."]]), reader: { panel: "topics" }, point: '[data-tour="topics"]' },
-    stop("Professor AI", [".reader", ".study-split"], ["Select text and choose", "حدد الكلام واختار"], [
-      ["Select a word or a paragraph in the book and a small menu opens.", "حدد كلمة أو فقرة في الكتاب وهتفتحلك قايمة صغيرة."],
-      ["Explain or translate it, listen to it, highlight it, write a note on it, or make a flashcard.", "اشرحها أو ترجمها، أو اسمعها، أو علّم عليها، أو اكتب عليها ملاحظة، أو اعمل منها بطاقة."],
-      ["Flashcard: select the question and press Front, then select its answer and save it as the back.", "البطاقة: حدد السؤال واضغط الأمام، وبعدين حدد إجابته واحفظها في الضهر."]]),
-    { ...stop("Professor AI", [".reader", ".study-split"], ["Pen, eraser and covers", "القلم والممحاة والأغطية"], [
-      ["Pen: write and draw on the page. Press it again to change the type, colour and thickness.", "القلم: اكتب وارسم على الصفحة. اضغط عليه تاني تغيّر النوع واللون والسُمك."],
-      ["Cover: drag over an answer to hide it, remember it, then tap to peek.", "الغطاء: اسحب على الإجابة تخبيها، افتكرها، وبعدين اضغط تبص."],
-      ["Translate: draw a box around any text and the Arabic appears over it.", "الترجمة: ارسم مربع حوالين أي كلام والعربي يظهر فوقه."]]), reader: { tool: "pen" }, point: '[data-tour="pen"]' },
-    { ...stop("Professor AI", [".reader", ".study-split"], ["Layers: all your marks", "اللايرز: كل علاماتك"], [
-      ["Every highlight, note, drawing and cover in one list, by lecture and page. Tap one to go back to it.", "كل تعليم وملاحظة ورسمة وغطا في قايمة واحدة، بالمحاضرة والصفحة. اضغط على أي واحد ترجعله."],
-      ["Hide or show each kind when you want a clean page.", "اخفي أو اظهر أي نوع لما تحب الصفحة تبقى نضيفة."]]), reader: { panel: "list" }, point: '[data-tour="layers"]' },
+    ...readerLesson,
     stop("Professor AI", [".dock", ".study-split"], ["The chat", "الشات"], [
       ["Type a word, a question or a whole paragraph. A short question gets a short answer.", "اكتب كلمة أو سؤال أو فقرة كاملة. السؤال القصير رده قصير."],
       ["Fast is for quick answers, Deep is for hard topics.", "سريع للردود السريعة، وعميق للمواضيع الصعبة."],
