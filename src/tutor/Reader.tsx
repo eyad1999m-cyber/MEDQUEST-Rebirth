@@ -41,6 +41,18 @@ export const penStyles: [string, string][] = [["ball", "Ball pen"], ["dashed", "
 const metals: Record<string, string[]> = { gold: ["#8a5a00", "#ffd54a", "#fff3b0", "#e0a100", "#8a5a00"], rainbow: ["#ff3b5c", "#ffb020", "#ffe94a", "#33d17a", "#2f8cff", "#a04bff", "#ff3b5c"], peach: ["#e2475f", "#ff9a86", "#ffd9c2", "#ff7d8a", "#e2475f"] }; // these carry their own colours
 /** Pens a shape can be drawn with: not the ones whose width follows the hand. */
 const shapeInks = penStyles.filter(([k]) => !["felt", "fountain", "calligraphy"].includes(k));
+/** What each tool does, in words under its moving picture. */
+const howTo: Record<string, [string, string]> = {
+  marker: ["Drag over the words to highlight them", "A nearly level line straightens itself."],
+  cover: ["Drag over the words to hide them", "Tap the cover while reading to check your answer."],
+  text: ["Tap the page and type", "Tap your text again to edit it."],
+  image: ["Add a picture on top of the page", "Then move it and change its size as you like."],
+  shape: ["Drag on the page to draw the shape", "Its size follows your finger or pen."],
+  lasso: ["Draw around what you wrote to pick it up", "Then move it, copy it or delete it."],
+  laser: ["Point at something while you explain", "The line fades by itself and is not saved."],
+  fill: ["Tap inside a closed area to paint it", "Tap a painted area again to change its colour."],
+};
+const explain = (k: string) => <p className="sheet-say"><b>{i18n(howTo[k][0])}</b><small>{i18n(howTo[k][1])}</small></p>;
 /** Highlighter types: two drawn freely, two always a straight line. */
 const markStyles: [string, string][] = [["free", "Freehand"], ["real", "Real marker"], ["round", "Round line"], ["square", "Square line"]];
 const straight = (style?: string) => style === "round" || style === "square";
@@ -1448,11 +1460,11 @@ export default function Reader({
       </div>
           {sheet && sheet !== "tr" && (
             <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={i18n("Settings")}>
-              {(sheet === "cover" || sheet === "text" || sheet === "image") && <ToolDemo kind={sheet} color={sheet === "cover" ? coverInk : ink} />}
+              {(sheet === "cover" || sheet === "text" || sheet === "image") && <><ToolDemo kind={sheet} color={sheet === "cover" ? coverInk : ink} />{explain(sheet)}</>}
               {sheet === "cover" && swatches(coverInk, setCoverInk)}
               {sheet === "text" && <>{swatches(typing?.color ?? ink, c => { setInk(c); if (typing) setTyping({ ...typing, color: c }); })}
                 <label className="pen-row"><span>{i18n("Size")}</span><input type="range" min={0.012} max={0.07} step={0.002} value={typing?.width ?? pen.txt} onChange={e => { const v = +e.target.value; setPen({ ...pen, txt: v }); if (typing) setTyping({ ...typing, width: v }); }} /></label></>}
-              {sheet === "shape" && <>
+              {sheet === "shape" && <>{explain("shape")}
                 <div className="shape-pick">{shapes.map(([k, l]) => <button key={k} aria-pressed={pen.shape === k} title={i18n(l)} onClick={() => setPen({ ...pen, shape: k })}>
                   <svg viewBox="0 0 60 44" aria-hidden="true"><path pathLength={1} d={path(shapePoints(k, [0.12, 0.1], [0.88, 0.63]), 60, 60)} style={{ fill: pen.fill && !/line|arrow/.test(k) ? ink + "55" : "none" }} stroke={ink} strokeWidth={3.5} /></svg><small>{i18n(l)}</small></button>)}</div>
                 <div className="pen-types many">{shapeInks.map(([k, l]) => (
@@ -1464,18 +1476,18 @@ export default function Reader({
                 <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
                 <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.shapeOp} onChange={e => setPen({ ...pen, shapeOp: +e.target.value })} /></label></>}
               {sheet === "fill" && <><ToolDemo kind="fill" color={pen.paint} />
-                <p className="sheet-say"><b>{i18n("Tap inside a closed area to paint it")}</b><small>{i18n("Tap a painted area again to change its colour.")}</small></p>
+                {explain("fill")}
                 {swatches(pen.paint, c => setPen({ ...pen, paint: c }))}
                 <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.paintOp} onChange={e => setPen({ ...pen, paintOp: +e.target.value })} /></label></>}
               {sheet === "laser" && <>
-                <svg className="laser-show" viewBox="0 0 160 60" aria-hidden="true">{strokeEl("laser", wave, pen.laser, pen.laserW * 700, "glow")}</svg>
+                <svg className="laser-show" viewBox="0 0 160 60" aria-hidden="true">{strokeEl("laser", wave, pen.laser, pen.laserW * 700, "glow")}</svg>{explain("laser")}
                 {swatches(pen.laser, c => setPen({ ...pen, laser: c }))}
                 <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.002} max={0.014} step={0.001} value={pen.laserW} onChange={e => setPen({ ...pen, laserW: +e.target.value })} /></label></>}
               {sheet === "lasso" && <>
                 <div className="pen-modes">{([["Rectangle", "box"], ["Freehand", "free"]] as const).map(([l, k]) => (
                   <button key={k} className="pen-mode" aria-pressed={pen.loop === k} onClick={() => setPen({ ...pen, loop: k })}>
                     <svg viewBox="0 0 120 56" className="pen-demo carry" aria-hidden="true"><g className="carried"><path className="carry-ink" d="M30 30C38 14 46 44 54 28S68 20 72 28" />{k === "box" ? <rect className="carry-loop" pathLength={1} x="20" y="10" width="62" height="36" rx="3" /> : <path className="carry-loop" pathLength={1} d="M22 32C14 12 36 4 50 10C64 16 82 6 86 24C90 44 68 40 56 46C40 52 28 46 22 32Z" />}</g></svg><b>{i18n(l)}</b>
-                  </button>))}</div>
+                  </button>))}</div>{explain("lasso")}
                 {([["takePen", "Pick up pen strokes", "Pens and shapes"], ["takeMark", "Pick up highlighter strokes", "Highlighter and covers"], ["takeBox", "Pick up boxes", "Typed text and pictures"]] as const).map(([k, l, tip]) => (
                   <label key={k} className="pen-row"><RowDemo kind="grab" icon={{ takePen: PenLine, takeMark: Highlighter, takeBox: Type }[k]} /><span>{i18n(l)}<small>{i18n(tip)}</small></span><input type="checkbox" className={"switch " + k} checked={pen[k]} onChange={() => setPen({ ...pen, [k]: !pen[k] })} /></label>))}</>}
               {sheet === "image" && <label className="upload-pic"><ImagePlus /> {i18n("Add a picture to the page")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>}
@@ -1504,7 +1516,7 @@ export default function Reader({
                 <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
               </>}
               {sheet === "marker" && penTab === "basic" && <>
-                <ToolDemo kind="marker" color={pen.hl} />
+                <ToolDemo kind="marker" color={pen.hl} />{explain("marker")}
                 <div className="pen-types marks">{markStyles.map(([k, l]) => (
                   <button key={k} className="pen-type" aria-pressed={pen.hlStyle === k} onClick={() => setPen({ ...pen, hlStyle: k })}>
                     <svg viewBox="0 0 160 60" aria-hidden="true">{markerEl("show-" + k, straight(k) ? [[22, 30], [138, 30]] : wave, pen.hl, 18, k, pen.hlOp)}</svg><b>{i18n(l)}</b>
