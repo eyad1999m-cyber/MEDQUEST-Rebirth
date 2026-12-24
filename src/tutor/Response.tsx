@@ -57,6 +57,11 @@ export function Response({
               <table>{children}</table>
             </div>
           ),
+          h3: ({ children }) => <h3 dir="auto">{children}</h3>,
+          h4: ({ children }) => <h4 dir="auto">{children}</h4>,
+          ul: ({ children }) => <ul dir="auto">{children}</ul>,
+          ol: ({ children, start }) => <ol dir="auto" start={start}>{children}</ol>,
+          blockquote: ({ children }) => <blockquote dir="auto">{children}</blockquote>,
           img: () => null,
         }}
       >

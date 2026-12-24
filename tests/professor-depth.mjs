@@ -36,6 +36,8 @@ assert.deepEqual(rulesIn(chatPrompt({ ...base, prompt: "مش فاهم", turns: [
 
 // The settings the student changed reach the AI; the untouched examples do not.
 const { defaults } = await import("../src/tutor/model.ts");
+const quizzed = [{ id: "q", prompt: "x", reply: { text: "⚔️ Mini Boss: …", refs: [], live: true } }];
+assert.ok(chatPrompt({ prompt: "B", turns: quizzed, mode: "Professor Mode", preferences: defaults }).includes("answering your Mini Boss") && !chatPrompt({ prompt: "B", turns: [], mode: "Professor Mode", preferences: defaults }).includes("answering your Mini Boss"));
 assert.equal(aboutStudent(defaults), "");
 const mine = { ...defaults, "Academic year": "Year 5", "Clinical correlation": false };
 assert.match(chatPrompt({ ...base, preferences: mine, prompt: "Preeclampsia", turns: [] }), /Academic year: Year 5\.\n.*clinical correlation off/);

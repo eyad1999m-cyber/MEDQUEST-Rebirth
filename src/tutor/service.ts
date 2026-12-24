@@ -125,10 +125,14 @@ export function livePrompt(c: ReaderContext) {
   ].filter(Boolean).join("\n\n");
 }
 
+// "B" on its own is an answer to the quiz, not a one-word question.
+const PICKED = /^\s*(?:(?:الإجابة|الاجابة|اجابتي|إجابتي|answer)\s*:?\s*)?\(?[A-Da-d]\)?[.!]?\s*$/;
+const marking = "The student is answering your Mini Boss question. Say first whether the answer is right, then why the correct option is right and why each of the other three is wrong, one or two lines each.";
+
 /** Full prompt for the student's own AI site: the MEDQUEST rules plus the request. */
 export function sitePrompt(c: ReaderContext) {
   // The story and diagram rules stay on our server: with them the pre-filled link gets too long for a URL.
-  return `${c.tool === "Translate" ? translateGuidelines : professorGuidelines.replace(/\n- (Story of|You cannot draw)[^\n]*/g, "")}\n\n---\n\n${livePrompt(c)}`;
+  return `${c.tool === "Translate" ? translateGuidelines : professorGuidelines.replace(/\n- (Story of|You cannot draw|Mini Boss|Callouts)[^\n]*/g, "")}\n\n---\n\n${livePrompt(c)}`;
 }
 
 // Keeps the end too: an answer often closes with the question the student is about to answer.
@@ -151,7 +155,7 @@ export function chatPrompt({ prompt, turns, mode, preferences }: Pick<TutorReque
     aboutStudent(preferences),
     language === "Egyptian Arabic" ? "" : `The student set the explanation language to ${language}.`,
     `The student now writes:\n${prompt}`,
-    `${language === "Egyptian Arabic" ? answerIn : "Answer in Markdown."}\nDepth: ${depthRules[size === "confused" && !history ? "question" : size]}`,
+    `${language === "Egyptian Arabic" ? answerIn : "Answer in Markdown."}\nDepth: ${PICKED.test(prompt) && turns.filter(t => t.reply?.live).pop()?.reply!.text.includes("Mini Boss") ? marking : depthRules[size === "confused" && !history ? "question" : size]}`,
   ].filter(Boolean).join("\n\n");
 }
 
