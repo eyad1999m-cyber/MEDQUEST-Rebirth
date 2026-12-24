@@ -640,7 +640,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
           <option value={0}>{tr("Focus")}</option>
           <option value={1}>{tr("Break")}</option>
         </select>
-        <b role="timer">{time}</b>
+        <b role="timer" className="timer-link" title={tr("Open the Focus Laboratory")} onClick={() => { location.hash = "#focus-lab"; }}>{time}</b>
         <button
           aria-label={timer.running ? tr("Pause timer") : "Start or resume timer"}
           onClick={toggle}

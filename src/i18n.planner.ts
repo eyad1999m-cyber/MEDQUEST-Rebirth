@@ -21,6 +21,7 @@ export const arPlanner: Record<string, string> = {
   "Keep going past this time until I press Finish": "كمّل بعد الوقت ده لحد ما أضغط إنهاء", "Available after {n} minutes of study": "بيتفتح بعد {n} دقيقة مذاكرة", "Finish now": "إنهاء الآن", "over the plan": "أكتر من الخطة",
   "Your planned time is over. The timer keeps going until you press Finish.": "وقت الخطة خلص. التايمر بيكمل لحد ما تضغط إنهاء.",
   "Remind me at": "فكّرني الساعة", "The bell tells you about the day's tasks at this time, while the site is open.": "الجرس بيقولك على مهام اليوم في الوقت ده، والموقع مفتوح.",
+  "Open the Focus Laboratory": "افتح معمل التركيز",
   "Choose a book in Content first.": "اختار كتاب من Content الأول.", "Your reading speed": "سرعة قراءتك",
   "You take about {m} min a page ({n} pages measured). The plan uses ×{p}.": "بتاخد حوالي {m} دقيقة للصفحة (اتقاس من {n} صفحات). الخطة بتستخدم ×{p}.",
   "Not measured yet. Read 3 pages in the reader (30 seconds or more each); the reader times every page.": "لسه ما اتقاسش. اقرأ 3 صفحات في القارئ (30 ثانية أو أكتر لكل صفحة)، والقارئ بيحسب وقت كل صفحة.",
