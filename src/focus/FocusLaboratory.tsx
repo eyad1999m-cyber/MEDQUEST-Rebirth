@@ -342,8 +342,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     setSession({ ...session, minutes: done });
     setTimeout(() => timer.start(1, 0), 150); // the timer ends and the normal finish stores the sample
   }
-  // Finish opens after 2 real minutes for every page of the lecture (at most the planned time); a typed topic needs 2 minutes.
-  const needMs = Math.max(1, session ? Math.min(session.minutes, chosenTopic?.from && chosenTopic.to ? (chosenTopic.to - chosenTopic.from + 1) * 2 : 2) : 2) * 60000;
+  // Finish opens after 3 real minutes for every page of the lecture (a typed topic: 3 minutes), so a quick "done" cannot be stored.
+  const needMs = (chosenTopic?.from && chosenTopic.to ? (chosenTopic.to - chosenTopic.from + 1) * 3 : 3) * 60000;
   const studiedMs = openBase.current + timer.total - timer.remaining;
   const overPlan = !!session && openRef.current && timer.phase === 0 && openBase.current > 0;
   const time =
