@@ -334,9 +334,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     completed(null);
     notify("Session stopped.");
   }
-  /** Ends a keep-going session now: it is stored with the minutes really studied. */
+  /** Ends a session now, early or late: it is stored with the minutes really studied. */
   function finishNow() {
-    if (!session || !openRef.current) return;
+    if (!session || timer.phase !== 0) return;
     const done = Math.max(1, Math.round((openBase.current + timer.total - timer.remaining) / 60000));
     openRef.current = false;
     setSession({ ...session, minutes: done });
@@ -731,7 +731,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   <input type="checkbox" disabled={active} checked={keepGoing} onChange={(e) => keepGoingSet(e.target.checked)} />
                   {tr("Keep going past this time until I press Finish")}
                 </label>
-                {session && openRef.current && timer.phase === 0 && (
+                {session && timer.phase === 0 && stage !== "loading" && (
                   <button type="button" className="fl-finish" onClick={finishNow}>
                     {tr("Finish now")} ({Math.max(1, Math.round(studiedMs / 60000))} min{overPlan ? ", " + tr("over the plan") : ""})
                   </button>
