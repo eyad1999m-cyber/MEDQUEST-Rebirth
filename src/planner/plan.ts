@@ -239,9 +239,9 @@ export function learnedPace(plan: Plan, times: Record<string, Record<number, num
 }
 
 /** The student's own speed from a book's page times (seconds per page in the reader): minutes a page by the median of pages kept open
- *  at least 10 s, and the pace that makes the plan use it (minutes a page over the plan's minutes per page). null under 3 such pages. */
+ *  at least 30 s, and the pace that makes the plan use it (minutes a page over the plan's minutes per page). null under 3 such pages. */
 export function measuredPace(times: Record<number, number>, minutesPerPage: number) {
-  const m = Object.values(times).filter(s => s >= 10).map(s => s / 60).sort((a, b) => a - b);
+  const m = Object.values(times).filter(s => s >= 30).map(s => s / 60).sort((a, b) => a - b);
   if (m.length < 3 || !(minutesPerPage > 0)) return null;
   const minutes = m[(m.length - 1) >> 1];
   return { pages: m.length, minutes: Math.round(minutes * 10) / 10, pace: Math.round(Math.min(2.5, Math.max(0.5, minutes / minutesPerPage)) * 20) / 20 };

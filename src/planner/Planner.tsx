@@ -241,7 +241,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
             <button type="button" disabled={!bookId} onClick={() => openInReader(bookId, Math.max(1, topics.find(t => t.fileId === bookId)?.from ?? 1))}>{tr("Start the test in the reader")}</button>
             <button type="button" disabled={!bookId} onClick={() => {
               const r = measuredPace(readPageTimes(bookId), mpp);
-              if (!r) return setTestNote(tr("Not enough yet: read at least 3 pages for 10 seconds or more each."));
+              if (!r) return setTestNote(tr("Not enough yet: read at least 3 pages for 30 seconds or more each."));
               setPace(String(r.pace));
               setTestNote(tr("You take about {m} min a page ({n} pages). Pace set to ×{p}.").replace("{m}", String(r.minutes)).replace("{n}", String(r.pages)).replace("{p}", String(r.pace)));
             }}>{tr("Check my result")}</button>
@@ -499,7 +499,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
         <div className="pl-tiles">
         {speedBook && <div className="pl-review-days pl-speedtile">
           <b>{tr("Your reading speed")}</b>
-          <small>{mine ? tr("You take about {m} min a page ({n} pages measured). The plan uses ×{p}.").replace("{m}", String(mine.minutes)).replace("{n}", String(mine.pages)).replace("{p}", String(plan.pace ?? 1)) : tr("Not measured yet. Read 3 pages in the reader (10 seconds or more each); the reader times every page.")}</small>
+          <small>{mine ? tr("You take about {m} min a page ({n} pages measured). The plan uses ×{p}.").replace("{m}", String(mine.minutes)).replace("{n}", String(mine.pages)).replace("{p}", String(plan.pace ?? 1)) : tr("Not measured yet. Read 3 pages in the reader (30 seconds or more each); the reader times every page.")}</small>
           <div className="pl-row">
             <button type="button" onClick={() => openInReader(speedBook.fileId!, speedBook.from)}>{tr("Start a test in the reader")}</button>
             {fit !== null && fit !== (plan.pace ?? 1) && <button type="button" onClick={() => { const p = { ...plan, pace: fit }; update(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p); }}>{tr("Use my speed (×{p})").replace("{p}", String(fit))}</button>}
