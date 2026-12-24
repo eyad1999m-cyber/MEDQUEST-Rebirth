@@ -4,6 +4,8 @@ import gfm from "remark-gfm";
 import { Copy, RefreshCw, FileText } from "lucide-react";
 import { type Reply, type Source } from "./model";
 import { tr } from "../i18n";
+// Arabic text often opens with an English term or label, which dir="auto" would read as left to right.
+const side = (node: unknown) => (/[\u0600-\u06FF]/.test(JSON.stringify(node)) ? "rtl" : "auto");
 export function TutorAvatar({ children }: { children?: ReactNode }) {
   return (
     <span className="tutor-avatar">
@@ -51,17 +53,17 @@ export function Response({
         remarkPlugins={[gfm]}
         skipHtml
         components={{
-          p: ({ children }) => <p dir="auto">{children}</p>,
+          p: ({ children, node }) => <p dir={side(node)}>{children}</p>,
           table: ({ children }) => (
             <div className="table-scroll" tabIndex={0}>
               <table>{children}</table>
             </div>
           ),
-          h3: ({ children }) => <h3 dir="auto">{children}</h3>,
-          h4: ({ children }) => <h4 dir="auto">{children}</h4>,
-          ul: ({ children }) => <ul dir="auto">{children}</ul>,
-          ol: ({ children, start }) => <ol dir="auto" start={start}>{children}</ol>,
-          blockquote: ({ children }) => <blockquote dir="auto">{children}</blockquote>,
+          h3: ({ children, node }) => <h3 dir={side(node)}>{children}</h3>,
+          h4: ({ children, node }) => <h4 dir={side(node)}>{children}</h4>,
+          ul: ({ children, node }) => <ul dir={side(node)}>{children}</ul>,
+          ol: ({ children, start, node }) => <ol dir={side(node)} start={start}>{children}</ol>,
+          blockquote: ({ children, node }) => <blockquote dir={side(node)}>{children}</blockquote>,
           img: () => null,
         }}
       >

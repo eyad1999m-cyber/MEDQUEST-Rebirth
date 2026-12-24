@@ -187,6 +187,7 @@
 }
 .response p {
   margin: 10px 0;
+  white-space: pre-line; /* quiz options come one per line */
   color: var(--text);
 }
 .response p:dir(rtl) {
