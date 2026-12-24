@@ -131,7 +131,8 @@ export function sitePrompt(c: ReaderContext) {
   return `${c.tool === "Translate" ? translateGuidelines : professorGuidelines.replace(/\n- (Story of|You cannot draw)[^\n]*/g, "")}\n\n---\n\n${livePrompt(c)}`;
 }
 
-const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n) + "…" : s);
+// Keeps the end too: an answer often closes with the question the student is about to answer.
+const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - Math.floor(n / 3)) + "…" + s.slice(-Math.floor(n / 3)) : s);
 /** The last real exchanges, trimmed, so a follow-up is understood without resending whole answers. Scripted demo turns are left out. */
 export function historyText(turns: Turn[], count: number, replyChars: number) {
   return turns.filter(t => t.reply?.live).slice(-count).map((t, i, all) => {

@@ -29,6 +29,7 @@ assert.doesNotMatch(professorGuidelines, /500 to 900|Big Picture/);
 const prefs = { "Explanation language": "Egyptian Arabic" };
 const turns = [{ id: "s", prompt: "Why?", reply: { text: "scripted", refs: [] } }, { id: "a", prompt: "Explain", context: { ...ctx, quotes: [{ text: sentence, page: 7 }] }, reply: { text: "x".repeat(9000), refs: [], live: true } }];
 assert.ok(historyText(turns, 4, 3000).includes(sentence) && !historyText(turns, 4, 3000).includes("scripted") && historyText(turns, 4, 3000).length < 4000);
+assert.ok(historyText([{ id: "b", prompt: "x", reply: { text: "a".repeat(900) + " Mini Boss?", refs: [], live: true } }], 2, 600).endsWith("Mini Boss?")); // a cut answer keeps its closing question
 const base = { mode: "Professor Mode", preferences: prefs };
 assert.deepEqual(rulesIn(chatPrompt({ ...base, prompt: "مش فاهم", turns })), ["confused"]);
 assert.deepEqual(rulesIn(chatPrompt({ ...base, prompt: "مش فاهم", turns: [] })), ["question"]);
