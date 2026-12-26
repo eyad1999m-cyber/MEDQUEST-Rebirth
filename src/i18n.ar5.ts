@@ -1,5 +1,8 @@
 // Arabic strings, part 5: sweep of remaining UI text (errors, rooms, reader, specialties, legal fragments).
 export const ar5: Record<string, string> = {
+  "Could not read what is saved on this device. Close the app fully and open it again.": "معرفناش نقرا المحفوظ على الجهاز. اقفل التطبيق خالص وافتحه تاني.",
+  "Could not save to this browser. It will disappear on reload.": "متحفظش على المتصفح ده. هيختفي لما تفتح الصفحة تاني.",
+  "Could not save: the browser storage may be full or blocked.": "متحفظش: مساحة المتصفح ممكن تكون مليانة أو مقفولة.",
   "Global room": "غرفة عامة",
   "Global rooms": "الغرف العامة",
   "Make global": "خليها عامة",

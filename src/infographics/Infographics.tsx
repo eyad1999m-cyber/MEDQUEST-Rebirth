@@ -118,7 +118,7 @@ export default function Infographics() {
     [editing, setEditing] = useState<Saved | null>(null), // saved picture being edited in place, on its own page
     [viewing, setViewing] = useState<Saved | null>(null), // saved picture open on its own page
     [made, setMade] = useState<Made | null>(null); // picture composed in the editor, waiting in the save form
-  const refresh = () => listSaved().then(setSaved, () => setSaved([]));
+  const refresh = () => listSaved().then(setSaved, () => setNotice("Could not read what is saved on this device. Close the app fully and open it again."));
   const editIt = (x: Saved) => { setViewing(null); setEditing(x); };
   useEffect(() => { refresh(); }, []);
   const book = books.find(b => b.fileId === bookId),

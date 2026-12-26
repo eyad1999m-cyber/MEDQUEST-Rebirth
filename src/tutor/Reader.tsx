@@ -495,7 +495,7 @@ export default function Reader({
         if (!readBook(id)?.topics.length && entries.length) saveBook({ fileId: id, fileName: name, read: saved?.read ?? [], topics: topicsFromOutline(entries, doc.numPages) });
       }, () => setOutline([]));
       setInkPage(null);
-      setNotes(await listAnnotations(id).catch(() => []));
+      setNotes(await listAnnotations(id).catch(() => { setNotice("Could not read what is saved on this device. Close the app fully and open it again."); return []; }));
     } catch (e) {
       console.error("Reader: PDF open failed", e);
       setError("This file could not be opened as a PDF." + (e instanceof Error && e.message ? ` (${e.message})` : ""));
