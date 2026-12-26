@@ -16,7 +16,7 @@ import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPic
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
-import { closedArea, curvePath, inside, nibPath, pressed, ruled, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
+import { closedArea, curvePath, inside, levelled, nibPath, pressed, ruled, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
 import { effect, writing } from "./penSound";
 import { grain, light, markerEl, markStyles, palette, penStyles, straight, strokeEl, wave } from "./strokes";
 import { RowDemo, ScribbleDemo, ToolDemo, VoiceDemo } from "./ToolDemo";
@@ -88,7 +88,7 @@ const shapeEl = (key: string, a: Pick<Drawing, "color" | "width" | "style" | "fi
 /** One saved drawing. Remembered, so a page full of handwriting is not drawn again for every new stroke. */
 const Ink = memo(function Ink({ a, w, h, onMark }: { a: Drawing; w: number; h: number; onMark: (e: React.MouseEvent<SVGPathElement>, a: Drawing) => void }) {
   return a.tool === "fill" ? <path className="painted" d={path(a.points, w, h) + "Z"} stroke={a.color} strokeWidth={a.width * w} style={{ fill: a.color, opacity: a.opacity }} />
-    : a.tool === "marker" ? markerEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity, e => onMark(e, a))
+    : a.tool === "marker" ? markerEl(a.id, px(levelled(a.points, a.width, h / w) ?? a.points, w, h), a.color, a.width * w, a.style, a.opacity, e => onMark(e, a)) // older strokes get the same straight line, on screen only
     : a.tool === "shape" ? shapeEl(a.id, a, a.points, w, h)
     : strokeEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity, undefined, a.press);
 });
@@ -1130,10 +1130,7 @@ export default function Reader({
       snapToLine(st);
     }
     if (st.tool === "marker" && r && st.points.length > 1) {
-      const ys = st.points.map(q => q[1]), low = Math.min(...ys), high = Math.max(...ys);
-      // a line of text marked by hand comes out straight
-      if (Math.abs(z[0] - a[0]) > 0.03 && ((high - low) * r.height) / r.width < st.width * 1.3) st.points = [[a[0], round4((low + high) / 2)], [z[0], round4((low + high) / 2)]];
-      else st.points = steadied(st.points, r);
+      st.points = levelled(st.points, st.width, r.height / r.width) ?? steadied(st.points, r);
     }
     if (st.tool === "shape" && r && Math.hypot(z[0] - a[0], ((z[1] - a[1]) * r.height) / r.width) < 0.01) return;
     if (st.tool === "pen") {

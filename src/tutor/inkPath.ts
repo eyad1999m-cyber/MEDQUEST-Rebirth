@@ -146,3 +146,11 @@ function simpler(pts: Pt[], off: number): Pt[] {
   }
   return pts.filter((_, i) => keep[i]);
 }
+
+/** A highlighter line along a line of text comes out straight; anything taller is left as drawn. k = page height / width. */
+export function levelled(pts: Pt[], width: number, k: number): Pt[] | null {
+  const a = pts[0], z = pts[pts.length - 1], ys = pts.map(p => p[1]), low = Math.min(...ys), high = Math.max(...ys);
+  if (!a || Math.abs(z[0] - a[0]) <= 0.03 || (high - low) * k >= width * 1.3) return null;
+  const y = Math.round((low + high) * 5000) / 10000;
+  return [[a[0], y], [z[0], y]];
+}
