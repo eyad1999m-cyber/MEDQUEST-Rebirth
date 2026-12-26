@@ -34,6 +34,7 @@ function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[
     [covers, setCovers] = useState<Cover[]>([]), // bars made in the editor, kept with the picture
     [book, setBook] = useState(first?.fileId ?? ""),
     [topicId, setTopicId] = useState(first?.topics.find(t => t.title === topicTitle)?.id ?? ""),
+    [words, setWords] = useState<Made["words"]>(),
     [title, setTitle] = useState(""),
     [notice, setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null), form = useRef<HTMLFormElement>(null),
@@ -42,15 +43,15 @@ function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[
   // Follow the topic chosen in step 1 until the student picks one here.
   useEffect(() => { if (!image) { setBook(first?.fileId ?? ""); setTopicId(first?.topics.find(t => t.title === topicTitle)?.id ?? ""); } }, [bookId, topicTitle]);
 
-  function take(f: File | undefined, bars: Cover[] = []) {
+  function take(f: File | undefined, bars: Cover[] = [], read?: Made["words"]) {
     if (!f) return;
-    setCovers(bars);
+    setCovers(bars); setWords(read);
     if (!f.type.startsWith("image/")) return setNotice("Choose an image (PNG, JPG, WEBP or SVG).");
     if (f.size > MAX_BYTES) return setNotice("This image is over 15 MB.");
     setImage(f);
     setNotice("");
   }
-  useEffect(() => { if (incoming) { take(incoming.file, incoming.covers); form.current?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, [incoming]);
+  useEffect(() => { if (incoming) { take(incoming.file, incoming.covers, incoming.words); form.current?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, [incoming]);
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       const f = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith("image/"));
@@ -64,7 +65,7 @@ function SaveForm({ books, bookId, topicTitle, saved, incoming }: { books: Book[
     e.preventDefault();
     if (!image) return;
     const name = title.trim() || topic?.title || image.name.replace(/\.[^.]+$/, "");
-    const item: Saved = { id: newId(), title: name.slice(0, 120), image, added: Date.now(), link: chosen && topic ? linkTo(chosen, topic) : undefined, ...(covers.length && { covers }) };
+    const item: Saved = { id: newId(), title: name.slice(0, 120), image, added: Date.now(), link: chosen && topic ? linkTo(chosen, topic) : undefined, ...(covers.length && { covers }), words };
     try {
       await putSaved(item);
     } catch { return setNotice("Could not save: the browser storage may be full or blocked."); }
@@ -218,11 +219,11 @@ export default function Infographics() {
       </section>
       {editing && (
         <div className="ig-viewer ig-editing">
-          <Editor key={editing.id} load={{ file: new File([editing.image], editing.title, { type: editing.image.type }), covers: editing.covers ?? [] }}
+          <Editor key={editing.id} load={{ file: new File([editing.image], editing.title, { type: editing.image.type }), covers: editing.covers ?? [], words: editing.words }}
             replace={{ cancel: () => { setViewing(editing); setEditing(null); } }}
             done={async m => {
               // The edited picture takes the place of the old one: same id, title and book topic.
-              const next: Saved = { ...editing, image: m.file, covers: m.covers.length ? m.covers : undefined };
+              const next: Saved = { ...editing, image: m.file, covers: m.covers.length ? m.covers : undefined, words: m.words };
               await putSaved(next);
               await refresh();
               setEditing(null);

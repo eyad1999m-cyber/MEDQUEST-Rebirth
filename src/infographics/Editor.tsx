@@ -17,7 +17,7 @@ type Txt = Base & { kind: "text"; text: string; color: string; size: number };
 type Cov = Base & { kind: "cover"; ratio: number };
 export type Item = Img | Txt | Cov;
 /** What the editor hands to the save form. */
-export type Made = { file: File; covers: Cover[] };
+export type Made = { file: File; covers: Cover[]; words?: OcrWord[] };
 const W = 1200, DEFAULT_PAGE = 4 / 3; // export width; the page is 3:4 until a picture sets its own shape
 const ZOOMS = [1, 1.5, 2, 3, 4];
 const FONT = "system-ui, sans-serif", MARK_ALPHA = 0.5, LINE = 1.25;
@@ -131,7 +131,7 @@ export async function render(items: Item[], page: number, strokes: Stroke[] = []
 
 /** Step 4: compose an infographic from the student's pictures, highlights and text, then hand it to the save form. */
 /** replace: editing a saved infographic in place (Save changes / Cancel) instead of making a new one. */
-export default function Editor({ done, load, replace }: { done: (m: Made) => void | Promise<void>; load: { file: File; covers: Cover[] } | null; replace?: { cancel: () => void } }) {
+export default function Editor({ done, load, replace }: { done: (m: Made) => void | Promise<void>; load: { file: File; covers: Cover[]; words?: OcrWord[] } | null; replace?: { cancel: () => void } }) {
   const [items, setItems] = useState<Item[]>([]),
     [sel, setSel] = useState<number | null>(null),
     [notice, setNotice] = useState(""),
@@ -161,7 +161,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
   const spot = () => 0.1 + (list.current.length % 5) * 0.04;
 
   /** The infographic fills the page and stays put; a new one replaces it (highlights and text on the old one go too). */
-  async function add(files: File[], bars: Cover[] = []) {
+  async function add(files: File[], bars: Cover[] = [], words?: OcrWord[]) {
     const f = files[0];
     if (!f) return;
     if (!f.type.startsWith("image/") || f.size > MAX_BYTES) return setNotice(`Skipped ${f.name}: images up to 15 MB only.`);
@@ -172,13 +172,13 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
     list.current.forEach(i => i.kind === "image" && URL.revokeObjectURL(i.url));
     const pg = Math.min(5, Math.max(0.3, ratio));
     setPage(pg);
-    setItems([{ kind: "image", url, x: 0, y: 0, w: 1, ratio, id }, ...bars.map(c => ({ kind: "cover" as const, x: c.x, y: c.y * pg, w: c.w, ratio: (c.h * pg) / c.w, id: ++serial.current }))]);
+    setItems([{ kind: "image", url, x: 0, y: 0, w: 1, ratio, id, words }, ...bars.map(c => ({ kind: "cover" as const, x: c.x, y: c.y * pg, w: c.w, ratio: (c.h * pg) / c.w, id: ++serial.current }))]);
     setSel(id);
-    setStrokes([]); past.current = []; setPicking(false);
+    setStrokes([]); past.current = []; setPicking(!!words?.length); // read before: its words are ready to choose
     setNotice("");
   }
   // A saved infographic sent here from the gallery to be marked up.
-  useEffect(() => { if (load) add([load.file], load.covers); }, [load]);
+  useEffect(() => { if (load) add([load.file], load.covers, load.words); }, [load]);
   useEffect(() => { setChosen([]); }, [sel]);
   useEffect(() => { if (picked?.kind === "text" && picked.text === "Your text") typing.current?.select(); }, [sel]);
 
@@ -258,7 +258,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
   async function use() {
     try {
       const covers = items.flatMap(i => (i.kind === "cover" ? [{ x: i.x, y: i.y / page, w: i.w, h: (i.w * i.ratio) / page }] : []));
-      await done({ file: new File([await render(items, page, strokes)], "my-infographic.png", { type: "image/png" }), covers });
+      await done({ file: new File([await render(items, page, strokes)], "my-infographic.png", { type: "image/png" }), covers, words: items.find((i): i is Img => i.kind === "image")?.words });
       if (!replace) setNotice("Added to step 5: choose its topic and save.");
     } catch { setNotice("Could not make the image."); }
   }
