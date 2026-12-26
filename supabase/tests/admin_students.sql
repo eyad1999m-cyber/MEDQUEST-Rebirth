@@ -1,9 +1,12 @@
--- Checks for 0038_admin_students.sql. Runs in one transaction and rolls back.
+-- Checks for 0038_admin_students.sql and 0044_admin_students_in_order.sql. Runs in one transaction and rolls back.
 begin;
 insert into auth.users (id) select ('00000000-0000-0000-0000-0000000000b' || n)::uuid from generate_series(1, 4) n;
 update public.profiles set full_name = 'B ' || right(id::text, 2), gender = 'male', academic_year = 1, books = '[]', avatar = '{"gender":"male","hat":"x"}' where id::text like '%0000000000b_';
 update public.profiles set is_admin = true where id::text like '%0000000000b1' or id::text like '%0000000000b4';
 update public.profiles set last_active = case right(id::text, 2) when 'b2' then now() - interval '8 days' when 'b3' then null else now() end where id::text like '%0000000000b_';
+insert into auth.users (id) select gen_random_uuid() from generate_series(1, 60);
+create temp table everyone as select count(*) total from public.profiles;
+grant all on everyone to authenticated;
 create temp table who as select right(id::text, 2) k, id, student_no no from public.profiles where id::text like '%0000000000b_';
 grant all on who to authenticated;
 insert into public.player_daily (user_id, day, xp, study_minutes) select id, current_date, 50, 60 from who where k in ('b2', 'b3');
@@ -32,7 +35,8 @@ do $$ declare n bigint := (select no from who where k = 'b2'); begin
   assert (select full_name from public.admin_students('MQ-' || lpad(n::text, 6, '0'))) = 'B b2', 'by number';
   assert (select count(*) from public.admin_students('%')) = 0, 'no wildcards';
   assert (select array_agg(full_name) from public.admin_students('b b', true)) = array['B b3', 'B b2'], 'not opened for 7 days: never opened first, then the longest away';
-  assert (select count(*) from public.admin_students(null)) >= 4, 'empty lists the newest';
+  assert (select array_agg(student_no) from public.admin_students(null)) = (select array_agg(student_no order by student_no) from public.admin_students('')), 'by number, first to last';
+  assert (select count(*) from public.admin_students('')) = (select total from everyone), 'every account, not only 50';
   assert public.progress_epoch() = 'reset-2026-12-22', 'the admin is not reset';
   perform public.admin_reset_student(n);
 end $$;

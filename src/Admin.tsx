@@ -89,11 +89,11 @@ function Idle() {
 function Manage() {
   const [rows, setRows] = useState<Found[] | null>(null), [failed, setFailed] = useState(false), [note, setNote] = useState("");
   const [act, setAct] = useState<{ kind: "reset" | "remove"; student: Found } | null>(null), [typed, setTyped] = useState(""), [state, setState] = useState<"" | "busy" | "error">("");
-  const search = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setNote("");
-    supabase?.rpc("admin_students", { q: String(new FormData(e.currentTarget).get("q")) }).then(({ data, error }) => { setFailed(!!error); if (!error) setRows(data as Found[]); });
+  const find = (q: string) => {
+    supabase?.rpc("admin_students", { q }).then(({ data, error }) => { setFailed(!!error); if (!error) setRows(data as Found[]); });
   };
+  useEffect(() => find(""), []);
+  const search = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setNote(""); find(String(new FormData(e.currentTarget).get("q"))); };
   const open = (kind: "reset" | "remove", student: Found) => { setTyped(""); setState(""); setNote(""); setAct({ kind, student }); };
   const confirm = async (e: FormEvent) => {
     e.preventDefault();
@@ -107,18 +107,18 @@ function Manage() {
   };
   return (
     <article className="settings-sound adm-wide">
-      <h3 className="row"><UserCog /> {tr("Manage students")}</h3>
+      <h3 className="row"><UserCog /> {tr("All accounts")} {rows && <small>{rows.length}</small>}</h3>
       <form className="row adm-search" onSubmit={search}>
         <input name="q" type="search" maxLength={80} aria-label={tr("Name or student number")} placeholder={tr("Name or student number")} />
         <button className="action">{tr("Search")}</button>
       </form>
-      <p className="avatar-note">{tr("Leave it empty to see the newest accounts.")}</p>
+      <p className="avatar-note">{tr("In order of student number, first to last. Search empty to see everyone again.")}</p>
       {note && <p role="status">{note}</p>}
       {failed && <p role="alert">{tr("Could not load the numbers. Try again later.")}</p>}
       {rows?.length === 0 && <p>{tr("No student found.")}</p>}
       {rows?.map((s) => (
         <div key={s.student_no} className="adm-student">
-          <span><b dir="auto">{s.full_name ?? "–"}</b> <small>{playerId(s.student_no)}{s.last_active && ` · ${new Date(s.last_active).toLocaleDateString()}`}</small></span>
+          <span><b dir="auto">{s.full_name ?? "–"}</b> <small>{playerId(s.student_no)}</small> <small>{tr("Joined")} {new Date(s.created_at).toLocaleDateString()} · {tr("Last seen")} {s.last_active ? new Date(s.last_active).toLocaleDateString() : tr("Never")}</small></span>
           {s.is_admin ? <small>{tr("Admin")}</small> : <span className="row">
             <button onClick={() => open("reset", s)}>{tr("Reset to zero")}</button>
             <button className="adm-remove" onClick={() => open("remove", s)}>{tr("Remove")}</button>
