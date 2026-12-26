@@ -2,6 +2,8 @@
 import { allAnnotations, deleteAnnotation, listFiles, putAnnotation } from "../tutor/readerStore";
 import type { Annotation } from "../tutor/annotations";
 import { CARDS_EVENT, readCards, readDeckNames, writeCards, writeDeckNames, type Card } from "../practice/cards";
+import { readBank, writeBank, type Question } from "../practice/bank";
+import { readMisses } from "../stats";
 import { supabase } from "./client";
 import { resetApplied } from "./progressReset";
 import { bookKey, incoming, keyOf, outgoing, print, type Base, type Row } from "./syncCore";
@@ -13,18 +15,27 @@ export type SyncState = { at: number; error: "" | "failed" | "full" | "other" };
 export const syncState = (): SyncState => { try { return { at: 0, error: "", ...JSON.parse(localStorage.getItem(STATE) ?? "{}") }; } catch { return { at: 0, error: "" }; } };
 const say = (s: SyncState) => { localStorage.setItem(STATE, JSON.stringify(s)); dispatchEvent(new Event(SYNC_EVENT)); };
 
+const WALLET = "medquest.rewards.v1", MISSES = "medquest.revenge.v1";
+/** Read as it is stored: rewriting it must not touch XP or coins. */
+const readWallet = (): { solved?: string[] } => { try { const w = JSON.parse(localStorage.getItem(WALLET) ?? "null"); return w && typeof w === "object" ? w : {}; } catch { return {}; } };
+
 /** The things of this device, in the shape they are sent. */
 async function read() {
   const notes = await allAnnotations(), cards = readCards(localStorage), local = new Map<string, unknown>();
   for (const c of cards) { const { frontImage, backImage, ...text } = c; if (text.front && text.back) local.set(keyOf("card", c.id), text); }
   for (const d of readDeckNames(localStorage)) local.set(keyOf("deck", d), { name: d });
   for (const a of notes) if (!(a.kind === "drawing" && a.src)) local.set(keyOf("note", a.id), { ...a, fileId: bookKey(a.fileId) });
+  for (const q of readBank(localStorage)) local.set(keyOf("question", q.id), q);
+  for (const id of readWallet().solved ?? []) local.set(keyOf("solved", id), { id });
+  for (const id of readMisses(localStorage)) local.set(keyOf("miss", id), { id });
   return { local, notes, cards };
 }
 
 async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
   const files = await listFiles(), here = (id: string) => files.find(f => bookKey(f.id) === bookKey(id))?.id ?? id;
   let cards = have.cards, names = readDeckNames(localStorage), decks = false, cardsChanged = false;
+  let bank = readBank(localStorage), bankChanged = false, misses = readMisses(localStorage), missed = false;
+  const solved = new Set(readWallet().solved ?? []), before = solved.size;
   for (const r of take) {
     if (r.kind === "note") {
       if (r.deleted) await deleteAnnotation(r.id);
@@ -34,7 +45,17 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
       const old = cards.find(c => c.id === r.id);
       cards = cards.filter(c => c.id !== r.id);
       if (!r.deleted) cards.push({ ...(old?.frontImage && { frontImage: old.frontImage }), ...(old?.backImage && { backImage: old.backImage }), ...(r.data as Card) });
-    } else {
+    } else if (r.kind === "question") {
+      bankChanged = true;
+      bank = bank.filter(q => q.id !== r.id);
+      if (!r.deleted) bank.push(r.data as Question);
+    } else if (r.kind === "solved") {
+      if (!r.deleted) solved.add(r.id);
+    } else if (r.kind === "miss") {
+      missed = true;
+      misses = misses.filter(m => m !== r.id);
+      if (!r.deleted) misses.push(r.id);
+    } else if (r.kind === "deck") {
       decks = true;
       names = names.filter(n => n !== r.id);
       if (!r.deleted) names.push(r.id);
@@ -42,6 +63,10 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
   }
   if (cardsChanged && !writeCards(localStorage, cards)) throw new Error("full device");
   if (decks && !writeDeckNames(localStorage, names)) throw new Error("full device");
+  if (bankChanged && !writeBank(localStorage, bank)) throw new Error("full device");
+  if (missed) localStorage.setItem(MISSES, JSON.stringify(misses));
+  // shortcut: coins already paid for a question are counted per device (accountCoins.ts); this only stops a second payment here.
+  if (solved.size !== before) localStorage.setItem(WALLET, JSON.stringify({ xp: 0, coins: 0, boostUntil: 0, pills: 0, drinks: {}, drink: null, ...readWallet(), solved: [...solved] }));
 }
 
 let running = false, last = 0;
