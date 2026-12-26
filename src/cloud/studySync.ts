@@ -65,6 +65,7 @@ export async function sync(pull = true) {
     const from = localStorage.getItem(CURSOR) ?? "1970-01-01T00:00:00Z", rows: Row[] = [];
     for (let at = 0; ; at += 500) {
       const page = await supabase.from("study_sync").select("kind,id,data,deleted,updated_at").gte("updated_at", from).order("updated_at").order("id").range(at, at + 499);
+      if (page.error?.code === "PGRST205") return; // the table is not there yet (migration 0042)
       if (page.error) throw page.error;
       rows.push(...(page.data as Row[]));
       if (page.data.length < 500) break;
