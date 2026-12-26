@@ -249,6 +249,10 @@
 .fc-colors::after { background: rgb(var(--s2)); }
 .fc-dot { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid rgb(var(--veil) / .33); }
 .fc-dot:disabled { opacity: .35; }
+.fc-inks { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }
+.fc-inks svg { width: 18px; height: 18px; }
+.fc-inks .fc-dot { width: 34px; height: 34px; }
+.fc-inks .fc-dot[aria-pressed="true"] { outline: 3px solid rgb(var(--veil) / .9); outline-offset: 2px; }
 .fc-dot.hl-y { background: #ffd36b; } .fc-dot.hl-g { background: #4fd68a; } .fc-dot.hl-r { background: #ff6b7a; } .fc-dot.hl-b { background: #5aa9ff; }
 .fc-hlbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fc-hlbar .fc-hint { margin-inline-end: 4px; }

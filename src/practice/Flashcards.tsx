@@ -346,6 +346,47 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
     [pickd, setPickd] = useState<{ text: string; x: number; y: number } | null>(null),
     box = useRef<HTMLDivElement>(null);
   const card = queue[0];
+  // A pencil dragged over the words marks them at once, in the colour chosen above the card. A finger or mouse selects first, as before.
+  const [ink, setInk] = useState<Color>("y"), from = useRef<{ node: Node; offset: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // Safari would scroll the page under the pencil.
+    const hold = (e: TouchEvent) => { if (e.cancelable && (e.target as Element).closest(".fc-face") && [...e.changedTouches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus")) e.preventDefault(); };
+    const kinds = ["touchstart", "touchmove", "touchend"] as const;
+    kinds.forEach(k => el.addEventListener(k, hold, { passive: false }));
+    return () => kinds.forEach(k => el.removeEventListener(k, hold));
+  }, [card?.id]);
+  /** The word under the pencil, or null outside the card's text. */
+  function wordAt(e: React.PointerEvent) {
+    const r = document.caretRangeFromPoint?.(e.clientX, e.clientY), node = r?.startContainer;
+    if (!node || node.nodeType !== Node.TEXT_NODE || !node.parentElement?.closest(".fc-face")) return null;
+    const s = node.textContent ?? "";
+    let a = r!.startOffset, b = a;
+    while (a > 0 && !/\s/.test(s[a - 1])) a--;
+    while (b < s.length && !/\s/.test(s[b])) b++;
+    return a < b ? { node, a, b } : null;
+  }
+  function stroke(e: React.PointerEvent) {
+    const w = from.current && wordAt(e);
+    if (!w) return;
+    const start = from.current!, back = w.node === start.node ? w.a < start.offset : !!(start.node.compareDocumentPosition(w.node) & Node.DOCUMENT_POSITION_PRECEDING);
+    getSelection()?.setBaseAndExtent(start.node, start.offset, w.node, back ? w.a : w.b);
+  }
+  function penDown(e: React.PointerEvent) {
+    const w = e.pointerType === "pen" ? wordAt(e) : null;
+    if (!w) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    from.current = { node: w.node, offset: w.a };
+    getSelection()?.setBaseAndExtent(w.node, w.a, w.node, w.b);
+  }
+  function penUp(e: React.PointerEvent) {
+    if (!from.current) return;
+    stroke(e);
+    from.current = null;
+    mark(getSelection()?.toString().trim() ?? "", ink);
+  }
   // Select words on the card to highlight them (select a highlight again to remove it).
   // selectionchange, not mouseup: a finger selection on iPad sends no mouse events.
   const checkRef = useRef(check);
@@ -369,6 +410,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
     setQueue(q => (next.due - Date.now() < 15 * 60_000 ? [...q.slice(1), next] : q.slice(1)));
   }
   function check() {
+    if (from.current) return; // a pencil stroke marks on its own
     const sel = getSelection(), text = sel?.toString().trim() ?? "", el = box.current;
     const inFace = (n: Node | null | undefined) => !!n && !!(n.nodeType === 1 ? n as Element : n.parentElement)?.closest(".fc-face");
     if (!el || !sel?.rangeCount || !text || !inFace(sel.anchorNode) || !inFace(sel.focusNode)) return setPickd(null);
@@ -376,8 +418,12 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
     setPickd({ text, x: r.left + r.width / 2 - b.left, y: r.bottom - b.top }); // under the words: iPad puts its own menu above them
   }
   function highlight(color: Color) {
-    if (!pickd) return;
-    const next = { ...card, highlights: paintWith(card.highlights, pickd.text, color) };
+    setInk(color);
+    if (pickd) mark(pickd.text, color);
+  }
+  function mark(text: string, color: Color) {
+    if (!text) return;
+    const next = { ...card, highlights: paintWith(card.highlights, text, color) };
     putCard(localStorage, next);
     setQueue(q => q.map(c => (c.id === next.id ? next : c)));
     getSelection()?.removeAllRanges();
@@ -391,7 +437,11 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
         <small>{queue.length} left · <span className={"fc-kind " + k}>{k === "new" ? "New" : k === "learn" ? "Learn" : "Due"}</span>{card.file ? ` · ${card.file}${card.page ? " p. " + card.page : ""}` : ""}</small>
         <button className="fc-edit" onClick={() => edit(card)}><Pencil /> {tr("Edit")}</button>
       </div>
-      <div ref={box} className={"fc-card" + (shown ? " flipped" : "")} >
+      <div className="fc-inks" role="group" aria-label={tr("Pencil colour")}>
+        <PenLine aria-hidden /> <small>{tr("Drag the pencil over words")}</small>
+        {(Object.keys(COLORS) as Color[]).map(c => <button key={c} type="button" className={"fc-dot hl-" + c} aria-pressed={ink === c} aria-label={COLORS[c]} onClick={() => setInk(c)} />)}
+      </div>
+      <div ref={box} className={"fc-card" + (shown ? " flipped" : "")} onPointerDown={penDown} onPointerMove={stroke} onPointerUp={penUp} onPointerCancel={() => { from.current = null; }}>
         <small className="fc-side">{tr("Question")}</small>
         <Face text={card.front} image={card.frontImage} highlights={card.highlights} />
         {shown && (
