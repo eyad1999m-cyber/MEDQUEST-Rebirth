@@ -74,6 +74,11 @@
 .hs-tabs { display: flex; gap: 8px; }
 .hs-tabs button { padding: 9px 16px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-weight: 700; }
 .hs-tabs button[aria-selected="true"] { color: var(--cyan); border-color: var(--cyan); background: #00d9ff14; }
+/* The memory palaces stand apart from the care pages. */
+.hs-tabs .hs-palaces { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; border-color: #ffcf5e88; color: #ffcf5e; }
+.hs-tabs .hs-palaces svg { width: 18px; height: 18px; }
+.hs-tabs .hs-palaces[aria-selected="true"] { border-color: #ffcf5e; background: #ffcf5e22; color: #ffcf5e; }
+:root[data-theme="light"] .hs-tabs .hs-palaces { border-color: #8a5a00; color: #8a5a00; }
 .hs-map { display: grid; gap: 12px; }
 .hs-map-intro { color: var(--muted); }
 .hs-map-intro b { color: #f3d98b; }

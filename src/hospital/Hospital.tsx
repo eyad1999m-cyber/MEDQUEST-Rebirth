@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { Droplet, Maximize2, Minus, X } from "lucide-react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Brain, Droplet, Maximize2, Minus, X } from "lucide-react";
 import { markUsed, readSamples, readUsed } from "../focus/samples";
 import { WALLET_EVENT } from "../economy/wallet";
+import { CardContext } from "../cloud/card";
 import { potionsKey } from "../cloud/roomTimers";
 import { care, dayPassed, givePotion, nextPatient, SHORTEST, STAY_STEP, stayDays, TRANSFUSION_MINUTES, transfusionTubes, visit, writeWard, type Condition, type Ward } from "./care";
 import { lines, portrait } from "./people";
@@ -38,11 +39,14 @@ const potionCount = () => { const n = Number(localStorage.getItem(potionsKey)); 
 // Friends' hospitals need the account (Supabase) chunk, which loads only when cloud accounts are on.
 const cloudOn = !!import.meta.env.VITE_SUPABASE_URL;
 const friendHospitals = lazyFeature(() => import("../cloud/Account"), m => m.FriendHospitals);
+// Made to order for the owner; the server gives each account only its own palaces (migration 0046).
+const palaces = lazyFeature(() => import("./Palaces"), m => m.default);
 /** sessionStorage: the friend whose hospital opens next (set by the Friends page). */
 export const VISIT_KEY = "medquest.hospital.visit";
 
 export default function Hospital() {
-  const [tab, setTab] = useState<"room" | "map" | "outside" | "archive" | "friends">(() => cloudOn && sessionStorage.getItem(VISIT_KEY) ? "friends" : "room"), coins = useBalance();
+  const [tab, setTab] = useState<"room" | "map" | "outside" | "archive" | "friends" | "palaces">(() => cloudOn && sessionStorage.getItem(VISIT_KEY) ? "friends" : "room"), coins = useBalance();
+  const owner = useContext(CardContext)?.card.is_admin;
   const [door, setDoor] = useState<DepartmentId>(); // the room behind the door used to come in from outside
   useEffect(() => warmHospital(), []);
   return (
@@ -52,10 +56,12 @@ export default function Hospital() {
         <button role="tab" aria-selected={tab === "map" || tab === "outside"} onClick={() => setTab("outside")}>{tr("Hospital")}</button>
         <button role="tab" aria-selected={tab === "archive"} onClick={() => setTab("archive")}>{tr("Archive")}</button>
         {cloudOn && <button role="tab" aria-selected={tab === "friends"} onClick={() => setTab("friends")}>{tr("Friends' hospitals")}</button>}
+        {owner && <button role="tab" className="hs-palaces" aria-selected={tab === "palaces"} onClick={() => setTab("palaces")}><Brain aria-hidden="true" /> {tr("Memory palaces")}</button>}
       </div>
-      <Views at={tab} depth={{ outside: 1, map: 2, room: 3, archive: 0, friends: 0 }[tab]}>{tab === "room" ? <PatientRoom zoomOut={() => { setDoor(undefined); setTab("map"); }} />
+      <Views at={tab} depth={{ outside: 1, map: 2, room: 3, archive: 0, friends: 0, palaces: 0 }[tab]}>{tab === "room" ? <PatientRoom zoomOut={() => { setDoor(undefined); setTab("map"); }} />
         : tab === "archive" ? <Archive />
         : tab === "friends" ? <LazyBoundary label="Friends' hospitals" feature={friendHospitals} render={() => <friendHospitals.current />} />
+        : tab === "palaces" ? <LazyBoundary label="Memory palaces" feature={palaces} render={() => <palaces.current />} />
         : tab === "outside" ? <Outside enter={at => { setDoor(at); setTab("map"); }} />
         : <HospitalMap door={door} goOutside={() => setTab("outside")} coins={coins} sessions={sessions} openRoom={() => setTab("room")} />}</Views>
     </div>

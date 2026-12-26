@@ -15,6 +15,7 @@ import { arNoor } from "./i18n.noor.ts";
 import { arMenu } from "./i18n.menu.ts";
 import { arGuide } from "./guide/ar.ts";
 import { arAdmin } from "./i18n.admin.ts";
+import { arPalace } from "./i18n.palace.ts";
 import { install } from "./i18n.dom.ts";
 
 // Constants outside components stay in plain English: the DOM pass (i18n.dom.ts) translates them, also after a switch.
@@ -101,7 +102,7 @@ export const ar: Record<string, string> = {
   "No time limit. Questions repeat if the lectures have fewer.": "من غير وقت محدد. الأسئلة بتتكرر لو المحاضرات فيها أقل.",
 };
 
-const all = { ...ar1, ...ar2, ...ar3, ...ar4, ...ar5, ...arHospital, ...arShowcase, ...arPlanner, ...arStudies, ...arNotify, ...arGuide, ...arOffline, ...arBackup, ...arNoor, ...arMenu, ...arAdmin, ...ar };
+const all = { ...ar1, ...ar2, ...ar3, ...ar4, ...ar5, ...arHospital, ...arShowcase, ...arPlanner, ...arStudies, ...arNotify, ...arGuide, ...arOffline, ...arBackup, ...arNoor, ...arMenu, ...arAdmin, ...arPalace, ...ar };
 export const t = (en: string) => (lang === "ar" && all[en]) || en;
 // Same as t; used by generated code because many components have a local variable called t.
 export const tr = t;
