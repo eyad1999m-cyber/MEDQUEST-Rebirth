@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState, type FormEvent } from "react";
-import { ExternalLink, Gauge, Moon, Star, UserCog, Users } from "lucide-react";
+import { ChevronDown, ExternalLink, Gauge, Moon, Star, UserCog, Users } from "lucide-react";
 import { CardContext, playerId } from "./cloud/card";
 import { supabase } from "./cloud/client";
 import { Empty, Modal, Skeleton } from "./ui";
@@ -92,7 +92,6 @@ function Manage() {
   const find = (q: string) => {
     supabase?.rpc("admin_students", { q }).then(({ data, error }) => { setFailed(!!error); if (!error) setRows(data as Found[]); });
   };
-  useEffect(() => find(""), []);
   const search = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setNote(""); find(String(new FormData(e.currentTarget).get("q"))); };
   const open = (kind: "reset" | "remove", student: Found) => { setTyped(""); setState(""); setNote(""); setAct({ kind, student }); };
   const confirm = async (e: FormEvent) => {
@@ -107,24 +106,30 @@ function Manage() {
   };
   return (
     <article className="settings-sound adm-wide">
-      <h3 className="row"><UserCog /> {tr("All accounts")} {rows && <small>{rows.length}</small>}</h3>
-      <form className="row adm-search" onSubmit={search}>
-        <input name="q" type="search" maxLength={80} aria-label={tr("Name or student number")} placeholder={tr("Name or student number")} />
-        <button className="action">{tr("Search")}</button>
-      </form>
-      <p className="avatar-note">{tr("In order of student number, first to last. Search empty to see everyone again.")}</p>
-      {note && <p role="status">{note}</p>}
-      {failed && <p role="alert">{tr("Could not load the numbers. Try again later.")}</p>}
-      {rows?.length === 0 && <p>{tr("No student found.")}</p>}
-      {rows?.map((s) => (
-        <div key={s.student_no} className="adm-student">
-          <span><b dir="auto">{s.full_name ?? "–"}</b> <small>{playerId(s.student_no)}</small> <small>{tr("Joined")} {new Date(s.created_at).toLocaleDateString()} · {tr("Last seen")} {s.last_active ? new Date(s.last_active).toLocaleDateString() : tr("Never")}</small></span>
-          {s.is_admin ? <small>{tr("Admin")}</small> : <span className="row">
-            <button onClick={() => open("reset", s)}>{tr("Reset to zero")}</button>
-            <button className="adm-remove" onClick={() => open("remove", s)}>{tr("Remove")}</button>
-          </span>}
-        </div>
-      ))}
+      <details className="adm-fold" onToggle={(e) => e.currentTarget.open && !rows && find("")}>
+        <summary className="row"><UserCog /> <h3>{tr("All accounts")}</h3> {rows && <small>{rows.length}</small>} <ChevronDown /></summary>
+        <form className="row adm-search" onSubmit={search}>
+          <input name="q" type="search" maxLength={80} aria-label={tr("Name or student number")} placeholder={tr("Name or student number")} />
+          <button className="action">{tr("Search")}</button>
+        </form>
+        <p className="avatar-note">{tr("In order of student number, first to last. Search empty to see everyone again.")}</p>
+        {note && <p role="status">{note}</p>}
+        {failed && <p role="alert">{tr("Could not load the numbers. Try again later.")}</p>}
+        {rows?.length === 0 && <p>{tr("No student found.")}</p>}
+        {!!rows?.length && <div className="adm-scroll"><table>
+          <thead><tr><th>{tr("Number")}</th><th>{tr("Student")}</th><th>{tr("Joined")}</th><th>{tr("Last seen")}</th><th /></tr></thead>
+          <tbody>{rows.map((s) => <tr key={s.student_no}>
+            <td>{s.student_no}</td>
+            <td><b dir="auto">{s.full_name ?? "–"}</b></td>
+            <td>{new Date(s.created_at).toLocaleDateString()}</td>
+            <td>{s.last_active ? new Date(s.last_active).toLocaleDateString() : tr("Never")}</td>
+            <td>{s.is_admin ? <small>{tr("Admin")}</small> : <span className="row adm-student">
+              <button onClick={() => open("reset", s)}>{tr("Reset to zero")}</button>
+              <button className="adm-remove" onClick={() => open("remove", s)}>{tr("Remove")}</button>
+            </span>}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      </details>
       {act && (
         <Modal title={tr(act.kind === "reset" ? "Reset this student to zero" : "Remove this student")} close={() => setAct(null)}>
           <form className="adm-confirm" onSubmit={confirm}>
