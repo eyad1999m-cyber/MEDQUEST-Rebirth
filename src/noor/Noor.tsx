@@ -58,7 +58,7 @@ export function Noor() {
       else if (d.item) setCard({ moment: "break", item: d.item });
       else setCard((c) => (c?.moment === "break" ? null : c));
     };
-    const left = () => setBefore(null); // Back pressed: the timer is not started
+    const left = () => { setBefore(null); setCard(null); }; // Back pressed: the timer is not started. The card never follows the student to another page
     open();
     addEventListener(NOOR, on); addEventListener("hashchange", left); document.addEventListener("visibilitychange", open);
     return () => { removeEventListener(NOOR, on); removeEventListener("hashchange", left); document.removeEventListener("visibilitychange", open); };
@@ -79,7 +79,7 @@ export function Noor() {
   return (
     <section className="noor-card" key={card.item.id} aria-label="NOOR">
       <div className="split"><b className="row"><MoonStar /> NOOR</b><button aria-label={tr("Close")} onClick={() => setCard(null)}><X /></button></div>
-      <Words item={card.item} short={card.moment === "break"} />
+      <Words item={card.item} short={card.moment === "break" || innerWidth <= 600} />
       <a className="noor-plain" href={href("Settings")} onClick={() => setCard(null)}>{tr("Change or turn off reminders")}</a>
     </section>
   );

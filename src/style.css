@@ -1096,6 +1096,13 @@ header .clock > a svg { display: block; }
 }
 @media (max-width: 400px) { header .clock b { font-size: 15px; } header .clock select { width: 50px; } header .clock button { width: 27px; height: 27px; } header .bell { width: 32px; height: 32px; } }
 @media (max-width: 375px) { header .clock .pet-buddy { display: none; } }
+@media (max-width: 740px) and (pointer: coarse) { /* 44px touch targets do not fit five controls on one phone row: the avatar dropped to its own row and its menu opened off the screen */
+  header.row { gap: 4px; }
+  header.row > button, header .bell, header .user-menu summary { min-width: 38px; min-height: 40px; }
+  header .clock { gap: 2px; padding-inline: 5px; }
+  header .clock button { min-width: 34px; min-height: 38px; }
+  header .user-menu { margin-inline-start: auto; } /* if a pet still pushes it down, the menu keeps opening inwards */
+}
 .offline-note { margin: 12px 20px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgb(var(--veil) / .06); }
 .settings-sound progress { width: 100%; accent-color: #29dfec; }
 .body:has(> .offline-note):has(> div:not([hidden]) > .tutor) { grid-template-rows: auto auto minmax(0, 1fr); }

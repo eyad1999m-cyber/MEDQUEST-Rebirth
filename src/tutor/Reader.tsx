@@ -643,7 +643,7 @@ export default function Reader({
 
   // Remember page and zoom per file.
   useEffect(() => {
-    if (file) writeState(file.id, { page, zoom, scroll: 0 });
+    if (file && !needsFit.current) writeState(file.id, { page, zoom, scroll: 0 }); // before the first fit there is no zoom to keep: saving it made a book opened twice in a row skip the fit
   }, [file, page, zoom]);
 
   useEffect(() => { if (jump && file) go(jump.page); }, [jump]);

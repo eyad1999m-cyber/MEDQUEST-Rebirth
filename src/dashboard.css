@@ -283,7 +283,7 @@ figure {
     grid-column: auto;
   }
   .care {
-    grid-column: 1;
+    grid-column: 1/-1;
   }
   .question {
     grid-column: 1/-1;
@@ -334,6 +334,14 @@ figure {
   }
 }
 @media (min-width: 1161px) and (max-width: 1320px) {
+  .hero {
+    flex-wrap: wrap;
+    padding-block-end: 34px; /* room for the student number under the gift */
+  }
+  .hero .gift {
+    flex: 1 0 100%;
+    padding-block: 4px;
+  }
   .study p {
     display: block;
   }
