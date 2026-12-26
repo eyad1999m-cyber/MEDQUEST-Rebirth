@@ -111,6 +111,9 @@ function markerEl(key: string, pts: Pt[], color: string, sw: number, style = "fr
     {style === "real" && <><pattern id={"ink-" + key} width={36} height={36} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 26} ${sw / 60})`}><use href="#ink-grain" fill={color} /></pattern>
       <path {...own} stroke={`url(#ink-${key})`} style={{ opacity: opacity * 0.6, strokeLinecap: cap, pointerEvents: "none" }} /></>}</g>;
 }
+/** A line of the study notebook: pen or highlighter. */
+const noteLine = (key: string, pts: Pt[], color: string, sw: number, style?: string, opacity?: number, sharp?: string, press?: number[], tool?: "marker") =>
+  tool === "marker" ? markerEl(key, pts, color, sw, style, opacity) : strokeEl(key, pts, color, sw, style, opacity, sharp, press);
 const px = (pts: Pt[], w: number, h: number) => pts.map(([x, y]): Pt => [x * w, y * h]);
 const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
 const shapeEl = (key: string, a: Pick<Drawing, "color" | "width" | "style" | "fill" | "ink" | "opacity">, [p, q]: Pt[], w: number, h: number) => {
@@ -1584,7 +1587,7 @@ export default function Reader({
             </form>
           ) : (
             a.kind === "note" && a.ink ? <button className="nb-thumb" title={i18n("Open the notebook")} onClick={() => openBook(a)}>
-              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} draw={strokeEl} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
+              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} draw={noteLine} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
             <p dir="auto" data-own={a.kind === "drawing" && !a.text ? undefined : ""} onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
               {label(a) || <em>{i18n("Empty note. Click to write.")}</em>}
             </p>
@@ -2225,7 +2228,7 @@ export default function Reader({
           </aside>
         )}
         {inkPage && file && <Notebook key={inkPage.id} pages={inkNotes.filter(x => x.page === inkPage.page)} start={inkPage} fresh={freshInk} save={a => save(a, false)} remove={id => { remove(id); setNotice(i18n("Notebook page deleted. Undo at the top brings it back.")); }}
-          close={() => setInkPage(null)} draw={strokeEl} pen={pen} />}
+          close={() => setInkPage(null)} draw={noteLine} pen={pen} using={{ tool: draw ? tool : "pen", color: ink, width: penW }} take={take} />}
         {panel === "list" && (
           <aside className="reader-panel">
             <div className="split"><h3>{i18n("Annotations")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>

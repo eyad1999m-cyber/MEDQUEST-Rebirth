@@ -416,15 +416,14 @@ html:has(.reader.full) { overflow: hidden; overscroll-behavior: none; } /* a dra
 .notebook button svg { width: 19px; height: 19px; }
 .nb-top b { min-width: 44px; text-align: center; }
 .nb-tools button[aria-pressed="true"] { background-color: #4f7bff; color: #fff; }
-.notebook .nb-tools .ink-swatch { min-width: 0; min-height: 0; width: 30px; height: 30px; margin: 3px; border-radius: 50%; border: 2px solid #fff8; }
-.notebook .nb-tools .ink-swatch[aria-pressed="true"] { outline: 3px solid #4f8bff; }
-.nb-width i { width: 22px; border-radius: 9px; background: currentColor; }
+.nb-tools button small { font-size: 12px; }
 .nb-title { min-height: 38px; font-weight: 700; }
 .nb-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 10px; }
 .nb-paper { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
 .nb-paper.finger { touch-action: none; }
 .nb-paper.erase { cursor: cell; }
 .nb-paper path, .nb-thumb path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.nb-paper path.marker, .nb-thumb path.marker { mix-blend-mode: multiply; }
 .reader-panel .notes .nb-thumb { width: 100%; height: auto; }
 .reader-panel .notes .nb-thumb svg { width: 74px; height: 104px; flex: none; border-radius: 6px; }
 /* Covers list: topic > page > covers */
