@@ -19,7 +19,8 @@ import {
   Gem,
   UsersRound,
 } from "lucide-react";
-import { groups, menu, pages, href } from "./navigation";
+import { menu, menuGroups, pages, href } from "./navigation";
+import { saveLayout, toggle, useLayout } from "./menuLayout";
 import { FocusSound } from "./cloud/FocusSound";
 import { HeaderAvatar } from "./avatar/Portrait";
 import { level } from "./wallet";
@@ -98,6 +99,7 @@ const focusLab = lazyFeature(
   (m) => m.FocusLaboratory,
 );
 
+const icons = Object.fromEntries(pages);
 const needsNet = ["Friends", "Study Room", "Leaderboard"];
 function OfflineNote({ page }: { page: string }) {
   if (useOnline()) return null;
@@ -123,6 +125,14 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
     userMenu = useRef<HTMLDetailsElement>(null),
     signedIn = useContext(CardContext);
   const [page, Icon] = pages.find(([name]) => href(name) === hash) || pages[0];
+  const layout = useLayout(menuGroups);
+  const badge = (name: string) =>
+    name === "Guide" && page !== "Guide" && guideUnseen() ? <b className="nav-badge">{t("New")}</b>
+    : name === "Friends" && social > 0 ? <b className="nav-badge" aria-label={`${social} friend requests, invitations and challenges`}>{social}</b>
+    : waiting[name] > 0 ? <b className="nav-badge" aria-label={`${waiting[name]} rewards to collect`}>{waiting[name]}</b>
+    : name === "Leaderboard" && rankNew && page !== "Leaderboard" ? <b className="nav-badge" aria-label={tr("News about your place")}>1</b>
+    : name === "Study Room" && roomsLeft > 0 ? <b className="nav-badge" aria-label={`${roomsLeft} study room invitations`}>{roomsLeft}</b>
+    : null;
   // Tells the study room what I am doing (read by the room heartbeat, see cloud/roomBeat.ts).
   useEffect(() => {
     const write = () => { localStorage.setItem("medquest.room.page", JSON.stringify({ page, hidden: document.hidden })); dispatchEvent(new Event("medquest.room.page")); };
@@ -191,29 +201,35 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
           )}
         </div>
         <nav>
-          {Object.entries(groups).map(([group, items]) => (
-            <section key={group}>
-              <small>{t(group)}</small>
-              {Object.entries(items).map(([name, Glyph]) => (
-                <a
-                  key={name}
-                  className="row"
-                  href={href(name)}
-                  title={t(name)}
-                  aria-current={name === page ? "page" : undefined}
-                  onClick={() => open(false)}
-                >
-                  <Glyph />
-                  <span>{t(name)}</span>
-                  {name === "Guide" && page !== "Guide" && guideUnseen() && <b className="nav-badge">{t("New")}</b>}
-                  {name === "Friends" && social > 0 && <b className="nav-badge" aria-label={`${social} friend requests, invitations and challenges`}>{social}</b>}
-                  {waiting[name] > 0 && <b className="nav-badge" aria-label={`${waiting[name]} rewards to collect`}>{waiting[name]}</b>}
-                  {name === "Leaderboard" && rankNew && page !== "Leaderboard" && <b className="nav-badge" aria-label={tr("News about your place")}>1</b>}
-                  {name === "Study Room" && roomsLeft > 0 && <b className="nav-badge" aria-label={`${roomsLeft} study room invitations`}>{roomsLeft}</b>}
-                </a>
-              ))}
-            </section>
-          ))}
+          {layout.groups.map(([group, items]) => {
+            const folded = layout.folded.includes(group);
+            return (
+              <section key={group} className={folded ? "folded" : ""}>
+                <button className="nav-group" aria-expanded={!folded} onClick={() => saveLayout({ ...layout, folded: toggle(layout.folded, group) })}>
+                  <small>{t(group)}</small>
+                  {folded && items.some((name) => !layout.hidden.includes(name) && badge(name)) && <b className="nav-badge" aria-label={tr("News inside")} />}
+                  <ChevronDown />
+                </button>
+                {items.map((name) => {
+                  const Glyph = icons[name];
+                  return (
+                    <a
+                      key={name}
+                      className={layout.hidden.includes(name) ? "row off" : "row"}
+                      href={href(name)}
+                      title={t(name)}
+                      aria-current={name === page ? "page" : undefined}
+                      onClick={() => open(false)}
+                    >
+                      <Glyph />
+                      <span>{t(name)}</span>
+                      {badge(name)}
+                    </a>
+                  );
+                })}
+              </section>
+            );
+          })}
         </nav>
         <SidebarFeedback />
       </aside>
