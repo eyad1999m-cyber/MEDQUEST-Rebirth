@@ -13,6 +13,8 @@ export type Plan = {
   revisionShare: number; mode: "auto" | "manual"; topics: PlanTopic[]; tasks: Task[];
   /** Days after a lecture is finished on which it is reviewed (when the day has time); missing means REVIEW_AFTER. */
   reviewAfter?: number[];
+  /** The student let the plan move unfinished tasks to the coming days by itself; `moved` says what it did today (for the bell). */
+  autoSpread?: boolean; moved?: { day: string; n: number };
   /** How fast the student studies: 1 = the book's minutes, 0.75 = faster, 1.4 = slower. Scales study time; missing means 1. */
   pace?: number;
 };
@@ -194,6 +196,18 @@ function followReviews(before: Plan, after: Plan): Plan {
   });
   return { ...after, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
 }
+/** For plans with autoSpread: moves what is left over from earlier days into the coming days, once. Null when nothing changed. */
+export function autoSpreadPlans(plans: Plan[], sessions: { topic: string; completedAt: number }[], day: string): Plan[] | null {
+  let changed = false;
+  const out = plans.map((raw) => {
+    if (!raw.autoSpread || raw.examDate < day) return raw;
+    const p = tickFromSessions(raw, sessions), offer = spreadBacklog(p, day);
+    if (!offer.moves.length) return raw;
+    changed = true;
+    return { ...applyMoves(p, offer.moves), moved: { day, n: new Set(offer.moves.map((m) => m.taskId)).size } };
+  });
+  return changed ? out : null;
+}
 export function applyMoves(plan: Plan, moves: Move[]): Plan {
   return followReviews(plan, moveStudy(plan, moves));
 }
@@ -214,6 +228,7 @@ function valid(p: any): p is Plan {
   return p && typeof p.id === "string" && typeof p.exam === "string" && isDay(p.examDate) && isDay(p.start) && num(p.dailyMinutes) &&
     Array.isArray(p.offDays) && p.offDays.every((d: any) => Number.isInteger(d) && d >= 0 && d <= 6) && num(p.revisionShare) &&
     (p.mode === "auto" || p.mode === "manual") &&
+    (p.autoSpread === undefined || typeof p.autoSpread === "boolean") &&
     (p.pace === undefined || (num(p.pace) && p.pace >= 0.5 && p.pace <= 2.5)) &&
     (p.reviewAfter === undefined || (Array.isArray(p.reviewAfter) && p.reviewAfter.every((n: any) => Number.isInteger(n) && n >= 1 && n <= 60))) &&
     Array.isArray(p.topics) && p.topics.every((t: any) => t && typeof t.id === "string" && typeof t.title === "string" && num(t.minutes)) &&

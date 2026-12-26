@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { readSamples } from "../focus/samples";
-import { readPlans, today } from "../planner/plan";
+import { autoSpreadPlans, readPlans, today, writePlans } from "../planner/plan";
 import { readLog } from "../stats";
 import { bonusId, missions, readClaimed } from "../missions/missions";
 import { rows } from "../achievements/engine";
@@ -43,11 +43,15 @@ function useWatch<T>(read: () => T, start: T, events: string[]) {
 /** Study Plan lines for the bell. Rings once a day, with its own sound when an earlier day was left unfinished. */
 export function usePlanDue(ring: () => void): PlanDue[] {
   // Nothing is told before the student's reminder time of the day (none set: as soon as the site is open).
-  const due = useWatch(() => (remindReached(readRemind()) ? planDue(readPlans(), readSamples(localStorage), today()) : []), [], [REMIND_EVENT]);
+  const due = useWatch(() => {
+    const plans = readPlans(), samples = readSamples(localStorage), moved = autoSpreadPlans(plans, samples, today());
+    if (moved) writePlans(moved);
+    return remindReached(readRemind()) ? planDue(moved ?? plans, samples, today()) : [];
+  }, [], [REMIND_EVENT]);
   useEffect(() => {
     if (!due.length || readTold().plan === today()) return;
     writeTold({ plan: today() });
-    playNotice(due.some((p) => p.missed) ? "missed" : "plan");
+    playNotice(due.some((p) => p.missed || p.moved) ? "missed" : "plan");
     void showNote("MEDQUEST: " + due[0].exam, due.map((p) => p.tasks.length + " tasks today").join(", "));
     ring();
   }, [due]); // eslint-disable-line react-hooks/exhaustive-deps

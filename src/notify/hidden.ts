@@ -17,8 +17,8 @@ export const friendKeys = (l: { requests: number; invites: { name: string }[]; d
   rooms: l.rooms.map((r) => "r:" + r.code), decks: l.decks.map((d) => "s:" + d.id), news: l.news.map((n) => "n:" + n.id),
 });
 const daily = (key: string) => `day:${today()}:${key}`;
-export const cardKey = (deck: string) => daily("c" + deck), planKey = (id: string) => daily("p" + id), missedKey = (id: string) => daily("m" + id);
-export const studyKeys = (cards: { deck: string }[], plans: PlanDue[]) => [...cards.map((c) => cardKey(c.deck)), ...plans.flatMap((p) => [...(p.missed ? [missedKey(p.id)] : []), ...(p.tasks.length ? [planKey(p.id)] : [])])];
+export const cardKey = (deck: string) => daily("c" + deck), planKey = (id: string) => daily("p" + id), missedKey = (id: string) => daily("m" + id), movedKey = (id: string) => daily("v" + id);
+export const studyKeys = (cards: { deck: string }[], plans: PlanDue[]) => [...cards.map((c) => cardKey(c.deck)), ...plans.flatMap((p) => [...(p.missed ? [missedKey(p.id)] : []), ...(p.moved ? [movedKey(p.id)] : []), ...(p.tasks.length ? [planKey(p.id)] : [])])];
 
 /** live: the keys of every friend line now; ready: those lists are loaded. */
 export function useHidden(live: string[], ready: boolean, day: string) {

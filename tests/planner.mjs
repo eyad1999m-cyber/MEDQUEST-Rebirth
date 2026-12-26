@@ -355,3 +355,14 @@ PDF(133-135)`);
   const out = applyMoves(plan, [{ taskId: "a", day: "2027-01-08", minutes: 30 }]);
   assert.equal(out.tasks.find((t) => t.kind === "review").day, "2027-01-11"); // review follows the missed lecture
 }
+
+{
+  const { autoSpreadPlans } = await import("../src/planner/plan.ts");
+  const mk = (id, day, kind, minutes) => ({ id, topicId: "T", day, kind, minutes });
+  const base = { id: "P", exam: "E", examDate: "2027-01-20", start: "2027-01-01", dailyMinutes: 120, offDays: [], revisionShare: 0, mode: "auto", topics: [{ id: "T", title: "L", minutes: 30 }], tasks: [mk("a", "2027-01-02", "study", 30), mk("r", "2027-01-05", "review", 6)] };
+  assert.equal(autoSpreadPlans([base], [], "2027-01-03"), null); // switched off: nothing moves
+  const [p] = autoSpreadPlans([{ ...base, autoSpread: true }], [], "2027-01-03");
+  assert.ok(p.tasks.find((t) => t.id !== "r" && t.kind === "study").day >= "2027-01-03");
+  assert.deepEqual(p.moved, { day: "2027-01-03", n: 1 });
+  assert.equal(autoSpreadPlans([p], [], "2027-01-03"), null); // nothing left over: a second run changes nothing
+}

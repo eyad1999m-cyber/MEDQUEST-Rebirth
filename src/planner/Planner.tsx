@@ -11,7 +11,7 @@ import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, moveTask, taskPages, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, moveTask, taskPages, autoSpreadPlans, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import { addReviews, reviewIdeas, topicReading, type Idea } from "./plan";
 import { cleanTitle, markKey, readMarks } from "../studies/progress";
@@ -55,7 +55,7 @@ export default function Planner() {
       let samples: Sample[] = [];
       try { samples = readSamples(localStorage); } catch { return; }
       setSessions(samples);
-      const current = readPlans(), next = current.map(p => tickFromSessions(p, samples));
+      const current = readPlans(), ticked = current.map(p => tickFromSessions(p, samples)), next = autoSpreadPlans(ticked, samples, today()) ?? ticked;
       if (next.some((p, i) => p !== current[i])) writePlans(next);
       setPlans(next);
     };
@@ -512,6 +512,10 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
             {fit !== null && fit !== (plan.pace ?? 1) && <button type="button" onClick={() => { bumpMax(localStorage, "plan.speed", 1); const p = { ...plan, pace: fit }; update(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p); }}>{tr("Use my speed (×{p})").replace("{p}", String(fit))}</button>}
           </div>
         </div>}
+        <label className="pl-review-days pl-auto">
+          <span><input type="checkbox" checked={!!plan.autoSpread} onChange={e => update({ ...plan, autoSpread: e.target.checked })} /> {tr("Move unfinished tasks for me")}</span>
+          <small>{tr("When a day ends with tasks left, the plan moves them into the coming days by itself and tells you in the bell. Off: press Spread it for me yourself.")}</small>
+        </label>
         <label className="pl-review-days">{tr("Remind me at")}
           <input type="time" value={remind} onChange={e => { setRemind(e.target.value); writeRemind(e.target.value); if (e.target.value && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission(); }} />
           <small>{tr("The bell tells you about the day's tasks at this time, while the site is open.")}</small>

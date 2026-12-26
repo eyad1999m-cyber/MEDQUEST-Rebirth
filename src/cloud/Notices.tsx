@@ -9,7 +9,7 @@ import type { News } from "../notify/social";
 import type { PlanDue } from "../notify/plan";
 import { friendsTabKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { tr } from "../i18n";
-import { cardKey, friendKeys, missedKey, planKey } from "../notify/hidden";
+import { cardKey, friendKeys, missedKey, movedKey, planKey } from "../notify/hidden";
 
 const kinds = { study: "Study", review: "Review", revision: "Revision" } as const;
 
@@ -43,6 +43,7 @@ export function Notices({ requests, invites, duels, rooms, decks, news, cards, p
     ...decks.flatMap((d, i) => line(friendKey.decks[i], "cards", Layers, "Practice", trf("{who} sent you a deck", { who: d.sender_name }), <><span data-own dir="auto">{d.deck_name}</span> · <span>{d.card_count}</span></>, tr("Open"), () => openCards())),
   ];
   const plan = plans.flatMap((p) => [
+    ...(p.moved ? line(movedKey(p.id), "plan", CalendarDays, "Study Plan", trf("Moved {n} unfinished tasks to the coming days", { n: p.moved }), <span data-own dir="auto">{p.exam}</span>, tr("Open")) : []),
     ...(p.missed ? line(missedKey(p.id), "missed", CalendarX, "Study Plan", p.missedDays === 1 ? tr("You left a day unfinished") : trf("You left {n} days unfinished", { n: p.missedDays }), <><span data-own dir="auto">{p.exam}</span> · <span>{trf("Tasks waiting: {n}", { n: p.missed })}</span></>, tr("Catch up")) : []),
     ...(p.tasks.length ? line(planKey(p.id), "plan", CalendarDays, "Study Plan", <span data-own dir="auto">{p.exam}</span>, <>
       <span>{trf("Today: {n} min", { n: p.minutes })} · {p.daysLeft ? trf("Days to the exam: {n}", { n: p.daysLeft }) : tr("The exam is today")}</span>

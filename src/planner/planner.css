@@ -386,3 +386,5 @@
 .pl-ideas li .pl-why-half { color: var(--gold); }
 .pl-ideas li button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid #38dfef66; border-radius: 9px; color: var(--cyan); }
 .pl-pages { color: var(--muted, #8aa); font-weight: 500; white-space: nowrap; }
+.pl-auto > span { display: flex; flex-direction: row; align-items: center; gap: 10px; font-weight: 700; }
+.pl-tiles .pl-review-days.pl-auto > span input { width: 20px; height: 20px; min-width: 20px; padding: 0; margin: 0; flex: none; accent-color: #2dd4bf; }
