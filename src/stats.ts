@@ -1,3 +1,4 @@
+import { markGone } from "./cloud/syncGone.ts";
 import type { Sample } from "./focus/samples";
 
 // Every answered question (Desk Rush gates for now), counted from the day this shipped.
@@ -17,6 +18,7 @@ export function recordAnswer(storage: Pick<Storage, "getItem" | "setItem"> | und
   const a = readAnswers(storage);
   try { storage.setItem(answerKey, JSON.stringify({ total: a.total + 1, correct: a.correct + (correct ? 1 : 0) })); } catch { /* storage blocked */ }
   if (!id) return;
+  if (correct && readMisses(storage).includes(id)) markGone(storage, "miss", [id]);
   const misses = readMisses(storage).filter((m) => m !== id);
   try { storage.setItem(missKey, JSON.stringify(correct ? misses : [...misses, id])); } catch { /* storage blocked */ }
 }
