@@ -6,7 +6,7 @@ import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../lib
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
@@ -185,6 +185,8 @@ const FingerInk = () => (
     <path stroke="#ff5d73" d="M9.500 3.500c2-2 3.500 1.500 5.500.5s2.500-2 5-1" />
   </svg>
 );
+/** Writes to the clipboard while the text or picture is still being made: Safari only allows the write inside the press itself. */
+const copyLater = (type: string, data: Promise<Blob>) => navigator.clipboard.write([new ClipboardItem({ [type]: data })]);
 /** The list's sections: covers are drawings with their own section, and highlighter strokes belong with the highlights. */
 type Chip = Kind | "cover";
 const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool === "cover" ? "cover" : a.tool === "marker" ? "highlight" : "drawing");
@@ -250,13 +252,13 @@ function textOnLine(layer: HTMLElement, x: number, y: number): { node: Node; off
 }
 
 /** The characters of a page whose middle lies in a box of the screen; whole: complete words, those with half their letters or more in it. */
-function wordsIn(sheet: Element, box: { left: number; right: number; top: number; bottom: number }, whole = false) {
+function wordsIn(sheet: Element, box: { left: number; right: number; top: number; bottom: number }, whole = false, lines = false) {
   const range = document.createRange();
-  let text = "";
+  let text = "", low = -Infinity; // lines: keep the page's line breaks
   sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
     const t = sp.firstChild, r = sp.getBoundingClientRect();
     if (t?.nodeType !== Node.TEXT_NODE || r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) return;
-    const s = t.textContent ?? "";
+    const s = t.textContent ?? "", before = text.length;
     const isIn = (i: number) => {
       range.setStart(t, i); range.setEnd(t, i + 1);
       const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
@@ -264,9 +266,13 @@ function wordsIn(sheet: Element, box: { left: number; right: number; top: number
     };
     if (whole) for (const w of s.matchAll(/\S+/g)) { if ([...w[0]].filter((_, i) => isIn(w.index + i)).length * 2 >= w[0].length) text += w[0] + " "; }
     else for (let i = 0; i < s.length; i++) if (isIn(i)) text += s[i];
+    if (lines && text.length > before) {
+      if (before && r.top + r.height / 2 > low) text = text.slice(0, before) + "\n" + text.slice(before);
+      low = r.bottom;
+    }
     text += " ";
   });
-  return text.replace(/\s+/g, " ").trim();
+  return (lines ? text.replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n") : text.replace(/\s+/g, " ")).trim();
 }
 
 /** A mouse or pen drag selects text up to the last word it reached: over white space the selection stays where it was until the button is released.
@@ -617,6 +623,8 @@ export default function Reader({
   useEffect(() => {
     const el = scroller.current!;
     let from: { gap: number; spot: Spot; sheets: HTMLElement[]; on: boolean; f: number } | null = null;
+    // After a pinch a finger left on the glass must not scroll: a scroll that began at the old size lands hundreds of pages away.
+    let held = false;
     const look = ([a, b]: TouchList | Touch[]) => ({ gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 2) { end(); return; }
@@ -628,11 +636,12 @@ export default function Reader({
       from = { gap, spot: { n: i + 1, u: (x - r.left) / r.width, v: (y - r.top) / r.height, x, y }, sheets: all.slice(Math.max(0, i - 4), i + 5), on: false, f: 1 };
     };
     const move = (e: TouchEvent) => {
+      if (held && e.cancelable) e.preventDefault();
       if (!from || e.touches.length !== 2) return;
       if (hand.current?.type === "pen") { end(); return; } // the pen came down: those were a palm
       if (e.cancelable) e.preventDefault();
       const { gap, x, y } = look(e.touches), { spot, sheets } = from;
-      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; if (hand.current) { hand.current = null; dropStroke(); } /* the first finger was starting a line: it is a pinch */ setSelection(null); getSelection()?.removeAllRanges(); el.dataset.pinching = "1"; for (const s of sheets) s.style.willChange = "transform"; } // a resting hand is no pinch
+      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; held = true; el.style.overflow = "hidden"; /* also stops a glide already under way */ if (hand.current) { hand.current = null; dropStroke(); } /* the first finger was starting a line: it is a pinch */ setSelection(null); getSelection()?.removeAllRanges(); el.dataset.pinching = "1"; for (const s of sheets) s.style.willChange = "transform"; } // a resting hand is no pinch
       const f = from.f = Math.min(4 / zoomNow.current, Math.max(0.4 / zoomNow.current, gap / from.gap)), box = el.getBoundingClientRect();
       Object.assign(spot, { x, y });
       const left = (s: HTMLElement) => box.left + s.offsetLeft - el.scrollLeft, top = (s: HTMLElement) => box.top + s.offsetTop - el.scrollTop, on = sheetAt(spot.n)!;
@@ -646,12 +655,17 @@ export default function Reader({
       const z = Math.min(4, Math.max(0.4, Math.round(zoomNow.current * p.f * 100) / 100));
       if (z === zoomNow.current) holdSpot(p.spot); else { pinched.current = p.spot; setZoom(z); }
       // two frames: the pages have their new size and place by then
-      requestAnimationFrame(() => requestAnimationFrame(() => { delete el.dataset.pinching; el.dispatchEvent(new Event("pinchend")); }));
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.overflow = "";
+        holdSpot(p.spot); // again, in case the browser moved the page meanwhile
+        delete el.dataset.pinching; el.dispatchEvent(new Event("pinchend"));
+      }));
     };
     el.addEventListener("touchstart", start, { passive: true });
     el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
-    return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); };
+    const lift = (e: TouchEvent) => { end(); if (!e.touches.length) held = false; };
+    el.addEventListener("touchend", lift); el.addEventListener("touchcancel", lift);
+    return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", lift); el.removeEventListener("touchcancel", lift); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remember page and zoom per file.
@@ -1350,6 +1364,30 @@ export default function Reader({
       y: (r.y + r.h) * h + 8,
     });
   }
+  /** Copies the words of a whole page, or of a marked box of it. A box of a scanned picture with no words yet is read first. */
+  function copyText(n: number, area?: { rect: Rect; image: string }) {
+    const sheet = sheetAt(n);
+    if (!sheet) return;
+    const s = sheet.getBoundingClientRect(), a = area?.rect ?? { x: 0, y: 0, w: 1, h: 1 };
+    const found = wordsIn(sheet, { left: s.left + a.x * s.width, right: s.left + (a.x + a.w) * s.width, top: s.top + a.y * s.height, bottom: s.top + (a.y + a.h) * s.height }, !!area, true);
+    const text = (async () => {
+      const t = found || (area ? await ocrCanvas(await canvasOf(area.image)) : "");
+      if (!t) throw new Error("no text");
+      return new Blob([t], { type: "text/plain" });
+    })();
+    copyLater("text/plain", text).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."));
+  }
+  async function canvasOf(jpeg: string) {
+    const img = new Image();
+    img.src = "data:image/jpeg;base64," + jpeg;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width; c.height = img.height;
+    c.getContext("2d")!.drawImage(img, 0, 0);
+    return c;
+  }
+  const copyPicture = (jpeg: string) => copyLater("image/png", canvasOf(jpeg).then(c => new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("no picture"))), "image/png"))))
+    .then(() => setNotice("Copied."), () => setNotice("This browser could not copy the picture."));
   /** Fits a cover to the text line where it was started: its height follows that line, and each end grows to the edge of the letter it touches, so no letter peeks out. */
   function snapToLine(st: Drawing) {
     const sheet = sheetAt(st.page);
@@ -1795,6 +1833,7 @@ export default function Reader({
       {area && !areaTr && (
         <div className="reader-strip">
           <span><Scan /> {i18n("Drag a box around the part you want")}</span>
+          <button className="copy-page" onClick={() => copyText(page)}><Copy /> {i18n("Copy page text")}</button>
           <button onClick={() => { setArea(false); setSelection(null); }}><X /> {i18n("Done")}</button>
         </div>
       )}
@@ -1991,6 +2030,11 @@ export default function Reader({
                     {tools.slice(1).map(t => <option key={t}>{t}</option>)}
                   </select>
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
+                </div>
+                <div className="row">
+                  <button className="cat copy-text" onClick={() => selection.image ? copyText(selection.page, { rect: selection.rects[0], image: selection.image }) : void copyLater("text/plain", Promise.resolve(new Blob([selection.text], { type: "text/plain" }))).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."))}><Copy /> {i18n("Copy text")}</button>
+                  {selection.image && <button className="cat copy-picture" onClick={() => copyPicture(selection.image!)}><ImagePlus /> {i18n("Copy picture")}</button>}
+                  <button className="cat copy-page" onClick={() => copyText(selection.page)}><Copy /> {i18n("Copy page text")}</button>
                 </div>
                 <div className="row">
                   {[...fixed, ...Object.keys(ownTints) as Category[]].map(c => (
