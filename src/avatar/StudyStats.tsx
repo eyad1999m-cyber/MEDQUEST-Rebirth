@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { readSamples } from "../focus/samples";
-import { hours, readAnswers, studyStats } from "../stats";
+import { hours, allAnswers, studyStats } from "../stats";
 import { readMarks } from "../studies/progress";
 import { tr } from "../i18n";
 
 // Study Statistics (Profile and the Statistics page). Reads this browser's Focus Lab samples and answer log.
 // `since`: only samples finished from then on; questions have no dates yet, so they stay all-time.
 export function StudyStats({ since = 0, children }: { since?: number; children?: ReactNode }) {
-  const s = studyStats(readSamples(localStorage).filter((x) => x.completedAt >= since), readAnswers(localStorage));
+  const s = studyStats(readSamples(localStorage).filter((x) => x.completedAt >= since), allAnswers(localStorage));
   const lectures = Object.values(readMarks(localStorage)).filter((m) => m.studied && m.studied >= since).length;
   const tiles: [string, string, string][] = [
     ["Total study hours", hours(s.minutes), "All finished Focus Lab samples"],

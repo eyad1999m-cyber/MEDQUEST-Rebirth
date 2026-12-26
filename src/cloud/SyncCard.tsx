@@ -21,7 +21,7 @@ export function SyncCard() {
   return (
     <article className="settings-sound">
       <h3 className="row"><CloudUpload /> {tr("Saved on your account")}</h3>
-      <p className="avatar-note">{tr("Questions, flashcards, highlights, notes, bookmarks and writing follow your account to any device. Books, pictures and recordings stay on this device.")}</p>
+      <p className="avatar-note">{tr("Questions, flashcards, highlights, notes, bookmarks, writing, XP, coins, study hours and shop items follow your account to any device. Books, pictures and recordings stay on this device.")}</p>
       <p role="status">{why ? tr(why) : state.at ? `${tr("Last saved")}: ${new Date(state.at).toLocaleString()}` : tr("Not saved yet.")}</p>
       <div className="row"><button className="action" disabled={busy} onClick={() => { setBusy(true); void import("./studySync").then(m => m.sync()).finally(() => setBusy(false)); }}><CloudUpload /> {tr("Save now")}</button></div>
     </article>

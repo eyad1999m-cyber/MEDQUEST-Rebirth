@@ -1,3 +1,4 @@
+import { foreign } from "../others.ts";
 import { readWallet } from "../wallet.ts";
 // Coins are earned from completed Focus Lab sessions (owner spec 10.2, plan H2). Earnings are
 // worked out from the stored samples, so a session can never be counted twice; only spending (and dev test coins) is stored.
@@ -24,7 +25,7 @@ const extra = (storage: Storage) => { try { const n = JSON.parse(storage.getItem
 
 // Game coins from src/wallet.ts (battles, missions) and coins for topics confirmed in My Studies join the same balance, so the header and Hospital show one number.
 /** Coins ever earned and spent on this device. */
-export const totals = (storage: Storage, sessions: { minutes: number }[]) => ({ earned: earned(sessions) + studyCoins(storage) + bonus(storage) + readWallet(storage).coins, spent: spent(storage) });
+export const totals = (storage: Storage, sessions: { minutes: number; id?: string }[]) => ({ earned: earned(sessions.filter(s => !foreign(storage).includes(s.id!))) + studyCoins(storage) + bonus(storage) + readWallet(storage).coins, spent: spent(storage) });
 export const balance = (storage: Storage, sessions: { minutes: number }[]) => { const t = totals(storage, sessions); return Math.max(0, t.earned - t.spent + extra(storage)); };
 
 export function addTestCoins(storage: Storage, amount: number) {

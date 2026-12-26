@@ -1,6 +1,7 @@
 // Today's running totals from what this browser already counts, for public.player_daily (migration 0006).
 // Reads the other features' storage keys directly so it needs none of their code (and runs under node --test).
 import { level } from "../levels.ts";
+import { others } from "../others.ts";
 const json = (storage: Pick<Storage, "getItem">, key: string) => {
   try { return JSON.parse(storage.getItem(key) ?? "null"); } catch { return null; }
 };
@@ -14,15 +15,16 @@ export function snapshot(storage: Storage, now = new Date()) {
   }
   const answers = json(storage, "medquest.answers.v1"),
     // XP from confirmed My Studies topics is kept apart (src/wallet.ts adds it the same way), so friends see the level the student sees.
-    xp = count(json(storage, "medquest.rewards.v1")?.xp) + count(json(storage, "medquest.studytotals.v1")?.xp),
+    extra = others(storage),
+    xp = count(json(storage, "medquest.rewards.v1")?.xp) + count(json(storage, "medquest.studytotals.v1")?.xp) + extra.xp,
     defeats = json(storage, "medquest.bestiary.v1");
   return {
     day: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
     xp,
     level: level(xp),
     study_minutes: Math.round(samples.reduce((m, s) => m + s.minutes, 0)),
-    questions: count(answers?.total),
-    correct: Math.min(count(answers?.correct), count(answers?.total)),
+    questions: count(answers?.total) + extra.total,
+    correct: Math.min(count(answers?.correct), count(answers?.total)) + extra.correct,
     bosses: defeats && typeof defeats === "object" && !Array.isArray(defeats) ? Object.values(defeats).reduce<number>((n, v) => n + count(v), 0) : 0,
     streak: streak(samples.map((x) => x.completedAt), now),
   };

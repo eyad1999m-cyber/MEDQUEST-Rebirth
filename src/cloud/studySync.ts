@@ -1,9 +1,13 @@
-// Keeps the student's writing on their account. Books, pictures and recordings stay on the device.
+// Keeps the student's writing and progress on their account. Books, pictures and recordings stay on the device.
 import { allAnnotations, deleteAnnotation, listFiles, putAnnotation } from "../tutor/readerStore";
 import type { Annotation } from "../tutor/annotations";
 import { CARDS_EVENT, readCards, readDeckNames, writeCards, writeDeckNames, type Card } from "../practice/cards";
 import { readBank, writeBank, type Question } from "../practice/bank";
-import { readMisses } from "../stats";
+import { readAnswers, readMisses } from "../stats";
+import { FOREIGN, foreign, OTHERS } from "../others";
+import { ownXP } from "../wallet";
+import { readSamples, readUsed, type Sample } from "../focus/samples";
+import { readCosmetics } from "../shop/cosmetics";
 import { supabase } from "./client";
 import { resetApplied } from "./progressReset";
 import { bookKey, incoming, keyOf, outgoing, print, type Base, type Row } from "./syncCore";
@@ -15,7 +19,13 @@ export type SyncState = { at: number; error: "" | "failed" | "full" | "other" };
 export const syncState = (): SyncState => { try { return { at: 0, error: "", ...JSON.parse(localStorage.getItem(STATE) ?? "{}") }; } catch { return { at: 0, error: "" }; } };
 const say = (s: SyncState) => { localStorage.setItem(STATE, JSON.stringify(s)); dispatchEvent(new Event(SYNC_EVENT)); };
 
-const WALLET = "medquest.rewards.v1", MISSES = "medquest.revenge.v1";
+const WALLET = "medquest.rewards.v1", MISSES = "medquest.revenge.v1", COSMETICS = "medquest.cosmetics.v1";
+const SAMPLE = "medquest.focus.sample.v1.", USED = "medquest.focus.used.v1", DEVICE = "medquest.sync.device.v1";
+function deviceId() {
+  const id = localStorage.getItem(DEVICE) ?? crypto.randomUUID();
+  localStorage.setItem(DEVICE, id);
+  return id;
+}
 /** Read as it is stored: rewriting it must not touch XP or coins. */
 const readWallet = (): { solved?: string[] } => { try { const w = JSON.parse(localStorage.getItem(WALLET) ?? "null"); return w && typeof w === "object" ? w : {}; } catch { return {}; } };
 
@@ -28,6 +38,11 @@ async function read() {
   for (const q of readBank(localStorage)) local.set(keyOf("question", q.id), q);
   for (const id of readWallet().solved ?? []) local.set(keyOf("solved", id), { id });
   for (const id of readMisses(localStorage)) local.set(keyOf("miss", id), { id });
+  for (const s of readSamples(localStorage)) local.set(keyOf("session", s.id), s);
+  for (const [id, u] of Object.entries(readUsed(localStorage))) local.set(keyOf("used", id), { id, ...u });
+  for (const id of readCosmetics(localStorage).owned) local.set(keyOf("owned", id), { id });
+  const { total, correct } = readAnswers(localStorage), counted = { xp: ownXP(localStorage), total, correct };
+  if (counted.xp || total) local.set(keyOf("total", deviceId()), counted); // one row per device: they are added up, never overwritten
   return { local, notes, cards };
 }
 
@@ -36,8 +51,23 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
   let cards = have.cards, names = readDeckNames(localStorage), decks = false, cardsChanged = false;
   let bank = readBank(localStorage), bankChanged = false, misses = readMisses(localStorage), missed = false;
   const solved = new Set(readWallet().solved ?? []), before = solved.size;
+  const used = readUsed(localStorage), away = new Set(foreign(localStorage)), owned = new Set(readCosmetics(localStorage).owned);
+  const rest = JSON.parse(localStorage.getItem(OTHERS) ?? "{}"), had = owned.size;
   for (const r of take) {
-    if (r.kind === "note") {
+    if (r.kind === "session") {
+      const s = r.data as Sample;
+      if (r.deleted || s?.id !== r.id) continue;
+      if (localStorage.getItem(SAMPLE + r.id) === null) away.add(r.id); // marked first: it must never earn coins here
+      localStorage.setItem(FOREIGN, JSON.stringify([...away]));
+      localStorage.setItem(SAMPLE + r.id, JSON.stringify(s)); // no XP paid: it comes with the other device's total
+    } else if (r.kind === "used") {
+      const u = r.data as { at: number; patient: string };
+      if (!r.deleted) used[r.id] = { at: u.at, patient: u.patient };
+    } else if (r.kind === "owned") {
+      if (!r.deleted) owned.add(r.id);
+    } else if (r.kind === "total") {
+      if (!r.deleted && r.id !== deviceId()) rest[r.id] = r.data;
+    } else if (r.kind === "note") {
       if (r.deleted) await deleteAnnotation(r.id);
       else { const a = r.data as Annotation; if (a?.id === r.id && typeof a.fileId === "string") await putAnnotation({ ...a, fileId: here(a.fileId) }); }
     } else if (r.kind === "card") {
@@ -60,6 +90,12 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
       names = names.filter(n => n !== r.id);
       if (!r.deleted) names.push(r.id);
     }
+  }
+  if (take.some(r => r.kind === "used")) localStorage.setItem(USED, JSON.stringify(used));
+  if (take.some(r => r.kind === "total")) localStorage.setItem(OTHERS, JSON.stringify(rest));
+  if (owned.size !== had) {
+    const worn = (() => { try { return JSON.parse(localStorage.getItem(COSMETICS) ?? "null"); } catch { return null; } })();
+    localStorage.setItem(COSMETICS, JSON.stringify({ ...worn, owned: [...owned] }));
   }
   if (cardsChanged && !writeCards(localStorage, cards)) throw new Error("full device");
   if (decks && !writeDeckNames(localStorage, names)) throw new Error("full device");
@@ -112,7 +148,7 @@ export async function sync(pull = true) {
     if (rows.length) localStorage.setItem(CURSOR, rows[rows.length - 1].updated_at!);
     last = Date.now();
     say({ at: last, error: "" });
-    if (take.some(r => r.kind !== "note")) dispatchEvent(new Event(CARDS_EVENT));
+    if (take.some(r => r.kind !== "note")) { dispatchEvent(new Event(CARDS_EVENT)); dispatchEvent(new Event("medquest:wallet")); }
   } catch (e) {
     say({ ...syncState(), error: /study_sync_full/.test(String((e as Error)?.message)) ? "full" : "failed" });
   } finally { running = false; }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Flame, Trophy } from "lucide-react";
 import { readSamples } from "../focus/samples";
-import { motivation, readAnswers, studyAnalytics, studyStats } from "../stats";
+import { motivation, allAnswers, studyAnalytics, studyStats } from "../stats";
 import { HospitalStats } from "../hospital/HospitalStats";
 import { StudyStats } from "./StudyStats";
 import { StudyCharts, type Range } from "./StudyCharts";
@@ -17,7 +17,7 @@ export function Statistics() {
   const days = ranges.find(([r]) => r === range)![2], now = new Date();
   const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1).getTime();
   const samples = readSamples(localStorage), a = studyAnalytics(samples, now);
-  const m = motivation(a, studyStats(samples, readAnswers(localStorage)).accuracy, now);
+  const m = motivation(a, studyStats(samples, allAnswers(localStorage)).accuracy, now);
   return (
     <div className="stats-page">
       <section className="stats-hero" aria-live="polite">
