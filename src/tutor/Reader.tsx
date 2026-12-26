@@ -282,12 +282,13 @@ function wordsIn(sheet: Element, box: { left: number; right: number; top: number
 
 /** A mouse or pen drag selects text up to the last word it reached: over white space the selection stays where it was until the button is released.
  *  Starting on white space anchors at the nearest word, not at the top of the page. A stylus takes whole words, and a tap of it takes one.
- *  Touch and double or triple clicks keep the system behaviour. */
+ *  With the "Select text" tool a finger does the same, and the page stays where it is. Otherwise touch, and double or triple clicks, keep the system behaviour. */
 function startSelect(e: React.PointerEvent, layer = e.currentTarget as HTMLElement) {
-  const stylus = e.pointerType === "pen", x0 = e.clientX, y0 = e.clientY;
+  const finger = e.pointerType === "touch", stylus = e.pointerType === "pen" || finger, x0 = e.clientX, y0 = e.clientY; // a finger takes whole words, as a stylus does
+  if (finger && (!e.isPrimary || !layer.closest(".reader-scroll[data-words]"))) return void layer.classList.add("selecting");
   layer.classList.add("selecting");
   addEventListener("pointerup", () => layer.classList.remove("selecting", "dragging"), { once: true });
-  if (e.pointerType === "touch" || e.detail > 1) return;
+  if (e.detail > 1) return;
   layer.classList.add("dragging"); // highlighter strokes over the words let the pointer through
   const from = textPointAt(layer, x0, y0), onWord = document.elementFromPoint(x0, y0) instanceof HTMLSpanElement;
   layer.classList.remove("dragging");
@@ -1022,6 +1023,8 @@ export default function Reader({
     const down = (e: PointerEvent) => { stylus = e.pointerType === "pen"; };
     const touch = (e: TouchEvent) => {
       const pencil = [...e.changedTouches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus"); // touchType: Safari only
+      // "Select text": the finger on the words selects them, so the system must neither scroll nor start its own selection
+      if (e.cancelable && el.dataset.words && e.touches.length === 1 && (e.target as Element).closest(".textLayer")) e.preventDefault();
       if (e.cancelable && (stylus || pencil || hand.current) && (e.target as Element).closest(".page-fill, .sheet.drawing .ink-layer, path.marker") && !(e.target as Element).closest(".cover-x")) e.preventDefault();
     };
     el.addEventListener("pointerdown", down, true);
@@ -1907,7 +1910,7 @@ export default function Reader({
             </button>); })}
         </div>}
         {popped && (() => { const Icon = bar.find(([t]) => t === popped.tool)![2]; return <span key={popped.k} className="tool-pop" aria-hidden="true" onAnimationEnd={() => setPopped(null)}><Icon /></span>; })()}
-        <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
+        <div className="reader-scroll" ref={scroller} data-words={picking || undefined} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
           onPointerDownCapture={stylusDown} onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null);
             const words = !draw && !area && (e.target as Element).matches("path.marker") && (e.target as Element).closest(".sheet")?.querySelector<HTMLElement>(".textLayer");
             if (words) startSelect(e, words); }}>

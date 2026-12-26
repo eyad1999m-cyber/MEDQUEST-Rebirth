@@ -145,6 +145,7 @@
   transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
 .textLayer .markedContent { display: contents; }
+.reader-scroll[data-words] .textLayer, .reader-scroll[data-words] .textLayer span { touch-action: none; -webkit-touch-callout: none; }
 .textLayer ::selection { background: rgb(0 90 255 / .3); }
 .textLayer br::selection { background: transparent; }
 .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
