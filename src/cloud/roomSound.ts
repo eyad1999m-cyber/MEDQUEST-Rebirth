@@ -1,13 +1,14 @@
 import type { TimerKind } from "./roomTimers";
 
 // Study room sounds, all made with Web Audio so no sound files ship: a different jingle for each timer kind and the end sound of each special timer.
-export type SoundSettings = { away: boolean; alerts: boolean; vol: number; alpha: boolean; link: string };
+/** leaveAlarm is off unless switched on: students watch lectures in other apps (YouTube) while the timer runs. */
+export type SoundSettings = { leaveAlarm: boolean; alerts: boolean; vol: number; alpha: boolean; link: string };
 const key = "medquest.room.sound.v1";
 const defaultLink = "https://www.youtube.com/watch?v=GmHrbefiiSI"; // the owner's focus sound
 
 export function readSound(): SoundSettings {
-  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { away: s.away ?? true, alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5, alpha: s.alpha === true, link: typeof s.link === "string" ? s.link : defaultLink }; }
-  catch { return { away: true, alerts: true, vol: .5, alpha: false, link: defaultLink }; }
+  try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { leaveAlarm: s.leaveAlarm === true, alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5, alpha: s.alpha === true, link: typeof s.link === "string" ? s.link : defaultLink }; }
+  catch { return { leaveAlarm: false, alerts: true, vol: .5, alpha: false, link: defaultLink }; }
 }
 export const writeSound = (s: SoundSettings) => localStorage.setItem(key, JSON.stringify(s));
 
