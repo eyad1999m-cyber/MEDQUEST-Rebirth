@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Eraser, EyeOff, Hand, Highlighter, ImagePlus, Maximize, Minimize, PenLine, ScanText, TextCursorInput, Trash2, Type, Undo2, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
 import { cleanWords, ocrText, readPicture, type OcrWord } from "../tutor/ocr";
 import { pan, usePinch } from "./pan";
+import { Twice } from "../Twice";
 import { InkLayer, paintStroke, type Stroke, type Tool } from "./Ink";
 import { MAX_BYTES, type Cover } from "./store";
 import { tr } from "../i18n";
@@ -280,7 +281,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
         <button disabled={!past.current.length} onClick={() => { const was = past.current.pop(); if (was) setStrokes(was); }}><Undo2 /> {tr("Undo")}</button>
         <button onClick={() => put({ kind: "text", text: tr("Your text"), color: textColors[0], size: 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> {tr("Text")}</button>
         <button onClick={() => put({ kind: "cover", x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><EyeOff /> {tr("Cover")}</button>
-        <button disabled={sel === null} onClick={() => sel !== null && remove(sel)}><Trash2 /> {tr("Delete")}</button>
+        <Twice key={sel ?? 0} disabled={sel === null} onSure={() => sel !== null && remove(sel)}><Trash2 /> {tr("Delete")}</Twice>
         <span className="ig-zoom" role="group" aria-label={tr("Zoom")}>
           <button aria-label={tr("Zoom out")} disabled={zoom <= 1} onClick={() => stepZoom(-1)}><ZoomOut /></button>
           <b>{Math.round(zoom * 100)}%</b>

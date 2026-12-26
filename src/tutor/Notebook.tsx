@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Eraser, Highlighter, PenLine, Plus, Trash2, Undo2, X } from "lucide-react";
+import { Twice } from "../Twice";
 import { trf } from "../hospital/words";
 import { tr } from "../i18n";
 import type { InkLine, Note } from "./annotations";
@@ -106,7 +107,7 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
         <button aria-label={tr("Next page")} title={tr("Next page")} disabled={here >= pages.length - 1} onClick={() => turn(here + 1)}><ChevronRight /></button>
         <button aria-label={tr("New notebook page")} title={tr("New notebook page")} disabled={at < 0} onClick={() => show(fresh())}><Plus /></button>
         <span className="reader-spacer" />
-        {at >= 0 && <button aria-label={tr("Delete this page")} title={tr("Delete this page")} onClick={() => { remove(note.id); const next = pages[at + 1] ?? pages[at - 1]; show(next ?? fresh()); }}><Trash2 /></button>}
+        {at >= 0 && <Twice key={note.id} aria-label={tr("Delete this page")} title={tr("Delete this page")} onSure={() => { remove(note.id); const next = pages[at + 1] ?? pages[at - 1]; show(next ?? fresh()); }}><Trash2 /></Twice>}
         <button aria-label={tr("Close")} title={tr("Close")} onClick={close}><X /></button>
       </div>
       <div className="nb-tools">

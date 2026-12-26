@@ -1,0 +1,101 @@
+// Keeps the student's writing on their account. Books, pictures and recordings stay on the device.
+import { allAnnotations, deleteAnnotation, listFiles, putAnnotation } from "../tutor/readerStore";
+import type { Annotation } from "../tutor/annotations";
+import { CARDS_EVENT, readCards, readDeckNames, writeCards, writeDeckNames, type Card } from "../practice/cards";
+import { supabase } from "./client";
+import { resetApplied } from "./progressReset";
+import { bookKey, incoming, keyOf, outgoing, print, type Base, type Row } from "./syncCore";
+import { GONE, readGone } from "./syncGone";
+
+export const SYNC_EVENT = "medquest.sync.changed";
+const OWNER = "medquest.sync.owner.v1", BASE = "medquest.sync.base.v1", CURSOR = "medquest.sync.cursor.v1", STATE = "medquest.sync.state.v1";
+export type SyncState = { at: number; error: "" | "failed" | "full" | "other" };
+export const syncState = (): SyncState => { try { return { at: 0, error: "", ...JSON.parse(localStorage.getItem(STATE) ?? "{}") }; } catch { return { at: 0, error: "" }; } };
+const say = (s: SyncState) => { localStorage.setItem(STATE, JSON.stringify(s)); dispatchEvent(new Event(SYNC_EVENT)); };
+
+/** The things of this device, in the shape they are sent. */
+async function read() {
+  const notes = await allAnnotations(), cards = readCards(localStorage), local = new Map<string, unknown>();
+  for (const c of cards) { const { frontImage, backImage, ...text } = c; if (text.front && text.back) local.set(keyOf("card", c.id), text); }
+  for (const d of readDeckNames(localStorage)) local.set(keyOf("deck", d), { name: d });
+  for (const a of notes) if (!(a.kind === "drawing" && a.src)) local.set(keyOf("note", a.id), { ...a, fileId: bookKey(a.fileId) });
+  return { local, notes, cards };
+}
+
+async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
+  const files = await listFiles(), here = (id: string) => files.find(f => bookKey(f.id) === bookKey(id))?.id ?? id;
+  let cards = have.cards, names = readDeckNames(localStorage), decks = false, cardsChanged = false;
+  for (const r of take) {
+    if (r.kind === "note") {
+      if (r.deleted) await deleteAnnotation(r.id);
+      else { const a = r.data as Annotation; if (a?.id === r.id && typeof a.fileId === "string") await putAnnotation({ ...a, fileId: here(a.fileId) }); }
+    } else if (r.kind === "card") {
+      cardsChanged = true;
+      const old = cards.find(c => c.id === r.id);
+      cards = cards.filter(c => c.id !== r.id);
+      if (!r.deleted) cards.push({ ...(old?.frontImage && { frontImage: old.frontImage }), ...(old?.backImage && { backImage: old.backImage }), ...(r.data as Card) });
+    } else {
+      decks = true;
+      names = names.filter(n => n !== r.id);
+      if (!r.deleted) names.push(r.id);
+    }
+  }
+  if (cardsChanged && !writeCards(localStorage, cards)) throw new Error("full device");
+  if (decks && !writeDeckNames(localStorage, names)) throw new Error("full device");
+}
+
+let running = false, last = 0;
+/** pull: also ask the account for what other devices did. Without it nothing is sent over the network unless something changed here. */
+export async function sync(pull = true) {
+  if (!supabase || running || !navigator.onLine) return;
+  running = true;
+  try {
+    const user = (await supabase.auth.getSession()).data.session?.user.id;
+    if (!user) return;
+    // Someone else's things are on this device: they are not copied into this account.
+    const owner = localStorage.getItem(OWNER);
+    if (owner && owner !== user) return say({ at: 0, error: "other" });
+    const base: Base = JSON.parse(localStorage.getItem(BASE) ?? "{}");
+    let have = await read();
+    const gone = new Set(readGone(localStorage));
+    if (!pull && !outgoing(have.local, base, gone).length) return;
+    // After a progress reset the device is cleared first (Account.tsx), so old things are not sent up again.
+    const epoch = await supabase.rpc("progress_epoch");
+    if (!epoch.error && epoch.data && !resetApplied(localStorage, epoch.data)) return;
+    const from = localStorage.getItem(CURSOR) ?? "1970-01-01T00:00:00Z", rows: Row[] = [];
+    for (let at = 0; ; at += 500) {
+      const page = await supabase.from("study_sync").select("kind,id,data,deleted,updated_at").gte("updated_at", from).order("updated_at").order("id").range(at, at + 499);
+      if (page.error) throw page.error;
+      rows.push(...(page.data as Row[]));
+      if (page.data.length < 500) break;
+    }
+    localStorage.setItem(OWNER, user);
+    have = await read(); // the student may have written while we waited
+    const take = incoming(rows, have.local, base, gone);
+    if (take.length) await apply(take, have);
+    have = await read();
+    const out = outgoing(have.local, base, new Set(readGone(localStorage)));
+    for (let i = 0; i < out.length; i += 200) {
+      const part = out.slice(i, i + 200), sent = await supabase.from("study_sync").upsert(part.map(({ kind, id, data, deleted }) => ({ user_id: user, kind, id, data, deleted })));
+      if (sent.error) throw sent.error;
+    }
+    for (const r of out) if (r.deleted) delete base[keyOf(r.kind, r.id)]; else base[keyOf(r.kind, r.id)] = print(r.data);
+    localStorage.setItem(BASE, JSON.stringify(base));
+    const sentGone = new Set(out.filter(r => r.deleted).map(r => keyOf(r.kind, r.id)));
+    localStorage.setItem(GONE, JSON.stringify(readGone(localStorage).filter(k => !sentGone.has(k) && !have.local.has(k))));
+    if (rows.length) localStorage.setItem(CURSOR, rows[rows.length - 1].updated_at!);
+    last = Date.now();
+    say({ at: last, error: "" });
+    if (take.some(r => r.kind !== "note")) dispatchEvent(new Event(CARDS_EVENT));
+  } catch (e) {
+    say({ ...syncState(), error: /study_sync_full/.test(String((e as Error)?.message)) ? "full" : "failed" });
+  } finally { running = false; }
+}
+
+export function startSync() {
+  if (!supabase) return;
+  supabase.auth.onAuthStateChange(event => { if (event === "INITIAL_SESSION" || event === "SIGNED_IN") setTimeout(() => void sync(), 3000); });
+  document.addEventListener("visibilitychange", () => void sync(!document.hidden && Date.now() - last > 5 * 60_000));
+  addEventListener("online", () => void sync());
+  setInterval(() => void sync(false), 5 * 60_000);
+}

@@ -18,6 +18,8 @@ import { closedArea, curvePath, inside, nibPath, pressed, ruled, shapePoints, sh
 import { effect, writing } from "./penSound";
 import { RowDemo, ScribbleDemo, ToolDemo, VoiceDemo } from "./ToolDemo";
 import { NotePaper, Notebook } from "./Notebook";
+import { Twice } from "../Twice";
+import { markGone } from "../cloud/syncGone";
 import { clock, deleteClips, useVoice } from "./voice";
 import "./reader.css";
 import {
@@ -943,6 +945,7 @@ export default function Reader({
     if (track && was) record({ was });
     noted.current = noted.current.filter(x => x.id !== id);
     setNotes(list => list.filter(x => x.id !== id));
+    markGone(localStorage, "note", [id]); // the account is told only of what the student deleted
     try { await deleteAnnotation(id); } catch { /* already gone */ }
   }
   function base(pg = page) { return { id: annotationId(), fileId: file!.id, page: pg, created: Date.now() }; }
@@ -2093,7 +2096,7 @@ export default function Reader({
                       <small>{(f.size / 1048576).toFixed(1)} MB{read ? ` · ${read} page${read > 1 ? "s" : ""} read` : ""}</small>
                     </span>
                   </button>
-                  <button className="file-remove" title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); await deleteClips(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
+                  <Twice className="file-remove" title={"Remove " + f.name} onSure={async () => { await deleteFile(f.id).catch(() => {}); await deleteClips(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></Twice>
                 </div>
               );
             })}

@@ -47,7 +47,13 @@ export async function saveFile(file: File) {
   await checkPdf(file);
   const record: StoredFile = { id: knownId(file), name: file.name, size: file.size, added: Date.now(), bytes: await file.arrayBuffer() };
   await run("files", "readwrite", s => s.put(record));
+  await adopt(record.id).catch(() => {});
   return record;
+}
+/** Highlights that came from the account before their book was here take the id it has on this device. */
+export async function adopt(id: string) {
+  const short = id.replace(/^(.*:\d+):\d+$/, "$1");
+  if (short !== id) for (const a of await listAnnotations(short)) await putAnnotation({ ...a, fileId: id });
 }
 export const putFile = (f: StoredFile) => run("files", "readwrite", s => s.put(f));
 export const loadFile = (id: string) => run<StoredFile | undefined>("files", "readonly", s => s.get(id));
