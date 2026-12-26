@@ -179,6 +179,12 @@ function isScribble(pts: [number, number][]) {
   return turns >= 5 && wide < 0.3 && len > 3 * wide;
 }
 const MARKER = 0.022; // bar height, as a share of the page width
+const FingerInk = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M8 14V7.5a1.5 1.5 0 0 1 3 0V12l5 1.200c1.300.4 2 1.500 1.700 2.800L17 20a2 2 0 0 1-2 1.600h-3.5a3 3 0 0 1-2.300-1.100L5.500 16c-.9-1.100.7-2.600 1.800-1.600Z" />
+    <path stroke="#ff5d73" d="M9.500 3.500c2-2 3.500 1.500 5.500.5s2.500-2 5-1" />
+  </svg>
+);
 /** The list's sections: covers are drawings with their own section, and highlighter strokes belong with the highlights. */
 type Chip = Kind | "cover";
 const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool === "cover" ? "cover" : a.tool === "marker" ? "highlight" : "drawing");
@@ -614,7 +620,7 @@ export default function Reader({
     const look = ([a, b]: TouchList | Touch[]) => ({ gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 2) { end(); return; }
-      if (hand.current || [...e.touches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus" || !el.contains(t.target as Node))) return;
+      if (hand.current?.type === "pen" || [...e.touches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus" || !el.contains(t.target as Node))) return;
       const { gap, x, y } = look(e.touches), all = [...el.querySelectorAll<HTMLElement>(".sheet")];
       const i = all.findIndex(s => s.getBoundingClientRect().bottom + 12 > y);
       if (i < 0 || !gap) return;
@@ -623,10 +629,10 @@ export default function Reader({
     };
     const move = (e: TouchEvent) => {
       if (!from || e.touches.length !== 2) return;
-      if (hand.current) { end(); return; } // the pen came down: those were a palm
+      if (hand.current?.type === "pen") { end(); return; } // the pen came down: those were a palm
       if (e.cancelable) e.preventDefault();
       const { gap, x, y } = look(e.touches), { spot, sheets } = from;
-      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; setSelection(null); getSelection()?.removeAllRanges(); el.dataset.pinching = "1"; for (const s of sheets) s.style.willChange = "transform"; } // a resting hand is no pinch
+      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; if (hand.current) { hand.current = null; dropStroke(); } /* the first finger was starting a line: it is a pinch */ setSelection(null); getSelection()?.removeAllRanges(); el.dataset.pinching = "1"; for (const s of sheets) s.style.willChange = "transform"; } // a resting hand is no pinch
       const f = from.f = Math.min(4 / zoomNow.current, Math.max(0.4 / zoomNow.current, gap / from.gap)), box = el.getBoundingClientRect();
       Object.assign(spot, { x, y });
       const left = (s: HTMLElement) => box.left + s.offsetLeft - el.scrollLeft, top = (s: HTMLElement) => box.top + s.offsetTop - el.scrollTop, on = sheetAt(spot.n)!;
@@ -1605,6 +1611,12 @@ export default function Reader({
         {file && <i className={"time-dot" + (timing ? " on" : "")} role="status" title={timing ? i18n("Timing this page for your Study Plan") : i18n("Page timer paused: move, scroll or write to resume")} />}
         <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
         <div className="tool-bar" role="toolbar" aria-label={i18n("Page tools")}>
+          {/* for a student with no stylus: one press and a finger writes and highlights */}
+          <button className="finger-write" aria-pressed={draw && pen.finger} disabled={!file} title={i18n("Write with a finger too")} onClick={() => {
+            const on = !(draw && pen.finger);
+            setPen({ ...pen, finger: on });
+            if (!on) take("hand"); else if (!draw) take("pen");
+          }}><FingerInk /><small>{i18n("Finger")}</small></button>
           {bar.map(([t, l, Icon]) => (
             <button key={t} data-tour={t} aria-pressed={taken === t} disabled={!file} title={taken === t && sheets[t] ? i18n("Settings") : i18n(l)} onClick={() => take(t)}>
               <Icon style={t === "marker" ? { color: pen.hl } : undefined} /><small>{i18n(l)}</small>{taken === t && sheets[t] && <ChevronDown className="caret" />}
