@@ -3,6 +3,7 @@ import { Archive, Download, Upload } from "lucide-react";
 import { tr } from "../i18n";
 import { trf } from "../hospital/words";
 import type { Restored } from "./backup";
+import { backupFile, readDaily, saveBackup, writeDaily, type Ready } from "./daily";
 
 const resultKey = "medquest.backup.result"; // this visit only: the page reloads after a restore, and then says how it went
 const readResult = (): Restored | null => { try { const r = JSON.parse(sessionStorage.getItem(resultKey) ?? "null"); sessionStorage.removeItem(resultKey); return Array.isArray(r?.missing) ? r : null; } catch { return null; } };
@@ -12,15 +13,15 @@ const known = ["This is not a MEDQUEST backup file.", "This backup file is damag
 /** Settings: the study data as one file to keep, and back from it. */
 export function BackupCard() {
   const [books, setBooks] = useState(true), [busy, setBusy] = useState<"" | "make" | "restore">(""), [error, setError] = useState("");
-  const [ready, setReady] = useState<{ file: File; url: string } | null>(null), [done, setDone] = useState<Restored | null>(null), pick = useRef<HTMLInputElement>(null);
+  const [ready, setReady] = useState<Ready | null>(null), [daily, setDaily] = useState(() => readDaily()), [done, setDone] = useState<Restored | null>(null), pick = useRef<HTMLInputElement>(null);
   useEffect(() => { const r = readResult(); if (r) setDone(r); }, []);
   useEffect(() => () => { if (ready) URL.revokeObjectURL(ready.url); }, [ready]);
+  // Counts from now, so turning it on or moving the time never asks for a file at once.
+  const change = (at: string | null) => { const d = at ? { at, last: Date.now() } : null; writeDaily(d); setDaily(d); };
   async function make() {
     setBusy("make"); setError(""); setDone(null); setReady(null);
     try {
-      const blob = await (await import("./backup")).makeBackup(books), d = new Date();
-      const file = new File([blob], `medquest-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.medquest`, { type: "application/octet-stream" });
-      setReady({ file, url: URL.createObjectURL(file) });
+      setReady(await backupFile(books));
     } catch { setError("The backup could not be made. This device may be low on space: try without the books."); }
     setBusy("");
   }
@@ -42,10 +43,12 @@ export function BackupCard() {
         <button disabled={!!busy} onClick={() => pick.current?.click()}><Upload /> {tr(busy === "restore" ? "Restoring…" : "Restore from a file")}</button>
         <input ref={pick} type="file" hidden aria-label={tr("Restore from a file")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void restore(f); }} />
       </div>
-      {ready && <p role="status"><a className="action" href={ready.url} download={ready.file.name} onClick={e => {
-        // A site on the iPhone or iPad Home Screen can't download: the share sheet has Save to Files.
-        if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [ready.file] })) { e.preventDefault(); navigator.share({ files: [ready.file] }).catch(() => {}); }
-      }}><Download /> {trf("Save the file ({s})", { s: size(ready.file.size) })}</a></p>}
+      {ready && <p role="status"><a className="action" href={ready.url} download={ready.file.name} onClick={e => { e.preventDefault(); void saveBackup(ready); }}><Download /> {trf("Save the file ({s})", { s: size(ready.file.size) })}</a></p>}
+      <label className="row"><input type="checkbox" checked={!!daily} onChange={e => change(e.target.checked ? "23:00" : null)} /> {tr("A backup every day")}</label>
+      {daily && <>
+        <label className="row">{tr("Time")} <input type="time" value={daily.at} onChange={e => { if (e.target.value) change(e.target.value); }} /></label>
+        <p className="avatar-note">{tr("After this time, when MEDQUEST is open or the next time you open it, the file gets ready by itself. A computer downloads it alone; a phone or tablet asks you to press Save. Book files are not in the daily one: make one full backup with the books too.")}</p>
+      </>}
       {error && <p role="alert">{tr(error)}</p>}
       {done && <div role="status">
         <p><b>{tr(done.failed ? "Restored, but this device had no room for everything. Free some space and restore the same file again." : "Your study data is back.")}</b></p>
