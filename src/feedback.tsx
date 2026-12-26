@@ -1,6 +1,6 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useState } from "react";
 import { ChevronDown, ChevronUp, MessageCircle, Star } from "lucide-react";
-import { CardContext, playerId } from "./cloud/card";
+import { CardContext } from "./cloud/card";
 import { supabase } from "./cloud/client";
 import { tr } from "./i18n";
 
@@ -43,33 +43,5 @@ export function SidebarFeedback() {
       </>}
       {!min && <a className="fb-contact" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle /> {tr("Contact us on WhatsApp")}</a>}
     </div>
-  );
-}
-
-type Row = { id: number; student_no: number | null; stars: number; message: string; created_at: string };
-// Admin only (RLS returns nothing for other students): the latest feedback, for the Settings page.
-export function FeedbackInbox() {
-  const isAdmin = !!useContext(CardContext)?.card.is_admin;
-  const [rows, setRows] = useState<Row[] | null>(null), [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!isAdmin || !supabase) return;
-    supabase.from("feedback").select("id, student_no, stars, message, created_at").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50)
-      .then(({ data, error }) => (error ? setFailed(true) : setRows((data ?? []) as Row[])));
-  }, [isAdmin]);
-  if (!isAdmin) return null;
-  const avg = rows?.length ? (rows.reduce((s, r) => s + r.stars, 0) / rows.length).toFixed(1) : "–";
-  return (
-    <article className="settings-sound feedback-inbox">
-      <h3 className="row"><Star /> Feedback {rows && <small>{rows.length} latest · average {avg} / 5</small>}</h3>
-      {failed && <p className="avatar-note">Could not load feedback (is migration 0024 applied?).</p>}
-      {rows?.length === 0 && <p className="avatar-note">{tr("No feedback yet.")}</p>}
-      {rows?.map((r) => (
-        <div key={r.id} className="fb-row">
-          <b aria-label={`${r.stars} of 5 stars`}>{"★".repeat(r.stars)}{"☆".repeat(5 - r.stars)}</b>
-          <small>{r.student_no ? `${playerId(r.student_no)} · ` : ""}{new Date(r.created_at).toLocaleString()}</small>
-          {r.message && <p dir="auto">{r.message}</p>}
-        </div>
-      ))}
-    </article>
   );
 }

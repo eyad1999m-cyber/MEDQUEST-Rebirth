@@ -12,7 +12,7 @@ export function XP({ xp }: { xp: number }) {
   const { into, size, fraction } = levelOf(xp);
   return (
     <div className="xp">
-      {size ? <><b>{into.toLocaleString("en-US")}</b> / {size.toLocaleString("en-US")} XP</> : <b>{tr("MAX LEVEL")}</b>}
+      {size ? <bdi dir="ltr"><b>{into.toLocaleString("en-US")}</b> / {size.toLocaleString("en-US")} XP</bdi> : <b>{tr("MAX LEVEL")}</b>}
       <Bar value={100 * fraction} label="Level progress" />
     </div>
   );

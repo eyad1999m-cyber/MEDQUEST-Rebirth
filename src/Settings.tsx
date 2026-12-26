@@ -2,11 +2,13 @@ import { useRef, useState } from "react";
 import { Confetti } from "./Confetti";
 import { CloudDownload, Heart, MessageCircle, Lock, Moon, Music, Palette, Sun, Volume2 } from "lucide-react";
 import { applyTheme, getMuted, getTheme, type Theme } from "./theme";
-import { FeedbackInbox, whatsapp } from "./feedback";
+import { whatsapp } from "./feedback";
 import { setVolumes, volumes } from "./sound";
 import { play } from "./battle/sfx";
 import { offlineSupported, turnOff, turnOn, useOffline } from "./offline";
 import { applyLang, t, useLang, tr } from "./i18n";
+import { BackupCard } from "./backup/BackupCard";
+import { NoorSettingsCard } from "./noor/Noor";
 
 const donate = "https://ipn.eg/S/mansi1000/instapay/3NLNDc";
 
@@ -85,7 +87,9 @@ export function Settings() {
       </div>
     </article>
     <OfflineCard />
+    <BackupCard />
     </div>
+    <NoorSettingsCard />
     <article className="settings-sound">
       <h3 className="row"><Volume2 /> {t("Sound")}</h3>
       <label>
@@ -118,7 +122,6 @@ export function Settings() {
         <p>{t("Your support helps us keep improving MEDQUEST. A project that grows without funding may have to stop.")}</p>
       </div>
     </article>
-    <FeedbackInbox />
     </div>
   );
 }

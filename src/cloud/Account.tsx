@@ -1,26 +1,28 @@
 import { creditAwards, month, titleText, type Award } from "./awards";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { LogOut, UserRound } from "lucide-react";
-import { Empty, Skeleton } from "../ui";
+import { Eye, EyeOff, LogOut, MailCheck, UserRound } from "lucide-react";
+import { Empty, Modal, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { Captcha, captchaKey } from "./captcha";
 import { leaked } from "./leaked";
+import { strength } from "./strength";
 import { keptSession } from "./kept";
 import { CardSetup } from "./CardSetup";
 import { Brand, GoogleLogo } from "./Brand";
 import { roomItems } from "./roomArt";
-import { roomBeat } from "./roomBeat";
-import { addDone, potionsKey, prize, roomPrizeEvent, timers, type TimerKind } from "./roomTimers";
-import { grant, readWallet } from "../wallet";
+import { leaveBeat, roomBeat } from "./roomBeat";
+import { readWallet } from "../wallet";
 import { duelNews, rankNews, readSocial, teamNews, writeSocial, type Duel, type Member, type News, type Social } from "../notify/social";
 import { newsText, rankText } from "../notify/words";
 import { toast } from "../notify/toast";
 import { dayKey, weekStart } from "../missions/missions";
 import { RequestsContext, roomStatusKey, SESSION_DONE, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
-import { applyReset, resetKey } from "./progressReset";
+import { applyReset, isResetKey, resetApplied } from "./progressReset";
 import { packBooks, SHARE_BOOKS } from "./sharedBooks";
+import { listenPokes, SOCIAL_EVENT } from "./poke";
+import { BOARDS, PULSE } from "./pace";
 import { packTrophies } from "../battle/trophies";
 import { keepWard, mergeCare, mergeHospital, packCare, packHospital, switchHospital, type CareState, type HospitalState } from "../hospital/share";
 import { finishCoins, linkedUser, prepareCoins } from "../economy/accountCoins";
@@ -86,9 +88,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   );
 }
 
-// Counts incoming friend requests (migration 0004) and saves today's stats + last active (0006)
-// on sign-in, every minute and when the tab regains focus.
-// shortcut: polls instead of Supabase Realtime; switch when friends get live presence.
+/** Everything behind the bell in one answer; asking also marks the student as active (migration 0036). */
+type Pulse = { requests: number; teams: (TeamInvite & { id: string; joined: boolean; members: number })[]; duels: Duel[]; rooms: RoomInvite[]; decks: DeckShare[] };
+
+// Asks for news on a timer (pace.ts; a friend's action shows at once through cloud/poke.ts) and saves progress within a minute,
+// but only what changed: every request costs about 1 KB of the free plan's 5 GB a month, even an empty one.
 function Requests({ userId, children }: { userId: string; children: ReactNode }) {
   const [count, setCount] = useState(0),
     [won, setWon] = useState<Award[]>([]),
@@ -98,7 +102,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     [decks, setDecks] = useState<DeckShare[]>([]),
     [news, setNews] = useState<News[]>(() => readSocial(localStorage, userId).news),
     [ready, setReady] = useState(false),
-    teamsAt = useRef(0);
+    teamsAt = useRef(0), pulsed = useRef(0);
   // Compares with the last check, keeps the result and tells the student about anything new.
   const tell = useCallback((next: (s: Social) => Social) => {
     const before = readSocial(localStorage, userId), after = next(before), old = new Set(before.news.map((n) => n.id));
@@ -112,27 +116,26 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
   }, [userId]);
   const refresh = useCallback(() => {
     if (!supabase) return;
-    const friends = supabase.rpc("friends").then(({ data }) => {
-      if (Array.isArray(data)) setCount(data.filter((f: { state: string }) => f.state === "incoming").length);
+    pulsed.current = Date.now();
+    supabase.rpc("pulse").then(({ data, error }) => {
+      if (!error && data) {
+        const { requests, teams, duels, rooms, decks } = data as Pulse;
+        setCount(requests);
+        setInvites(teams.filter((t) => !t.joined));
+        setDuels(duels.filter((c) => c.state === "incoming").map((c) => c.other_name));
+        setRooms(rooms);
+        setDecks(decks);
+        tell((s) => duelNews(s, duels, Date.now()));
+        // Team boards cost one request per team, so they are read less often.
+        const mine = teams.filter((t) => t.joined && t.members > 1);
+        if (mine.length && Date.now() - teamsAt.current >= BOARDS - 5000) {
+          teamsAt.current = Date.now();
+          Promise.all(mine.map((t) => supabase!.rpc("team_leaderboard", { team: t.id, period: "week" }).then(({ data }) => (Array.isArray(data) ? { id: t.id, name: t.name, rows: data as Member[] } : null))))
+            .then((boards) => { if (boards.every((b) => b !== null)) { const now = new Date(); tell((s) => teamNews(s, boards, dayKey(weekStart(now)), dayKey(now), now.getTime())); } });
+        }
+      }
+      setReady(true);
     });
-    const teams = supabase.rpc("my_teams").then(({ data }) => {
-      if (!Array.isArray(data)) return;
-      setInvites(data.filter((t: { joined: boolean }) => !t.joined));
-      // Team boards cost one request per team, so they are read every 5 minutes only.
-      if (Date.now() - teamsAt.current < 300_000) return;
-      teamsAt.current = Date.now();
-      const mine = (data as { id: string; name: string; joined: boolean; members: number }[]).filter((t) => t.joined && t.members > 1);
-      Promise.all(mine.map((t) => supabase!.rpc("team_leaderboard", { team: t.id, period: "week" }).then(({ data }) => (Array.isArray(data) ? { id: t.id, name: t.name, rows: data as Member[] } : null))))
-        .then((boards) => { if (boards.every((b) => b !== null)) { const now = new Date(); tell((s) => teamNews(s, boards, dayKey(weekStart(now)), dayKey(now), now.getTime())); } });
-    });
-    const challenges = supabase.rpc("my_challenges").then(({ data }) => {
-      if (!Array.isArray(data)) return;
-      setDuels(data.filter((c: { state: string }) => c.state === "incoming").map((c: { other_name: string }) => c.other_name));
-      tell((s) => duelNews(s, data as Duel[], Date.now()));
-    });
-    const invited = supabase.rpc("my_room_invites").then(({ data }) => { if (Array.isArray(data)) setRooms(data); });
-    const shares = supabase.rpc("my_deck_shares").then(({ data }) => { if (Array.isArray(data)) setDecks(data); });
-    Promise.all([friends, teams, challenges, invited, shares]).then(() => setReady(true));
   }, [tell]);
   useEffect(() => {
     // Hospital (migration 0026) and coins (0027) live on the account. Another student's things on this device are put aside first.
@@ -167,11 +170,16 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
         supabase!.from("hospitals").update({ care: saved }).eq("user_id", userId).then(({ error }) => { if (!error) sentCare = text; });
       });
     };
-    const syncCoins = () => {
-      let mine: ReturnType<typeof prepareCoins>;
-      try { mine = prepareCoins(localStorage, readSamples(localStorage), userId); } catch { return; } // storage full or blocked: try again later
+    let sentCoins = "";
+    const coins = () => {
+      try { const mine = prepareCoins(localStorage, readSamples(localStorage), userId); return { mine, text: JSON.stringify(mine) }; } catch { return null; } // storage full or blocked: try again later
+    };
+    const syncCoins = (force = false) => {
+      const now = coins();
+      if (!now || (!force && now.text === sentCoins)) return;
+      const { mine, text } = now;
       supabase?.rpc("coins_sync", { my_device: mine.device, my_earned: mine.earned, my_spent: mine.spent }).then(({ data, error }) => {
-        if (!error && live) finishCoins(localStorage, userId, mine, Number(data));
+        if (!error && live) { sentCoins = text; finishCoins(localStorage, userId, mine, Number(data)); }
       });
     };
     // A progress reset (progress_epoch, migration 0028) clears this device before anything is saved, so old progress is not uploaded again.
@@ -180,23 +188,31 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       supabase?.rpc("progress_epoch").then(async ({ data, error }) => {
         if (error && error.code !== "PGRST202") return; // PGRST202: the function is not there yet, so there was no reset
         if (await applyReset(localStorage, data).catch(() => null)) return location.reload();
-        if (localStorage.getItem(resetKey) !== data && data) return; // the clear failed: save nothing, try again next time
+        if (data && !resetApplied(localStorage, data)) return; // the clear failed: save nothing, try again next time
         if (live) save();
       });
     };
-    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => ifCurrent(() => { syncCoins(); syncHospital(); syncCare(); }), 1500); };
+    const spentOrWon = () => { clearTimeout(soon); soon = window.setTimeout(() => ifCurrent(() => { syncCoins(); syncHospital(); syncCare(); }), 5000); };
     addEventListener(WALLET_EVENT, spentOrWon);
-    const save = () => {
+    let sentDaily = "", sentBooks = "", sentTrophies = "";
+    const saveDaily = async () => {
+      const today = snapshot(localStorage), { error } = await supabase!.from("player_daily").upsert(today, { onConflict: "user_id,day" });
+      if (!error) sentDaily = JSON.stringify(today);
+    };
+    // Shared book titles follow the Library unless the student hid them (0031; on by default since 0035).
+    const books = () => (localStorage.getItem(SHARE_BOOKS) !== "me" ? JSON.stringify(packBooks(localStorage)) : "");
+    const changed = () => coins()?.text !== sentCoins || JSON.stringify(snapshot(localStorage)) !== sentDaily || JSON.stringify(packHospital(localStorage)) !== sent
+      || JSON.stringify(packCare(localStorage)) !== sentCare || (books() && books() !== sentBooks) || JSON.stringify(packTrophies(localStorage)) !== sentTrophies;
+    // all: also read what other devices saved, not only send what changed here.
+    const save = (all: boolean) => {
       if (!supabase) return;
-      syncCoins();
-      syncHospital(true);
-      syncCare(true);
-      supabase.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => {});
-      // Shared book titles follow the Library unless the student hid them (0031; on by default since 0035).
-      const share = localStorage.getItem(SHARE_BOOKS), books = share !== "me" ? JSON.stringify(packBooks(localStorage)) : null;
-      const extra = books && books !== sentBooks ? { books: JSON.parse(books) } : {};
-      supabase.from("profiles").update({ last_active: new Date().toISOString(), ...extra }).eq("id", userId).then(({ error }) => { if (!error && books) sentBooks = books; });
-      // Bestiary and Timer book for other students (migration 0032); its own update so a missing column can't stop last_active.
+      syncCoins(all);
+      syncHospital(all);
+      syncCare(all);
+      if (JSON.stringify(snapshot(localStorage)) !== sentDaily) saveDaily();
+      const titles = books();
+      if (titles && titles !== sentBooks) supabase.from("profiles").update({ books: JSON.parse(titles) }).eq("id", userId).then(({ error }) => { if (!error) sentBooks = titles; });
+      // Bestiary and Timer book for other students (migration 0032).
       const trophies = JSON.stringify(packTrophies(localStorage));
       if (trophies !== sentTrophies) supabase.from("profiles").update({ trophies: JSON.parse(trophies) }).eq("id", userId).then(({ error }) => { if (!error) sentTrophies = trophies; });
     };
@@ -206,7 +222,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
       xp = readWallet(localStorage).xp;
       if (Date.now() - ranked < 60_000) return;
       ranked = Date.now();
-      ifCurrent(() => supabase!.from("player_daily").upsert(snapshot(localStorage), { onConflict: "user_id,day" }).then(() => supabase!.rpc("global_leaderboard", { period: "week" })).then(({ data }) => {
+      ifCurrent(() => saveDaily().then(() => supabase!.rpc("global_leaderboard", { period: "week" })).then(({ data }) => {
         const r = live && Array.isArray(data) ? rankNews(data) : null;
         if (r) { const [title, body] = rankText(r); toast({ kind: "rank", title, body, href: "#leaderboard" }); }
       }));
@@ -214,7 +230,6 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     const moved = () => { if (readWallet(localStorage).xp > xp) standing(); };
     addEventListener(SESSION_DONE, standing);
     addEventListener("hashchange", moved);
-    let sentBooks = "", sentTrophies = "";
     // Prizes of the last finished week and month, once per app open (migration 0011); asked again if the app opened without internet.
     let claimed = false;
     const claim = () => {
@@ -226,33 +241,40 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
         if (won.length) { creditAwards(localStorage, won); setWon(won); }
       });
     };
-    const tick = () => { refresh(); ifCurrent(save); claim(); };
+    let synced = 0; // the last full save, which also reads what other devices saved
+    const tick = () => { synced = Date.now(); refresh(); ifCurrent(() => save(true)); claim(); };
     tick();
-    const timer = setInterval(tick, 60_000);
+    const timer = setInterval(() => {
+      if (Date.now() - pulsed.current >= PULSE - 5000) { // timers drift a little
+        if (!document.hidden && Date.now() - synced >= 15 * 60_000 - 5000) return tick();
+        refresh();
+        claim();
+      }
+      if (changed()) ifCurrent(() => save(false));
+    }, 60_000);
+    // Back on this tab: another device may have changed something meanwhile.
+    const back = () => { if (Date.now() - synced > 120_000) tick(); };
     // Keeps my study room seat while I study on other pages (seats free after 2 minutes unseen).
     const beat = () => {
       const s = localStorage.getItem(roomStatusKey);
       if (!s || !supabase) return;
-      // Prizes of finished special timers are recorded by the server (once per student), then added to the wallet here.
-      roomBeat(supabase, s, roomItems(localStorage))
-        .then(() => supabase!.rpc("claim_room_prizes")).then(({ data }) => {
-          for (const { kind } of (data ?? []) as { kind: TimerKind }[]) {
-            const z = prize(kind);
-            grant(localStorage, { xp: z.xp, coins: z.coins });
-            addDone(localStorage, kind);
-            if (z.potion) localStorage.setItem(potionsKey, String(Number(localStorage.getItem(potionsKey) ?? 0) + 1));
-            dispatchEvent(new CustomEvent(roomPrizeEvent, { detail: `${timers[kind].name} finished! ${z.potion ? "You got a potion for a patient." : `+${z.coins} coins, +${z.xp} XP.`}` }));
-          }
-        });
+      roomBeat(supabase, s, roomItems(localStorage));
     };
     beat();
+    // Every 30 s (the server counts at most 45 s of study per beat), and at once when I change page or tab, so my room sees what I'm doing within seconds.
     const seat = setInterval(beat, 30_000);
-    addEventListener("focus", tick);
+    addEventListener("medquest.room.page", beat);
+    const left = () => leaveBeat();
+    addEventListener("pagehide", left);
+    addEventListener("focus", back);
     addEventListener("online", tick);
     // Another tab of this browser applied a reset: this one still holds the old student in memory.
-    const resetElsewhere = (e: StorageEvent) => { if (e.key === resetKey) location.reload(); };
+    const resetElsewhere = (e: StorageEvent) => { if (isResetKey(e.key)) location.reload(); };
     addEventListener("storage", resetElsewhere);
-    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", tick); removeEventListener("online", tick); removeEventListener("storage", resetElsewhere); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); };
+    // A friend's request, accept, challenge or room invite shows at once (cloud/poke.ts).
+    const stopPokes = listenPokes(userId);
+    addEventListener(SOCIAL_EVENT, refresh);
+    return () => { live = false; clearTimeout(soon); removeEventListener(WALLET_EVENT, spentOrWon); clearInterval(timer); clearInterval(seat); removeEventListener("focus", back); removeEventListener("online", tick); removeEventListener("storage", resetElsewhere); removeEventListener(SESSION_DONE, standing); removeEventListener("hashchange", moved); removeEventListener("medquest.room.page", beat); removeEventListener("pagehide", left); stopPokes(); removeEventListener(SOCIAL_EVENT, refresh); };
   }, [refresh, userId]);
   return (
     <RequestsContext.Provider value={{ count, invites, duels, rooms, decks, news, ready, seen, refresh }}>
@@ -277,11 +299,46 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
   );
 }
 
+function PasswordField({ label, name, isNew, meter }: { label: string; name: string; isNew: boolean; meter?: boolean }) {
+  const [shown, setShown] = useState(false),
+    [score, setScore] = useState(0);
+  return (
+    <div>
+      <div className="account-pass">
+        <label>
+          {label}
+          <input
+            name={name}
+            type={shown ? "text" : "password"}
+            autoComplete={isNew ? "new-password" : "current-password"}
+            autoCapitalize="none"
+            spellCheck={false}
+            minLength={isNew ? 8 : undefined}
+            required
+            onChange={meter ? (e) => setScore(strength(e.target.value)) : undefined}
+          />
+        </label>
+        <button type="button" aria-label={shown ? tr("Hide password") : tr("Show password")} onClick={() => setShown(!shown)}>
+          {shown ? <EyeOff /> : <Eye />}
+        </button>
+      </div>
+      {meter && (
+        <div className="account-meter" data-score={score}>
+          <i /><i /><i /><i />
+          <p role="status">{["", tr("Weak password"), tr("Fair password"), tr("Good password"), tr("Strong password")][score]}</p>
+          {score < 3 && <small>{tr("Use 8 or more characters. Mix capital letters, numbers and symbols.")}</small>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Account() {
   const auth0 = useContext(AuthContext),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
+    [sentTo, setSentTo] = useState(""),
     [captcha, setCaptcha] = useState({ token: "", tries: 0 });
 
   if (!supabase || !auth0)
@@ -318,7 +375,7 @@ export function Account() {
         if (error) throw error;
         if (!data.session) {
           setMode("sign-in");
-          setNotice("Account created. Open the confirmation link we emailed you, then sign in here.");
+          setSentTo(email);
         }
       } else if (mode === "reset") {
         const { error } = await auth.resetPasswordForEmail(email, { redirectTo: back(), captchaToken });
@@ -386,23 +443,9 @@ export function Account() {
           </label>
         )}
         {needsPassword && (
-          <label>
-            {tr("Password")}
-            <input
-              name="password"
-              type="password"
-              autoComplete={newPassword ? "new-password" : "current-password"}
-              minLength={newPassword ? 8 : undefined}
-              required
-            />
-          </label>
+          <PasswordField label={tr("Password")} name="password" isNew={newPassword} meter={newPassword} />
         )}
-        {newPassword && (
-          <label>
-            {tr("Confirm password")}
-            <input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
-          </label>
-        )}
+        {newPassword && <PasswordField label={tr("Confirm password")} name="confirm" isNew />}
         {captchaKey && needsEmail && (
           <Captcha
             key={captcha.tries}
@@ -437,6 +480,17 @@ export function Account() {
         {mode === "sign-in" && <button onClick={() => (setMode("reset"), setError(""))}>{tr("Forgot password?")}</button>}
       </nav>
       <p className="account-legal"><a href="#privacy-policy">{tr("Privacy Policy")}</a><a href="#terms">{tr("Terms of Service")}</a></p>
+      {sentTo && (
+        <Modal title={tr("Check your email")} close={() => setSentTo("")}>
+          <div className="sent-mail">
+            <span className="sent-icon"><MailCheck /></span>
+            <p>{tr("We sent a confirmation link to")}<b dir="ltr">{sentTo}</b></p>
+            <p>{tr("Open it to activate your account, then sign in.")}</p>
+            <small>{tr("Nothing there? Look in the spam folder. If you already have an account with this email, just sign in.")}</small>
+            <button className="account-primary" autoFocus onClick={() => setSentTo("")}>{tr("Got it")}</button>
+          </div>
+        </Modal>
+      )}
     </article>
   );
 }

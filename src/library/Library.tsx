@@ -37,7 +37,8 @@ export default function Library() {
   }, [files, entries, bank]);
   const groups = bySubject(files, entries, shelf),
     subjects = [...new Set(Object.values(entries).map(e => e.subject))].sort(),
-    loose = files.filter(f => !entries[f.id]),
+    // A PDF opened in Professor AI lands on the study shelf, so question books must be pickable from there too.
+    loose = files.filter(f => shelf === "questions" ? entries[f.id]?.shelf !== "questions" : !entries[f.id]),
     count = picked.length + chosen.length;
 
   async function add(e: React.FormEvent) {

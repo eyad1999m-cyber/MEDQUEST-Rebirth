@@ -3,8 +3,11 @@
 import type { Book, BookTopic } from "../bookTopics"; // types only: node tests import this file directly
 
 export type Status = "new" | "started" | "done";
-/** Marks the student sets by hand: when a lecture was confirmed studied and mastered. */
-export type Mark = { studied?: number; mastered?: number };
+/** How well the student says they know a lecture, and when they said it. */
+export type Rate = "got" | "half" | "hard";
+export const rates: Rate[] = ["got", "half", "hard"];
+/** Marks the student sets by hand: when a lecture was confirmed studied and mastered, and its rating. */
+export type Mark = { studied?: number; mastered?: number; rate?: Rate; rated?: number };
 export type Marks = Record<string, Mark>;
 /** viewed: at least one page read. studied/mastered: only when the student says so. */
 export type Lecture = BookTopic & { pages: number; read: number; status: Status; next: number; viewed: boolean; studied: boolean; mastered: boolean };
@@ -17,7 +20,7 @@ export function readMarks(storage: Pick<Storage, "getItem">): Marks {
     const raw = JSON.parse(storage.getItem(MARKS) ?? "{}"), out: Marks = {};
     for (const [k, m] of Object.entries(raw ?? {}) as [string, any][]) {
       const ok = (n: unknown) => n === undefined || (typeof n === "number" && n > 0);
-      if (m && typeof m === "object" && ok(m.studied) && ok(m.mastered)) out[k] = { studied: m.studied, mastered: m.mastered };
+      if (m && typeof m === "object" && ok(m.studied) && ok(m.mastered)) out[k] = { studied: m.studied, mastered: m.mastered, ...(rates.includes(m.rate) ? { rate: m.rate, rated: ok(m.rated) ? m.rated : undefined } : {}) };
     }
     return out;
   } catch { return {}; }
@@ -27,9 +30,17 @@ export function setMark(storage: Storage, key: string, kind: "studied" | "master
   const all = readMarks(storage), m = { ...all[key] };
   if (on) { m[kind] ??= now; if (kind === "mastered") m.studied ??= now; }
   else { delete m[kind]; if (kind === "studied") delete m.mastered; }
-  if (m.studied || m.mastered) all[key] = m; else delete all[key];
+  return saveMark(storage, all, key, m);
+}
+function saveMark(storage: Storage, all: Marks, key: string, m: Mark) {
+  if (m.studied || m.mastered || m.rate) all[key] = m; else delete all[key];
   try { storage.setItem(MARKS, JSON.stringify(all)); } catch { /* storage full or blocked */ }
   return all;
+}
+/** Rates a lecture; no rate takes the rating off. Studied and mastered stay as they are. */
+export function setRate(storage: Storage, key: string, rate?: Rate, now = Date.now()) {
+  const all = readMarks(storage), { rate: _, rated: __, ...rest } = all[key] ?? {};
+  return saveMark(storage, all, key, rate ? { ...rest, rate, rated: now } : rest);
 }
 
 /** Every lecture of a book with its read pages, marks, status and the first page still unread. */

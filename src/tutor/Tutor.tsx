@@ -1,3 +1,4 @@
+import { READER_EVENT } from "../guide/tour";
 import { useContext, useEffect, useRef, useState } from "react";
 import { CardContext } from "../cloud/card";
 import {
@@ -158,6 +159,10 @@ export default function Tutor({
       document.getElementById(pending.turn)?.scrollIntoView({ block: "start" });
     }
   }, [pending]);
+  useEffect(() => {
+    addEventListener(READER_EVENT, dismiss);
+    return () => removeEventListener(READER_EVENT, dismiss);
+  }, []);
   const busy = !!pending;
   return (
     <div hidden={!active}>

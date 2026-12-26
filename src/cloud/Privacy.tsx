@@ -9,7 +9,7 @@ import { packBooks, SHARE_BOOKS } from "./sharedBooks";
 // Privacy choices on the student's own profile row (migration 0006). The database enforces them;
 // this only edits them.
 type Choice = "me" | "friends" | "everyone";
-type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; show_hospital: Choice; show_books: Choice; show_archive: Choice; allow_requests: boolean; show_ranking: boolean; show_friend_board: boolean };
+type Settings = { show_stats: Choice; show_battles: Choice; show_activity: Choice; show_online: Choice; show_hospital: Choice; show_books: Choice; show_archive: Choice; allow_requests: boolean; show_ranking: boolean; show_friend_board: boolean; hide_name: boolean };
 type Blocked = { id: string; student_no: number; full_name: string | null };
 const labels: Record<Choice, string> = { me: tr("Only me"), friends: tr("Friends"), everyone: tr("Everyone") };
 const sections: [keyof Settings, string, string, Choice[]][] = [
@@ -36,7 +36,7 @@ export function Privacy({ changed }: { changed: () => void }) {
       if (!id) return;
       setUserId(id);
       const [own, list] = await Promise.all([
-        db.from("profiles").select("show_stats, show_battles, show_activity, show_online, show_hospital, show_books, show_archive, allow_requests, show_ranking, show_friend_board").eq("id", id).single<Settings>(),
+        db.from("profiles").select("show_stats, show_battles, show_activity, show_online, show_hospital, show_books, show_archive, allow_requests, show_ranking, show_friend_board, hide_name").eq("id", id).single<Settings>(),
         db.rpc("blocked_students"),
       ]);
       if (own.error) setNote("Could not load your privacy settings. Try again.");
@@ -92,6 +92,13 @@ export function Privacy({ changed }: { changed: () => void }) {
         <div className="privacy-choices">
           <button type="button" aria-pressed={settings.show_ranking} onClick={() => save({ show_ranking: true })}>{tr("Show me")}</button>
           <button type="button" aria-pressed={!settings.show_ranking} onClick={() => save({ show_ranking: false })}>{tr("Hide me")}</button>
+        </div>
+      </fieldset>
+      <fieldset className="privacy-row">
+        <legend><b>{tr("Name on the global leaderboard")}</b><small>{tr("Hidden, other students see you as Doctor, without your Player ID or look")}</small></legend>
+        <div className="privacy-choices">
+          <button type="button" aria-pressed={!settings.hide_name} onClick={() => save({ hide_name: false })}>{tr("Show my name")}</button>
+          <button type="button" aria-pressed={settings.hide_name} onClick={() => save({ hide_name: true })}>{tr("Show Doctor")}</button>
         </div>
       </fieldset>
       <fieldset className="privacy-row">

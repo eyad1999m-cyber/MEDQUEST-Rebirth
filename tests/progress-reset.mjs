@@ -24,3 +24,12 @@ test('a book store that fails to empty leaves everything for the next try', asyn
   globalThis.indexedDB = real
   assert.deepEqual(Object.keys(s.data), ['medquest.wallet.v1'])
 })
+test("one student's reset clears once and leaves other accounts on the device alone", async () => {
+  const s = store({'medquest.reset.v2': 'reset-all', 'medquest.library.v1': 'old'})
+  assert.equal(await applyReset(s, 'student-1', false), true)
+  assert.deepEqual(s.data, {'medquest.reset.v2': 'reset-all', 'medquest.reset.student-1': 'student-1'})
+  s.setItem('medquest.library.v1', 'new')
+  for (const epoch of ['reset-all', 'student-1', 'reset-all']) assert.equal(await applyReset(s, epoch, false), false)
+  assert.equal(await applyReset(s, 'student-2', false), true)
+  assert.equal(s.getItem('medquest.library.v1'), null)
+})

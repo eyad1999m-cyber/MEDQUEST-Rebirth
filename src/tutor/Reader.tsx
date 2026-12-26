@@ -1,21 +1,28 @@
 import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
-import { READER_EVENT } from "../guide/tour";
+import { HomeSteps } from "../guide/HomeScreen";
+import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
+import { readerLesson } from "../guide/readerLesson";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, PencilRuler, Upload,
-  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, MessageSquarePlus, PenLine, Scan, Volume2, Search, SquareStack, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
+  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
-import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
+import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
+import { closedArea, curvePath, inside, nibPath, pressed, ruled, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
+import { effect, writing } from "./penSound";
+import { RowDemo, ScribbleDemo, ToolDemo, VoiceDemo } from "./ToolDemo";
+import { NotePaper, Notebook } from "./Notebook";
+import { clock, deleteClips, useVoice } from "./voice";
 import "./reader.css";
 import {
   annotationId, categories, label, normalizeRects, searchPages, sortForList, surrounding, textOffsets, tools,
-  type Annotation, type Category, type Drawing, type Highlight, type Kind, type Level, type Quote, type ReaderContext,
+  type Annotation, type Category, type Drawing, type Highlight, type Kind, type Level, type Note, type Quote, type ReaderContext,
   type Rect, type Tool,
 } from "./annotations";
 import {
@@ -27,28 +34,128 @@ import {
   writeBook, indexGroups, indexName, type Book, type BookIndex, type BookTopic,
 } from "../bookTopics";
 import { tr as i18n } from "../i18n";
+import { trf } from "../hospital/words";
 
 const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older versions; may still be remembered as the last file
-const inks = ["#ff5d73", "#38dfef", "#ffd84a", "#4be6a0", "#ff9f43", "#7c5cff", "#ffffff", "#222222"];
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
-const smoothing = [["Basic", 0], ["Soft", 0.35], ["Silky", 0.55], ["Fluid", 0.75]] as const; // share of the last point kept
-type PenHelp = { smooth: number; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number };
-export const penStyles: [string, string][] = [["ball", "Ball pen"], ["felt", "Felt tip"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["outline", "Outline"], ["shadow", "Shadow"], ["glow", "Glow"]];
-const palette = ["#111111", "#444444", "#9aa3b2", "#ffffff", "#ff5d73", "#e8321f", "#ff9f43", "#ffd84a", "#f5c518", "#c9a227", "#4be6a0", "#2e9d4f", "#1f6b3a", "#38dfef", "#38a4ff", "#2563eb", "#1e2a8a", "#7c5cff", "#a855f7", "#ec4899", "#f9a8d4", "#8b5a2b", "#5b3a1a", "#0f766e"];
-/** One pen stroke in its pen type (also used for the little previews in the pen sheet). */
-function strokeEl(key: string, d: string, color: string, sw: number, style = "ball", opacity = 1, live = false) {
-  const common = { d, stroke: color, strokeWidth: sw, opacity: opacity === 1 ? undefined : opacity };
-  if (style === "outline") return <g key={key} className={live ? "live" : undefined}><path d={d} stroke="#111" strokeWidth={sw + Math.max(2, sw * 0.7)} opacity={opacity === 1 ? undefined : opacity} /><path {...common} strokeWidth={sw} /></g>;
-  const extra: React.CSSProperties = style === "dashed" ? { strokeDasharray: `${sw * 2.4} ${sw * 2}` } : style === "dotted" ? { strokeDasharray: `0 ${sw * 2.2}` }
-    : style === "shadow" ? { filter: "drop-shadow(2px 3px 2px #0009)" } : style === "glow" ? { filter: `drop-shadow(0 0 5px ${color}) drop-shadow(0 0 2px ${color})` }
-    : style === "felt" ? { opacity: (opacity === 1 ? 1 : opacity) * 0.78 } : {};
-  return <path key={key} {...common} style={extra} className={live ? "live" : undefined} />;
+type PenHelp = { smooth: number; steady: number; guides: "" | "lines" | "grid"; gap: number; ruler: boolean; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number; sound: boolean; fx: boolean; pop: boolean; feel: number; laser: string; laserW: number; paint: string; paintOp: number; loop: "box" | "free"; takePen: boolean; takeMark: boolean; takeBox: boolean; shapeInk: string; shapeOp: number; shape: string; fill: boolean; txt: number }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
+export const penStyles: [string, string][] = [["ball", "Ball pen"], ["dashed", "Dashed"], ["fountain", "Fountain pen"], ["dotted", "Dotted"], ["calligraphy", "Calligraphy"], ["outline", "Outline"], ["tape", "Patterned tape"], ["shadow", "Shadow"], ["felt", "Felt tip"], ["pencil", "Writing pencil"], ["sketch", "Sketch pencil"], ["water", "Water brush"], ["glow", "Glow"], ["gold", "Golden"], ["rainbow", "Rainbow"], ["peach", "Peach"]]; // shown in two rows, column by column
+const metals: Record<string, string[]> = { gold: ["#8a5a00", "#ffd54a", "#fff3b0", "#e0a100", "#8a5a00"], rainbow: ["#ff3b5c", "#ffb020", "#ffe94a", "#33d17a", "#2f8cff", "#a04bff", "#ff3b5c"], peach: ["#e2475f", "#ff9a86", "#ffd9c2", "#ff7d8a", "#e2475f"] }; // these carry their own colours
+/** Pens a shape can be drawn with: not the ones whose width follows the hand. */
+const shapeInks = penStyles.filter(([k]) => !["felt", "fountain", "calligraphy"].includes(k));
+/** What each tool does, in words under its moving picture. */
+const howTo: Record<string, [string, string]> = {
+  words: ["Drag the pen over the words to select them", "Then explain, translate, highlight or make a flashcard. A tap takes one word."],
+  marker: ["Drag over the words to highlight them", "A nearly level line straightens itself."],
+  cover: ["Drag over the words to hide them", "Tap a cover to open it and check your answer. Tap it again to close it."],
+  text: ["Tap the page and type", "Tap your text again to edit it."],
+  image: ["Add a picture on top of the page", "Then move it and change its size as you like."],
+  shape: ["Drag on the page to draw the shape", "Its size follows your finger or pen."],
+  lasso: ["Draw around what you wrote to pick it up", "Then move it, copy it or delete it."],
+  laser: ["Point at something while you explain", "The line fades by itself and is not saved."],
+  fill: ["Tap inside a closed area to paint it", "Tap a painted area again to change its colour."],
+};
+const explain = (k: string) => <p className="sheet-say"><b>{i18n(howTo[k][0])}</b><small>{i18n(howTo[k][1])}</small></p>;
+/** Highlighter types: two drawn freely, two always a straight line. */
+const markStyles: [string, string][] = [["free", "Freehand"], ["real", "Real marker"], ["round", "Round line"], ["square", "Square line"]];
+const straight = (style?: string) => style === "round" || style === "square";
+/** A pen or highlighter kept for one-tap use, in every book. */
+type Fav = { tool: "pen" | "marker"; style: string; color: string; width: number; opacity: number };
+/** Highlight colours the student added or named: colour to name. */
+const tintKey = "medquest.reader.colours.v1";
+const readTints = (): Record<string, string> => { try { const o = JSON.parse(localStorage.getItem(tintKey) ?? "{}"); return Object.fromEntries(Object.entries(o ?? {}).filter((e): e is [string, string] => /^#[0-9a-f]{6}$/.test(e[0]) && typeof e[1] === "string")); } catch { return {}; } };
+const fixed = Object.keys(categories) as Category[], tintColor = (c: string) => categories[c as keyof typeof categories] ?? c;
+const favKey = "medquest.reader.favourites.v1", sameFav = (a: Fav, b: Fav) => a.tool === b.tool && a.style === b.style && a.color === b.color && a.width === b.width && a.opacity === b.opacity;
+const readFavs = (): Fav[] => { try { const l = JSON.parse(localStorage.getItem(favKey) ?? "[]"); return Array.isArray(l) ? l.filter(f => f && (f.tool === "pen" || f.tool === "marker") && typeof f.color === "string") : []; } catch { return []; } };
+/** Four shades to a column. */
+const palette = ("111111 444444 9aa3b2 ffffff 7f1d1d e8321f ff5d73 fda4af 9a3412 f2590d ff9f43 fdc58b 7a5200 c9a227 f5c518 ffd84a 3f6212 65a30d a3e635 ffff3d 1f6b3a 2e9d4f 4be6a0 a7f3d0 0f766e 14b8a6 38dfef a5f3fc "
+  + "12385c 2563eb 38a4ff a9d5ff 1e2a8a 4338ca 7c5cff c4b5fd 4a0e78 7e22ce a855f7 dcb8ff 7a0b52 c2187a ec4899 f9a8d4 5b3a1a 8b5a2b b98a5c ead3b5 0b1f3a 334e68 6b8aa8 c9d6e2").split(" ").map(c => "#" + c);
+/** Lines a settings sheet up under the button that opened it (the pressed one in its strip), on either side of the screen, without leaving the strip; what does not fit above the bottom of the reader scrolls. */
+function underButton(el: HTMLElement | null) {
+  const strip = el?.parentElement, btn = strip?.querySelector('.tool-bar button[aria-pressed="true"]');
+  if (!el || !strip || !btn) return;
+  const s = strip.getBoundingClientRect(), b = btn.getBoundingClientRect(), rtl = getComputedStyle(strip).direction === "rtl", w = el.offsetWidth;
+  el.style.left = Math.max(8, Math.min((rtl ? b.right - w : b.left) - s.left, s.width - w - 8)) + "px";
+  el.style.maxHeight = Math.max(160, Math.min(innerHeight, strip.closest(".reader")!.getBoundingClientRect().bottom) - s.bottom - 20) + "px";
 }
+const light = (c: string) => parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5, 7), 16) * 0.11; // 0 black, 255 white
+/** One pen stroke in its pen type, points in pixels (also used for the previews in the pen sheet). */
+function strokeEl(key: string, pts: Pt[], color: string, sw: number, style = "ball", opacity = 1, sharp?: string, press?: number[]) { // sharp: the exact path of a shape, corners kept
+  const d = sharp ?? curvePath(pts), line = (w: number, more?: React.SVGProps<SVGPathElement>) => <path d={d} stroke={color} strokeWidth={w} {...more} />;
+  const long = pts.some(q => Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) > sw); // a tap is a dot in every pen
+  const pencil = style === "pencil" || style === "sketch", thin = press?.length ? Math.min(...press) : 1;
+  if (!long && press?.length) sw *= [...press].sort((a, b) => a - b)[press.length >> 1];
+  const nib = !long || sharp ? "" : style === "ball" || style === "felt" || style === "fountain" || style === "calligraphy" ? nibPath(pts, sw * 0.8, style, press) : pencil && press ? nibPath(pts, sw * (style === "sketch" ? 1.8 : 1), "ball", press) : "";
+  const inked = "ink-" + key, pattern = (size: number, inside: React.ReactNode) => <pattern id={inked} width={size} height={size} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 8})`}>{inside}</pattern>;
+  const body = nib && pencil ? <>{pattern(36, <use href="#ink-grain" fill={color} />)}<path d={nib} stroke="none" style={{ fill: `url(#${inked})` }} /><path d={nib} stroke="none" fillOpacity={style === "sketch" ? 0.18 : 0.5} style={{ fill: color }} /></>
+    : nib ? <>{line(sw * thin * (style === "calligraphy" ? 0.12 : style === "fountain" ? 0.3 : 0.5))}<path d={nib} stroke={color} strokeWidth={sw * (style === "calligraphy" ? 0.08 : 0.2)} style={{ fill: color }} /></> // the thin line under the shape closes the gaps a sharp turn leaves
+    : !long ? line(sw)
+    : style === "dashed" ? line(sw, { strokeDasharray: `${sw * 3} ${sw * 2.6}` })
+    : style === "dotted" ? line(sw * 1.25, { strokeDasharray: `0 ${sw * 2.4}` })
+    : style === "outline" ? (light(color) < 60 ? <>{line(sw * 1.9 + 1)}{line(sw * 1.5 + 0.6, { stroke: "#fff" })}{line(sw)}</> : <>{line(sw * 1.6 + 1, { stroke: "#111" })}{line(sw)}</>) // a dark ink needs a white gap to show its border
+    : style === "tape" ? <>{pattern(5, <path d="M0 0L5 5M5 0L0 5" stroke={color} strokeWidth={0.9} />)}{line(sw * 2)}{line(sw * 1.8, { stroke: "#fff" })}{line(sw * 1.8, { stroke: `url(#${inked})` })}</>
+    : style === "sketch" || style === "pencil" ? <>{pattern(36, <use href="#ink-grain" fill={color} />)}{line(sw * (style === "sketch" ? 1.8 : 1), { stroke: `url(#${inked})` })}{line(sw * (style === "sketch" ? 1.2 : 0.7), { strokeOpacity: style === "sketch" ? 0.18 : 0.5 })}</>
+    : style === "water" ? <>{line(sw * 3.2, { strokeOpacity: 0.08 })}{line(sw * 2.7, { strokeOpacity: 0.1 })}{line(sw * 2.2, { strokeOpacity: 0.12 })}{line(sw * 1.6, { strokeOpacity: 0.12 })}</>
+    : metals[style] ? <><linearGradient id={inked} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={sw * 14} y2={sw * 14} spreadMethod="repeat">{metals[style].map((c, i, all) => <stop key={i} offset={i / (all.length - 1)} stopColor={c} />)}</linearGradient>
+      <g transform={`translate(${sw * 0.12} ${sw * 0.22})`}>{line(sw * 1.1, { stroke: "#000", strokeOpacity: 0.3 })}</g>{line(sw * 1.1, { stroke: `url(#${inked})` })}<g transform={`translate(${-sw * 0.12} ${-sw * 0.2})`}>{line(sw * 0.22, { stroke: "#fff", strokeOpacity: 0.7 })}</g></>
+    : style === "shadow" ? <><g transform={`translate(${sw * 0.35} ${sw * 0.55})`}>{line(sw * 1.5, { stroke: "#000", strokeOpacity: 0.12 })}{line(sw, { stroke: "#000", strokeOpacity: 0.25 })}</g>{line(sw)}</>
+    : style === "glow" ? <>{line(sw * 3.4, { strokeOpacity: 0.13 })}{line(sw * 2.3, { strokeOpacity: 0.2 })}{line(sw * 1.5, { strokeOpacity: 0.45 })}{line(sw)}{line(sw * 0.4, { stroke: "#fff", strokeOpacity: 0.85 })}</>
+    : line(sw);
+  return <g key={key} opacity={opacity * (style === "felt" ? 0.85 : 1)}>{body}</g>;
+}
+/** One highlighter stroke, points in pixels. */
+function markerEl(key: string, pts: Pt[], color: string, sw: number, style = "free", opacity = 0.5, onClick?: React.MouseEventHandler<SVGPathElement>) {
+  const d = curvePath(pts), cap = style === "round" || style === "real" ? "round" : "butt", own = { className: "marker", d, strokeWidth: sw };
+  return <g key={key}><path {...own} stroke={color} style={{ opacity: opacity * (style === "real" ? 0.75 : 1), strokeLinecap: cap }} onClick={onClick} />
+    {style === "real" && <><pattern id={"ink-" + key} width={36} height={36} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 26} ${sw / 60})`}><use href="#ink-grain" fill={color} /></pattern>
+      <path {...own} stroke={`url(#ink-${key})`} style={{ opacity: opacity * 0.6, strokeLinecap: cap, pointerEvents: "none" }} /></>}</g>;
+}
+const px = (pts: Pt[], w: number, h: number) => pts.map(([x, y]): Pt => [x * w, y * h]);
+const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
+const shapeEl = (key: string, a: Pick<Drawing, "color" | "width" | "style" | "fill" | "ink" | "opacity">, [p, q]: Pt[], w: number, h: number) => {
+  const pts = shapePoints(a.style ?? "line", [p[0], (p[1] * h) / w], [q[0], (q[1] * h) / w]), d = path(pts, w, w);
+  return <g key={key}>{a.fill && !/line|arrow/.test(a.style ?? "line") && <path d={d} stroke="none" opacity={a.opacity} style={{ fill: a.color + "55" }} />}{strokeEl(key, px(pts, w, w), a.color, a.width * w, a.ink, a.opacity, d)}</g>;
+};
+/** One saved drawing. Remembered, so a page full of handwriting is not drawn again for every new stroke. */
+const Ink = memo(function Ink({ a, w, h, onMark }: { a: Drawing; w: number; h: number; onMark: (e: React.MouseEvent<SVGPathElement>, a: Drawing) => void }) {
+  return a.tool === "fill" ? <path className="painted" d={path(a.points, w, h) + "Z"} stroke={a.color} strokeWidth={a.width * w} style={{ fill: a.color, opacity: a.opacity }} />
+    : a.tool === "marker" ? markerEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity, e => onMark(e, a))
+    : a.tool === "shape" ? shapeEl(a.id, a, a.points, w, h)
+    : strokeEl(a.id, px(a.points, w, h), a.color, a.width * w, a.style, a.opacity, undefined, a.press);
+});
+/** The stroke being drawn. It redraws itself alone, so the line keeps up with the pen on a full page. */
+type Live = { st: Drawing; pts: Pt[]; press?: number[] };
+function LiveInk({ from, w, h }: { from: React.RefObject<{ now: Live | null; draw: () => void }>; w: number; h: number }) {
+  const [, again] = useState(0);
+  useLayoutEffect(() => { const f = from.current; f.draw = () => again(n => n + 1); again(n => n + 1); return () => { f.draw = () => {}; }; }, [from]);
+  const live = from.current.now;
+  if (!live || live.pts.length < 2) return null;
+  const { st, pts, press } = live;
+  return st.tool === "pen" ? strokeEl("live", px(pts, w, h), st.color, st.width * w, st.style, st.opacity, undefined, press)
+    : st.tool === "shape" ? shapeEl("live", st, pts, w, h)
+    : st.tool === "marker" ? markerEl("live", px(pts, w, h), st.color, st.width * w, st.style, st.opacity)
+    : <path className="cover-live" d={path([pts[0], [pts.at(-1)![0], pts[0][1]]], w, h)} stroke={st.color} strokeWidth={MARKER * w} />;
+}
+/** The grain of pencils and of the real marker: about half the cells of a small tile, always the same ones. */
+const grain = (() => { let seed = 7, d = ""; for (let i = 0; i < 24 * 24; i++) { seed = (seed * 16807) % 2147483647; if (seed % 100 < 48) d += `M${(i % 24) * 1.5} ${Math.floor(i / 24) * 1.5}h1.5v1.5h-1.5z`; } return d; })();
+/** The preview lines of the pen sheet: a letter-like wave, and the same wave written by a shaky hand. */
+const wave: Pt[] = Array.from({ length: 41 }, (_, i) => [12 + i * 3.4, 32 - Math.sin(i / 4.2) * 17 * (1 - i / 75)]);
+const shaky: Pt[] = Array.from({ length: 137 }, (_, i) => [12 + i, 32 - Math.sin(i / 21) * 15 + Math.sin(i * 1.3) * 3.2 + Math.sin(i * 0.42) * 0.9]);
+/** An iPad calls itself a Mac; no Mac has a touch screen. */
+const isApplePad = () => /iPad|iPhone|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
+const homeKey = "medquest.reader.home-tip"; // set once the student has read how to hide Safari's bars
+const toldKey = "medquest.reader.list-seen"; // set once the student has opened the list with something in it: the red number showed the way
+const isPhone = () => innerWidth <= 899; // the width where book and chat become tabs (reader.css)
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
 const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
-const defaultPen: PenHelp = { smooth: 1, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1 };
+const defaultPen: PenHelp = { smooth: 1, steady: 0, guides: "", gap: 0.045, ruler: false, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, hlStyle: "free", hlOp: 0.5, sound: false, fx: true, pop: true, feel: 1, laser: "#ff2d3f", laserW: 0.005, paint: "#38a4ff", paintOp: 0.5, loop: "free", takePen: true, takeMark: true, takeBox: true, shapeInk: "ball", shapeOp: 1, shape: "rect", fill: false, txt: 0.022 };
+const railKey = "medquest.reader.rail.v1";
+const readRail = () => { try { return localStorage.getItem(railKey) ?? (innerWidth > 899 ? "open" : "closed"); } catch { return "open"; } };
+type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser";
+/** The tools of the top bar, in order. "hand" reads and selects; "translate" is the area box. */
+const bar: [PageTool | "hand" | "words" | "translate", string, typeof PenLine][] = [["hand", "Read", Hand], ["words", "Select text", TextSelect], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["fill", "Fill", PaintBucket], ["laser", "Laser", Wand2]];
 const penKey = "medquest.reader.pen.v1";
 const readPen = (): PenHelp => { try { return { ...defaultPen, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return defaultPen; } };
 /** Distance from p to the segment a-b (units of page width; y is scaled by the page's height/width). */
@@ -59,10 +166,12 @@ function segDist(p: [number, number], a: [number, number], b: [number, number], 
 }
 /** A quick back-and-forth scribble: five or more direction changes in a small area. */
 function isScribble(pts: [number, number][]) {
-  let turns = 0, dir = 0, len = 0;
+  let turns = 0, dir = 0, len = 0, from = pts[0][0];
   for (let i = 1; i < pts.length; i++) {
-    const dx = pts[i][0] - pts[i - 1][0]; len += Math.hypot(dx, pts[i][1] - pts[i - 1][1]);
+    len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const dx = pts[i][0] - from; // since the last counted spot: points can be closer together than a counted move
     if (Math.abs(dx) < 0.002) continue;
+    from = pts[i][0];
     if (dir && Math.sign(dx) !== dir) turns++;
     dir = Math.sign(dx);
   }
@@ -70,9 +179,9 @@ function isScribble(pts: [number, number][]) {
   return turns >= 5 && wide < 0.3 && len > 3 * wide;
 }
 const MARKER = 0.022; // bar height, as a share of the page width
-/** The list's sections: covers are drawings with their own section. */
+/** The list's sections: covers are drawings with their own section, and highlighter strokes belong with the highlights. */
 type Chip = Kind | "cover";
-const chipOf = (a: Annotation): Chip => (a.kind === "drawing" && a.tool === "cover" ? "cover" : a.kind);
+const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool === "cover" ? "cover" : a.tool === "marker" ? "highlight" : "drawing");
 const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
@@ -134,33 +243,63 @@ function textOnLine(layer: HTMLElement, x: number, y: number): { node: Node; off
   return best;
 }
 
+/** The characters of a page whose middle lies in a box of the screen; whole: complete words, those with half their letters or more in it. */
+function wordsIn(sheet: Element, box: { left: number; right: number; top: number; bottom: number }, whole = false) {
+  const range = document.createRange();
+  let text = "";
+  sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
+    const t = sp.firstChild, r = sp.getBoundingClientRect();
+    if (t?.nodeType !== Node.TEXT_NODE || r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) return;
+    const s = t.textContent ?? "";
+    const isIn = (i: number) => {
+      range.setStart(t, i); range.setEnd(t, i + 1);
+      const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+      return cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom;
+    };
+    if (whole) for (const w of s.matchAll(/\S+/g)) { if ([...w[0]].filter((_, i) => isIn(w.index + i)).length * 2 >= w[0].length) text += w[0] + " "; }
+    else for (let i = 0; i < s.length; i++) if (isIn(i)) text += s[i];
+    text += " ";
+  });
+  return text.replace(/\s+/g, " ").trim();
+}
+
 /** A mouse or pen drag selects text up to the last word it reached: over white space the selection stays where it was until the button is released.
- *  Starting on white space anchors at the nearest word, not at the top of the page. Touch and double or triple clicks keep the system behaviour. */
-function startSelect(e: React.PointerEvent<HTMLDivElement>) {
-  const layer = e.currentTarget;
+ *  Starting on white space anchors at the nearest word, not at the top of the page. A stylus takes whole words, and a tap of it takes one.
+ *  Touch and double or triple clicks keep the system behaviour. */
+function startSelect(e: React.PointerEvent, layer = e.currentTarget as HTMLElement) {
+  const stylus = e.pointerType === "pen", x0 = e.clientX, y0 = e.clientY;
   layer.classList.add("selecting");
-  addEventListener("pointerup", () => layer.classList.remove("selecting"), { once: true });
+  addEventListener("pointerup", () => layer.classList.remove("selecting", "dragging"), { once: true });
   if (e.pointerType === "touch" || e.detail > 1) return;
-  const from = textPointAt(layer, e.clientX, e.clientY);
+  layer.classList.add("dragging"); // highlighter strokes over the words let the pointer through
+  const from = textPointAt(layer, x0, y0), onWord = document.elementFromPoint(x0, y0) instanceof HTMLSpanElement;
+  layer.classList.remove("dragging");
   if (!from) return;
   e.preventDefault();
-  layer.addEventListener("mousedown", m => m.preventDefault(), { once: true }); // the browser's own drag-selection would fight ours
-  getSelection()?.setBaseAndExtent(from.node, from.offset, from.node, from.offset);
+  e.target.addEventListener("mousedown", m => m.preventDefault(), { once: true }); // the browser's own drag-selection would fight ours
+  type Spot = NonNullable<ReturnType<typeof textPointAt>>;
+  const wordEnd = ({ node, offset }: Spot, d: 1 | -1) => { const t = node.textContent ?? ""; while (stylus && /\S/.test(t[d > 0 ? offset : offset - 1] ?? " ")) offset += d; return offset; };
+  const take = (to: Spot) => {
+    const back = to.node === from.node ? to.offset < from.offset : !!(from.node.compareDocumentPosition(to.node) & Node.DOCUMENT_POSITION_PRECEDING);
+    getSelection()?.setBaseAndExtent(from.node, wordEnd(from, back ? 1 : -1), to.node, wordEnd(to, back ? -1 : 1));
+  };
+  if (stylus && onWord) take(from); else getSelection()?.setBaseAndExtent(from.node, from.offset, from.node, from.offset);
   let focus: HTMLElement | null = from.node.parentElement;
   const move = (m: PointerEvent) => {
+    if (m.pointerId !== e.pointerId || (!layer.classList.contains("dragging") && Math.hypot(m.clientX - x0, m.clientY - y0) < 4)) return; // a tap that shakes a little is still a tap
+    layer.classList.add("dragging");
     const over = document.elementFromPoint(m.clientX, m.clientY), hit = over instanceof HTMLSpanElement && layer.contains(over) ? document.caretRangeFromPoint?.(m.clientX, m.clientY) : null; // the browser also reports the nearest text over white space
     const to = hit && layer.contains(hit.startContainer) && hit.startContainer.nodeType === Node.TEXT_NODE ? { node: hit.startContainer, offset: hit.startOffset } : (() => { const r = focus?.getBoundingClientRect(); return r && m.clientY >= r.top && m.clientY <= r.bottom ? textOnLine(layer, m.clientX, m.clientY) : null; })(); // past the end of the line being selected still counts
-    if (to) focus = to.node.parentElement;
-    if (to) getSelection()?.setBaseAndExtent(from.node, from.offset, to.node, to.offset); // no word under the pointer: keep the last selection
+    if (to) { focus = to.node.parentElement; take(to); } // no word under the pointer: keep the last selection
   };
   addEventListener("pointermove", move);
-  addEventListener("pointerup", () => removeEventListener("pointermove", move), { once: true });
+  for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => removeEventListener("pointermove", move), { once: true });
 }
 
 /** One page's picture and text, drawn only while it is near the screen. */
 function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), text = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false), [reading, setReading] = useState(false), cb = useRef({ drawn, failed, found });
+  const [near, setNear] = useState(false), [reading, setReading] = useState<"" | "now" | "failed">(""), cb = useRef({ drawn, failed, found });
   cb.current = { drawn, failed, found };
   useEffect(() => {
     const el = box.current!;
@@ -176,34 +315,38 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
       const pdf = await pdfjs();
       const p = await doc.getPage(n);
       if (cancelled) return;
-      const viewport = p.getViewport({ scale: zoom }), ratio = window.devicePixelRatio || 1;
-      c.width = Math.floor(viewport.width * ratio);
-      c.height = Math.floor(viewport.height * ratio);
-      c.style.width = viewport.width + "px";
-      c.style.height = viewport.height + "px";
-      task = p.render({ canvas: c, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
+      const viewport = p.getViewport({ scale: zoom }), ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / (viewport.width * viewport.height))); // an iPad draws nothing on a larger canvas
+      // Drawn aside, then shown at once: until then the page keeps its old picture, stretched, instead of flashing white.
+      const fresh = document.createElement("canvas");
+      fresh.width = Math.floor(viewport.width * ratio);
+      fresh.height = Math.floor(viewport.height * ratio);
+      task = p.render({ canvas: fresh, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
       t.replaceChildren();
       const tl = new pdf.TextLayer({ textContentSource: p.streamTextContent(), container: t, viewport });
       layer = tl;
-      await Promise.all([task.promise, tl.render()]);
+      await Promise.all([task.promise.then(() => {
+        if (!cancelled) { c.width = fresh.width; c.height = fresh.height; c.getContext("2d")!.drawImage(fresh, 0, 0); }
+        fresh.width = fresh.height = 0;
+      }), tl.render()]);
       if (!cancelled) cb.current.drawn();
       // A scanned page has no text: read it on this device (once, then it is kept) and lay invisible words over the picture.
-      if (!cancelled && (t.textContent ?? "").trim().length < 3) {
-        setReading(true);
+      const own = (t.textContent ?? "").trim();
+      if (!cancelled && onlyPicture(own)) {
+        setReading("now");
         try {
           let words = await cachedWords(ocrKey, n);
           if (!words) {
             words = (await readPicture(() => pictureOf(p), () => !cancelled)) ?? undefined;
-            if (words) cacheWords(ocrKey, n, words);
+            if (words?.length) cacheWords(ocrKey, n, words); // an empty answer may be a page that failed to draw: try again next time
           }
-          if (words && !cancelled) { paintWords(t, words, viewport.width, viewport.height); cb.current.found(n, ocrText(words)); }
-        } catch { /* the page stays a picture: Select an area still works */ }
-        setReading(false);
+          setReading("");
+          if (words && !cancelled && ocrText(words).length > own.length) { paintWords(t, words, viewport.width, viewport.height); cb.current.found(n, ocrText(words)); }
+        } catch (e) { console.warn("ocr", e); setReading("failed"); } // the page stays a picture: Select an area still works
       }
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
   }, [near, doc, n, zoom, ocrKey]);
-  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={startSelect} />{reading && <small className="ocr-badge">{i18n("Reading the text…")}</small>}</div>;
+  return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={e => startSelect(e)} />{reading && <small className="ocr-badge">{i18n(reading === "now" ? "Reading the text…" : "The text of this page could not be read. Use Select an area.")}</small>}</div>;
 }
 
 export default function Reader({
@@ -231,8 +374,9 @@ export default function Reader({
     [zoom, setZoom] = useState(1),
     [error, setError] = useState(""),
     [notes, setNotes] = useState<Annotation[]>([]),
+    [inkPage, setInkPage] = useState<Note | null>(null), // the notebook is open, starting at this page
     [shown, setShown] = useState<Set<Chip>>(() => new Set(kinds.map(k => k[0]))),
-    [panel, setPanel] = useState<"" | "files" | "search" | "list" | "topics">(""),
+    [panel, setPanel] = useState<"" | "files" | "search" | "list" | "topics" | "voice">(""),
     [query, setQuery] = useState(""),
     [texts, setTexts] = useState<string[]>([]),
     [hit, setHit] = useState(0),
@@ -242,11 +386,21 @@ export default function Reader({
     [area, setArea] = useState(false),
     [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
-    [ink, setInk] = useState(inks[0]),
-    [tool, setTool] = useState<"pen" | "marker" | "cover" | "erase" | "image">("pen"),
+    [ink, setInk] = useState("#ff5d73"),
+    [tool, setTool] = useState<PageTool>("pen"),
+    [rail, setRail] = useState(() => readRail() === "open"), // the left bar with topics, highlights and search
+    [coverInk, setCoverInk] = useState(COVER_INK),
+    [favs, setFavs] = useState(readFavs), // pens and highlighters kept for one tap
+    [favsOpen, setFavsOpen] = useState(innerWidth > 600),
+    [popped, setPopped] = useState<{ tool: PageTool; k: number } | null>(null), // the tool that came back by itself, shown for a moment
+    [picking, setPicking] = useState(false), // the stylus selects words, as a mouse does, instead of writing
+    [picked, setPicked] = useState<{ n: number; ids: Set<string> } | null>(null), // what the lasso caught
+    [moveBy, setMoveBy] = useState<Pt>([0, 0]),
+    [typing, setTyping] = useState<Drawing | null>(null), // the text box being written
+    [beams, setBeams] = useState<{ id: string; n: number; pts: Pt[]; color: string; width: number }[]>([]),
     [pic, setPic] = useState<string | null>(null), // the uploaded picture being moved or resized
     [picLive, setPicLive] = useState<{ id: string; points: [[number, number], [number, number]] } | null>(null),
-    [sheet, setSheet] = useState<"" | "pen" | "erase" | "tr">(""),
+    [sheet, setSheet] = useState<"" | "words" | "pen" | "erase" | "tr" | "marker" | "shape" | "text" | "cover" | "image" | "lasso" | "laser" | "fill">(""),
     [penTab, setPenTab] = useState<"basic" | "adv">("basic"),
     [voicePct, setVoicePct] = useState<number | null>(null),
     [tr, setTr] = useState(readTr), // page translator settings
@@ -263,14 +417,15 @@ export default function Reader({
     [mark, setMark] = useState<{ id: string; n: number; x: number; y: number; text: string } | null>(null), // what a clicked marker covers
     [editing, setEditing] = useState<{ id: string; value: string } | null>(null),
     [filter, setFilter] = useState<Chip | "all">("all"),
-    [colors, setColors] = useState<Set<Category>>(new Set()), // empty: every highlight colour
-    [menu, setMenu] = useState<"" | "tools" | "colors">(""),
+    [ownTints, setOwnTints] = useState(readTints), [tintEdit, setTintEdit] = useState(false), [newTint, setNewTint] = useState({ color: "#ff8a3d", name: "" }),
+    [colors, setColors] = useState<Set<string>>(new Set()), // empty: every highlight colour
     [dragging, setDragging] = useState(false),
     [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
     [notice, setNotice] = useState(""),
-    [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number } | null>(null), // half-made flashcard
+    [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number; image?: string } | null>(null), // half-made flashcard
     [cardPick, setCardPick] = useState(false), // the popup's Flashcard button is open (Front / Back)
     [newDeck, setNewDeck] = useState(false), // typing a new deck name instead of picking one
+    [homeTip, setHomeTip] = useState(false),
     [barOff, setBarOff] = useState(false), // full screen with the top bar hidden
     [cardMeta, setCardMeta] = useState({ subject: "", lecture: "" }), // which subject and lecture the new card belongs to (filled in from the book, editable)
     [book, setBook] = useState<Book | null>(null),
@@ -283,14 +438,9 @@ export default function Reader({
     anchor = useRef({ page: 1, frac: 0 }), // where we are in the page, to stay put when the zoom changes
     current = useRef<PDFDocumentProxy | null>(null),
     needsFit = useRef(false);
-  const [live, setLive] = useState<[number, number][]>([]), [liveN, setLiveN] = useState(0);
+  const [liveN, setLiveN] = useState(0), liveInk = useRef<{ now: Live | null; draw: () => void }>({ now: null, draw: () => {} });
+  function setLive(pts: Pt[], press?: number[]) { liveInk.current.now = stroke.current && pts.length ? { st: stroke.current, pts, press } : null; liveInk.current.draw(); }
 
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: PointerEvent) => { if (!(e.target as Element).closest(".bar-menu")) setMenu(""); };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [menu]);
 
   // ---- files ----
   async function refreshFiles() {
@@ -344,6 +494,7 @@ export default function Reader({
         // First open of a book with its own contents: list them as topics straight away.
         if (!readBook(id)?.topics.length && entries.length) saveBook({ fileId: id, fileName: name, read: saved?.read ?? [], topics: topicsFromOutline(entries, doc.numPages) });
       }, () => setOutline([]));
+      setInkPage(null);
       setNotes(await listAnnotations(id).catch(() => []));
     } catch (e) {
       console.error("Reader: PDF open failed", e);
@@ -438,9 +589,57 @@ export default function Reader({
   }, [file]);
   // Zoom changes every page's height: stay at the same place on the same page.
   useLayoutEffect(() => {
+    if (pinched.current) { holdSpot(pinched.current); pinched.current = null; return; }
     const el = sheetAt(anchor.current.page);
     if (el && scroller.current && pendingGo.current === null) scroller.current.scrollTop = el.offsetTop - 8 + anchor.current.frac * el.offsetHeight;
   }, [zoom]);
+
+  // Two fingers zoom the page around the spot between them. While they move, the pages near it are only stretched; they are drawn again on the lift.
+  type Spot = { n: number; u: number; v: number; x: number; y: number }; // a point of page n (shares of its size) and where it is on the screen
+  const pinched = useRef<Spot | null>(null), zoomNow = useRef(zoom);
+  zoomNow.current = zoom;
+  /** Scrolls so that the point of the page is at its place on the screen. */
+  function holdSpot(p: Spot) {
+    const r = sheetAt(p.n)?.getBoundingClientRect(), el = scroller.current;
+    if (r && el) { el.scrollLeft += r.left + p.u * r.width - p.x; el.scrollTop += r.top + p.v * r.height - p.y; }
+  }
+  useEffect(() => {
+    const el = scroller.current!;
+    let from: { gap: number; spot: Spot; sheets: HTMLElement[]; on: boolean; f: number } | null = null;
+    const look = ([a, b]: TouchList | Touch[]) => ({ gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 2) { end(); return; }
+      if (hand.current || [...e.touches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus" || !el.contains(t.target as Node))) return;
+      const { gap, x, y } = look(e.touches), all = [...el.querySelectorAll<HTMLElement>(".sheet")];
+      const i = all.findIndex(s => s.getBoundingClientRect().bottom + 12 > y);
+      if (i < 0 || !gap) return;
+      const r = all[i].getBoundingClientRect();
+      from = { gap, spot: { n: i + 1, u: (x - r.left) / r.width, v: (y - r.top) / r.height, x, y }, sheets: all.slice(Math.max(0, i - 4), i + 5), on: false, f: 1 };
+    };
+    const move = (e: TouchEvent) => {
+      if (!from || e.touches.length !== 2) return;
+      if (hand.current) { from = null; return; } // the pen came down: those were a palm
+      if (e.cancelable) e.preventDefault();
+      const { gap, x, y } = look(e.touches), { spot, sheets } = from;
+      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; setSelection(null); getSelection()?.removeAllRanges(); } // a resting hand is no pinch
+      const f = from.f = Math.min(4 / zoomNow.current, Math.max(0.4 / zoomNow.current, gap / from.gap)), box = el.getBoundingClientRect();
+      Object.assign(spot, { x, y });
+      const left = (s: HTMLElement) => box.left + s.offsetLeft - el.scrollLeft, top = (s: HTMLElement) => box.top + s.offsetTop - el.scrollTop, on = sheetAt(spot.n)!;
+      const X = left(on) + spot.u * on.offsetWidth, Y = top(on) + spot.v * on.offsetHeight;
+      for (const s of sheets) { s.style.transformOrigin = "0 0"; s.style.transform = `translate(${x + f * (left(s) - X) - left(s)}px, ${y + f * (top(s) - Y) - top(s)}px) scale(${f})`; }
+    };
+    const end = () => {
+      const p = from; from = null;
+      if (!p?.on) return;
+      for (const s of p.sheets) s.style.transform = s.style.transformOrigin = "";
+      const z = Math.min(4, Math.max(0.4, Math.round(zoomNow.current * p.f * 100) / 100));
+      if (z === zoomNow.current) holdSpot(p.spot); else { pinched.current = p.spot; setZoom(z); }
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+    return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remember page and zoom per file.
   useEffect(() => {
@@ -473,10 +672,21 @@ export default function Reader({
   function toggleFull() {
     if (full) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setFull(false); return; }
     setFull(true);
-    // iPhone Safari has no element fullscreen: the CSS class alone fills the window there.
-    section.current?.requestFullscreen?.().catch(() => {});
+    // On an iPad a swipe down leaves the browser's own full screen, so scrolling up threw the student out of the book. No page can switch that off:
+    // there, as on an iPhone (which has none), the CSS class alone fills the window and only the button leaves it.
+    if (!isApplePad()) { section.current?.requestFullscreen?.().catch(() => {}); return; }
+    // Safari's own bars go only when the site is opened from the Home Screen.
+    if (!matchMedia("(display-mode: standalone)").matches) try { setHomeTip(!localStorage.getItem(homeKey)); } catch { /* storage blocked: no tip on every press */ }
   }
-  useEffect(() => { if (!full) setBarOff(false); }, [full]);
+  useEffect(() => { if (!full) { setBarOff(false); setHomeTip(false); } }, [full]);
+  useEffect(() => { // Safari can cut the top of a fixed layer while the page behind it is scrolled
+    if (!full) return;
+    const y = scrollY;
+    scrollTo(0, 0);
+    return () => scrollTo(0, y);
+  }, [full]);
+  // On a phone the pen and the area tools take the whole window, so nothing around the page moves under the finger.
+  useEffect(() => { if ((draw || area) && isPhone() && !document.querySelector(".tour")) setFull(true); } /* the tour's card would be behind it */, [draw, area]);
   useEffect(() => {
     if (!full) return;
     const onChange = () => { if (!document.fullscreenElement) setFull(false); };
@@ -488,6 +698,7 @@ export default function Reader({
   const fullOnce = useRef(false);
   useEffect(() => {
     if (!fullOnce.current) { fullOnce.current = true; return; } // keep the remembered zoom on first render
+    if (isPhone()) return; // the width hardly changes there: keep the student's zoom
     const t = setTimeout(fit, 150); // refit the page to the new width
     return () => clearTimeout(t);
   }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -504,18 +715,28 @@ export default function Reader({
     }, READ_AFTER_MS);
     return () => clearTimeout(t);
   }, [file, page, active]);
-  const activeRef = useRef(active);
+  const activeRef = useRef(active), [timing, setTiming] = useState(false);
   activeRef.current = active;
   // Time on each page (while the tab is visible) feeds the Study Plan's pace.
   useEffect(() => {
     if (!file) return;
-    // The clock stops the moment the student leaves (tab or Professor AI) and resumes on return.
-    // Away for more than 3 minutes: that unfinished visit to the page is dropped.
-    let secs = 0, away = 0;
+    // The clock stops the moment the student leaves Professor AI (another page of the site) and resumes on return; away more than 3 minutes drops that unfinished visit.
+    // A hidden tab or an app beside the site does not stop it by itself: only stillness does.
+    // It also counts only while the student does something (move, touch, pen, highlight, scroll, key): 4 minutes without any and this visit's time is wiped.
+    let secs = 0, away = 0, last = Date.now();
+    const seen = () => { last = Date.now(); }, evs = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchstart"];
+    evs.forEach(e => document.addEventListener(e, seen, { capture: true, passive: true }));
+    let prev = Date.now();
     const t = setInterval(() => {
-      if (document.visibilityState === "visible" && activeRef.current) { secs++; away = 0; } else if (++away === 181) secs = 0;
+      const now = Date.now(), dt = Math.min(now - prev, 70000) / 1000, idle = now - last;
+      prev = now;
+      // The page may sit beside another app or tab (chat, notes): then it is not focused and the student gets 10 minutes of stillness instead of 4.
+      const limit = document.visibilityState === "visible" && document.hasFocus() ? 240000 : 600000, counting = activeRef.current && idle < limit;
+      setTiming(counting);
+      if (idle >= limit) secs = 0; // too long without any movement: this unfinished visit is wiped
+      if (activeRef.current) { away = 0; if (counting) secs += dt; } else if ((away += dt) > 180) secs = 0;
     }, 1000);
-    return () => { clearInterval(t); addPageTime(file.id, page, secs); };
+    return () => { clearInterval(t); evs.forEach(e => document.removeEventListener(e, seen, true)); addPageTime(file.id, page, secs); };
   }, [file, page]);
   const topics = book?.topics ?? [];
   const lecture = (n: number) => topicAt(topics, n)?.title;
@@ -601,7 +822,7 @@ export default function Reader({
   }
 
   /** A scanned page was read: its text joins search and the AI's page context. */
-  function foundText(n: number, text: string) { setTexts(l => (l[n - 1]?.trim() ? l : Object.assign([...l], { [n - 1]: text }))); }
+  function foundText(n: number, text: string) { setTexts(l => (!onlyPicture(l[n - 1] ?? "") ? l : Object.assign([...l], { [n - 1]: text }))); }
 
   // ---- selection ----
   function captureSelection() {
@@ -611,7 +832,8 @@ export default function Reader({
     const t = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>(".textLayer"), s = t?.closest<HTMLElement>(".sheet");
     if (!t || !s) return; // not inside one page's text
     const n = +s.dataset.page!;
-    const text = sel.toString().replace(/\s+/g, " ").trim();
+    // Words read from a scan are placed one by one, and the browser drops the spaces between them: take the text itself.
+    const text = (t.querySelector(".ocr-word") ? range.cloneContents().textContent ?? "" : sel.toString()).replace(/\s+/g, " ").trim();
     if (!text) return;
     const box = s.getBoundingClientRect(), rects = [...range.getClientRects()];
     const last = rects.filter(r => r.width > 0.5).at(-1); // a triple click ends in an empty rect at the next block: skip it
@@ -637,20 +859,59 @@ export default function Reader({
   // The first-run tour opens the panel or tool it is talking about.
   useEffect(() => {
     const show = (e: Event) => {
-      const { panel = "", tool } = (e as CustomEvent<{ panel?: "topics" | "list"; tool?: "pen" | "cover" }>).detail;
-      setPanel(panel); setDraw(!!tool); setArea(false); setMenu(""); setSheet("");
-      if (tool) setTool(tool);
+      const { panel = "", tool, sheet, side } = (e as CustomEvent<ReaderShow>).detail, draws = tool !== "words" && tool !== "translate" && tool;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      setFull(false); // the tour is drawn over the app, not over a reader that fills the window
+      setPanel(panel); setDraw(!!draws); setPicking(tool === "words"); setArea(tool === "translate"); setAreaTr(tool === "translate"); setPicked(null); setSidePick(!!side);
+      setSheet(!sheet || !tool ? "" : tool === "translate" ? "tr" : tool);
+      if (panel || side) setRail(true); // the buttons it points at are there
+      if (draws) setTool(draws);
     };
     addEventListener(READER_EVENT, show);
     return () => removeEventListener(READER_EVENT, show);
   }, []);
 
   // ---- annotations ----
-  async function save(a: Annotation) {
+  type Change = { was?: Annotation; now?: Annotation };
+  const noted = useRef(notes), done = useRef<Change[][]>([]), undone = useRef<Change[][]>([]), oneStep = useRef(false);
+  noted.current = notes;
+  useEffect(() => { done.current = []; undone.current = []; setPicked(null); setTyping(null); }, [file?.id]);
+  /** Several changes that undo together: one eraser drag, one move of the lasso. */
+  function group(run: () => void) { done.current.push([]); oneStep.current = true; run(); oneStep.current = false; if (!done.current.at(-1)?.length) done.current.pop(); }
+  function record(c: Change) {
+    const a = c.now ?? c.was;
+    if (a?.kind !== "drawing" && a?.kind !== "highlight" && !(a?.kind === "note" && a.ink)) return; // typed notes and bookmarks are edited in their own list
+    if (oneStep.current && done.current.length) done.current.at(-1)!.push(c); else done.current.push([c]);
+    if (done.current.length > 200) done.current.shift();
+    undone.current = [];
+  }
+  function stepBack(from: Change[][], to: Change[][], back: boolean) {
+    const step = from.pop();
+    if (!step) return;
+    to.push(step);
+    setPicked(null);
+    for (const c of back ? [...step].reverse() : step) { const want = back ? c.was : c.now; if (want) save(want, false); else remove((c.was ?? c.now)!.id, false); }
+    const at = (step[0].now ?? step[0].was)!.page;
+    if (at !== page) go(at);
+  }
+  /** The words under a highlighter stroke are its text in the list; read again whenever it is moved or cut. */
+  function withWords(a: Annotation): Annotation {
+    const s = a.kind === "drawing" && a.tool === "marker" ? sheetAt(a.page) : null;
+    if (!s?.querySelector(".textLayer span")) return a;
+    const r = s.getBoundingClientRect(), d = a as Drawing, xs = d.points.map(q => q[0]), ys = d.points.map(q => q[1]), half = (d.width * r.width) / 2;
+    return { ...d, text: wordsIn(s, { left: r.left + Math.min(...xs) * r.width, right: r.left + Math.max(...xs) * r.width, top: r.top + Math.min(...ys) * r.height - half, bottom: r.top + Math.max(...ys) * r.height + half }, true).slice(0, 3000) };
+  }
+  async function save(given: Annotation, track = true) {
+    const a = withWords(given);
+    if (track) record({ was: noted.current.find(x => x.id === a.id), now: a });
+    noted.current = [...noted.current.filter(x => x.id !== a.id), a];
     setNotes(list => [...list.filter(x => x.id !== a.id), a]);
     try { await putAnnotation(a); } catch { setNotice("Could not save to this browser. It will disappear on reload."); }
   }
-  async function remove(id: string) {
+  async function remove(id: string, track = true) {
+    const was = noted.current.find(x => x.id === id);
+    if (track && was) record({ was });
+    noted.current = noted.current.filter(x => x.id !== id);
     setNotes(list => list.filter(x => x.id !== id));
     try { await deleteAnnotation(id); } catch { /* already gone */ }
   }
@@ -661,9 +922,9 @@ export default function Reader({
     save({ ...base(), page: selection.page, kind: "highlight", text: selection.text, category, rects: selection.rects, start, end, image: selection.image } as Highlight);
     clearSelection();
   }
-  function addNote(quote?: Selection) {
+  function addNote(quote: Selection) {
     if (!file) return;
-    const a = { ...base(quote?.page), kind: "note" as const, body: "", quote: quote?.text, rects: quote?.rects };
+    const a = { ...base(quote.page), kind: "note" as const, body: "", quote: quote.text, rects: quote.rects };
     save(a);
     setEditing({ id: a.id, value: "" });
     setPanel("list");
@@ -686,17 +947,67 @@ export default function Reader({
     setEditing(null);
   }
   const onSheet = (n: number) => notes.filter(a => a.page === n && shown.has(chipOf(a)));
-  const listed = sortForList(notes.filter(a => (filter === "all" || chipOf(a) === filter) && !(a.kind === "highlight" && colors.size && !colors.has(a.category))));
-  const countOf = (c: Category) => notes.filter(a => a.kind === "highlight" && a.category === c).length;
+  /** The colours of the highlights in this book: the four named ones, then every highlighter colour used. */
+  const tint = (a: Annotation) => (a.kind === "highlight" ? a.category : a.kind === "drawing" ? a.color.toLowerCase() : "");
+  const marks = notes.filter(a => chipOf(a) === "highlight"), tints = [...new Set([...fixed, ...Object.keys(ownTints), ...sortForList(marks).map(tint)])];
+  const listable = notes.filter(a => chipOf(a) !== "drawing"); // pen strokes, shapes and pictures stay on the page only: a line each would bury the rest
+  const [told, setTold] = useState(() => { try { return !!localStorage.getItem(toldKey); } catch { return false; } });
+  useEffect(() => { if (panel !== "list" || told || !listable.length) return; setTold(true); try { localStorage.setItem(toldKey, "1"); } catch { /* storage blocked */ } }, [panel, listable.length, told]);
+  const tintName = (c: string) => (c in categories ? c : ownTints[c] || "");
+  useEffect(() => { try { localStorage.setItem(tintKey, JSON.stringify(ownTints)); } catch { /* storage blocked */ } }, [ownTints]);
+  const chosen = tints.filter(c => colors.has(c)); // a colour that is gone no longer filters
+  const listed = sortForList(listable.filter(a => (filter === "all" || chipOf(a) === filter) && !(chipOf(a) === "highlight" && chosen.length && !chosen.includes(tint(a)))));
 
   // ---- drawing ----
-  function point(e: React.PointerEvent): [number, number] {
-    const r = (e.currentTarget as Element).closest(".sheet")!.getBoundingClientRect();
-    return [Math.round(((e.clientX - r.left) / r.width) * 10000) / 10000, Math.round(((e.clientY - r.top) / r.height) * 10000) / 10000];
+  function point(e: React.PointerEvent, on: Element = e.currentTarget): [number, number] {
+    const r = on.closest(".sheet")!.getBoundingClientRect();
+    return spot(e, r);
   }
-  function startStroke(e: React.PointerEvent, n: number) {
-    if (area && file) {
-      e.currentTarget.setPointerCapture(e.pointerId);
+  const spot = (e: { clientX: number; clientY: number }, r: DOMRect): Pt => [round4((e.clientX - r.left) / r.width), round4((e.clientY - r.top) / r.height)];
+  /** The width a stylus asks for: from its pressure, and for the sketch pencil from its tilt. */
+  function force(e: PointerEvent) {
+    const up = (e as PointerEvent & { altitudeAngle?: number }).altitudeAngle ?? Math.PI / 2 - (Math.hypot(e.tiltX, e.tiltY) * Math.PI) / 180;
+    return pressed(e.pressure, pen.feel, pen.style === "sketch" ? Math.max(0, Math.min(1, (0.85 - up) / 0.5)) : 0);
+  }
+  const steadied = (pts: Pt[], r: DOMRect) => steady(pts, ((smoothing[pen.smooth]?.[1] ?? 0) + pen.steady) / r.width, r.height / r.width);
+  const hand = useRef<{ id: number; type: string } | null>(null); // the one pointer that is drawing: a palm or a second finger must not touch its line
+  const lifted = (e: React.PointerEvent) => { if (hand.current?.id !== e.pointerId) return false; hand.current = null; return true; };
+  /** A stylus on the page writes at once, as in a notes app, even when the pen is not open. Fingers keep scrolling and selecting. */
+  function stylusDown(e: React.PointerEvent) {
+    if (e.pointerType !== "pen" || e.button > 0 || draw || area || picking || !file || !pen.direct) return;
+    const sheet = (e.target as Element).closest(".page-fill")?.closest<HTMLElement>(".sheet"), svg = sheet?.querySelector(".ink-layer");
+    if (!sheet || !svg) return;
+    e.preventDefault(); e.stopPropagation(); // no text selection under the pen
+    getSelection()?.removeAllRanges();
+    setSelection(null);
+    startStroke(e, +sheet.dataset.page!, svg);
+  }
+  // A finger on the page scrolls it. A stylus must not, nor a palm that comes down while something is being drawn.
+  useEffect(() => {
+    const el = scroller.current!;
+    let stylus = false;
+    const down = (e: PointerEvent) => { stylus = e.pointerType === "pen"; };
+    const touch = (e: TouchEvent) => {
+      const pencil = [...e.changedTouches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus"); // touchType: Safari only
+      if (e.cancelable && (stylus || pencil || hand.current) && (e.target as Element).closest(".page-fill, .sheet.drawing .ink-layer, path.marker") && !(e.target as Element).closest(".cover-x")) e.preventDefault();
+    };
+    el.addEventListener("pointerdown", down, true);
+    // The move and the lift too: Safari can take a short stroke for a tap, then wait for a second tap and swallow the next stroke.
+    const kinds = ["touchstart", "touchmove", "touchend"] as const;
+    kinds.forEach(k => el.addEventListener(k, touch, { passive: false }));
+    return () => { el.removeEventListener("pointerdown", down, true); kinds.forEach(k => el.removeEventListener(k, touch)); };
+  }, []);
+  function startStroke(e: React.PointerEvent, n: number, svg: Element = e.currentTarget) {
+    if (!file || (!draw && !area && svg === e.currentTarget)) return;
+    idle.current = false;
+    const stylus = e.pointerType === "pen";
+    if (e.pointerType === "touch" && ((!area && !pen.finger) || (hand.current && !(hand.current.type === "touch" && e.isPrimary)))) { idle.current = !hand.current; return; } // a first finger while one is still noted: that one's lift was missed
+    if (hand.current?.type === "pen") endStroke(); // the pen is back but its last lift was missed: keep what it wrote
+    else if (hand.current) dropStroke(); // the palm came down before the pen: drop what it drew
+    if (stylus && !pen.seen) { setPen({ ...pen, seen: true, finger: false }); setNotice("Stylus found: it writes, and your fingers only scroll. You can change this in the pen settings."); }
+    hand.current = { id: e.pointerId, type: e.pointerType };
+    svg.setPointerCapture(e.pointerId);
+    if (area) {
       const [x, y] = point(e);
       setSelection(null);
       setResult(null);
@@ -704,39 +1015,218 @@ export default function Reader({
       setBox({ n, x0: x, y0: y, x1: x, y1: y });
       return;
     }
-    if (!draw || !file) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    if (tool === "image") { setPic(null); return; }
-    if (tool === "erase") { erasing.current = new Set(); eraseAt(n, point(e)); return; }
-    stroke.current = { ...base(n), kind: "drawing", tool, color: ink, width: tool === "pen" ? penW : MARKER, points: [point(e)], ...(tool === "pen" ? { style: pen.style, opacity: pen.opacity } : {}) };
+    const kind = draw ? tool : "pen", at = point(e, svg);
     setMark(null);
+    if (kind === "image") { setPic(null); return; }
+    if (kind === "erase") { erasing.current = new Set(); done.current.push([]); oneStep.current = true; eraseAt(n, at); return; }
+    if (kind === "fill") { hand.current = null; paintAt(n, at); return; }
+    if (kind === "text") { if (!typing) tapped.current = { n, at }; return; } // a tap outside an open text box only closes it
+    if (kind === "lasso") {
+      const b = picked?.n === n && pickedBox();
+      if (b && at[0] > b.x && at[0] < b.x + b.w && at[1] > b.y && at[1] < b.y + b.h) { moving.current = { from: at, box: b, by: [0, 0] }; return; }
+      setPicked(null);
+      setLasso({ n, pts: [at] });
+      return;
+    }
+    stroke.current = { ...base(n), kind: "drawing", points: [at], ...(stylus && pen.feel && (kind === "pen") ? { press: [force(e.nativeEvent)] } : {}), ...(kind === "laser" ? { tool: "pen", color: pen.laser, width: pen.laserW, style: "glow" }
+      : kind === "marker" ? { tool: kind, color: pen.hl, width: pen.hlW, style: pen.hlStyle, opacity: pen.hlOp } : kind === "cover" ? { tool: kind, color: coverInk, width: MARKER }
+      : kind === "shape" ? { tool: kind, color: ink, width: penW, style: pen.shape, fill: pen.fill, ink: pen.shapeInk, opacity: pen.shapeOp } : { tool: "pen", color: ink, width: penW, style: pen.style, opacity: pen.opacity }) };
     setLiveN(n);
-    setLive(stroke.current.points);
+    setLive([at]);
   }
+  /** Paints the closed area under a tap: between drawn lines, or the lines printed on the page. A painted area only changes its colour. */
+  function paintAt(n: number, at: Pt) {
+    setNotice("");
+    const old = drawings(n).filter(a => a.tool === "fill" && inside(at, a.points)).at(-1);
+    if (old) { group(() => save({ ...old, color: pen.paint, opacity: pen.paintOp })); return; }
+    const w = 700, k = aspect(n), h = Math.round(w * k), c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true })!;
+    c.width = w; c.height = h;
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    const printed = sheetAt(n)?.querySelector("canvas");
+    if (printed?.width) g.drawImage(printed, 0, 0, w, h);
+    g.strokeStyle = "#000"; g.lineCap = g.lineJoin = "round";
+    for (const a of drawings(n)) {
+      if (a.tool && a.tool !== "pen" && a.tool !== "shape") continue;
+      g.lineWidth = Math.max(2, a.width * w);
+      g.beginPath();
+      trail(a, k).forEach(([x, y], i) => (i ? g.lineTo(x * w, y * h) : g.moveTo(x * w, y * h)));
+      g.stroke();
+    }
+    const dots = g.getImageData(0, 0, w, h).data, wall = new Uint8Array(w * h);
+    for (let i = 0; i < wall.length; i++) wall[i] = dots[i * 4] * 0.3 + dots[i * 4 + 1] * 0.59 + dots[i * 4 + 2] * 0.11 < 185 ? 1 : 0;
+    const x = Math.min(w - 1, Math.floor(at[0] * w)), y = Math.min(h - 1, Math.floor(at[1] * h)), edge = closedArea(wall, w, h, x, y);
+    if (!edge) { setNotice(wall[y * w + x] ? "Tap the empty space, not the line." : "This area is open. Close its line, then tap inside again."); return; }
+    save({ ...base(n), kind: "drawing", tool: "fill", color: pen.paint, opacity: pen.paintOp, width: 0.003, points: edge.map(([px, py]): Pt => [round4(px / w), round4(py / h)]) });
+    if (pen.fx) effect("pop");
+  }
+  const tapped = useRef<{ n: number; at: Pt } | null>(null), moving = useRef<{ from: Pt; box: Rect; by: Pt } | null>(null);
+  function dropStroke() { stroke.current = null; erasing.current = null; oneStep.current = false; tapped.current = null; moving.current = null; setMoveBy([0, 0]); setLive([]); setBox(null); setLasso(null); } // also when the system says a touch was a palm
   function moveStroke(e: React.PointerEvent) {
-    if (lasso) { setLasso({ ...lasso, pts: [...lasso.pts, point(e)] }); return; }
+    if (hand.current?.id !== e.pointerId) return;
+    if (lasso) { const q = point(e), a = lasso.pts[0]; setLasso({ ...lasso, pts: draw && pen.loop === "box" ? [a, [q[0], a[1]], q, [a[0], q[1]], a] : [...lasso.pts, q] }); return; }
+    if (moving.current) {
+      const m = moving.current, q = point(e), keep = (d: number, from: number, size: number) => Math.max(-from, Math.min(1 - from - size, d)); // stays on the page
+      setMoveBy(m.by = [keep(q[0] - m.from[0], m.box.x, m.box.w), keep(q[1] - m.from[1], m.box.y, m.box.h)]);
+      return;
+    }
     if (box) { const [x, y] = point(e); setBox({ ...box, x1: x, y1: y }); return; }
     if (erasing.current) { const n = +(e.currentTarget.closest(".sheet") as HTMLElement).dataset.page!; eraseAt(n, point(e)); return; }
     if (!stroke.current) return;
-    const raw = point(e), last = stroke.current.points.at(-1)!, f = stroke.current.tool === "pen" ? smoothing[pen.smooth][1] : 0;
-    stroke.current.points.push(f ? [Math.round((last[0] + (raw[0] - last[0]) * (1 - f)) * 1e4) / 1e4, Math.round((last[1] + (raw[1] - last[1]) * (1 - f)) * 1e4) / 1e4] : raw);
-    setLive([...stroke.current.points]);
+    if (stroke.current.tool === "shape") { stroke.current.points = [stroke.current.points[0], point(e)]; setLive(stroke.current.points); return; }
+    if (stroke.current.tool === "marker" && straight(stroke.current.style)) {
+      const a = stroke.current.points[0], q = point(e), k = aspect(stroke.current.page);
+      if (Math.abs(q[1] - a[1]) * k < Math.abs(q[0] - a[0]) * 0.12) q[1] = a[1]; // nearly level comes out level, along the words
+      stroke.current.points = [a, q]; setLive(stroke.current.points); return;
+    }
+    const pts = stroke.current.points, before = pts[pts.length - 1], sheet = (e.currentTarget as Element).closest(".sheet")!.getBoundingClientRect(), near = 1.2 / sheet.width;
+    const seen = e.nativeEvent.getCoalescedEvents?.() ?? []; // every spot the screen felt since the last frame, not only the last one
+    for (const c of seen.length ? seen : [e.nativeEvent]) {
+      const q = spot(c, sheet), z = pts[pts.length - 1];
+      if (Math.hypot(q[0] - z[0], ((q[1] - z[1]) * sheet.height) / sheet.width) >= near) { pts.push(q); stroke.current.press?.push(force(c)); }
+    }
+    if (pen.sound && tool !== "laser" && stroke.current.tool !== "cover") { const z = pts[pts.length - 1]; writing(Math.hypot(z[0] - before[0], z[1] - before[1]) * sheet.width); }
+    if (stroke.current.tool === "cover") { setLive([...pts]); return; }
+    // Where the browser guesses the pen will be when the screen is painted: shown, never saved.
+    const ahead = e.pointerType === "pen" ? (e.nativeEvent.getPredictedEvents?.() ?? []).slice(0, 2).map(c => spot(c, sheet)) : [], press = stroke.current.press;
+    const smooth = steadied(pts, sheet);
+    setLive(ahead.length ? [...smooth, ...ahead] : smooth, press && [...press, ...ahead.map(() => press[press.length - 1])]);
+  }
+  const idle = useRef(false); // the last finger only touched the page: it drew nothing
+  const flip = (id: string) => setRevealed(r => { const s = new Set(r); if (!s.delete(id)) s.add(id); return s; });
+  /** Opens or closes the cover under a tap while a tool is open. */
+  function tapCover(n: number, [x, y]: Pt): boolean {
+    const hit = drawings(n).filter(a => { if (a.tool !== "cover") return false; const b = boxOf([a])!; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h; }).at(-1);
+    if (hit) flip(hit.id);
+    return !!hit;
   }
   function endStroke() {
+    if (lasso && draw) { pickInside(lasso.n, lasso.pts); setLasso(null); return; }
     if (lasso) { const xs = lasso.pts.map(q => q[0]), ys = lasso.pts.map(q => q[1]); pickArea({ n: lasso.n, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }); setLasso(null); return; }
     if (box) { pickArea(box); setBox(null); return; }
-    if (erasing.current) { erasing.current = null; if (pen.back) setTool(before.current); return; }
-    const st = stroke.current;
-    if (st && st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points) && scribbleOut(st)) { stroke.current = null; setLive([]); return; }
-    if (st && st.tool !== "pen" && st.points.length > 1) {
-      const a = st.points[0], z = st.points.at(-1)!;
-      st.points = Math.abs(z[0] - a[0]) < 0.01 ? [] : [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
-      if (st.points.length && st.tool === "cover") snapToLine(st);
+    if (erasing.current) { erasing.current = null; oneStep.current = false; if (!done.current.at(-1)?.length) done.current.pop(); if (pen.back) { setTool(before.current); if (pen.pop) setPopped({ tool: before.current, k: Date.now() }); } return; }
+    if (moving.current) {
+      const by = moving.current.by;
+      moving.current = null;
+      setMoveBy([0, 0]);
+      if (by[0] || by[1]) group(() => pickedOnes().forEach(a => save(shifted(a, by))));
+      return;
     }
-    if (st && st.points.length > 1) save(st);
+    if (tapped.current) { const { n, at } = tapped.current; tapped.current = null; if (!tapCover(n, at)) setTyping({ ...base(n), kind: "drawing", tool: "text", color: ink, width: pen.txt, text: "", points: [at, at] }); return; }
+    const st = stroke.current;
     stroke.current = null;
     setLive([]);
+    if (!st) return;
+    const r = sheetAt(st.page)?.getBoundingClientRect(), z = st.points.at(-1)!, a = st.points[0];
+    if (draw && tool === "laser") { if (r && st.points.length > 1) setBeams(b => [...b, { id: st.id, n: st.page, pts: steadied(st.points, r), color: st.color, width: st.width }]); return; }
+    if (st.tool === "pen" && pen.scribble && st.points.length > 8 && isScribble(st.points)) { let hit = false; group(() => { hit = scribbleOut(st); }); if (hit) { if (pen.fx) effect("rub"); return; } }
+    // With any tool that writes, a tap on a cover opens or closes it. In screen pixels: a finger or a pencil wobbles a few on every tap.
+    if (r && st.points.every(q => Math.hypot((q[0] - a[0]) * r.width, (q[1] - a[1]) * r.height) < 8) && (tapCover(st.page, a) || st.tool === "cover")) return;
+    if (st.tool === "cover" && st.points.length > 1) {
+      st.points = [a, [z[0], a[1]]]; // a cover is one flat bar, left to right
+      snapToLine(st);
+    }
+    if (st.tool === "marker" && r && st.points.length > 1) {
+      const ys = st.points.map(q => q[1]), low = Math.min(...ys), high = Math.max(...ys);
+      // a line of text marked by hand comes out straight
+      if (Math.abs(z[0] - a[0]) > 0.03 && ((high - low) * r.height) / r.width < st.width * 0.7) st.points = [[a[0], round4((low + high) / 2)], [z[0], round4((low + high) / 2)]];
+      else st.points = steadied(st.points, r);
+    }
+    if (st.tool === "shape" && r && Math.hypot(z[0] - a[0], ((z[1] - a[1]) * r.height) / r.width) < 0.01) return;
+    if (st.tool === "pen") {
+      if (st.points.length === 1) { st.points = [a, a]; if (st.press) st.press = [st.press[0], st.press[0]]; } // a tap leaves a dot, as over ي or i
+      else if (r) st.points = (pen.ruler && ruled(st.points, r.width, r.height)) || steadied(st.points, r);
+      if (st.press && st.press.length !== st.points.length) st.press = st.points.map(() => st.press![0]);
+    }
+    if (st.points.length > 1) save(st);
+    if (st.tool === "shape" && pen.fx) effect("pop");
   }
+  // ---- lasso and typed text ----
+  type Item = Drawing;
+  /** Points along a drawing, in shares of the page: what the eraser and the lasso feel. */
+  function trail(a: Item, k = aspect(a.page)): Pt[] {
+    const [p, q] = a.points;
+    if (a.tool === "shape") return shapePoints(a.style ?? "line", [p[0], p[1] * k], [q[0], q[1] * k]).map(([x, y]): Pt => [x, y / k]);
+    if (a.tool === "image" || a.tool === "text") return [p, [q[0], p[1]], q, [p[0], q[1]], p];
+    return a.points;
+  }
+  function boxOf(list: Item[]): Rect | null {
+    if (!list.length) return null;
+    const k = aspect(list[0].page); let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    for (const a of list) { const m = a.tool === "image" || a.tool === "text" ? 0 : a.width / 2; for (const [x, y] of trail(a, k)) { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); y0 = Math.min(y0, y - m / k); y1 = Math.max(y1, y + m / k); } }
+    const pad = 0.008;
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(1, x1 + pad); y1 = Math.min(1, y1 + pad);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+  const drawings = (n: number) => onSheet(n).filter((a): a is Drawing => a.kind === "drawing");
+  const pickedOnes = () => (picked ? drawings(picked.n).filter(a => picked.ids.has(a.id)) : []);
+  const pickedBox = () => boxOf(pickedOnes());
+  const shifted = (a: Item, [dx, dy]: Pt): Item => ({ ...a, points: a.points.map(([x, y]): Pt => [round4(x + dx), round4(y + dy)]) });
+  /** The lasso takes what lies mostly inside its loop; a tap takes the top thing under it. */
+  function pickInside(n: number, loop: Pt[]) {
+    const xs = loop.map(q => q[0]), ys = loop.map(q => q[1]), tap = Math.max(...xs) - Math.min(...xs) < 0.015 && Math.max(...ys) - Math.min(...ys) < 0.015, [x, y] = loop[0];
+    const can = drawings(n).filter(a => a.tool === "text" || a.tool === "image" ? pen.takeBox : a.tool === "marker" || a.tool === "cover" || a.tool === "fill" ? pen.takeMark : pen.takePen);
+    const hit = tap
+      ? can.sort((a, b) => a.created - b.created).filter(a => { const b = boxOf([a])!; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h; }).slice(-1)
+      : can.filter(a => { const t = trail(a), dots = t.length > 2 ? t : [t[0], [(t[0][0] + t[1][0]) / 2, (t[0][1] + t[1][1]) / 2] as Pt, t[1]]; return dots.filter(q => inside(q, loop)).length >= dots.length * 0.6; });
+    setPicked(hit.length ? { n, ids: new Set(hit.map(a => a.id)) } : null);
+  }
+  function dupPicked() {
+    const by: Pt = [0.02, 0.02], copies = pickedOnes().map((a, i) => ({ ...shifted(a, by), id: annotationId(), created: Date.now() + i }));
+    group(() => copies.forEach(c => save(c)));
+    if (picked) setPicked({ n: picked.n, ids: new Set(copies.map(c => c.id)) });
+  }
+  const writer = useRef<HTMLDivElement>(null);
+  function endTyping() {
+    const el = writer.current;
+    if (!typing || !el) return;
+    const text = el.innerText.replace(/\s+$/, ""), s = el.closest(".sheet")!.getBoundingClientRect(), b = el.getBoundingClientRect(), [x, y] = typing.points[0];
+    setTyping(null);
+    if (text) save({ ...typing, text, points: [[x, y], [round4(Math.min(1, x + b.width / s.width)), round4(Math.min(1, y + b.height / s.height))]] });
+    else if (notes.some(a => a.id === typing.id)) remove(typing.id);
+  }
+  const stopTyping = useRef(endTyping);
+  stopTyping.current = endTyping;
+  useEffect(() => {
+    if (!typing) return;
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest(".page-text.edit, .reader-top")) stopTyping.current(); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [typing?.id]);
+
+  /** The tool that is on, as the top bar shows it. */
+  const taken = area ? (areaTr ? "translate" : "") : draw ? tool : picking ? "words" : "hand";
+  const sheets: Partial<Record<string, typeof sheet>> = { words: "words", pen: "pen", marker: "marker", erase: "erase", translate: "tr", text: "text", cover: "cover", image: "image", shape: "shape", lasso: "lasso", laser: "laser", fill: "fill" };
+  const voiceNotes = useVoice(file?.id, page, setNotice);
+  /** While a recording plays, what was written after that moment of it waits, faint. */
+  const later = (a: Annotation) => { const p = voiceNotes.playing; return !!p && a.created > p.clip.start + p.at && a.created <= p.clip.start + p.clip.ms; };
+  const [sidePick, setSidePick] = useState(false);
+  useEffect(() => { if (panel) { setSheet(""); setSidePick(false); } }, [panel]); // one open list or settings sheet at a time
+  const inkSheet = sheet === "pen" || sheet === "marker";
+  /** Top bar: the first press takes the tool, the next one opens its settings. */
+  function take(t: PageTool | "hand" | "words" | "translate") {
+    if (t !== "text" || taken !== "text") endTyping();
+    if (t === taken) { setSheet(sheet ? "" : sheets[t] ?? ""); return; }
+    if (t === "erase") before.current = draw && tool !== "erase" ? tool : "pen";
+    if (taken === "translate") { hush(); setResult(null); }
+    setPicked(null); setPic(null); clearSelection();
+    setSheet(t === "shape" || t === "image" ? t : "");
+    setArea(t === "translate"); setAreaTr(t === "translate");
+    setPicking(t === "words");
+    const draws = t !== "hand" && t !== "words" && t !== "translate";
+    setDraw(draws);
+    if (draws) setTool(t);
+  }
+  useEffect(() => { try { localStorage.setItem(favKey, JSON.stringify(favs)); } catch { /* storage blocked */ } }, [favs]);
+  const nowFav = (t: "pen" | "marker"): Fav => t === "pen" ? { tool: t, style: pen.style, color: ink, width: penW, opacity: pen.opacity } : { tool: t, style: pen.hlStyle, color: pen.hl, width: pen.hlW, opacity: pen.hlOp };
+  function takeFav(f: Fav) {
+    if (taken !== f.tool) take(f.tool);
+    setSheet("");
+    if (f.tool === "pen") { setInk(f.color); setPenW(f.width); setPen({ ...pen, style: f.style, opacity: f.opacity }); }
+    else setPen({ ...pen, hl: f.color, hlW: f.width, hlStyle: f.style, hlOp: f.opacity });
+  }
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => { top.current?.querySelector('.tool-bar [aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [taken]);
+  useEffect(() => { try { localStorage.setItem(railKey, rail ? "open" : "closed"); } catch { /* storage blocked */ } }, [rail]);
   /** Says the text aloud. Same voice on every device: Google's translate voice, played from the student's own browser (no server cost);
    *  if that is blocked or fails it falls back to the voices installed on the device. shortcut: unofficial endpoint, 180 characters per piece, swap for a licensed TTS if it ever stops working. */
   const voice = useRef<HTMLAudioElement | null>(null), stopVoice = useRef<() => void>(() => {});
@@ -750,9 +1240,17 @@ export default function Reader({
   const voicesFor = (lang: string) => voices.filter(v => v.lang.toLowerCase().replace("_", "-").startsWith((lang === "auto" ? "en" : lang).split("-")[0].toLowerCase()));
   /** Natural / online neural voices (Edge, Windows, Android) sound far better than the old robotic ones. */
   const nice = (v: SpeechSynthesisVoice) => /natural|neural|online/i.test(v.name) ? 2 : /google/i.test(v.name) ? 1 : 0;
+  const talk = useRef(0), [talking, setTalking] = useState(false);
+  function hush() { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); setTalking(false); }
+  useEffect(() => () => { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); }, []);
   function speak(text: string, lang: string, noNatural = false) {
-    stopVoice.current(); voice.current?.pause();
-    speechSynthesis?.cancel?.();
+    hush();
+    const run = talk.current, mine = () => run === talk.current, over = () => { if (mine()) setTalking(false); }; // a stopped reading must not start the next piece or the fallback voice
+    const utter = (v?: SpeechSynthesisVoice) => {
+      const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); if (v) u.voice = v;
+      u.lang = v?.lang ?? (lang === "auto" ? "en-US" : lang); u.rate = tr.rate; u.onend = u.onerror = over; speechSynthesis.speak(u);
+    };
+    setTalking(true);
     if (!noNatural && (tr.voice === "piper" || (tr.voice === "auto" && piperReady())) && (lang === "auto" || lang.startsWith("en"))) {
       setNotice("Preparing the voice…");
       // Speak sentence by sentence: the next one is made while the current one plays, so it starts sooner.
@@ -774,24 +1272,29 @@ export default function Reader({
           await new Promise<void>((done, fail) => { a.onended = () => done(); a.onerror = () => fail(new Error("audio")); a.play().catch(fail); });
           URL.revokeObjectURL(url);
         }
-      })().catch(() => { setNotice("The natural voice did not respond, so the Google voice is used."); if (alive) speak(text, lang, true); });
+        over();
+      })().catch(() => { if (!alive) return; setNotice("The natural voice did not respond, so the Google voice is used."); speak(text, lang, true); });
       return;
     }
     const pick = tr.voice === "google" ? undefined : voicesFor(lang).find(v => v.name === tr.voice) ?? (tr.voice === "auto" ? [...voicesFor(lang)].sort((a, b) => nice(b) - nice(a)).find(v => nice(v) === 2) : undefined);
     const code = lang === "auto" ? "en" : lang.split("-")[0];
     const pieces = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?؟۔:;\n]+[.!?؟۔:;]?\s*/g) ?? []).flatMap(t => t.match(/.{1,180}(\s|$)/g) ?? []).map(t => t.trim()).filter(Boolean);
     const device = () => {
-      if (!("speechSynthesis" in window)) { setNotice("This browser cannot read aloud."); return; }
-      const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.lang = lang === "auto" ? "en-US" : lang; u.rate = tr.rate; speechSynthesis.speak(u);
+      if (!mine()) return;
+      if (!("speechSynthesis" in window)) { setNotice("This browser cannot read aloud."); over(); return; }
+      utter();
     };
-    if (pick) { try { const u = new SpeechSynthesisUtterance(text.slice(0, 2000)); u.voice = pick; u.lang = pick.lang; u.rate = tr.rate; speechSynthesis.speak(u); return; } catch { /* voice gone: use the Google voice */ } }
+    if (pick) { try { utter(pick); return; } catch { /* voice gone: use the Google voice */ } }
     const next = (i: number) => {
-      if (i >= pieces.length) return;
+      if (!mine()) return;
+      if (i >= pieces.length) return over();
       const a = voice.current = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code}&q=${encodeURIComponent(pieces[i])}`);
       a.playbackRate = tr.rate;
       a.onended = () => next(i + 1);
-      a.onerror = () => { if (i === 0) device(); };
-      a.play().catch(() => { if (i === 0) device(); });
+      let failed = false; // a blocked sound reports twice
+      const fail = () => { if (failed) return; failed = true; if (i === 0) device(); else over(); };
+      a.onerror = fail;
+      a.play().catch(fail);
     };
     next(0);
   }
@@ -810,10 +1313,10 @@ export default function Reader({
     } catch { if (!ctl.signal.aborted) setResult({ n, r, error: i18n("The translation did not finish. Try again.") }); }
   }
   useEffect(() => {
-    if (!result?.text || !tr.secs) return;
+    if (!result?.text || !tr.secs || talking) return; // it stays while it is read aloud
     const t = window.setTimeout(() => setResult(null), tr.secs * 1000);
     return () => clearTimeout(t);
-  }, [result?.text, tr.secs]);
+  }, [result?.text, tr.secs, talking]);
   useEffect(() => { try { localStorage.setItem(trKey, JSON.stringify(tr)); } catch { /* storage blocked */ } }, [tr]);
   /** Crops the rendered page to the box and opens the selection menu for it. */
   function pickArea(b: { n: number; x0: number; y0: number; x1: number; y1: number }) {
@@ -871,21 +1374,7 @@ export default function Reader({
     st.points = [[Math.round(((left - r.left) / r.width) * 10000) / 10000, fy], [Math.round(((right - r.left) / r.width) * 10000) / 10000, fy]];
     st.width = Math.round((h / r.width) * 10000) / 10000;
     // The words under the bar become its title in the list.
-    let hidden = "";
-    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(el => {
-      const tn = el.firstChild;
-      if (tn?.nodeType !== 3) return;
-      const eb = el.getBoundingClientRect();
-      if (eb.right < left || eb.left > right || eb.bottom < line.top || eb.top > line.bottom) return;
-      const txt = tn.textContent ?? "";
-      for (let i = 0; i < txt.length; i++) {
-        range.setStart(tn, i); range.setEnd(tn, i + 1);
-        const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
-        if (cx >= left && cx <= right && cy >= line.top && cy <= line.bottom) hidden += txt[i];
-      }
-      hidden += " ";
-    });
-    hidden = hidden.replace(/\s+/g, " ").trim().slice(0, 160);
+    const hidden = wordsIn(sheet, { left, right, top: line.top, bottom: line.bottom }).slice(0, 160);
     if (hidden) st.text = hidden;
   }
   /** Click on a marker: show the words under it. */
@@ -893,38 +1382,30 @@ export default function Reader({
     e.stopPropagation();
     const sheet = e.currentTarget.closest<HTMLElement>(".sheet")!, sr = sheet.getBoundingClientRect(), box = e.currentTarget.getBoundingClientRect(), half = (a.width * sr.width) / 2;
     const bar = { left: box.left, right: box.right, top: box.top - half, bottom: box.bottom + half }; // a flat path has no height of its own
-    let text = "";
-    sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
-      const t = sp.firstChild;
-      const r = sp.getBoundingClientRect();
-      if (t?.nodeType !== 3 || r.right < bar.left || r.left > bar.right || r.bottom < bar.top || r.top > bar.bottom) return;
-      const range = document.createRange(), s = t.textContent ?? "";
-      for (let i = 0; i < s.length; i++) {
-        range.setStart(t, i); range.setEnd(t, i + 1);
-        const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
-        if (cx >= bar.left && cx <= bar.right && cy >= bar.top && cy <= bar.bottom) text += s[i];
-      }
-      text += " ";
-    });
-    setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: text.replace(/\s+/g, " ").trim() });
+    setMark({ id: a.id, n, x: Math.max(8, Math.min(e.clientX - sr.left - 130, sr.width - 280)), y: bar.bottom - sr.top + 8, text: wordsIn(sheet, bar) });
   }
-  const erasing = useRef<Set<string> | null>(null), before = useRef<"pen" | "marker" | "cover" | "image">("pen");
-  /** Pen strokes of a page (covers and old markers are left alone). */
+  const marking = useRef<(e: React.MouseEvent<SVGPathElement>, a: Drawing) => void>(() => {});
+  marking.current = (e, a) => { if (!draw && !area && (e.nativeEvent as PointerEvent).pointerType !== "pen") showMarker(e, a, a.page); };
+  const [onMark] = useState(() => (e: React.MouseEvent<SVGPathElement>, a: Drawing) => marking.current(e, a)); // the same function for good, so Ink stays remembered
+  const erasing = useRef<Set<string> | null>(null), before = useRef<PageTool>("pen");
+  /** Pen strokes of a page: only these are scribbled out. */
   const penStrokes = (n: number) => notes.filter((a): a is Drawing => a.kind === "drawing" && a.page === n && (!a.tool || a.tool === "pen"));
   const aspect = (n: number) => { const s = sheetAt(n); return s ? s.clientHeight / s.clientWidth : 1.4; };
   /** Eraser at point p: Whole removes every stroke it touches, Partial cuts out just the touched part. */
   function eraseAt(n: number, p: [number, number]) {
     const k = aspect(n);
-    for (const a of penStrokes(n)) {
+    for (const a of notes.filter((a): a is Drawing => a.kind === "drawing" && a.page === n && a.tool !== "cover" && a.tool !== "image")) {
       if (erasing.current?.has(a.id)) continue;
       const r = pen.size + a.width / 2;
-      if (!a.points.some((q, i) => segDist(p, q, a.points[i + 1] ?? q, k) < r)) continue;
+      const t = trail(a, k);
+      if (!t.some((q, i) => segDist(p, q, t[i + 1] ?? q, k) < r) && !(a.tool === "text" && inside(p, t))) continue;
       erasing.current?.add(a.id);
       remove(a.id);
-      if (!pen.partial) continue;
-      const pieces: [number, number][][] = [[]];
-      for (const q of a.points) { if (segDist(p, q, q, k) < r) pieces.push([]); else pieces.at(-1)!.push(q); }
-      for (const piece of pieces) if (piece.length > 1) save({ ...a, id: annotationId(), points: piece });
+      if (pen.fx) effect("rub");
+      if (!pen.partial || a.tool === "shape" || a.tool === "text" || a.tool === "fill" || a.points.length < 3) continue;
+      const pieces: number[][] = [[]];
+      a.points.forEach((q, i) => { if (segDist(p, q, q, k) < r) pieces.push([]); else pieces.at(-1)!.push(i); });
+      for (const piece of pieces) if (piece.length > 1) save({ ...a, id: annotationId(), points: piece.map(i => a.points[i]), press: a.press && piece.map(i => a.press![i]) });
     }
   }
   /** A scribble over earlier strokes erases them (and is not kept). Returns false when it touched nothing. */
@@ -953,11 +1434,13 @@ export default function Reader({
   const pictures = (n: number) => notes.filter((a): a is Drawing => a.kind === "drawing" && a.tool === "image" && a.page === n);
   function picDown(e: React.PointerEvent, a: Drawing, mode: "move" | "size", n: number) {
     e.stopPropagation(); e.preventDefault();
+    if (hand.current) return;
+    hand.current = { id: e.pointerId, type: e.pointerType };
     (e.currentTarget as Element).closest("svg")!.setPointerCapture(e.pointerId);
     setPic(a.id); picDrag.current = { id: a.id, mode, from: point(e), orig: a.points as [[number, number], [number, number]], n, moved: false };
   }
   function picMove(e: React.PointerEvent) {
-    const d = picDrag.current; if (!d) return false;
+    const d = picDrag.current; if (!d || hand.current?.id !== e.pointerId) return false;
     const [x, y] = point(e), dx = x - d.from[0], dy = y - d.from[1]; d.moved = true;
     const [p0, p1] = d.orig;
     setPicLive({ id: d.id, points: d.mode === "move" ? [[p0[0] + dx, p0[1] + dy], [p1[0] + dx, p1[1] + dy]] : [p0, [Math.max(p0[0] + 0.03, p1[0] + dx), Math.max(p0[1] + 0.03, p1[1] + dy)]] });
@@ -981,16 +1464,11 @@ export default function Reader({
       setResult({ n, r, text: text || "No text found in this picture.", source: text });
     } catch { setResult({ n, r, error: "The picture could not be read." }); }
   }
-  function undoStroke() {
-    const mine = notes.filter(a => a.kind === "drawing" && a.page === page).sort((a, b) => b.created - a.created)[0];
-    if (mine) remove(mine.id);
-  }
-
   // ---- flashcards ----
   /** Select text and press Card front or Card back, in either order; the second half completes the card. */
-  function cardSide(side: "front" | "back") {
+  async function cardSide(side: "front" | "back") {
     if (!selection || !file) return;
-    const half = { side, text: selection.text, page: selection.page };
+    const half = { side, text: selection.text, page: selection.page, image: selection.image && await shrinkImage("data:image/jpeg;base64," + selection.image) }; // an area goes on the card as its picture
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
       if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || findDeck(localStorage, readShelf(localStorage)[file.id]?.subject ?? i18n("Unsorted")), lecture: lecture(half.page) ?? "" });
@@ -998,7 +1476,7 @@ export default function Reader({
     }
     const [front, back] = side === "back" ? [pending, half] : [half, pending];
     const subject = cardMeta.subject.trim() || "Unsorted";
-    const ok = putCard(localStorage, { id: newCardId(), subject, lecture: cardMeta.lecture, front: front.text, back: back.text, file: file.name, page: front.page });
+    const ok = putCard(localStorage, { id: newCardId(), subject, lecture: cardMeta.lecture, front: front.image ? "" : front.text, back: back.image ? "" : back.text, frontImage: front.image, backImage: back.image, file: file.name, page: front.page });
     if (ok) localStorage.setItem("medquest.flashcards.lastdeck", subject); // the next card starts in the same deck
     setNotice(ok ? `Flashcard saved to Practice › Flashcards (${subject}${cardMeta.lecture ? " · " + cardMeta.lecture : ""}).` : i18n("Could not save the card in this browser."));
     setPending(null);
@@ -1015,21 +1493,31 @@ export default function Reader({
     });
     clearSelection();
   }
-  const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
 
+  /** Jumps to a page from the list; on a phone the list covers the page, so it closes. */
+  const jumpTo = (n: number) => { go(n); if (isPhone()) setPanel(""); };
+  /** The notebook of a book page: opens at the last sheet written there, or a new one. A sheet opened from the list brings the book to its page. */
+  const inkNotes = sortForList(notes).filter((a): a is Note => a.kind === "note" && !!a.ink), freshInk = (): Note => ({ ...base(), kind: "note", body: "", ink: [] });
+  const hereInk = () => inkNotes.filter(x => x.page === page).at(-1) ?? freshInk();
+  const openBook = (a?: Note) => { if (!file) return; endTyping(); clearSelection(); setPanel(""); setInkPage(a ?? hereInk()); if (a && a.page !== page) go(a.page); };
+  useEffect(() => { setInkPage(p => p && p.page !== page ? hereInk() : p); }, [page]); // eslint-disable-line react-hooks/exhaustive-deps -- turning the book turns to that page's notebook
   const annItem = (a: Annotation) => (
         <li key={a.id} className={a.kind}>
           <div className="row">
-            {a.kind === "highlight" ? <i className="dot" style={{ background: categories[a.category] }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
-            <button className="go" onClick={() => go(a.page)} title={whereIs(a.page)}>p. {a.page}</button>
+            {a.kind === "highlight" ? <i className="dot" style={{ background: tintColor(a.category) }} /> : a.kind === "drawing" && a.tool === "marker" ? <i className="dot" style={{ background: a.color }} /> : a.kind === "note" ? <StickyNote /> : a.kind === "bookmark" ? <Bookmark /> : chipOf(a) === "cover" ? <EyeOff /> : <PenLine />}
+            <button className="go" onClick={() => jumpTo(a.page)} title={whereIs(a.page)}><CornerDownLeft /> {trf("Page {n}", { n: a.page })}</button>
             <span className="reader-spacer" />
+            {a.kind === "drawing" && a.tool === "marker" && a.text && <>
+              <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text!, page: a.page, category: tintName(tint(a)) }])}><MessageSquarePlus /></button>
+              <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text!, page: a.page, category: tintName(tint(a)) }])}><Sparkles /></button>
+            </>}
             {a.kind === "highlight" && (
               <>
                 <select aria-label={i18n("Category")} value={a.category} onChange={e => save({ ...a, category: e.target.value as Category })}>
-                  {Object.keys(categories).map(c => <option key={c}>{c}</option>)}
+                  {[...new Set([...fixed, ...Object.keys(ownTints), a.category])].map(c => <option key={c} value={c} data-own="">{tintName(c) || c}</option>)}
                 </select>
-                <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: a.category }])}><MessageSquarePlus /></button>
-                <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: a.category, image: a.image }])}><Sparkles /></button>
+                <button title="Add to a multi-passage question" onClick={() => setQueue(q => [...q, { text: a.text, page: a.page, category: tintName(a.category) }])}><MessageSquarePlus /></button>
+                <button title={i18n("Explain this highlight")} onClick={() => send("Explain", "selection", [{ text: a.text, page: a.page, category: tintName(a.category), image: a.image }])}><Sparkles /></button>
               </>
             )}
             <button title={i18n("Delete")} onClick={() => remove(a.id)}><Trash2 /></button>
@@ -1044,7 +1532,9 @@ export default function Reader({
               <div className="row"><button className="primary">{i18n("Save")}</button><button type="button" onClick={() => setEditing(null)}>{i18n("Cancel")}</button></div>
             </form>
           ) : (
-            <p dir="auto" onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
+            a.kind === "note" && a.ink ? <button className="nb-thumb" title={i18n("Open the notebook")} onClick={() => openBook(a)}>
+              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} draw={strokeEl} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
+            <p dir="auto" data-own={a.kind === "drawing" && !a.text ? undefined : ""} onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
               {label(a) || <em>{i18n("Empty note. Click to write.")}</em>}
             </p>
           )}
@@ -1054,12 +1544,11 @@ export default function Reader({
   function groupedList() {
     const groups = new Map<string, { name: string; range: string; pages: Map<number, Annotation[]>; all: Annotation[] }>();
     for (const a of listed) {
-      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? i18n("Front pages") : i18n("Other pages")), range: t ? `p. ${t.from}–${t.to}` : "", pages: new Map(), all: [] as Annotation[] };
+      const t = topicAt(topics, a.page), key = t?.id ?? "front", g = groups.get(key) ?? { name: t?.title ?? (topics.length && a.page < Math.min(...topics.map(x => x.from)) ? i18n("Front pages") : i18n("Other pages")), range: t ? trf("p. {from}–{to}", { from: t.from, to: t.to }) : "", pages: new Map(), all: [] as Annotation[] };
       g.pages.set(a.page, [...(g.pages.get(a.page) ?? []), a]); g.all.push(a); groups.set(key, g);
     }
     const flip = (k: string) => setOpenGroups(o => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; });
-    const names: Record<Chip, [string, string]> = { highlight: ["highlight", "highlights"], note: ["note", "notes"], bookmark: ["bookmark", "bookmarks"], drawing: ["drawing", "drawings"], cover: ["cover", "covers"] };
-    const count = (items: Annotation[]) => (Object.keys(names) as Chip[]).map(k => [k, items.filter(a => chipOf(a) === k).length] as const).filter(x => x[1]).map(([k, n]) => `${n} ${names[k][n === 1 ? 0 : 1]}`).join(" · ");
+    const count = (items: Annotation[]) => kinds.map(([k, name]) => [i18n(name), items.filter(a => chipOf(a) === k).length] as const).filter(x => x[1]).map(([name, n]) => `${name} ${n}`).join(" · ");
     return [...groups].map(([key, g]) => (
       <li key={key} className="cgroup">
         <button className="cgroup-head" aria-expanded={openGroups.has(key)} onClick={() => flip(key)}>
@@ -1069,9 +1558,10 @@ export default function Reader({
           <ul className="notes cgroup-pages">
             {[...g.pages].sort((x, y) => x[0] - y[0]).map(([pg, items]) => (
               <li key={pg} className="cpage">
-                <button className="cgroup-head" aria-expanded={openGroups.has(key + pg)} onClick={() => flip(key + pg)}>
-                  {openGroups.has(key + pg) ? <ChevronDown /> : <ChevronRight />}<b>p. {pg}</b><small>{count(items)}</small>
-                </button>
+                <div className="cpage-head">
+                  <button className="cgroup-head" aria-expanded={openGroups.has(key + pg)} title={i18n("Show what is on this page")} aria-label={`${i18n("Show what is on this page")}: ${pg}`} onClick={() => flip(key + pg)}>{openGroups.has(key + pg) ? <ChevronDown /> : <ChevronRight />}</button>
+                  <button className="cpage-go" onClick={() => jumpTo(pg)}><span><b>{trf("Page {n}", { n: pg })}</b><small>{count(items)}</small></span><i><CornerDownLeft /> {i18n("Go")}</i></button>
+                </div>
                 {openGroups.has(key + pg) && <ul className="notes">{items.map(annItem)}</ul>}
               </li>
             ))}
@@ -1081,20 +1571,47 @@ export default function Reader({
     ));
   }
 
+  const swatches = (value: string, choose: (c: string) => void) => (
+    <div className="pen-colors">
+      {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={value === c} onClick={() => choose(c)} />)}
+      <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={value} onChange={e => choose(e.target.value)} />
+    </div>
+  );
+  /** What moves with the lasso while it is dragged. */
+  const drag = (id: string, w: number, h: number) => (picked?.ids.has(id) && (moveBy[0] || moveBy[1]) ? `translate(${moveBy[0] * w} ${moveBy[1] * h})` : undefined);
   return (
-    <section ref={section} className={"reader " + side + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
+    <section ref={section} className={"reader " + side + (rail ? " rail-on" : "") + (full ? " full" : "") + (full && barOff ? " bar-off" : "")} aria-label={i18n("Book reader")}>
+      {full && homeTip && <div className="home-tip" role="dialog" aria-label={i18n("Hide Safari's bars")}>
+        <b>{i18n("Hide Safari's bars")}</b>
+        <HomeSteps />
+        <button className="pen-done" onClick={() => { setHomeTip(false); try { localStorage.setItem(homeKey, "seen"); } catch { /* storage blocked */ } }}>{i18n("Got it")}</button>
+      </div>}
       {full && barOff && <button className="bar-peek" title={i18n("Show the top bar")} onClick={() => setBarOff(false)}><ChevronDown /></button>}
+      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true"><defs><path id="ink-grain" d={grain} /></defs></svg>
+      <div className="reader-top" ref={top}>
       <div className="reader-bar">
-        <button title={i18n("Files")} aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
-        <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
-        <span className="reader-spacer" />
         <div className="bar-group">
-          <button title={i18n("Previous page")} disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
+          <button title={i18n("Files")} aria-expanded={panel === "files"} onClick={() => setPanel(panel === "files" ? "" : "files")}><FolderOpen /></button>
+          <button className="undo" title={i18n("Undo")} disabled={!done.current.length} onClick={() => stepBack(done.current, undone.current, true)}><Undo2 /></button>
+          <button className="redo" title={i18n("Redo")} disabled={!undone.current.length} onClick={() => stepBack(undone.current, done.current, false)}><Redo2 /></button>
+        </div>
+        {file && <i className={"time-dot" + (timing ? " on" : "")} role="status" title={timing ? i18n("Timing this page for your Study Plan") : i18n("Page timer paused: move, scroll or write to resume")} />}
+        <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
+        <div className="tool-bar" role="toolbar" aria-label={i18n("Page tools")}>
+          {bar.map(([t, l, Icon]) => (
+            <button key={t} data-tour={t} aria-pressed={taken === t} disabled={!file} title={taken === t && sheets[t] ? i18n("Settings") : i18n(l)} onClick={() => take(t)}>
+              <Icon style={t === "marker" ? { color: pen.hl } : undefined} /><small>{i18n(l)}</small>{taken === t && sheets[t] && <ChevronDown className="caret" />}
+            </button>
+          ))}
+        </div>
+        <div className="bar-end">
+        <div className="bar-group">
+          <button className="page-turn" title={i18n("Previous page")} disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft /></button>
           <label className="page-box">
             <input aria-label={i18n("Page")} inputMode="numeric" value={page} onChange={e => /^\d+$/.test(e.target.value) && go(+e.target.value)} />
             <span>/ {pages || "–"}</span>
           </label>
-          <button title={i18n("Next page")} disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
+          <button className="page-turn" title={i18n("Next page")} disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight /></button>
         </div>
         <div className="bar-group">
           <button title={i18n("Zoom out")} onClick={() => zoomBy(1 / 1.2)}><ZoomOut /></button>
@@ -1102,44 +1619,47 @@ export default function Reader({
           <button title={i18n("Zoom in")} onClick={() => zoomBy(1.2)}><ZoomIn /></button>
         </div>
         <div className="bar-group">
-          <button title={i18n("Search in file")} aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /></button>
-          <span className="bar-menu">
-            <button title={i18n("Page tools")} aria-haspopup="menu" aria-expanded={menu === "tools"} aria-pressed={draw} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><PencilRuler /><ChevronDown className="caret" /></button>
-            {menu === "tools" && (
-              <div className="menu-pop" role="menu">
-                <button role="menuitem" onClick={() => { addBookmark(); setMenu(""); }}><BookmarkPlus /> {i18n("Bookmark this page")}</button>
-                <button role="menuitem" onClick={() => { addNote(); setMenu(""); }}><StickyNote /> {i18n("Add a page note")}</button>
-                <button role="menuitem" aria-pressed={draw} onClick={() => { setDraw(!draw); setArea(false); setAreaTr(false); clearSelection(); setMenu(""); }}><PenLine /> {draw ? i18n("Stop drawing") : i18n("Draw on the page")}</button>
-                <button role="menuitem" aria-pressed={area} onClick={() => { setArea(!area); setAreaTr(false); setDraw(false); clearSelection(); setMenu(""); }}><Scan /> {area ? i18n("Stop selecting areas") : i18n("Select an area (scanned books)")}</button>
-              </div>
-            )}
-          </span>
-          <button data-tour="topics" title={i18n("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /></button>
-          <button data-tour="layers" title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers />{notes.length > 0 && <small>{notes.length}</small>}</button>
-        </div>
-        <div className="bar-group">
           <button className="ai-btn" title={i18n("Ask Professor AI about this page")} onClick={() => send("Explain", "page", [])}><Sparkles /></button>
-          {chat && <button title={`Move book to the ${side === "left" ? "right" : "left"}`} onClick={swap}><ArrowLeftRight /></button>}
-          <button title={chat ? i18n("Hide chat") : i18n("Show chat beside the book")} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
-          <button title={full ? i18n("Exit full screen (Esc)") : i18n("Full screen")} aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
+          <button data-tour="chat" title={chat ? i18n("Hide chat") : i18n("Show chat beside the book")} aria-pressed={chat} onClick={toggleChat}><MessageSquare /></button>
+          <button title={full ? i18n("Exit full screen (Esc)") : i18n("Full screen")} data-tour="full" aria-pressed={full} onClick={toggleFull}>{full ? <Minimize2 /> : <Maximize2 />}</button>
           {full && <button title={i18n("Hide this bar")} onClick={() => setBarOff(true)}><ChevronUp /></button>}
         </div>
+        </div>
       </div>
-
-      {draw && (
-        <div className="reader-strip pen-strip">
-          <button data-tour="pen" aria-pressed={tool === "pen"} title={tool === "pen" ? "Pen settings" : "Pen"} onClick={() => { setSheet(tool === "pen" && sheet !== "pen" ? "pen" : ""); setTool("pen"); }}><PenLine /> {i18n("Pen")}</button>
-          <button data-tour="cover" aria-pressed={tool === "cover"} title={i18n("A solid bar that hides text; click it later to peek")} onClick={() => { setTool("cover"); setSheet(""); setInk(COVER_INK); }}><EyeOff /> {i18n("Cover")}</button>
-          <button aria-pressed={tool === "erase"} title={tool === "erase" ? "Eraser settings" : "Eraser"} onClick={() => { if (tool !== "erase") before.current = tool; setSheet(tool === "erase" && sheet !== "erase" ? "erase" : ""); setTool("erase"); }}><Eraser /> {i18n("Eraser")}</button>
-          {tool === "cover" && inks.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
-          {tool === "cover" && <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />}
-          <button data-tour="translate" title="Draw a box around text on the page to translate it" onClick={() => { setDraw(false); setArea(true); setAreaTr(true); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
-          <label className="upload-pic" title="Add a picture from your device to this page"><ImagePlus /> {i18n("Picture")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
-          <button aria-pressed={tool === "image"} title="Move, resize or delete pictures" onClick={() => { setTool("image"); setSheet(""); }}><Move /> {i18n("Select")}</button>
-          <button onClick={undoStroke}><Undo2 /> {i18n("Undo")}</button>
-          <button onClick={() => setDraw(false)}><X /> {i18n("Done")}</button>
-          {sheet && (
-            <div className="pen-sheet" role="dialog" aria-label={sheet === "pen" ? "Pen settings" : "Eraser settings"}>
+          {sheet && sheet !== "tr" && (
+            <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={i18n("Settings")}>
+              {sheet === "words" && <><ToolDemo kind="words" color="#5b8cff" />{explain("words")}</>}
+              {(sheet === "cover" || sheet === "text" || sheet === "image") && <><ToolDemo kind={sheet} color={sheet === "cover" ? coverInk : ink} />{explain(sheet)}</>}
+              {sheet === "cover" && swatches(coverInk, setCoverInk)}
+              {sheet === "text" && <>{swatches(typing?.color ?? ink, c => { setInk(c); if (typing) setTyping({ ...typing, color: c }); })}
+                <label className="pen-row"><span>{i18n("Size")}</span><input type="range" min={0.012} max={0.07} step={0.002} value={typing?.width ?? pen.txt} onChange={e => { const v = +e.target.value; setPen({ ...pen, txt: v }); if (typing) setTyping({ ...typing, width: v }); }} /></label></>}
+              {sheet === "shape" && <>{explain("shape")}
+                <div className="shape-pick">{shapes.map(([k, l]) => <button key={k} aria-pressed={pen.shape === k} title={i18n(l)} onClick={() => setPen({ ...pen, shape: k })}>
+                  <svg viewBox="0 0 60 44" aria-hidden="true"><path pathLength={1} d={path(shapePoints(k, [0.12, 0.1], [0.88, 0.63]), 60, 60)} style={{ fill: pen.fill && !/line|arrow/.test(k) ? ink + "55" : "none" }} stroke={ink} strokeWidth={3.5} /></svg><small>{i18n(l)}</small></button>)}</div>
+                <div className="pen-types many">{shapeInks.map(([k, l]) => (
+                  <button key={k} className="pen-type" aria-pressed={pen.shapeInk === k} onClick={() => setPen({ ...pen, shapeInk: k })}>
+                    <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(k, wave, ink, 8, k, pen.shapeOp)}</svg><b>{i18n(k === "ball" ? "Plain" : l)}</b>
+                  </button>))}</div>
+                {swatches(ink, setInk)}
+                <label className="pen-row"><span>{i18n("Paint the inside")}</span><input type="checkbox" className="switch" checked={pen.fill} onChange={() => setPen({ ...pen, fill: !pen.fill })} /></label>
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
+                <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.shapeOp} onChange={e => setPen({ ...pen, shapeOp: +e.target.value })} /></label></>}
+              {sheet === "fill" && <><ToolDemo kind="fill" color={pen.paint} />
+                {explain("fill")}
+                {swatches(pen.paint, c => setPen({ ...pen, paint: c }))}
+                <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.paintOp} onChange={e => setPen({ ...pen, paintOp: +e.target.value })} /></label></>}
+              {sheet === "laser" && <>
+                <svg className="laser-show" viewBox="0 0 160 60" aria-hidden="true">{strokeEl("laser", wave, pen.laser, pen.laserW * 700, "glow")}</svg>{explain("laser")}
+                {swatches(pen.laser, c => setPen({ ...pen, laser: c }))}
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.002} max={0.014} step={0.001} value={pen.laserW} onChange={e => setPen({ ...pen, laserW: +e.target.value })} /></label></>}
+              {sheet === "lasso" && <>
+                <div className="pen-modes">{([["Rectangle", "box"], ["Freehand", "free"]] as const).map(([l, k]) => (
+                  <button key={k} className="pen-mode" aria-pressed={pen.loop === k} onClick={() => setPen({ ...pen, loop: k })}>
+                    <svg viewBox="0 0 120 56" className="pen-demo carry" aria-hidden="true"><g className="carried"><path className="carry-ink" d="M30 30C38 14 46 44 54 28S68 20 72 28" />{k === "box" ? <rect className="carry-loop" pathLength={1} x="20" y="10" width="62" height="36" rx="3" /> : <path className="carry-loop" pathLength={1} d="M22 32C14 12 36 4 50 10C64 16 82 6 86 24C90 44 68 40 56 46C40 52 28 46 22 32Z" />}</g></svg><b>{i18n(l)}</b>
+                  </button>))}</div>{explain("lasso")}
+                {([["takePen", "Pick up pen strokes", "Pens and shapes"], ["takeMark", "Pick up highlighter strokes", "Highlighter and covers"], ["takeBox", "Pick up boxes", "Typed text and pictures"]] as const).map(([k, l, tip]) => (
+                  <label key={k} className="pen-row"><RowDemo kind="grab" icon={{ takePen: PenLine, takeMark: Highlighter, takeBox: Type }[k]} /><span>{i18n(l)}<small>{i18n(tip)}</small></span><input type="checkbox" className={"switch " + k} checked={pen[k]} onChange={() => setPen({ ...pen, [k]: !pen[k] })} /></label>))}</>}
+              {sheet === "image" && <label className="upload-pic"><ImagePlus /> {i18n("Add a picture to the page")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>}
               {sheet === "erase" && (
                 <div className="pen-modes">
                   {([["Whole", false, "Removes the whole stroke you touch"], ["Partial", true, "Cuts out only the part you touch"]] as const).map(([l, part, tip]) => (
@@ -1148,45 +1668,65 @@ export default function Reader({
                         <path pathLength="100" d="M8 34 C 30 4, 50 4, 64 28 S 100 50, 112 20" />
                         <circle className="pen-demo-eraser" cx="8" cy="30" r="8" />
                       </svg>
-                      <b>{l}</b><small>{tip}</small>
+                      <b>{i18n(l)}</b><small>{i18n(tip)}</small>
                     </button>
                   ))}
                 </div>
               )}
               {sheet === "erase" && <label className="pen-row"><span>{i18n("Size")}</span><input type="range" min={0.004} max={0.04} step={0.002} value={pen.size} onChange={e => setPen({ ...pen, size: +e.target.value })} /><output>{Math.round(pen.size * 1000)}</output></label>}
-              {sheet === "pen" && <div className="pen-tabs"><button aria-pressed={penTab === "basic"} onClick={() => setPenTab("basic")}>{i18n("Basic")}</button><button aria-pressed={penTab === "adv"} onClick={() => setPenTab("adv")}>{i18n("Advanced settings")}</button></div>}
+              {inkSheet && <div className="pen-tabs"><button aria-pressed={penTab === "basic"} onClick={() => setPenTab("basic")}>{i18n("Basic")}</button><button aria-pressed={penTab === "adv"} onClick={() => setPenTab("adv")}>{i18n("Advanced settings")}</button></div>}
               {sheet === "pen" && penTab === "basic" && <>
-                <div className="pen-types">{penStyles.map(([k, l]) => (
+                <div className="pen-types many">{penStyles.map(([k, l]) => (
                   <button key={k} className="pen-type" aria-pressed={pen.style === k} onClick={() => setPen({ ...pen, style: k })}>
-                    <svg viewBox="0 0 80 34" aria-hidden="true">{strokeEl(k, "M6 20 C 20 2, 32 2, 40 17 S 62 32, 74 12", ink, 5, k)}</svg><b>{l}</b>
+                    <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(k, wave, ink, 8, k)}</svg><b>{i18n(l)}</b>
                   </button>))}</div>
-                <div className="pen-colors">
-                  {palette.map(c => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={"Colour " + c} aria-pressed={ink === c} onClick={() => setInk(c)} />)}
-                  <input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={ink} onChange={e => setInk(e.target.value)} />
-                </div>
+                {swatches(ink, setInk)}
                 <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.001} max={0.014} step={0.0005} value={penW} onChange={e => setPenW(+e.target.value)} /></label>
                 <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={1} step={0.05} value={pen.opacity} onChange={e => setPen({ ...pen, opacity: +e.target.value })} /></label>
               </>}
-              {sheet === "pen" && penTab === "adv" && <div className="pen-row col"><span>Smooth my writing<small>Steadies a shaky hand or a finger</small></span>
-                <div className="seg">{smoothing.map(([l], i) => <button key={l} aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>{l}</button>)}</div></div>}
-              {(sheet === "erase" || penTab === "adv") && <><label className="pen-row"><span>{i18n("Auto switch back")}<small>When the eraser lifts, the pen comes back by itself</small></span>
+              {sheet === "marker" && penTab === "basic" && <>
+                <ToolDemo kind="marker" color={pen.hl} />{explain("marker")}
+                <div className="pen-types marks">{markStyles.map(([k, l]) => (
+                  <button key={k} className="pen-type" aria-pressed={pen.hlStyle === k} onClick={() => setPen({ ...pen, hlStyle: k })}>
+                    <svg viewBox="0 0 160 60" aria-hidden="true">{markerEl("show-" + k, straight(k) ? [[22, 30], [138, 30]] : wave, pen.hl, 18, k, pen.hlOp)}</svg><b>{i18n(l)}</b>
+                  </button>))}</div>
+                {swatches(pen.hl, c => setPen({ ...pen, hl: c }))}
+                <label className="pen-row"><span>{i18n("Width")}</span><input type="range" min={0.008} max={0.05} step={0.002} value={pen.hlW} onChange={e => setPen({ ...pen, hlW: +e.target.value })} /></label>
+                <label className="pen-row"><span>{i18n("Opacity")}</span><input type="range" min={0.15} max={0.8} step={0.05} value={pen.hlOp} onChange={e => setPen({ ...pen, hlOp: +e.target.value })} /></label>
+              </>}
+              {inkSheet && penTab === "basic" && (() => { const f = nowFav(sheet as "pen" | "marker"), kept = favs.some(x => sameFav(x, f)); return (
+                <button className="fav-add" aria-pressed={kept} disabled={!kept && favs.length >= 8} onClick={() => { setFavs(kept ? favs.filter(x => !sameFav(x, f)) : [...favs, f]); setFavsOpen(true); }}>
+                  <Star /> {i18n(kept ? "Remove from favourites" : "Add to favourites")}{!kept && favs.length >= 8 && <small>{i18n("Eight at most")}</small>}</button>); })()}
+              {sheet === "pen" && penTab === "adv" && <label className="pen-row"><span>{i18n("Pen pressure")}<small>{i18n("Press lightly for a thin line, harder for a thick one. For a stylus only")}</small></span>
+                <input type="range" className="pen-feel" min={0} max={1.5} step={0.1} value={pen.feel} onChange={e => setPen({ ...pen, feel: +e.target.value })} /></label>}
+              {inkSheet && penTab === "adv" && <div className="pen-row col"><span>{i18n("Smooth my writing")}<small>{i18n("Steadies a shaky hand or a finger")}</small></span>
+                <div className="pen-types">{smoothing.map(([l, r, tip], i) => (
+                  <button key={l} className="pen-type" aria-pressed={pen.smooth === i} onClick={() => setPen({ ...pen, smooth: i })}>
+                    <svg viewBox="0 0 160 60" className={light(ink) > 190 ? "on-dark" : undefined} aria-hidden="true">{strokeEl(l, steady(shaky, r, 1), ink, 6)}</svg><b>{i18n(l)}<small>{i18n(tip)}</small></b>
+                  </button>))}</div></div>}
+              {inkSheet && penTab === "adv" && <>
+                <label className="pen-row"><span>{i18n("Extra steadiness")}<small>{i18n("More help for messy handwriting. Lower it if small letters lose their shape")}</small></span>
+                  <input type="range" className="pen-steady" min={0} max={30} step={3} value={pen.steady} onChange={e => setPen({ ...pen, steady: +e.target.value })} /></label>
+                <div className="pen-row col"><span>{i18n("Writing lines")}<small>{i18n("Faint lines on the page to keep your writing straight. They are not saved")}</small></span>
+                  <div className="pen-tabs">{([["", "None"], ["lines", "Ruled"], ["grid", "Squares"]] as const).map(([k, l]) => <button key={l} className={"pen-guides-" + l} aria-pressed={pen.guides === k} onClick={() => setPen({ ...pen, guides: k })}>{i18n(l)}</button>)}</div></div>
+                {pen.guides && <label className="pen-row"><span>{i18n("Line spacing")}</span><input type="range" min={0.025} max={0.08} step={0.005} value={pen.gap} onChange={e => setPen({ ...pen, gap: +e.target.value })} /></label>}
+                <label className="pen-row"><span>{i18n("Straighten lines")}<small>{i18n("A nearly straight long line comes out straight, for underlining and tables")}</small></span>
+                  <input type="checkbox" className="switch pen-ruler" checked={pen.ruler} onChange={() => setPen({ ...pen, ruler: !pen.ruler })} /></label></>}
+              {(sheet === "erase" || (inkSheet && penTab === "adv")) && <>{inkSheet && ([["sound", "Writing sound", "The sound of a pen on paper while you write"], ["fx", "Sound effects", "A short sound for shapes and for the eraser"], ["pop", "Show the tool that comes back", "Its icon appears when the app changes the tool by itself"]] as const).map(([k, l, tip]) => (
+                <label key={k} className="pen-row"><RowDemo kind="pulse" icon={{ sound: Volume2, fx: Shapes, pop: PenLine }[k]} /><span>{i18n(l)}<small>{i18n(tip)}</small></span><input type="checkbox" className={"switch pen-" + k} checked={pen[k]} onChange={() => setPen({ ...pen, [k]: !pen[k] })} /></label>))}
+              <label className="pen-row"><RowDemo kind="back" /><span>{i18n("Auto switch back")}<small>{i18n("When the eraser lifts, the pen comes back by itself")}</small></span>
                 <input type="checkbox" className="switch" checked={pen.back} onChange={() => setPen({ ...pen, back: !pen.back })} /></label>
-              <label className="pen-row"><span>Scribble out to erase<small>Scribble over your writing with the pen to erase it</small></span>
+              <label className="pen-row"><RowDemo kind="finger" /><span>{i18n("Write with a finger too")}<small>{i18n("Off: only the stylus writes. Your hand never draws, and a finger scrolls the page")}</small></span>
+                <input type="checkbox" className="switch pen-finger" checked={pen.finger} onChange={() => setPen({ ...pen, finger: !pen.finger })} /></label>
+              <label className="pen-row"><RowDemo kind="direct" /><span>{i18n("The stylus writes at once")}<small>{i18n("It writes as soon as it touches the page, without opening the pen. Off: it selects text")}</small></span>
+                <input type="checkbox" className="switch pen-direct" checked={pen.direct} onChange={() => setPen({ ...pen, direct: !pen.direct })} /></label>
+              <label className="pen-row"><ScribbleDemo /><span>{i18n("Scribble out to erase")}<small>{i18n("Scribble over your writing with the pen to erase it")}</small></span>
                 <input type="checkbox" className="switch" checked={pen.scribble} onChange={() => setPen({ ...pen, scribble: !pen.scribble })} /></label></>}
               <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
             </div>
           )}
-        </div>
-      )}
-      {area && (
-        <div className="reader-strip pen-strip">
-          {areaTr
-            ? <button aria-pressed={sheet === "tr"} title={i18n("Translate settings")} onClick={() => setSheet(sheet === "tr" ? "" : "tr")}><Languages /> Translate · {languages.find(l => l[0] === tr.to)?.[2]}</button>
-            : <span><Scan /> {i18n("Drag a box around the part you want")}</span>}
-          {areaTr && <span>{tr.free ? "Draw around the text" : "Drag a box around the text"}</span>}
-          <button onClick={() => { setArea(false); setAreaTr(false); setSelection(null); setSheet(""); setResult(null); }}><X /> {i18n("Done")}</button>
-          {areaTr && sheet === "tr" && (
-            <div className="pen-sheet" role="dialog" aria-label={i18n("Translate settings")}>
+          {sheet === "tr" && (
+            <div key={sheet} ref={underButton} className="pen-sheet" role="dialog" aria-label={i18n("Translate settings")}>
               <div className="pen-modes">
                 {([["Rectangle", false], ["Freehand", true]] as const).map(([l, free]) => (
                   <button key={l} className="pen-mode" aria-pressed={tr.free === free} onClick={() => setTr({ ...tr, free })}>
@@ -1194,7 +1734,7 @@ export default function Reader({
                       {free ? <path d="M30 34 C 20 14, 60 6, 84 18 S 96 46, 62 44 S 36 48, 30 34 Z" /> : <rect x="26" y="10" width="68" height="36" rx="3" />}
                       <circle className="pen-demo-eraser" cx="26" cy="10" r="6" />
                     </svg>
-                    <b>{l}</b>
+                    <b>{i18n(l)}</b>
                   </button>
                 ))}
               </div>
@@ -1204,31 +1744,39 @@ export default function Reader({
                     <option value="auto">🌐 Detect</option>{languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
                   </select></label>
                 <button className="tr-swap" title={i18n("Swap languages")} disabled={tr.from === "auto"} onClick={() => setTr({ ...tr, from: tr.to, to: tr.from })}><ArrowLeftRight /></button>
-                <label><small>To</small>
+                <label><small>{i18n("To")}</small>
                   <select aria-label={i18n("Translate to")} value={tr.to} onChange={e => setTr({ ...tr, to: e.target.value })}>
                     {languages.map(([c, n, f]) => <option key={c} value={c}>{f} {n}</option>)}
                   </select></label>
               </div>
-              <div className="pen-row col"><span>{i18n("Read aloud")}<small>{tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud."}</small></span>
-                <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{l}</button>)}</div></div>
-              <div className="pen-row col"><span>{i18n("Voice")}<small>{voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used."}</small></span>
+              <div className="pen-row col"><span>{i18n("Read aloud")}<small>{i18n(tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud.")}</small></span>
+                <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{i18n(l)}</button>)}</div></div>
+              <div className="pen-row col"><span>{i18n("Voice")}<small>{i18n(voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used.")}</small></span>
                 <select aria-label={i18n("Voice")} value={tr.voice} onChange={e => setTr({ ...tr, voice: e.target.value })}>
-                  <option value="auto">{i18n("Best available")}</option><option value="piper">Natural English (fast)</option><option value="google">{i18n("Google voice")}</option>
+                  <option value="auto">{i18n("Best available")}</option><option value="piper">{i18n("Natural English (fast)")}</option><option value="google">{i18n("Google voice")}</option>
                   {[...new Set([...voicesFor(tr.from), ...voicesFor(tr.to)])].map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
                 </select>
                 {!piperReady() && <button className="primary" disabled={voicePct !== null} onClick={() => { setVoicePct(0); loadPiper(setVoicePct).then(() => { setVoicePct(null); setTr(t => ({ ...t, voice: "piper" })); }).catch(() => { setVoicePct(null); setNotice("The natural voice could not be downloaded. Check the internet and try again."); }); }}>
-                  {voicePct === null ? "Download natural English voice (about 60 MB, once)" : voicePct >= 99 ? "Starting the voice…" : `Downloading… ${voicePct}%`}</button>}
+                  {voicePct === null ? i18n("Download natural English voice (about 60 MB, once)") : voicePct >= 99 ? "Starting the voice…" : `Downloading… ${voicePct}%`}</button>}
                 <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label={i18n("Speaking speed")} onChange={e => setTr({ ...tr, rate: +e.target.value })} />
-                <div className="row"><small>Speed {tr.rate.toFixed(1)}×</small><button onClick={() => {
+                <div className="row"><small>{trf("Speed {n}×", { n: tr.rate.toFixed(1) })}</small><button onClick={() => {
+                  if (talking) return hush();
                   // the sample is in the language of the chosen voice (the natural voice is English only)
                   const lang = tr.voice === "piper" ? "en" : voices.find(v => v.name === tr.voice)?.lang ?? tr.to;
                   speak(lang.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice. At a resting heart rate of seventy five beats per minute.", lang);
-                }}><Volume2 /> {i18n("Try")}</button></div></div>
-              <label className="pen-row col"><span>Result on screen: {tr.secs ? tr.secs + " seconds" : "stays until you close it"}<small>{tr.secs ? "The translation closes on its own." : "Close it with the × button."}</small></span>
-                <input type="range" min={0} max={30} step={1} value={tr.secs} aria-label="Seconds on screen (0 = stays)" onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>
+                }}>{talking ? <><Square /> {i18n("Stop the voice")}</> : <><Volume2 /> {i18n("Try")}</>}</button></div></div>
+              <label className="pen-row"><span>{i18n("Keep the translation on the screen")}<small>{i18n(tr.secs ? "The translation closes on its own." : "Close it with the × button.")}</small></span>
+                <input type="checkbox" className="switch" checked={!tr.secs} onChange={() => setTr({ ...tr, secs: tr.secs ? 0 : defaultTr.secs })} /></label>
+              {tr.secs > 0 && <label className="pen-row"><span>{trf("It stays {n} seconds", { n: tr.secs })}</span>
+                <input type="range" min={3} max={60} step={1} value={tr.secs} aria-label={i18n("Seconds on screen")} onChange={e => setTr({ ...tr, secs: +e.target.value })} /></label>}
               <button className="pen-done" onClick={() => setSheet("")}>{i18n("Done")}</button>
             </div>
           )}
+      </div>
+      {area && !areaTr && (
+        <div className="reader-strip">
+          <span><Scan /> {i18n("Drag a box around the part you want")}</span>
+          <button onClick={() => { setArea(false); setSelection(null); }}><X /> {i18n("Done")}</button>
         </div>
       )}
       {pending && (
@@ -1263,8 +1811,42 @@ export default function Reader({
       )}
 
       <div className="reader-body">
+        {rail ? (
+          <div className="reader-rail" role="toolbar" aria-label={i18n("Book bar")}>
+            <button data-tour="topics" title={i18n("Book topics")} aria-expanded={panel === "topics"} onClick={() => setPanel(panel === "topics" ? "" : "topics")}><ListTree /><small>{i18n("Topics")}</small></button>
+            <button data-tour="layers" title={i18n("Annotations")} aria-expanded={panel === "list"} onClick={() => setPanel(panel === "list" ? "" : "list")}><Layers /><small>{i18n("Highlights")}</small>{!told && listable.length > 0 && <i className="rail-count">{listable.length}</i>}</button>
+            <button title={i18n("Search in file")} aria-expanded={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search /><small>{i18n("Search")}</small></button>
+            <hr />
+            <button title={i18n("Bookmark this page")} disabled={!file} onClick={addBookmark}><BookmarkPlus /><small>{i18n("Bookmark")}</small></button>
+            <button data-tour="notebook" title={i18n("Study notebook: write with the pen")} disabled={!file} aria-pressed={!!inkPage} onClick={() => inkPage ? setInkPage(null) : openBook()}><NotebookPen /><small>{i18n("Notebook")}</small></button>
+            <button title={i18n("Select an area (scanned books)")} disabled={!file} aria-pressed={area && !areaTr} onClick={() => { endTyping(); setArea(!(area && !areaTr)); setAreaTr(false); setDraw(false); setSheet(""); clearSelection(); }}><Scan /><small>{i18n("Area")}</small></button>
+            <button className={voiceNotes.recording ? "on-air" : undefined} data-tour="voice" title={i18n("Voice recordings")} disabled={!file} aria-expanded={panel === "voice"} onClick={() => setPanel(panel === "voice" ? "" : "voice")}><Mic /><small>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</small></button>
+            <button className="rail-help" title={i18n("The tools of the reader, one by one")} disabled={!file} onClick={() => dispatchEvent(new CustomEvent(LESSON_EVENT, { detail: readerLesson }))}><CircleHelp /><small>{i18n("How to use")}</small></button>
+            <button className="rail-set" data-tour="side" title={i18n("Bar settings")} aria-expanded={sidePick} onClick={() => setSidePick(!sidePick)}><Settings /><small>{i18n("Settings")}</small></button>
+            <button className="rail-close" title={i18n("Close this bar")} onClick={() => { setRail(false); setPanel(""); setSidePick(false); }}><PanelLeftClose /></button>
+          </div>
+        ) : <button className="rail-open" title={i18n("Topics and highlights")} onClick={() => setRail(true)}><PanelLeftOpen /></button>}
+        {rail && sidePick && <div className="side-pick" role="dialog" aria-label={i18n("Where should this bar be?")}>
+          <b>{i18n("Where should this bar be?")}</b><small>{i18n("Professor AI always opens on the other side.")}</small>
+          <div>{(["left", "right"] as const).map(s => (
+            <button key={s} aria-pressed={side === s} onClick={() => { if (side !== s) swap(); }}>
+              <svg viewBox="0 0 96 72" className={s} aria-hidden="true"><rect className="bit" x="4" y="4" width="88" height="10" rx="3" /><g className="moves"><rect className="its-bar" x="4" y="18" width="10" height="50" rx="3" /><rect className="bit" x="18" y="18" width="42" height="50" rx="3" /><rect className="prof" x="64" y="18" width="28" height="50" rx="3" /></g></svg>
+              {i18n(s === "left" ? "On the left" : "On the right")}
+            </button>))}</div>
+          <button className="pen-done" onClick={() => setSidePick(false)}>{i18n("Done")}</button>
+        </div>}
+        {!!favs.length && <div className="fav-dock" role="toolbar" aria-label={i18n("Favourite tools")}>
+          <button title={i18n("Favourite tools")} aria-expanded={favsOpen} onClick={() => setFavsOpen(!favsOpen)}><Star /></button>
+          {favsOpen && favs.map((f, i) => { const on = taken === f.tool && sameFav(f, nowFav(f.tool)); return (
+            <button key={i} className="fav" aria-pressed={on} title={i18n((f.tool === "pen" ? penStyles : markStyles).find(([k]) => k === f.style)?.[1] ?? "Pen")} onClick={() => takeFav(f)}>
+              <svg viewBox="0 0 160 160" className={light(f.color) > 190 && f.tool === "pen" ? "on-dark" : undefined} aria-hidden="true"><g transform="translate(0 50)">{f.tool === "pen" ? strokeEl("fav" + i, wave, f.color, 8 + f.width * 1200, f.style, f.opacity) : markerEl("fav" + i, straight(f.style) ? [[22, 30], [138, 30]] : wave, f.color, 14 + f.width * 700, f.style, f.opacity)}</g></svg>
+            </button>); })}
+        </div>}
+        {popped && (() => { const Icon = bar.find(([t]) => t === popped.tool)![2]; return <span key={popped.k} className="tool-pop" aria-hidden="true" onAnimationEnd={() => setPopped(null)}><Icon /></span>; })()}
         <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
-          onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null); }}>
+          onPointerDownCapture={stylusDown} onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null);
+            const words = !draw && !area && (e.target as Element).matches("path.marker") && (e.target as Element).closest(".sheet")?.querySelector<HTMLElement>(".textLayer");
+            if (words) startSelect(e, words); }}>
           {error && <p role="alert" className="reader-error">{error}</p>}
           {!file && (
             <div className="reader-empty">
@@ -1280,18 +1862,19 @@ export default function Reader({
           {Array.from({ length: pages }, (_, i) => i + 1).map(n => {
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
             return (
-              <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
+              <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
-                    ? a.rects.map((r, i) => <i key={a.id + i} title={a.category} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: categories[a.category] }} />)
+                    ? a.rects.map((r, i) => <i key={a.id + i} title={tintName(a.category)} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: tintColor(a.category) }} />)
                     : [])}
                 </div>
-                <svg className="ink-layer" width={w} height={h} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={() => { if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={() => { if (picDrag.current) picUp(); else endStroke(); }}>
+                {pen.guides && <i className={"guides " + pen.guides} aria-hidden="true" style={{ backgroundSize: `${pen.guides === "grid" ? Math.round(w * pen.gap) + "px" : "100%"} ${Math.round(w * pen.gap)}px` }} />}
+                <svg className="ink-layer" width={w} height={h} onClick={e => { if (draw && idle.current) tapCover(n, spot(e, e.currentTarget.getBoundingClientRect())); }} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else if (e.pointerType === "touch") dropStroke(); else endStroke(); }}>
                   {pictures(n).map(a => {
                     const [p0, p1] = (picLive?.id === a.id ? picLive.points : a.points), x = p0[0] * w, y = p0[1] * h, bw = (p1[0] - p0[0]) * w, bh = (p1[1] - p0[1]) * h, on = pic === a.id && draw && tool === "image";
                     return (
-                      <g key={a.id}>
+                      <g key={a.id} transform={drag(a.id, w, h)}>
                         <image href={a.src} x={x} y={y} width={bw} height={bh} preserveAspectRatio="none" className={"pic" + (draw && tool === "image" ? " editable" : "")} onPointerDown={e => draw && tool === "image" && picDown(e, a, "move", n)} />
                         {on && <>
                           <rect className="pic-frame" x={x} y={y} width={bw} height={bh} />
@@ -1300,25 +1883,40 @@ export default function Reader({
                       </g>
                     );
                   })}
-                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && (a.tool === "cover" ? (() => {
+                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}>{a.tool === "cover" ? (() => {
                       const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
                       return (
                         <g key={a.id}>
                           <pattern id={"cg" + a.id} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="12" height="12" fill="#fff" /><rect width="6" height="12" fill={a.color} /></pattern>
                           <rect className={"cover" + (open ? " open" : "")} x={x} y={y} width={bw} height={bh} rx={Math.min(5, bh / 4)} fill={open ? "transparent" : `url(#cg${a.id})`} style={{ "--cover": a.color } as React.CSSProperties}
-                            onClick={() => !draw && !area && setRevealed(r => { const n = new Set(r); n.has(a.id) ? n.delete(a.id) : n.add(a.id); return n; })} />
-                          {open && <g className="cover-x" onClick={() => remove(a.id)}><circle cx={x + bw} cy={y} r={9} /><text x={x + bw} y={y + 4} textAnchor="middle">×</text></g>}
+                            onClick={() => !draw && !area && flip(a.id)} />
+                          {open && <g className="cover-x" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); remove(a.id); }}><circle cx={x + bw} cy={y} r={9} /><text x={x + bw} y={y + 4} textAnchor="middle">×</text></g>}
                         </g>
                       );
                     })()
-                    : a.tool === "marker"
-                    ? <path key={a.id} className="marker" d={path(a.points, w, h)} stroke={a.color} strokeWidth={a.width * w} onClick={e => !draw && !area && showMarker(e, a, n)} />
-                    : strokeEl(a.id, path(a.points, w, h), a.color, a.width * w, a.style, a.opacity)))}
-                  {liveN === n && live.length > 1 && (tool === "pen" ? strokeEl("live", path(live, w, h), ink, penW * w, pen.style, pen.opacity, true) : <path className={tool === "cover" ? "cover-live" : "marker"} d={path([live[0], [live.at(-1)![0], live[0][1]]], w, h)} stroke={ink} strokeWidth={MARKER * w} />)}
+                    : <Ink a={a} w={w} h={h} onMark={onMark} />}</g>)}
+                  {beams.filter(b => b.n === n).map(b => <g key={b.id} className="beam" onAnimationEnd={() => setBeams(l => l.filter(x => x.id !== b.id))}>{strokeEl(b.id, px(b.pts, w, h), b.color, b.width * w, "glow")}</g>)}
+                  {picked?.n === n && (() => { const b = pickedBox(); return b && <rect className="area-box picked" transform={`translate(${moveBy[0] * w} ${moveBy[1] * h})`} x={b.x * w} y={b.y * h} width={b.w * w} height={b.h * h} />; })()}
+                  {liveN === n && <LiveInk from={liveInk} w={w} h={h} />}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>
+                {here.map(a => a.kind === "drawing" && a.tool === "text" && a.id !== typing?.id && (
+                  <div key={a.id} className={"page-text" + (draw && tool === "text" ? " live" : "")} dir="auto" onClick={() => draw && tool === "text" && !typing && setTyping(a)}
+                    style={{ left: a.points[0][0] * w, top: a.points[0][1] * h, maxWidth: (1 - a.points[0][0]) * w, fontSize: a.width * w, color: a.color, translate: picked?.ids.has(a.id) ? `${moveBy[0] * w}px ${moveBy[1] * h}px` : undefined }}>{a.text}</div>
+                ))}
+                {typing?.page === n && (
+                  <div key={typing.id + "edit"} ref={el => { writer.current = el; if (el && !el.dataset.ready) { el.dataset.ready = "1"; el.textContent = typing.text ?? ""; el.focus(); getSelection()?.selectAllChildren(el); getSelection()?.collapseToEnd(); } }}
+                    className="page-text edit" dir="auto" contentEditable="plaintext-only" role="textbox" aria-multiline="true" aria-label={i18n("Write here")} data-hint={i18n("Write here")} onKeyDown={e => { e.stopPropagation(); if (e.key === "Escape") endTyping(); }}
+                    style={{ left: typing.points[0][0] * w, top: typing.points[0][1] * h, maxWidth: (1 - typing.points[0][0]) * w, fontSize: typing.width * w, color: typing.color }} />
+                )}
+                {picked?.n === n && !moveBy[0] && !moveBy[1] && (() => { const b = pickedBox(); return b && (
+                  <div className="pic-bar" style={{ left: Math.max(0, Math.min(b.x, 0.55)) * 100 + "%", top: b.y * h > 44 ? b.y * h - 42 : (b.y + b.h) * h + 6 }}>
+                    <button onClick={() => { group(() => pickedOnes().forEach(a => remove(a.id))); setPicked(null); }}><Trash2 /> {i18n("Delete")}</button>
+                    <button onClick={dupPicked}><SquareStack /> {i18n("Duplicate")}</button>
+                  </div>
+                ); })()}
                 {draw && tool === "image" && pictures(n).filter(a => a.id === pic).map(a => {
                   const [p0, p1] = picLive?.id === a.id ? picLive.points : a.points;
                   return (
@@ -1331,19 +1929,21 @@ export default function Reader({
                 })}
                 {result?.n === n && (
                   <div className="tr-result" style={{ left: Math.max(0, Math.min(result.r.x, 0.5)) * 100 + "%", top: (result.r.y + result.r.h) * 100 + "%", maxWidth: "92%" }} dir="auto" role="status">
-                    <button className="tr-x" aria-label={i18n("Close translation")} onClick={() => { trAbort.current?.abort(); speechSynthesis?.cancel?.(); setResult(null); }}><X /></button>
+                    <button className="tr-x" aria-label={i18n("Close translation")} onClick={() => { trAbort.current?.abort(); hush(); setResult(null); }}><X /></button>
                     {result.text ? <>
                       <p>{result.showSource ? result.source : result.text}</p>
-                      <button className="tr-src" onClick={() => speak(result.showSource ? result.source ?? "" : result.text!, result.showSource ? tr.from : tr.to)}><Volume2 /> {i18n("Listen")}</button>
-                      {result.source && <button className="tr-src" onClick={() => setResult({ ...result, showSource: !result.showSource })}>{result.showSource ? "Show translation" : "Show original"}</button>}
-                      {tr.secs > 0 && <i className="tr-timer" style={{ animationDuration: tr.secs + "s" }} key={result.text} />}
+                      {talking ? <button className="tr-src stop" onClick={hush}><Square /> {i18n("Stop the voice")}</button>
+                        : <button className="tr-src" onClick={() => speak(result.showSource ? result.source ?? "" : result.text!, result.showSource ? tr.from : tr.to)}><Volume2 /> {i18n("Listen")}</button>}
+                      <button className="tr-src" aria-pressed={!tr.secs} title={i18n("Keep translations on the screen until you close them")} onClick={() => setTr({ ...tr, secs: tr.secs ? 0 : defaultTr.secs })}>{tr.secs ? <Pin /> : <PinOff />} {i18n(tr.secs ? "Keep it" : "Kept")}</button>
+                      {result.source && <button className="tr-src" onClick={() => setResult({ ...result, showSource: !result.showSource })}>{i18n(result.showSource ? "Show translation" : "Show original")}</button>}
+                      {tr.secs > 0 && !talking && <i className="tr-timer" style={{ animationDuration: tr.secs + "s" }} key={result.text} />}
                     </> : result.error ? <p>{result.error}</p> : <p className="tr-wait">{i18n("Translating…")}</p>}
                   </div>
                 )}
                 {here.map((a, i) => a.kind === "note" || a.kind === "bookmark" ? (
                   <button key={a.id} className={"pin " + a.kind} title={label(a) || "Empty note"}
                     style={a.kind === "note" && a.rects?.[0] ? { left: `calc(${(a.rects[0].x + a.rects[0].w) * 100}% + 2px)`, top: a.rects[0].y * 100 + "%" } : { right: 6, top: 6 + i * 30 }}
-                    onClick={() => { setPanel("list"); setFilter(a.kind); setEditing({ id: a.id, value: label(a) }); }}>
+                    onClick={() => { if (a.kind === "note" && a.ink) { openBook(a); return; } setPanel("list"); setFilter(a.kind); setEditing({ id: a.id, value: label(a) }); }}>
                     {a.kind === "note" ? <StickyNote /> : <Bookmark />}
                   </button>
                 ) : null)}
@@ -1364,7 +1964,7 @@ export default function Reader({
                   <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {i18n("Explain")}</button>
                   <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate here, over the page"} disabled={!!selection.image}
                     onClick={() => { const r = selection.rects.at(-1)!; translateBox(selection.page, r, undefined, selection.text.slice(0, 3000)); clearSelection(); }}><Languages /> {i18n("Translate")}</button>
-                  <button title={selection.image ? "An area has no text to read" : "Read the selected text aloud"} disabled={!!selection.image} onClick={() => speak(selection.text, tr.from)}><Volume2 /> {i18n("Listen")}</button>
+                  <button title={selection.image ? "An area has no text to read" : "Read the selected text aloud"} disabled={!!selection.image} onClick={() => talking ? hush() : speak(selection.text, tr.from)}>{talking ? <><Square /> {i18n("Stop the voice")}</> : <><Volume2 /> {i18n("Listen")}</>}</button>
                   <button title="Open Google Translate in a small window" disabled={!!selection.image}
                     onClick={() => window.open(`https://translate.google.com/?sl=auto&tl=ar&op=translate&text=${encodeURIComponent(selection.text.slice(0, 1500))}`, "medquest-translate", "popup,width=460,height=640")}>Google</button>
                   <select aria-label={i18n("Other AI tool")} value="" onChange={e => send(e.target.value as Tool, "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}>
@@ -1374,11 +1974,12 @@ export default function Reader({
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
                 </div>
                 <div className="row">
-                  {(Object.keys(categories) as Category[]).map(c => (
-                    <button key={c} className="cat" onClick={() => highlight(c)}><i style={{ background: categories[c] }} />{c}</button>
+                  {[...fixed, ...Object.keys(ownTints) as Category[]].map(c => (
+                    <button key={c} className="cat" aria-label={tintName(c) || trf("Highlighter colour {c}", { c })} onClick={() => highlight(c)}><i style={{ background: tintColor(c) }} /><span data-own="">{tintName(c)}</span></button>
                   ))}
+                  <button className="cat" onClick={() => { setPanel("list"); setFilter("highlight"); setTintEdit(true); }}><Palette /> {i18n("Customise colours")}</button>
                   <button className="cat" onClick={() => addNote(selection)}><StickyNote /> {i18n("Note")}</button>
-                  {!selection.image && (pending ? (
+                  {pending ? (
                     <button className="cat card-go" onClick={() => cardSide(pending.side === "front" ? "back" : "front")}><SquareStack /> Save as card {pending.side === "front" ? "back" : "front"}</button>
                   ) : cardPick ? (
                     <>
@@ -1387,7 +1988,7 @@ export default function Reader({
                     </>
                   ) : (
                     <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> {i18n("Flashcard")}</button>
-                  ))}
+                  )}
                   <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> {i18n("Topic")}</button>
                 </div>
               </div>
@@ -1421,10 +2022,23 @@ export default function Reader({
                       <small>{(f.size / 1048576).toFixed(1)} MB{read ? ` · ${read} page${read > 1 ? "s" : ""} read` : ""}</small>
                     </span>
                   </button>
-                  <button className="file-remove" title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
+                  <button className="file-remove" title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); await deleteClips(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
                 </div>
               );
             })}
+          </aside>
+        )}
+        {panel === "voice" && (
+          <aside className="reader-panel voice-panel">
+            <div className="split"><h3>{i18n("Voice recordings")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
+            <button className={"mic-button" + (voiceNotes.recording ? " on" : "")} onClick={() => (voiceNotes.recording ? voiceNotes.stop() : voiceNotes.start())}>
+              <span>{voiceNotes.recording ? <Square /> : <Mic />}</span><b>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</b></button>
+            <VoiceDemo />
+            <small className="voice-say">{i18n(voiceNotes.recording ? "Keep writing. Press again to stop." : "Record while you write. When you play it, your writing comes back with the voice. It stays on this device.")}</small>
+            <ol className="clips">{voiceNotes.clips.map(c => { const on = voiceNotes.playing?.clip.id === c.id ? voiceNotes.playing : null; return (
+              <li key={c.id}><button className="clip-play" aria-label={i18n(on ? "Stop" : "Play")} onClick={() => { if (!on && c.page !== page) go(c.page); voiceNotes.play(c); }}>{on ? <Square /> : <Play />}</button>
+                <span><b>{i18n("Page")} {c.page}</b><small>{new Date(c.start).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {on ? clock(on.at) + " / " : ""}{clock(c.ms)}</small><i style={{ width: on ? Math.min(100, (on.at / Math.max(1, c.ms)) * 100) + "%" : 0 }} /></span>
+                <button title={i18n("Delete")} onClick={() => { if (confirm(i18n("Delete this recording? This can't be undone."))) void voiceNotes.remove(c); }}><Trash2 /></button></li>); })}</ol>
           </aside>
         )}
         {panel === "search" && (
@@ -1433,11 +2047,12 @@ export default function Reader({
             <input type="search" autoFocus placeholder={i18n("Search this file")} aria-label={i18n("Search this file")} value={query}
               onChange={e => { setQuery(e.target.value); setHit(0); }} onKeyDown={e => e.key === "Enter" && step(e.shiftKey ? -1 : 1)} />
             <div className="row">
-              <small>{query.trim().length < 2 ? "Type 2+ letters" : `${matches.length} result${matches.length === 1 ? "" : "s"}`}</small>
+              <small>{query.trim().length < 2 ? i18n("Type two letters or more") : `${matches.length} result${matches.length === 1 ? "" : "s"}`}</small>
               <span className="reader-spacer" />
               <button title={i18n("Previous result")} disabled={!matches.length} onClick={() => step(-1)}><ChevronLeft /></button>
               <button title={i18n("Next result")} disabled={!matches.length} onClick={() => step(1)}><ChevronRight /></button>
             </div>
+            {query.trim().length < 2 && <div className="search-show"><FileText /><Search /><small>{i18n("Finds words in the text of this book.")}</small></div>}
             <ol className="results">
               {matches.map((m, i) => (
                 <li key={i}><button className={i === hit ? "chosen" : ""} onClick={() => { setHit(i); go(m.page); }}><b>p. {m.page}</b> {m.snippet}</button></li>
@@ -1541,31 +2156,18 @@ export default function Reader({
             </ul>
           </aside>
         )}
+        {inkPage && file && <Notebook key={inkPage.id} pages={inkNotes.filter(x => x.page === inkPage.page)} start={inkPage} fresh={freshInk} save={a => save(a, false)} remove={id => { remove(id); setNotice(i18n("Notebook page deleted. Undo at the top brings it back.")); }}
+          close={() => setInkPage(null)} draw={strokeEl} pen={pen} />}
         {panel === "list" && (
           <aside className="reader-panel">
             <div className="split"><h3>{i18n("Annotations")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
             <div className="chips">
               <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>{i18n("All")}</button>
               {kinds.map(([k, name]) => (
-                <span key={k} className="kind-chip bar-menu">
-                  <button aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                    {name}
-                    {k === "highlight" && [...colors].map(c => <i key={c} className="dot" style={{ background: categories[c] }} />)}
-                  </button>
-                  {k === "highlight" && (
-                    <button title={i18n("Filter by colour")} aria-haspopup="menu" aria-expanded={menu === "colors"} onClick={() => setMenu(menu === "colors" ? "" : "colors")}><ChevronDown /></button>
-                  )}
-                  {k === "highlight" && menu === "colors" && (
-                    <div className="menu-pop" role="menu">
-                      {(Object.keys(categories) as Category[]).map(c => (
-                        <button key={c} role="menuitemcheckbox" aria-checked={colors.has(c)}
-                          onClick={() => { setColors(s => { const n = new Set(s); n.has(c) ? n.delete(c) : n.add(c); return n; }); if (filter !== "all") setFilter("highlight"); }}>
-                          <i className="dot" style={{ background: categories[c] }} /> {c}<span className="reader-spacer" /><small>{countOf(c)}</small>
-                        </button>
-                      ))}
-                      {colors.size > 0 && <button className="menu-clear" onClick={() => { setColors(new Set()); setMenu(""); }}>{i18n("Show every colour")}</button>}
-                    </div>
-                  )}
+                <span key={k} className="kind-chip">
+                  {k === "drawing" ? <span>{i18n(name)}</span> : <button aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                    {i18n(name)}
+                  </button>}
                   <button title={(shown.has(k) ? "Hide " : "Show ") + name.toLowerCase()} aria-pressed={!shown.has(k)}
                     onClick={() => setShown(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })}>
                     {shown.has(k) ? <Eye /> : <EyeOff />}
@@ -1573,6 +2175,25 @@ export default function Reader({
                 </span>
               ))}
             </div>
+            {(filter === "all" || filter === "highlight") && <><div className="chips tints" role="group" aria-label={i18n("Filter by colour")}>
+              {tints.map(c => (
+                <button key={c} aria-pressed={chosen.includes(c)} aria-label={tintName(c) ? undefined : trf("Highlighter colour {c}", { c })}
+                  onClick={() => { setColors(new Set(chosen.includes(c) ? chosen.filter(x => x !== c) : [...chosen, c])); setFilter("highlight"); }}>
+                  <i className="dot" style={{ background: tintColor(c) }} /><span data-own="">{tintName(c)}</span> <small>{marks.filter(a => tint(a) === c).length}</small>
+                </button>
+              ))}
+              {!!chosen.length && <button onClick={() => setColors(new Set())}><X /> {i18n("Show every colour")}</button>}
+              <button className="tint-set" aria-expanded={tintEdit} onClick={() => setTintEdit(!tintEdit)}><Palette /> {i18n("Customise colours")}</button>
+            </div>
+            {tintEdit && <form className="tint-edit" onSubmit={e => { e.preventDefault(); setOwnTints({ ...ownTints, [newTint.color.toLowerCase()]: newTint.name.trim() }); setNewTint({ ...newTint, name: "" }); }}>
+              {tints.filter(c => !(c in categories)).map(c => { const used = marks.some(a => tint(a) === c); return (
+                <div key={c} className="row"><i className="dot" style={{ background: c }} />
+                  <input aria-label={trf("Highlighter colour {c}", { c })} maxLength={30} placeholder={i18n("Name this colour")} value={ownTints[c] ?? ""} onChange={e => setOwnTints({ ...ownTints, [c]: e.target.value })} />
+                  {c in ownTints && <button type="button" title={i18n(used ? "Remove the name (your highlights stay)" : "Delete")} onClick={() => setOwnTints(Object.fromEntries(Object.entries(ownTints).filter(([k]) => k !== c)))}><Trash2 /></button>}</div>); })}
+              <div className="row"><input type="color" className="ink-custom" aria-label={i18n("Pick another colour")} value={newTint.color} onChange={e => setNewTint({ ...newTint, color: e.target.value })} />
+                <input aria-label={i18n("Name of the new colour")} maxLength={30} required placeholder={i18n("Name of the new colour")} value={newTint.name} onChange={e => setNewTint({ ...newTint, name: e.target.value })} />
+                <button className="primary">{i18n("Add")}</button></div>
+            </form>}</>}
             {!listed.length && <small>{i18n("Nothing yet. Select text on the page to highlight it or add a note.")}</small>}
             <ul className="notes">
               {groupedList()}

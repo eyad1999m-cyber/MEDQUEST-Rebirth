@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, FolderInput, FolderPlus, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, FolderInput, FolderPlus, GripVertical, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import { readReminder, writeReminder, type Reminder } from "./reminders";
 import { addDeck, CARDS_EVENT, counts, deckTree, deleteDeck, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, nextInterval, pick, putCard, rate, readCards, readDeckNames, removeCard, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
 import { shrinkImage } from "./cardImage";
@@ -35,13 +36,16 @@ function Face({ text, image, highlights }: { text: string; image?: string; highl
   );
 }
 
-function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, groups }: { nodes: DeckNode[]; depth: number; collapsed: Set<string>; toggle: (p: string) => void; open: (p: string) => void; moving: string; move: (p: string) => void; groups: string[] }) {
+function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, groups, over, grip }: { nodes: DeckNode[]; depth: number; collapsed: Set<string>; toggle: (p: string) => void; open: (p: string) => void; moving: string; move: (p: string) => void; groups: string[]; over: string; grip: (n: DeckNode) => React.HTMLAttributes<HTMLElement> }) {
   return (
     <>
       {nodes.map(n => (
         <Fragment key={n.path}>
-          <tr>
-            <th scope="row" style={{ paddingInlineStart: 12 + depth * 22 }}>
+          <tr data-deck={n.path} className={over === n.path ? "over" : undefined}>
+            <th scope="row">
+              {/* The folder button does the same move without dragging. */}
+              <span className="fc-grip" aria-hidden="true" title={tr("Drag into another deck")} {...grip(n)}><GripVertical /></span>
+              <span style={{ width: depth * 22, flex: "none" }} />
               {n.children.length ? (
                 <button className="fc-caret" aria-label={tr(collapsed.has(n.path) ? "Show subdecks" : "Hide subdecks")} onClick={() => toggle(n.path)}>{collapsed.has(n.path) ? <ChevronRight /> : <ChevronDown />}</button>
               ) : <span className="fc-caret" />}
@@ -51,7 +55,7 @@ function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, groups 
             {num(n.counts.new, "new")}{num(n.counts.learn, "learn")}{num(n.counts.due, "due")}
           </tr>
           {moving === n.path && <tr><td colSpan={4} className="fc-moving"><MoveDeck path={n.path} groups={groups} close={() => move("")} /></td></tr>}
-          {!collapsed.has(n.path) && <DeckRows nodes={n.children} depth={depth + 1} {...{ collapsed, toggle, open, moving, move, groups }} />}
+          {!collapsed.has(n.path) && <DeckRows nodes={n.children} depth={depth + 1} {...{ collapsed, toggle, open, moving, move, groups, over, grip }} />}
         </Fragment>
       ))}
     </>
@@ -131,6 +135,7 @@ export default function Flashcards() {
     [opened, setOpened] = useState(!!start),
     [collapsed, setCollapsed] = useState(readClosed),
     [moving, setMoving] = useState(""),
+    [drag, setDrag] = useState<{ path: string; name: string; x: number; y: number; over: string | null } | null>(null), // over: "" = out of its group
     [error, setError] = useState(""),
     [lecture, setLecture] = useState(start?.lecture ?? ""),
     [editing, setEditing] = useState<Card | null>(null),
@@ -153,6 +158,33 @@ export default function Flashcards() {
   const lectures = [...new Map(chosen.map(c => [c.lecture.toLowerCase(), c.lecture])).values()].sort((a, b) => a.localeCompare(b));
   const total = counts(chosen, now), all = counts(cards, now);
   const open = (path: string) => { setSubject(path); setOpened(true); setLecture(""); setTab("study"); setNaming(""); setSending(false); };
+  const fold = (next: Set<string>) => { setCollapsed(next); try { localStorage.setItem(CLOSED, JSON.stringify([...next])); } catch { /* full: forgotten on reload */ } };
+  /** The deck under the finger, or null where `path` can't go: itself, its own subdecks, the group it is in. */
+  function target(path: string, x: number, y: number) {
+    const to = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-deck]")?.dataset.deck;
+    return to === undefined || to === groupOf(path) || (to + SEP).toLowerCase().startsWith((path + SEP).toLowerCase()) ? null : to;
+  }
+  const grip = (n: DeckNode) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (!e.isPrimary || e.button) return;
+      e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+      setMoving(""); setError(""); setDrag({ path: n.path, name: n.name, x: e.clientX, y: e.clientY, over: null });
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!drag || !e.isPrimary) return;
+      if (e.clientY < 90) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 70) window.scrollBy(0, 12);
+      setDrag({ ...drag, x: e.clientX, y: e.clientY, over: target(drag.path, e.clientX, e.clientY) });
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (!drag || !e.isPrimary) return;
+      const to = target(drag.path, e.clientX, e.clientY);
+      setDrag(null);
+      if (to === null) return;
+      if (!moveDeck(localStorage, drag.path, to)) return setError(tr(TAKEN));
+      if (collapsed.has(to)) fold(new Set([...collapsed].filter(p => p !== to))); // show where it went
+    },
+    onPointerCancel: () => setDrag(null),
+  });
   function name(e: React.FormEvent) {
     e.preventDefault();
     const d = draft.split(SEP).map(x => x.trim()).filter(Boolean).join(SEP);
@@ -181,14 +213,16 @@ export default function Flashcards() {
       {!shown ? (
         <section className="pr-card fc-table-wrap">
           <table className="fc-table">
-            <thead><tr><th scope="col">{tr("Deck")}</th><th scope="col">{tr("New")}</th><th scope="col">{tr("Learn")}</th><th scope="col">{tr("Due")}</th></tr></thead>
+            <thead><tr data-deck="" className={drag?.over === "" ? "over" : undefined}><th scope="col">{tr(drag && groupOf(drag.path) ? "Drop here to take it out" : "Deck")}</th><th scope="col">{tr("New")}</th><th scope="col">{tr("Learn")}</th><th scope="col">{tr("Due")}</th></tr></thead>
             <tbody>
-              <DeckRows nodes={tree} depth={0} collapsed={collapsed} open={open} moving={moving} move={setMoving} groups={flat(tree)}
-                toggle={p => { const n = new Set(collapsed); if (!n.delete(p)) n.add(p); setCollapsed(n); try { localStorage.setItem(CLOSED, JSON.stringify([...n])); } catch { /* full: forgotten on reload */ } }} />
+              <DeckRows nodes={tree} depth={0} collapsed={collapsed} open={open} moving={moving} move={setMoving} groups={flat(tree)} over={drag?.over ?? ""} grip={grip}
+                toggle={p => { const n = new Set(collapsed); if (!n.delete(p)) n.add(p); fold(n); }} />
               {!tree.length && <tr><td colSpan={4} className="fc-none">{tr("No decks yet. Make cards from a book, or create a deck.")}</td></tr>}
             </tbody>
           </table>
+          {drag && createPortal(<div className="fc-ghost" data-own dir="auto" style={{ left: drag.x, top: drag.y }}>{drag.name}</div>, document.body)}
           <div className="fc-table-foot">
+            {!naming && error && <p role="alert" className="pr-error">{error}</p>}
             {naming === "group" ? <NewGroup decks={tree.map(n => n.path)} close={() => setNaming("")} /> : naming === "new" ? (
               <form className="fc-name" onSubmit={name}>
                 <input autoFocus aria-label={tr("Deck name")} value={draft} onChange={e => { setDraft(e.target.value); setError(""); }} placeholder={tr("Deck name")} maxLength={200} />

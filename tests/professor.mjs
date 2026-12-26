@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { professor } from "../worker/professor.ts";
+import { professorGuidelines, translateGuidelines } from "../src/tutor/guidelines.ts";
 
 const ok = { candidates: [{ content: { parts: [{ text: "answer" }] } }] };
 const body = JSON.stringify({ system: "s", prompt: "p" });
@@ -43,5 +44,13 @@ assert.equal(r.status, 200);
 assert.deepEqual(sent.contents[0].parts, [{ inlineData: { mimeType: "image/jpeg", data: "QUJD" } }, { text: "p" }]);
 assert.equal((await professor(JSON.stringify({ system: "s", prompt: "p", images: ["<script>"] }), "k")).status, 400);
 assert.equal((await professor(JSON.stringify({ system: "s", prompt: "p", images: Array(5).fill("QUJD") }), "k")).status, 400);
+
+// The standing instructions are added here, streaming or not; another short task keeps its own text.
+for (const stream of [true, false]) for (const [system, text] of [["professor", professorGuidelines], ["translate", translateGuidelines], ["Reply with JSON only.", "Reply with JSON only."]]) {
+  const got = [];
+  globalThis.fetch = async (_url, init) => { got.push(JSON.parse(init.body).systemInstruction.parts[0].text); return new Response(JSON.stringify(ok), { status: 200 }); };
+  await professor(JSON.stringify({ system, prompt: "p", stream }), "k");
+  assert.ok(got.length && got.every((t) => t === text));
+}
 
 console.log("professor ok");

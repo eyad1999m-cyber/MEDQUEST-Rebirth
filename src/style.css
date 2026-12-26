@@ -36,6 +36,7 @@ button {
   padding: 6px;
   border-radius: 7px;
 }
+:where(button[aria-label], header button[title]):has(> svg:only-child) { justify-content: center; } /* an icon alone sits in the middle of its box */
 button:hover:not(:disabled),
 nav a:hover {
   background-color: rgb(var(--veil) / .07);
@@ -583,6 +584,10 @@ dialog::backdrop,
   aside.opened {
     display: block;
   }
+  /* While the side menu is open, nothing on the page can sit above it. */
+  .body[inert] {
+    isolation: isolate;
+  }
   .body {
     margin: 0;
   }
@@ -761,6 +766,18 @@ dialog::backdrop,
 .battle-card .action { text-decoration: none; }
 .battle-card h2 em.red { color: #ff4b3e; }
 .battle-card h2 em.glass { color: #8fe6ff; text-shadow: 0 0 18px rgba(143, 230, 255, .6); }
+.doctors-card { margin-top: 16px; overflow: hidden; border-radius: 18px; border: 1px solid rgba(255, 200, 61, .35); background: #0a1226; color: #eef4ff; text-align: center; }
+.doctors-banner { display: block; width: 100%; height: auto; }
+.doctors-card > div { display: grid; justify-items: center; gap: 10px; padding: 4px 20px 26px; }
+.doctors-logo { width: min(420px, 90%); height: auto; margin-top: -4px; }
+.doctors-card h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.doctors-soon { position: relative; overflow: hidden; padding: 7px 40px; border-radius: 999px; border: 1px solid #ff9a8f; background: linear-gradient(180deg, #ff4b4b, #b3101f); color: #fff; font-size: 22px; font-weight: 900; text-shadow: 0 2px 3px rgba(0, 0, 0, .35); box-shadow: 0 6px 24px rgba(230, 30, 50, .45), inset 0 1px 0 rgba(255, 255, 255, .35); animation: doctors-glow 2.8s ease-in-out infinite; }
+.doctors-soon::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .55) 50%, transparent 65%); transform: translateX(-100%); animation: doctors-shine 2.8s ease-in-out infinite; }
+@keyframes doctors-glow { 50% { box-shadow: 0 6px 34px rgba(255, 50, 70, .75), inset 0 1px 0 rgba(255, 255, 255, .35); } }
+@keyframes doctors-shine { 55%, 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .doctors-soon, .doctors-soon::after { animation: none; } }
+.doctors-card p { margin: 0; font-size: 18px; font-weight: 700; }
+.doctors-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; opacity: .85; }
 .settings-sound { display: grid; gap: 18px; max-width: 560px; padding: 20px; border-radius: 18px; background: rgb(var(--veil) / .04); border: 1px solid rgb(var(--veil) / .08); }
 .settings-sound h3 { margin: 0; }
 .settings-sound label { display: grid; gap: 8px; }
@@ -851,7 +868,10 @@ dialog:has(.notice-tabs) { width: min(480px, 94vw); }
 .notice-tabs button[aria-selected="true"] { color: var(--text); border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
 .notice-tabs svg { width: 17px; height: 17px; }
 .notice-tabs .nav-badge { margin: 0; }
-a.notice { color: inherit; text-decoration: none; }
+.notice-row { display: flex; align-items: center; gap: 4px; }
+a.notice { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.notice-x { flex: none; padding: 6px; color: var(--muted); }
+.notice-x svg { width: 17px; height: 17px; }
 a.notice:hover, a.notice:focus-visible { border-color: var(--n); }
 .notice-task { display: block; }
 .friend-news { display: grid; gap: 10px; justify-items: start; margin-bottom: 16px; }
@@ -891,7 +911,8 @@ a.notice:hover, a.notice:focus-visible { border-color: var(--n); }
 .theme-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .theme-pick button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .theme-pick button.on { border-color: var(--cyan); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
-.settings-sound label.theme-muted { display: flex; gap: 10px; }
+.settings-sound label.theme-muted, .set-backup label.row { display: flex; gap: 10px; }
+.set-backup label.row input { flex: none; width: auto; margin: 0; }
 .theme-muted input { width: auto; }
 /* Light theme: text that was tuned for dark panels only. */
 :root[data-theme="light"] :is(.shop-hero-bar h2, .stats-hero h2) { background: none; color: var(--text); }
@@ -930,7 +951,7 @@ aside nav { height: auto; flex: 1; min-height: 0; }
 .side-feedback { display: grid; gap: 8px; margin: 0 13px 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgb(var(--veil, 255 255 255) / .04); font-size: 12px; }
 .side-feedback b { font-size: 12px; }
 .fb-stars { display: flex; gap: 2px; }
-.fb-stars button { padding: 3px; border-radius: 6px; }
+.fb-stars button { flex: 1 1 0; min-width: 0; max-width: 44px; justify-content: center; padding: 3px; border-radius: 6px; }
 .fb-stars svg { width: 18px; height: 18px; color: var(--text-3, #8094b4); }
 .fb-stars button.on svg { color: var(--gold); fill: var(--gold); }
 .side-feedback textarea { width: 100%; resize: none; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: rgb(var(--s0, 6 15 30) / .6); color: var(--text); font: inherit; font-size: 12px; }
@@ -990,6 +1011,10 @@ canvas, .page-fill { direction: ltr; }
 .legal { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; line-height: 1.7; color: rgb(var(--text, 233 240 255)); }
 .legal h1 { margin: 12px 0 6px; } .legal h2 { margin: 22px 0 4px; font-size: 18px; }
 .legal a { color: var(--cyan, #38dfef); } .legal ul { padding-inline-start: 22px; }
+.legal .action.delete { color: #fff !important; background: #c62828; }
+.legal .action.delete:hover { background: #a81f1f; }
+.legal-links a[href="#delete-my-data"] { color: #ff8a8a; font-weight: 700; }
+:root[data-theme="light"] .legal-links a[href="#delete-my-data"] { color: #b3261e; }
 .legal-back { display: inline-block; margin-bottom: 6px; }
 .legal-links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 30px; padding-top: 14px; border-top: 1px solid rgb(var(--veil, 255 255 255) / .12); font-size: 14px; }
 .account-legal { display: flex; justify-content: center; gap: 14px; margin-top: 10px; font-size: 12px; }
@@ -1000,7 +1025,7 @@ canvas, .page-fill { direction: ltr; }
 @media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
 /* Phones: keep the heart and brain art faint so the small grey lines on top stay readable. */
 @media (max-width: 740px) { .art:before { opacity: .4; } }
-.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; pointer-events: none; }
+.confetti-fall { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 2; pointer-events: none; }
 .prize-art { display: grid; place-items: center; width: 104px; height: 104px; margin: 0 auto 6px; border-radius: 18px; background: rgb(var(--s2) / .67); border: 1px solid rgb(var(--veil, 255 255 255) / .14); }
 .prize-art > img, .prize-art > .drink-icon, .prize-art > .lv-swatch, .prize-art > .lv-aa { width: 84px; height: 84px; object-fit: contain; display: grid; place-items: center; }
 .prize-art > svg { width: 52px; height: 52px; color: var(--cyan); }
@@ -1059,7 +1084,7 @@ header .clock > a svg { display: block; }
 :root header .clock select { padding-inline: 12px; } /* over the Arabic arrow space in premium.css: this one has no arrow */
 @media (max-width: 1160px) { header .bar-end { gap: 10px; } }
 @media (max-width: 740px) { /* one row of controls, one row of level and coins */
-  header.row { gap: 6px; min-height: 0; }
+  header.row { gap: 6px; min-height: 0; position: relative; top: auto; } /* scrolls away so the page gets the screen; not static, or its glow line floats mid-screen */
   header .bar-end { display: contents; }
   header .clock { gap: 3px; padding-block: 4px; padding-inline: 8px 5px; }
   header .clock > a { display: none; } /* Focus Lab stays in the menu */

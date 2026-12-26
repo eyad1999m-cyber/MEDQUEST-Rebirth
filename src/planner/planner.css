@@ -278,8 +278,8 @@
 .pl-found-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pl-found-head label { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; font-weight: 600; }
 .pl-found ol { display: grid; gap: 4px; max-height: 320px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
-.pl-found li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 10px; padding: 4px 6px; border-radius: 8px; }
-.pl-found li small { grid-column: 2; }
+.pl-found li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 2px 10px; padding: 4px 6px; border-radius: 8px; }
+.pl-found li small { grid-column: 3; }
 .pl-found li:hover { background: rgb(var(--veil) / .03); }
 .pl-found li.off input:not([type="checkbox"]) { opacity: .45; text-decoration: line-through; }
 .planner .pl-found li input:not([type="checkbox"]) { min-width: 0; padding: 6px 8px; }
@@ -362,3 +362,26 @@
 .pl-addtopic button { display: inline-flex; justify-content: center; align-items: center; gap: 6px; border-radius: 10px; }
 .pl-addtopic button svg { width: 14px; height: 14px; }
 .pl-editing { margin: 0 0 4px; padding: 12px 16px; border-radius: 14px; border: 1px solid rgb(var(--veil) / .1); background: linear-gradient(160deg, rgb(var(--veil) / .06), rgb(var(--veil) / .015)); color: var(--muted); font-size: 13px; grid-column: 1 / -1; }
+
+.pl-listcard { display: grid; gap: 10px; align-content: start; }
+.pl-listcard h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.pl-listcard textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.pl-listcard .pl-hint:empty { display: none; }
+@media (min-width: 820px) { .pl-setup .pl-listcard { grid-column: 2; } }
+
+.pl-speedtest { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1px dashed rgb(var(--veil) / .16); background: rgb(var(--veil) / .03); }
+.pl-speedtest small { color: var(--muted); }
+.pl-grip { touch-action: none; cursor: grab; user-select: none; padding: 6px 8px; color: var(--muted); font-size: 18px; line-height: 1; }
+.pl-listcard > summary { cursor: pointer; list-style: none; }
+.pl-listcard > summary h2 { display: inline-flex; gap: 8px; margin: 0; }
+.pl-listcard[open] > summary { margin-bottom: 8px; }
+.pl-speedtile .pl-row { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Suggested reviews */
+.pl-ideas .pl-bl-icon { background: linear-gradient(135deg, #9be8ff, #3f7fd0); }
+.pl-ideas ul { display: grid; gap: 6px; max-height: 320px; margin: 12px 0 0; padding: 0; overflow: auto; list-style: none; }
+.pl-ideas li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.pl-ideas li > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pl-ideas li small { color: var(--muted); }
+.pl-ideas li .pl-why-hard { color: #ff8b98; }
+.pl-ideas li .pl-why-half { color: var(--gold); }
+.pl-ideas li button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid #38dfef66; border-radius: 9px; color: var(--cyan); }

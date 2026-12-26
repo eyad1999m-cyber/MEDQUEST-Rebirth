@@ -303,6 +303,12 @@
 
 /* Deck groups */
 [dir="rtl"] .fc-caret .lucide-chevron-right { transform: scaleX(-1); }
+.fc-grip { flex: none; display: grid; place-items: center; width: 32px; height: 36px; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.fc-grip:hover { color: var(--cyan); }
+.fc-grip svg { width: 18px; height: 18px; pointer-events: none; }
+.fc-table tr.over { background: #38dfef26; box-shadow: inset 0 0 0 2px var(--cyan); }
+.fc-table tr.over th { color: var(--cyan); }
+.fc-ghost { position: fixed; z-index: 9999; transform: translate(14px, -50%); max-width: 60vw; padding: 8px 14px; border: 1px solid var(--cyan); border-radius: 10px; background: #0d1626; color: #fff; font-weight: 700; pointer-events: none; }
 .fc-move { margin-inline-start: auto; width: 32px; height: 32px; border-radius: 8px; }
 .fc-move:hover, .fc-move[aria-expanded="true"] { color: var(--cyan); }
 .fc-table td.fc-moving { width: auto; padding: 12px; text-align: start; background: rgb(var(--veil) / .03); }

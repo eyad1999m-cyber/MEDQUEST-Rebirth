@@ -1044,7 +1044,7 @@ main:has(.benchlab) > .heading {
 .cab-stats dl {
   position: absolute;
   z-index: 10;
-  right: 0;
+  inset-inline-end: 0;
   top: calc(100% + 6px);
   display: grid;
   grid-template-columns: auto auto;
@@ -1130,7 +1130,7 @@ main:has(.benchlab) > .heading {
 .cab-options > .fl-check {
   position: absolute;
   z-index: 10;
-  left: 0;
+  inset-inline-start: 0;
   bottom: calc(100% + 6px);
   margin: 0;
   padding: 10px 12px;
@@ -1181,7 +1181,7 @@ main:has(.benchlab) > .heading {
 .cab-used summary::-webkit-details-marker { display: none; }
 .cab-used summary svg { width: 14px; height: 14px; transition: transform .2s; }
 .cab-used[open] summary svg { transform: rotate(180deg); }
-.cab-used ul { position: absolute; z-index: 10; left: 0; bottom: calc(100% + 6px); display: grid; gap: 8px; width: min(300px, 80vw); max-height: 260px; overflow: auto; margin: 0; padding: 10px 12px; list-style: none; border: 1px solid #7a2f3a; border-radius: 10px; background: rgb(var(--s2) / .95); box-shadow: 0 8px 24px #000a; }
+.cab-used ul { position: absolute; z-index: 10; inset-inline-start: 0; bottom: calc(100% + 6px); display: grid; gap: 8px; width: min(300px, 80vw); max-height: 260px; overflow: auto; margin: 0; padding: 10px 12px; list-style: none; border: 1px solid #7a2f3a; border-radius: 10px; background: rgb(var(--s2) / .95); box-shadow: 0 8px 24px #000a; }
 .cab-used li { display: grid; gap: 2px; font-size: 12px; }
 .cab-used li span { color: var(--muted); }
 .cab-used li small { color: #ffb3b3; text-transform: none; letter-spacing: normal; }
@@ -1197,3 +1197,11 @@ main:has(.benchlab) > .heading {
 .sample-more summary svg { width: 1em; height: 1em; }
 .sample-more[open] summary svg { rotate: 180deg; }
 .sample-more dl { margin-top: .6rem; }
+
+.benchlab .fl-keep { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.35; }
+.benchlab .fl-keep input { width: 18px; height: 18px; flex: none; margin: 1px 0 0; padding: 0; accent-color: var(--mint, #5eead4); }
+.benchlab .fl-finish { justify-self: stretch; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 14px; border-radius: 12px; border: 1px solid rgb(94 234 212 / .55); background: linear-gradient(135deg, rgb(94 234 212 / .28), rgb(56 223 239 / .12) 55%, rgb(124 92 255 / .22)); color: var(--text); font-weight: 800; letter-spacing: .02em; box-shadow: 0 0 18px rgb(94 234 212 / .22), inset 0 1px 0 rgb(255 255 255 / .22); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.benchlab .fl-finish:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 0 26px rgb(94 234 212 / .38), inset 0 1px 0 rgb(255 255 255 / .28); }
+.benchlab .fl-finish:active:not(:disabled) { transform: scale(.97); }
+.benchlab .fl-finish:disabled { opacity: .55; cursor: default; background: rgb(255 255 255 / .04); border-color: rgb(255 255 255 / .14); box-shadow: none; font-weight: 600; }
+[role="timer"].timer-link { cursor: pointer; }

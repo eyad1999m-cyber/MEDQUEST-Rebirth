@@ -66,11 +66,15 @@ update public.room_members set last_seen = now() - interval '3 minutes' where us
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b5","role":"authenticated"}';
 do $$ begin assert public.room_join((select c from code)) = 'joined', 'stale seat freed'; end $$;
+-- The host used to pass on when leaving; now the room closes (0039, see room_close_global.sql). Here b2 is made host by hand.
+reset role;
+update public.study_rooms set host = '00000000-0000-0000-0000-0000000000b2';
+set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 do $$ begin perform public.room_leave(); end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 do $$ begin
-  assert (select i_am_host from public.my_room()), 'oldest member became host';
+  assert (select i_am_host from public.my_room()), 'b2 is host';
   assert (select count(*) from public.room_people()) = 3, 'b2 b3 b5';
 end $$;
 -- Special timers: b2 (host, 3 students) owns a tree, a candle and a fireplace.

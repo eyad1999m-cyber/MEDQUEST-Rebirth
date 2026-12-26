@@ -23,6 +23,22 @@ do $$ declare c record; begin
   select * into c from public.my_challenges();
   assert c.state = 'active' and c.mine = 100 and c.theirs = 300 and c.ends_on = current_date + 3, 'scores from today';
 end $$;
+-- 0041: a stranger cannot remove it, the opponent can leave it once it runs but not before.
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+do $$ declare c uuid := (select id from public.my_challenges()); begin
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}', true);
+  perform public.challenge_remove(c);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
+  assert (select count(*) from public.my_challenges()) = 1, 'a stranger changes nothing';
+  perform public.challenge_remove(c);
+  assert (select count(*) from public.my_challenges()) = 0, 'the opponent leaves a running one';
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+  assert public.challenge_send('00000000-0000-0000-0000-0000000000a2', 'xp', 1) = 'sent', 'sent again';
+  c := (select id from public.my_challenges());
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
+  perform public.challenge_remove(c);
+  assert (select count(*) from public.my_challenges()) = 1, 'not started: the opponent declines instead';
+end $$;
 reset role;
 select 'challenge checks passed' as result;
 rollback;

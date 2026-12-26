@@ -187,12 +187,20 @@
 }
 .response p {
   margin: 10px 0;
+  white-space: pre-line; /* quiz options come one per line */
   color: var(--text);
 }
 .response p:dir(rtl) {
   font-family: Tahoma, sans-serif;
   font-size: 17px;
   line-height: 1.95;
+}
+.response blockquote {
+  margin: 12px 0;
+  padding: 2px 14px;
+  border-inline-start: 4px solid var(--cyan);
+  border-radius: 9px;
+  background: var(--rail);
 }
 .response strong {
   color: #a3e8ff;

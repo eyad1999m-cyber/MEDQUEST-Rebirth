@@ -8,12 +8,9 @@ export const obstacles = [
   "bar",
   "gate",
 ] as const;
-export const pickups = ["coin", "xp", "shield", "boost", "heart"] as const;
+export const pickups = ["coin", "shield", "boost", "heart"] as const;
 export type Item = (typeof pickups)[number];
 export const rules = {
-  answerXP: 20,
-  coin: 5,
-  xp: 10,
   boostSeconds: 5,
   milestone: 3,
   answerScore: 100,
@@ -31,7 +28,10 @@ export const trackRules = {
   slowFloor: 0.1,
   // Pick-by-lane: the question shows from laneQuestionAt and slow motion starts earlier so there is time to read.
   laneQuestionAt: 0.4,
-  laneSlowStart: 0.56,
+  // Lane mode eases down over laneSlowRamp, then holds laneSlowFloor to the gate: about 10 s to read and steer.
+  laneSlowStart: 0.5,
+  laneSlowRamp: 0.16,
+  laneSlowFloor: 0.15,
   laneSpeed: 5,
 };
 export type NormalKind = "books" | "crate" | "ruler" | "desk";
@@ -70,6 +70,13 @@ export interface SessionSink {
     },
   ): Promise<void>;
 }
+/** How slow the world is before a gate: depth = share of speed taken away, t = 0..1 for the screen tint. */
+export function slowDown(lane: boolean, z: number) {
+  const start = lane ? trackRules.laneSlowStart : trackRules.slowStart,
+    span = lane ? trackRules.laneSlowRamp : trackRules.gateStop - start,
+    t = Math.max(0, Math.min(1, (z - start) / span));
+  return { t, depth: (1 - (lane ? trackRules.laneSlowFloor : trackRules.slowFloor)) * t * t * (3 - 2 * t) };
+}
 export class Session {
   id = Math.random().toString(36).slice(2);
   phase: Phase = "ready";
@@ -86,8 +93,13 @@ export class Session {
   lives = 3;
   shield = false;
   boost = 0;
+  // Paid to the student by Game.tsx for new right answers.
   xp = 0;
   coins = 0;
+  // Coins picked up on the way: play only, never paid.
+  picked = 0;
+  hits = 0;
+  lostHeart = 0; // the heart the last hit took (1-3), 0 when the shield took it
   combo = 0;
   best = 0;
   score = 0;
@@ -202,17 +214,14 @@ export class Session {
         x: safe[(this.index + group) % safe.length],
         used: false,
         kind:
-          j === 3
-            ? "xp"
-            : j === 4
-              ? (["shield", "boost", "heart"] as const)[
-                  (this.index + group) % 3
-                ]
-              : "coin",
+          j !== 4 || ((this.index + group) % 3 === 0 && !(group && this.index % 6 === 2))
+            ? "coin" // a shield comes once in 6 questions
+            : (["shield", "boost", "heart"] as const)[(this.index + group) % 3],
       });
     });
   }
   hit() {
+    this.hits++;
     this.combo = 0;
     this.animate("Rear Hit");
     this.effect("hit");
@@ -220,7 +229,11 @@ export class Session {
     if (this.shield) {
       this.shield = false;
       this.effect("break");
-    } else this.lives = Math.max(0, this.lives - 1);
+      this.lostHeart = 0;
+    } else {
+      this.lostHeart = this.lives;
+      this.lives = Math.max(0, this.lives - 1);
+    }
   }
   start() {
     if (this.phase === "ready") {
@@ -235,8 +248,7 @@ export class Session {
     this.effect("dodge");
   }
   collect(kind: Item) {
-    if (kind === "coin") this.coins += rules.coin;
-    if (kind === "xp") this.xp += rules.xp;
+    if (kind === "coin") this.picked++;
     if (kind === "shield") this.shield = true;
     if (kind === "heart") this.lives = Math.min(3, this.lives + 1);
     if (kind === "boost") this.boost = rules.boostSeconds;
@@ -257,7 +269,6 @@ export class Session {
     if (this.ok) {
       this.combo++;
       this.best = Math.max(this.best, this.combo);
-      this.xp += rules.answerXP;
       this.score += rules.answerScore + rules.comboScore * (this.combo - 1);
       this.effect("correct");
       if (this.combo % rules.milestone === 0) this.effect("combo");
@@ -291,20 +302,18 @@ export class Session {
       this.elapsed += dt;
     if (this.phase === "question" || this.phase === "feedback") return;
     // Keep study time in real seconds. Slow the world, strides, footsteps and effects together.
-    const slowStart = this.laneMode ? trackRules.laneSlowStart : trackRules.slowStart;
-    if (this.phase === "running" && this.z > slowStart) {
-      const t = Math.min(1, (this.z - slowStart) / (trackRules.gateStop - slowStart));
-      dt *= 1 - (1 - trackRules.slowFloor) * t * t * (3 - 2 * t);
-    }
+    const real = dt;
+    if (this.phase === "running") dt *= 1 - slowDown(this.laneMode, this.z).depth;
     const before = this.age;
     this.age += dt;
     this.clock += dt;
-    this.anim += dt;
+    // Lane mode: strides and steering stay fluid while the world is slow.
+    this.anim += this.laneMode && this.phase === "running" ? Math.max(dt, real * 0.45) : dt;
     while (this.events.length && this.clock - this.events[0].time > 2)
       this.events.shift();
     this.x +=
       Math.sign(this.lane - this.x) *
-      Math.min(Math.abs(this.lane - this.x), dt * trackRules.laneSpeed);
+      Math.min(Math.abs(this.lane - this.x), (this.laneMode ? real : dt) * trackRules.laneSpeed);
     if (this.phase === "countdown") {
       if (Math.floor(this.age) > Math.floor(before))
         this.sound(this.age >= 3 ? "go" : "count");

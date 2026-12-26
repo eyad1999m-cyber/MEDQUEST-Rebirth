@@ -11,9 +11,15 @@ export function Confetti({ target, count = 170 }: { target: RefObject<HTMLElemen
   useEffect(() => {
     const cv = canvas.current!, ctx = cv.getContext("2d")!;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let W = 0, H = 0, raf = 0, last = performance.now();
-    const fit = () => { const d = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
-    fit(); addEventListener("resize", fit);
+    let W = 0, H = 0, D = 0, raf = 0, last = performance.now();
+    // The canvas's own size, not the window's: on an iPad the two differ, and the pieces would land beside the card's edge.
+    const fit = () => { const d = devicePixelRatio || 1; if (W === cv.offsetWidth && H === cv.offsetHeight && D === d) return; W = cv.offsetWidth; H = cv.offsetHeight; D = d; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
+    fit();
+    // The card's place inside the canvas, wherever the browser really put the canvas.
+    const place = () => {
+      const c = target.current?.getBoundingClientRect(), v = cv.getBoundingClientRect(), k = W / v.width || 1, m = H / v.height || 1;
+      return c && { left: (c.left - v.left) * k, right: (c.right - v.left) * k, top: (c.top - v.top) * m };
+    };
     const pieces: Piece[] = Array.from({ length: count }, (_, i) => {
       const k = i % 9 === 0 ? "pill" : i % 5 === 0 ? "coin" : "bit";
       return { x: Math.random() * W, y: -20 - Math.random() * 40, vx: (Math.random() - 0.5) * 120, vy: 80 + Math.random() * 120, a: Math.random() * 6.28, va: (Math.random() - 0.5) * 9,
@@ -21,10 +27,10 @@ export function Confetti({ target, count = 170 }: { target: RefObject<HTMLElemen
     });
     // Mouse: remember the last position so a fast move can push pieces.
     const mouse = { x: -999, y: -999, vx: 0, vy: 0 };
-    const move = (e: PointerEvent) => { mouse.vx = e.clientX - mouse.x; mouse.vy = e.clientY - mouse.y; mouse.x = e.clientX; mouse.y = e.clientY; };
+    const move = (e: PointerEvent) => { const v = cv.getBoundingClientRect(), x = e.clientX - v.left, y = e.clientY - v.top; mouse.vx = x - mouse.x; mouse.vy = y - mouse.y; mouse.x = x; mouse.y = y; };
     addEventListener("pointermove", move);
     // The surface a piece would land on below it: the card top, the screen bottom, or a piece resting there.
-    const surface = (p: Piece, card: DOMRect | undefined) => {
+    const surface = (p: Piece, card: ReturnType<typeof place>) => {
       let s = H;
       if (card && p.x > card.left && p.x < card.right && p.y + flat / 2 <= card.top + 2) s = Math.min(s, card.top);
       for (const q of pieces) if (q.rest && q !== p && Math.abs(q.x - p.x) < (p.w + q.w) / 3 && q.y - flat / 2 >= p.y - 1) s = Math.min(s, q.y - flat / 2);
@@ -32,7 +38,8 @@ export function Confetti({ target, count = 170 }: { target: RefObject<HTMLElemen
     };
     const frame = (now: number) => {
       const dt = Math.min(0.033, (now - last) / 1000); last = now;
-      const card = target.current?.getBoundingClientRect();
+      fit();
+      const card = place();
       ctx.clearRect(0, 0, W, H);
       for (const p of pieces) {
         if (p.t > 0) { p.t -= dt; continue; }
@@ -61,7 +68,7 @@ export function Confetti({ target, count = 170 }: { target: RefObject<HTMLElemen
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); removeEventListener("resize", fit); removeEventListener("pointermove", move); };
+    return () => { cancelAnimationFrame(raf); removeEventListener("pointermove", move); };
   }, [target, count]);
-  return <canvas ref={canvas} className="confetti" aria-hidden="true" />;
+  return <canvas ref={canvas} className="confetti-fall" aria-hidden="true" />;
 }

@@ -17,6 +17,7 @@ import {
   Skull,
   Bomb,
   Gem,
+  UsersRound,
 } from "lucide-react";
 import { groups, menu, pages, href } from "./navigation";
 import { FocusSound } from "./cloud/FocusSound";
@@ -31,6 +32,8 @@ import Dashboard from "./Dashboard";
 import { LevelJourney, LevelUp } from "./LevelTrack";
 import { Prizes } from "./Prize";
 import { RequestsContext } from "./cloud/requests";
+import { today } from "./planner/plan";
+import { friendKeys, studyKeys, useHidden } from "./notify/hidden";
 import { FriendNews, Notices } from "./cloud/Notices";
 import { Arrival } from "./notify/Arrival";
 import { Toasts, toast } from "./notify/toast";
@@ -54,8 +57,10 @@ import "./premium.css";
 import "./keepImages";
 import { Settings } from "./Settings";
 import { keepOffline, useOnline } from "./offline";
-import Guide, { guideUnseen } from "./guide/Guide";
+import { guideUnseen } from "./guide/tips";
 import { Tour } from "./guide/TourOverlay";
+import { Noor } from "./noor/Noor";
+import { READER_EVENT } from "./guide/tour";
 import { LegalGate } from "./Legal";
 import { t, useLang, tr } from "./i18n";
 import { SidebarFeedback } from "./feedback";
@@ -66,6 +71,8 @@ const arena = lazyFeature(
   () => import("./rush/Game"),
   (m) => m.default,
 );
+const guide = lazyFeature(() => import("./guide/Guide"), (m) => m.default);
+const admin = lazyFeature(() => import("./Admin"), (m) => m.default);
 const defuse = lazyFeature(() => import("./defuse/Defuse"), (m) => m.default);
 const revenge = lazyFeature(() => import("./revenge/Revenge.tsx"), (m) => m.default);
 const battle = lazyFeature(
@@ -98,12 +105,15 @@ function OfflineNote({ page }: { page: string }) {
 
 function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
-  const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext), social = friendRequests + invites.length + duels.length + news.length;
+  const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext);
   const [ring, setRing] = useState(false), ringBell = () => { setRing(true); setTimeout(() => setRing(false), 1200); };
   useMore("friend", friendRequests + invites.length + duels.length + rooms.length, loaded, () => { ringBell(); toast({ kind: "friend", title: friendRequests ? tr("New friend request") : invites.length ? tr("Team invitation") : duels.length ? tr("New challenge") : tr("Study room invitation"), body: tr("Open the bell to answer."), href: href(friendRequests || invites.length || duels.length ? "Friends" : "Study Room") }); });
   useMore("cards", decks.length, loaded, () => { ringBell(); toast({ kind: "cards", title: tr("A friend sent you a deck"), body: tr("Open the bell to see it."), href: href("Practice") }); });
   const cardsDue = useCardReminder(ringBell), plans = usePlanDue(ringBell), waiting = useReady(), [rankNew, setRankNew] = useState(false);
-  const bell = social + rooms.length + decks.length + cardsDue.groups.length + plans.reduce((n, p) => n + (p.tasks.length ? 1 : 0) + (p.missed ? 1 : 0), 0);
+  const friendLines = friendKeys({ requests: friendRequests, invites, duels, rooms, decks, news }), { hidden, hide } = useHidden(Object.values(friendLines).flat(), loaded, today());
+  const left = (keys: string[]) => keys.filter((k) => !hidden.includes(k)).length;
+  const social = left([...friendLines.requests, ...friendLines.invites, ...friendLines.duels, ...friendLines.news]), roomsLeft = left(friendLines.rooms), decksLeft = left(friendLines.decks), studyLeft = left(studyKeys(cardsDue.groups, plans));
+  const bell = social + roomsLeft + decksLeft + studyLeft;
   const [entry, enter] = useState("");
   const [hash, route] = useState(location.pathname==="/desk-rush"||location.search.includes("play=desk-rush")?"#game-arena":location.hash),
     [compact, collapse] = useState(false),
@@ -114,7 +124,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
   const [page, Icon] = pages.find(([name]) => href(name) === hash) || pages[0];
   // Tells the study room what I am doing (read by the room heartbeat, see cloud/roomBeat.ts).
   useEffect(() => {
-    const write = () => localStorage.setItem("medquest.room.page", JSON.stringify({ page, hidden: document.hidden }));
+    const write = () => { localStorage.setItem("medquest.room.page", JSON.stringify({ page, hidden: document.hidden })); dispatchEvent(new Event("medquest.room.page")); };
     if (page === "Leaderboard") setRankNew(false);
     write(); document.addEventListener("visibilitychange", write);
     return () => document.removeEventListener("visibilitychange", write);
@@ -149,8 +159,9 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       )}
       <LevelUp />
       <Prizes />
-      <Arrival cards={cardsDue.total} decks={cardsDue.groups.length} plans={plans} social={social + rooms.length + decks.length} open={() => show("Notifications")} />
+      <Arrival cards={cardsDue.total} decks={cardsDue.groups.length} plans={plans} social={social + roomsLeft + decksLeft} open={() => show("Notifications")} />
       <Toasts onShow={(m) => { if (m.kind === "rank" && page !== "Leaderboard") setRankNew(true); }} />
+      <Noor />
       <Tour />
       <aside className={drawer ? "opened" : ""}>
         <div className="brand row">
@@ -196,7 +207,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
                   {name === "Friends" && social > 0 && <b className="nav-badge" aria-label={`${social} friend requests, invitations and challenges`}>{social}</b>}
                   {waiting[name] > 0 && <b className="nav-badge" aria-label={`${waiting[name]} rewards to collect`}>{waiting[name]}</b>}
                   {name === "Leaderboard" && rankNew && page !== "Leaderboard" && <b className="nav-badge" aria-label={tr("News about your place")}>1</b>}
-                  {name === "Study Room" && rooms.length > 0 && <b className="nav-badge" aria-label={`${rooms.length} study room invitations`}>{rooms.length}</b>}
+                  {name === "Study Room" && roomsLeft > 0 && <b className="nav-badge" aria-label={`${roomsLeft} study room invitations`}>{roomsLeft}</b>}
                 </a>
               ))}
             </section>
@@ -208,9 +219,11 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
         <header className="row">
           <button
             title={tr("Toggle navigation")}
-            onClick={() =>
-              innerWidth <= 900 ? open(true) : collapse(!compact)
-            }
+            onClick={() => {
+              if (innerWidth > 900) return collapse(!compact);
+              dispatchEvent(new CustomEvent(READER_EVENT, { detail: {} })); // the side menu closes Professor AI's own panels
+              open(true);
+            }}
           >
             <PanelLeft />
           </button>
@@ -260,7 +273,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
                 <ChevronDown />
               </summary>
               <nav>
-                {Object.entries(menu).map(([name, Item]) => (
+                {Object.entries(signedIn?.card.is_admin ? { ...menu, Students: UsersRound } : menu).map(([name, Item]) => (
                   <a key={name} className="row" href={href(name)} aria-current={name === page ? "page" : undefined} onClick={() => userMenu.current!.removeAttribute("open")}>
                     <Item />
                     {t(name)}
@@ -299,7 +312,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
                 }}
               />
             ) : (
-              page==="Guide"?<Guide />:page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Skeleton label={tr("Loading the battle…")} />} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Skeleton label={tr("Loading your memories…")} />} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Skeleton label={tr("Loading the bomb…")} />} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<ShopPage room={<RoomShop />} />:page==="My Studies"?<Studies />:page==="Friends"?<><FriendNews news={news} seen={seen} /><LazyBoundary label="Friends" feature={friends} fallback={<Skeleton label={tr("Loading friends…")} />} render={() => <friends.current />} /></>:page==="Study Room"?<LazyBoundary label="Study Room" feature={studyRoom} fallback={<Skeleton label={"Loading study rooms…"} />} render={() => <studyRoom.current />} />:page==="Leaderboard"?<LazyBoundary label="Leaderboard" feature={leaderboard} fallback={<Skeleton label={tr("Loading leaderboard…")} />} render={() => <leaderboard.current />} />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Skeleton label={tr("Loading Desk Rush…")} />} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">{tr("Question battle · New")}</small><h2>{tr("MONSTER")} <em>{tr("BATTLE")}</em></h2><p>{tr("Answer right to strike with your pen. Answer wrong and the monster strikes back.")}</p><a className="action" href="#monster-battle"><Skull />{tr("Fight a monster")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">{tr("Timed quiz · New")}</small><h2>{tr("BOMB")} <em className="red">{tr("DEFUSAL")}</em></h2><p>{tr("Every question has a 45 second fuse. Answer fast and right before the bomb blows.")}</p><a className="action" href="#bomb-defusal"><Bomb />{tr("Defuse the bomb")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">{tr("Your wrong answers · New")}</small><h2>{tr("REVENGE")} <em className="glass">{tr("MODE")}</em></h2><p>{tr("Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.")}</p><a className="action" href="#revenge-mode"><Gem />{tr("Take revenge")}</a></article></>:page==="Statistics"?<Statistics/>:page==="Profile"?<Profile/>:<article className="placeholder">
+              page==="Guide"?<LazyBoundary label="Guide" feature={guide} fallback={<Skeleton label={tr("Guide")} />} render={() => <guide.current />} />:page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Skeleton label={tr("Loading the battle…")} />} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Students"?<LazyBoundary label="Students" feature={admin} fallback={<Skeleton label={tr("Loading students…")} />} render={() => <admin.current />} />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Skeleton label={tr("Loading your memories…")} />} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Skeleton label={tr("Loading the bomb…")} />} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<ShopPage room={<RoomShop />} />:page==="My Studies"?<Studies />:page==="Friends"?<><FriendNews news={news} seen={seen} /><LazyBoundary label="Friends" feature={friends} fallback={<Skeleton label={tr("Loading friends…")} />} render={() => <friends.current />} /></>:page==="Study Room"?<LazyBoundary label="Study Room" feature={studyRoom} fallback={<Skeleton label={"Loading study rooms…"} />} render={() => <studyRoom.current />} />:page==="Leaderboard"?<LazyBoundary label="Leaderboard" feature={leaderboard} fallback={<Skeleton label={tr("Loading leaderboard…")} />} render={() => <leaderboard.current />} />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Skeleton label={tr("Loading Desk Rush…")} />} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">{tr("Question battle · New")}</small><h2>{tr("MONSTER")} <em>{tr("BATTLE")}</em></h2><p>{tr("Answer right to strike with your pen. Answer wrong and the monster strikes back.")}</p><a className="action" href="#monster-battle"><Skull />{tr("Fight a monster")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">{tr("Timed quiz · New")}</small><h2>{tr("BOMB")} <em className="red">{tr("DEFUSAL")}</em></h2><p>{tr("Every question has a 45 second fuse. Answer fast and right before the bomb blows.")}</p><a className="action" href="#bomb-defusal"><Bomb />{tr("Defuse the bomb")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">{tr("Your wrong answers · New")}</small><h2>{tr("REVENGE")} <em className="glass">{tr("MODE")}</em></h2><p>{tr("Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.")}</p><a className="action" href="#revenge-mode"><Gem />{tr("Take revenge")}</a></article><article className="doctors-card" aria-labelledby="doctors-title"><img className="doctors-banner" src="./arena/doctors.webp" alt="" loading="lazy" /><div><img className="doctors-logo" src="./arena/doctors-logo.webp" alt="" loading="lazy" /><h2 id="doctors-title">{tr("Doctors of Knowledge")}</h2><span className="doctors-soon">{tr("Soon")}</span><p>{tr("Three players fight over a world map of 12 lands, 4 each.")}</p><ul><li>{tr("It takes 3 players. Bots fill any empty seat.")}</li><li>{tr("Whoever creates the room adds the questions.")}</li><li>{tr("Attack a rival's land and they get a question: a right answer keeps it, a wrong one makes it yours.")}</li><li>{tr("A hospital has 3 hearts: it falls after three wrong answers.")}</li><li>{tr("Take the whole map to win.")}</li></ul></div></article></>:page==="Statistics"?<Statistics/>:page==="Profile"?<Profile/>:<article className="placeholder">
                 <Icon />
                 <h2>{tr("In development")}</h2>
                 <Empty>{page} is planned for a future phase.</Empty>
@@ -311,7 +324,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       </div>
       {modal && (
         <Modal title={modal} close={() => show("")}>
-          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} rooms={rooms} decks={decks} news={news} cards={cardsDue.groups} plans={plans} close={() => show("")} /> : <Empty>
+          {modal === "Notifications" ? <Notices requests={friendRequests} invites={invites} duels={duels} rooms={rooms} decks={decks} news={news} cards={cardsDue.groups} plans={plans} hidden={hidden} hide={hide} close={() => show("")} /> : <Empty>
             {modal === "XP booster"
                 ? `Questions answered right for the first time pay double XP for ${demo.boostLeft} more minutes. Earned from a third achievement star.`
                 : modal === "About this demo"
@@ -335,6 +348,7 @@ if (import.meta.env.DEV && location.pathname === "/character-lab") {
   );
 } else root.render(<LegalGate><App /></LegalGate>);
 import "./dashboard.css";
+import "./rewardPop"; // small and shared by the four games: kept in the page's own chunk, not a fifth lazy file
 
 
 

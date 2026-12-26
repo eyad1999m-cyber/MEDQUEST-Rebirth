@@ -1,5 +1,6 @@
 // Professor AI core, shared by the dev route (dev/professorApi.ts) and the hosted Worker (worker/index.ts).
-// Takes the raw JSON body { system, prompt, images? } (images: base64 JPEGs of areas of scanned pages) and returns the HTTP status and JSON reply { text } or { error }.
+// Takes the raw JSON body { system, prompt, images? } (system: "professor" or "translate" for the standing instructions kept here on the server, else the text of a small task; images: base64 JPEGs of areas of scanned pages) and returns the HTTP status and JSON reply { text } or { error }.
+import { guidelines } from "../src/tutor/guidelines.ts";
 
 const endpoint = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -42,6 +43,7 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   try { body = JSON.parse(raw); } catch { return reply(400, { error: "Invalid JSON" }); }
   if (typeof body.system !== "string" || body.system.length > 20_000 || typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 60_000)
     return reply(400, { error: "system and prompt must be strings (prompt up to 60k characters)" });
+  const system = Object.hasOwn(guidelines, body.system) ? guidelines[body.system] : body.system;
   const images = body.images ?? [];
   if (!Array.isArray(images) || images.length > 4 || images.some((i) => typeof i !== "string" || !/^[A-Za-z0-9+/=]{1,2000000}$/.test(i)))
     return reply(400, { error: "images must be up to 4 base64 JPEGs (about 1.5 MB each)" });
@@ -54,7 +56,7 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   const thinks = (m: string) => m !== FALLBACK;
   const config = (thinking: boolean) => ({ maxOutputTokens: deep ? 9000 : 5000, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingBudget: deep ? -1 : 0 } } : {}) });
   const request = (thinking: boolean) => JSON.stringify({
-    systemInstruction: { parts: [{ text: body.system }] },
+    systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [...images.map((data: string) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: body.prompt }] }],
     generationConfig: config(thinking),
   });

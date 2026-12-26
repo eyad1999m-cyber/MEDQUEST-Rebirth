@@ -296,6 +296,12 @@ dialog .student-card { margin: 14px 0 0; }
 .duel-bar i { display: block; height: 100%; background: linear-gradient(90deg, #38dfef, #7ee2a8); border-radius: inherit; transition: width .6s; }
 .duel-actions { display: flex; justify-content: center; gap: 8px; }
 .duel-actions:empty { display: none; }
+.duel-quit { display: grid; gap: 16px; max-width: 460px; line-height: 1.6; }
+.duel-quit p { margin: 0; }
+.duel-quit fieldset { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.duel-quit legend { margin-bottom: 6px; font-weight: 700; }
+.duel-quit label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.duel-quit input { width: 18px; height: 18px; flex: none; accent-color: var(--cyan); }
 /* Student card from a leaderboard (0031) */
 .podium-spot[role="button"], .board-row[role="button"] { cursor: pointer; }
 .podium-spot[role="button"]:focus-visible, .board-row[role="button"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }

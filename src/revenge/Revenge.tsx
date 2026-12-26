@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, BookOpenCheck, Check, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { question } from "../rush/questions";
 import { logActivity, readMisses, recordAnswer } from "../stats";
-import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
+import { solve } from "../wallet";
+import { popReward } from "../rewardPop";
 import { recordRestore } from "../battle/achievements";
 import { isMuted, play, setMuted, startAmbient } from "../battle/sfx";
 import { answer, begin, frameShards, hearts, shardCount, shards, type Run } from "./revenge";
@@ -84,23 +85,24 @@ function Review({ questions, back }: { questions: LectureMCQ[]; back: () => void
 function Fragments({ questions, again, change }: { questions: LectureMCQ[]; again: () => void; change: () => void }) {
   const [deck] = useState(() => shuffled(questions)), [order] = useState(() => shuffled(shards.map((_, i) => i))),
     [run, setRun] = useState<Run>(begin), [index, setIndex] = useState(0), [picked, setPicked] = useState<number | null>(null),
-    [crack, setCrack] = useState(0), [fresh, setFresh] = useState(0), [shown, show] = useState(false), [muted, mute] = useState(isMuted);
+    [crack, setCrack] = useState(0), [paid, setPaid] = useState({ xp: 0, coins: 0 }), [shown, show] = useState(false), [muted, mute] = useState(isMuted);
   const mirror = useRef<HTMLDivElement>(null);
   const q = deck[index % deck.length], placed = new Set(order.slice(0, run.placed));
   useEffect(() => (muted || run.result ? undefined : startAmbient()), [muted, !!run.result]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { ["./revenge/memory-1.webp", "./revenge/shatter.webp", "./revenge/heart-cracked.webp"].forEach((s) => { new Image().src = s; }); }, []);
   useEffect(() => {
     if (!run.result) return;
-    if (run.result === "restored") { recordRestore(localStorage); logActivity(localStorage, ["restored"]); addCoins(localStorage, fresh * coinsPerFreshWin); }
+    if (run.result === "restored") { recordRestore(localStorage); logActivity(localStorage, ["restored"]); }
     const id = setTimeout(() => show(true), run.result === "shattered" ? 2200 : 1200); // let the shatter or the glow play first
     return () => clearTimeout(id);
   }, [run.result]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function choose(i: number) {
+  function choose(i: number, button: Element) {
     if (run.result || picked !== null) return;
     const ok = i === q.correct, nextRun = answer(run, ok);
     recordAnswer(localStorage, ok, idOf(q));
-    if (ok && solve(localStorage, idOf(q))) setFresh((f) => f + 1);
+    const won = ok && solve(localStorage, idOf(q));
+    if (won) { setPaid((p) => ({ xp: p.xp + won.xp, coins: p.coins + won.coins })); popReward(won, button.getBoundingClientRect()); }
     if (!ok) {
       setCrack((c) => c + 1);
       if (!matchMedia("(prefers-reduced-motion:reduce)").matches) mirror.current?.animate([{ transform: "none" }, { transform: "translate(-1.2%,.5%)" }, { transform: "translate(1%,-.5%)" }, { transform: "translate(-.6%,.3%)" }, { transform: tr("none") }], 400);
@@ -151,7 +153,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
               <div><dt>{tr("Right")}</dt><dd>{run.right}</dd></div>
               <div><dt>{tr("Wrong")}</dt><dd>{run.wrong}</dd></div>
             </dl>
-            {run.right > 0 && <p className="result-reward">{fresh ? <>+{fresh * xpPerQuestion} XP{restored && <> · <span className="gold">{trf("+{n} coins", { n: fresh * coinsPerFreshWin })}</span></>}</> : tr("No XP: you solved these questions before")}</p>}
+            {run.right > 0 && <p className="result-reward">{paid.xp ? <>+{paid.xp} XP · <span className="gold">{trf("+{n} coins", { n: paid.coins })}</span></> : tr("No XP: you solved these questions before")}</p>}
             <div className="result-actions">
               <button className="action" onClick={again}>{tr(restored ? "Restore another" : "Try again")}</button>
               <button className="result-back" onClick={change}>{tr("Change lectures")}</button>
@@ -166,7 +168,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
           <p dir="auto">{q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => (
-              <button key={`${index}-${i}`} dir="auto" disabled={picked !== null} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={() => choose(i)}>{c}</button>
+              <button key={`${index}-${i}`} dir="auto" disabled={picked !== null} className={picked === i ? (i === q.correct ? "right" : "wrong") : ""} onClick={(e) => choose(i, e.currentTarget)}>{c}</button>
             ))}
           </div>
         </div>

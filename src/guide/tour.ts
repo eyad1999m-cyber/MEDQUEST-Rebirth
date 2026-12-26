@@ -3,6 +3,8 @@ import { sections } from "./tips.ts";
 // Pure data and geometry, so it also runs in node tests. Every text is [English, Egyptian Arabic].
 import type { Say } from "./tips.ts";
 
+/** What the reader opens: a side list, a tool (sheet: with its settings and moving picture), or the choice of side for its bar. */
+export type ReaderShow = { panel?: "topics" | "list" | "voice"; tool?: "words" | "pen" | "marker" | "erase" | "translate" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser"; sheet?: true; side?: true };
 export type Step = {
   title: Say; body: Say;
   /** Page the step happens on; the tour opens it. */
@@ -14,7 +16,7 @@ export type Step = {
   /** Pressed one after another (the first one on screen each time) until `at[0]` shows: the tour walks in by itself. */
   enter?: string[];
   /** What the book reader opens for this step (Reader listens for READER_EVENT). */
-  reader?: { panel?: "topics" | "list"; tool?: "pen" | "cover" };
+  reader?: ReaderShow;
   /** One button to make glow inside the lit area. */
   point?: string;
   /** The student does this step on the real button; Next presses it for them. */
@@ -24,8 +26,12 @@ export type Step = {
   /** Passed over until the student has a study book. */
   book?: true;
   next?: Say;
+  /** Draws how to put the site on the Home Screen inside the card. */
+  home?: true;
 };
 export const READER_EVENT = "medquest:tour-reader";
+/** Starts one section's lesson; detail: its steps (lessons.ts). */
+export const LESSON_EVENT = "medquest:lesson";
 const HOSPITAL_TAB = '.hs-tabs [role="tab"]:nth-child(2)';
 const game = (page: string) => [`.battle-card:has([href="#${page}"])`];
 /** A card of tips shown before the tour leaves a page; [section, tip number] picks from the Guide. */
@@ -63,8 +69,8 @@ export const steps: Step[] = [
     body: ["Drag over an answer or a definition to hide it. Try to remember it, then tap the bar to peek.", "اسحب على إجابة أو تعريف عشان تخبيه. حاول تفتكره، وبعدها اضغط على الشريط تبص."] },
   { page: "Professor AI", at: [".reader"], reader: { tool: "pen" }, point: '[data-tour="pen"]', title: ["The pen", "القلم"],
     body: ["Write and draw on the page like paper. Press the pen again to change its type, colour and thickness. Eraser and Undo are beside it.", "اكتب وارسم على الصفحة كأنها ورقة. اضغط على القلم تاني تغيّر نوعه ولونه وسُمكه. والممحاة والتراجع جنبه."] },
-  { page: "Professor AI", at: [".reader"], reader: { panel: "list" }, point: '[data-tour="layers"]', title: ["Layers: everything you marked", "اللايرز: كل اللي علّمت عليه"],
-    body: ["Your highlights, notes, bookmarks, drawings and covers are all here, sorted by lecture and page. Choose which kinds show on the page.", "تعليمك وملاحظاتك وعلاماتك ورسمك وأغطيتك كلها هنا، مترتبة بالمحاضرة والصفحة. واختار أنهي نوع يظهر على الصفحة."] },
+  { page: "Professor AI", at: [".reader"], reader: { panel: "list" }, point: '[data-tour="layers"]', title: ["Highlights: everything you marked", "التظليلات: كل اللي علّمت عليه"],
+    body: ["Your highlights, notes, bookmarks and covers are all here, sorted by lecture and page. Choose which kinds show on the page.", "تعليمك وملاحظاتك وعلاماتك وأغطيتك كلها هنا، مترتبة بالمحاضرة والصفحة. واختار أنهي نوع يظهر على الصفحة."] },
   { page: "Professor AI", at: [".reader"], reader: { tool: "pen" }, point: '[data-tour="translate"]', title: ["Translate on the page", "الترجمة على الصفحة"],
     body: ["Press Translate and draw a box around any text: the Arabic appears over the page. You can also select words and press Translate.", "اضغط ترجمة وارسم مربع حوالين أي كلام: العربي بيظهر فوق الصفحة. وممكن كمان تحدد الكلام وتضغط ترجمة."] },
   { page: "Professor AI", at: [".reader"], book: true, done: "card", title: ["Make your first flashcard", "اعمل أول فلاش كارد ليك"],
@@ -82,12 +88,12 @@ export const steps: Step[] = [
     body: ["A planet changes colour as you go: viewed, studied, then mastered. Tap one to open its page, mark it and earn coins and XP, or link it to a related topic. A planet with cards due asks to be reviewed.", "لون الكوكب بيتغير معاك: شفتها، وبعدين ذاكرتها، وبعدين أتقنتها. اضغط على الكوكب تفتح صفحته أو تعلّم عليه وتاخد كوينز وXP، أو تربطه بموضوع قريب منه. والكوكب اللي عليه بطاقات ميعادها جه بيطلب مراجعة."] },
   tips("My Studies", ".my-studies", [["My Studies", 0], ["My Studies", 2]]),
   { page: "Study Plan", at: [".planner"], title: ["Study Plan", "خطة المذاكرة"],
-    body: ["You can make your study plan from here whenever you like.", "تقدر تعمل خطة مذاكرتك من هنا في أي وقت."] },
+    body: ["You can make your study plan from here whenever you like. It learns your reading speed by itself while you read in Professor AI; open books you forget do not count (4 minutes without movement wipes that page's time), and one press of Use my speed refits the whole plan.", "تقدر تعمل خطة مذاكرتك من هنا في أي وقت. وبتتعلم سرعة قراءتك لوحدها وانت بتقرا في الأستاذ الذكي؛ والكتاب المفتوح المنسي ما بيتحسبش (4 دقايق من غير حركة بتمسح وقت الصفحة)، وضغطة واحدة على استخدم سرعتي بتظبط الخطة كلها."] },
   { page: "Practice", at: [".pr-modes"], title: ["Practice in peace", "اتدرب براحتك"],
     body: ["Solve your question book chapter by chapter, and review your flashcards. Practice is for learning only: no XP and no coins.", "حل كتاب الأسئلة بتاعك فصل فصل، وراجع بطاقاتك. التدريب للتعلّم بس: من غير XP ولا كوينز."] },
   tips("Practice", ".pr-modes", [["Practice", 0], ["Practice", 1]]),
   { page: "Game Arena", at: ["main > .heading + *"], title: ["The first game: Desk Rush", "أول لعبة: Desk Rush"],
-    body: ["Run as your doctor and answer questions from your question book on the way. Here you earn XP and coins.", "اجري بشخصيتك وجاوب أسئلة من كتاب الأسئلة بتاعك في الطريق. هنا بتكسب XP وكوينز."] },
+    body: ["Run as your doctor and answer questions from your question book on the way. Your right answers count in missions and achievements.", "اجري بشخصيتك وجاوب أسئلة من كتاب الأسئلة بتاعك في الطريق. إجاباتك الصح بتتحسب في المهام والإنجازات."] },
   { page: "Game Arena", at: game("monster-battle"), title: ["Monster Battle", "معركة الوحوش"],
     body: ["A right answer hits the monster, a wrong one hits you. Defeated monsters go into your book.", "الإجابة الصح بتضرب الوحش، والغلط بيضربك. الوحوش اللي تهزمها بتتسجل في كتابك."] },
   { page: "Game Arena", at: game("bomb-defusal"), title: ["Bomb Defusal", "تفكيك القنبلة"],
@@ -136,7 +142,9 @@ export function place(hole: Box | null, card: { w: number; h: number }, view: { 
   if (hole.y - card.h - 2 * gap >= 0) return { x, y: hole.y - card.h - gap };
   if (hole.x - card.w - 2 * gap >= 0) return { x: hole.x - card.w - gap, y };
   if (hole.x + hole.w + card.w + 2 * gap <= view.w) return { x: hole.x + hole.w + gap, y };
-  return { x: fit(dock - card.w / 2, card.w, view.w), y: view.h - card.h - gap };
+  // No side has room: keep away from a small target near the bottom, else sit at the bottom.
+  const low = hole.h < view.h / 3 && hole.y + hole.h / 2 > view.h / 2;
+  return { x: fit(dock - card.w / 2, card.w, view.w), y: low ? gap : view.h - card.h - gap };
 }
 
 /** The running tour: its step, and the student it is for (null in the signed-out demo). */

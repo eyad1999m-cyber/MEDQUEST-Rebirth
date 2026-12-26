@@ -2,12 +2,14 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { X } from "lucide-react";
 import { CardContext } from "../cloud/card";
-import { applyLang, tr, useLang } from "../i18n";
+import { applyLang, getLang, tr, useLang } from "../i18n";
 import { openBook, readShelf } from "../library/shelf";
 import { CARDS_EVENT, readCards } from "../practice/cards";
 import { href } from "../navigation";
 import { warm, warmHospital } from "../hospital/Views";
-import { place, READER_EVENT, readTour, saveTour, steps, TOUR_EVENT, type Box, type Step } from "./tour";
+import type { Say } from "./tips";
+import { HomeSteps } from "./HomeScreen";
+import { LESSON_EVENT, place, READER_EVENT, readTour, saveTour, steps, TOUR_EVENT, type Box, type Step } from "./tour";
 import "./guide.css";
 
 export function LangPick() {
@@ -29,7 +31,7 @@ function targets(step: Step) {
 function frame(els: Element[]): Box | null {
   if (!els.length) return null;
   const rs = els.map((e) => e.getBoundingClientRect()), pad = 6;
-  const bar = document.querySelector(".body > header"), top = !bar || els.some((e) => e.closest("aside, header")) ? 4 : bar.getBoundingClientRect().bottom + 4; // pages scroll under the header
+  const bar = document.querySelector(".body > header"), top = !bar || els.some((e) => e.closest("aside, header, .rush")) ? 4 : bar.getBoundingClientRect().bottom + 4; // pages scroll under the header
   const x = Math.max(4, Math.min(...rs.map((r) => r.left)) - pad), y = Math.max(top, Math.min(...rs.map((r) => r.top)) - pad),
     right = Math.min(innerWidth - 4, Math.max(...rs.map((r) => r.right)) + pad), bottom = Math.min(innerHeight - 4, Math.max(...rs.map((r) => r.bottom)) + pad);
   return right - x > 8 && bottom - y > 8 ? { x, y, w: right - x, h: bottom - y } : null;
@@ -52,13 +54,23 @@ export function Tour() {
     addEventListener(TOUR_EVENT, sync);
     return () => removeEventListener(TOUR_EVENT, sync);
   }, [no]);
-  return at === null ? null : <Card at={at} go={(n) => saveTour(localStorage, no, n)} />;
+  // One section explained, started from the Guide. It runs once and is not kept over a reload.
+  const [lesson, setLesson] = useState<{ list: Step[]; at: number } | null>(null);
+  useEffect(() => {
+    const start = (e: Event) => setLesson({ list: (e as CustomEvent<Step[]>).detail, at: 0 });
+    addEventListener(LESSON_EVENT, start);
+    return () => removeEventListener(LESSON_EVENT, start);
+  }, []);
+  if (lesson) return <Card key="lesson" list={lesson.list} at={lesson.at} go={(n) => setLesson(n === null || n >= lesson.list.length ? null : { ...lesson, at: n })} />;
+  return at === null ? null : <Card list={steps} at={at} go={(n) => saveTour(localStorage, no, n)} />;
 }
+const say = (s: Say) => s[getLang() === "ar" ? 1 : 0];
 
-function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
-  const step = steps[at], card = useRef<HTMLDivElement>(null), turnTo = (by: 1 | -1) => {
+function Card({ list, at, go }: { list: Step[]; at: number; go: (n: number | null) => void }) {
+  const tour = list === steps, close = tr(tour ? "Skip the tour" : "Close");
+  const step = list[at], card = useRef<HTMLDivElement>(null), turnTo = (by: 1 | -1) => {
     let n = at + by;
-    while (steps[n]?.book && !books().some(([, b]) => b.shelf === "study")) n += by;
+    while (list[n]?.book && !books().some(([, b]) => b.shelf === "study")) n += by;
     go(n);
   }, next = () => turnTo(1);
   const [view, setView] = useState<View | null>(null), now = useRef<(View & { h: number }) | null>(null), way = useRef({ at, back: false });
@@ -71,11 +83,15 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
     const openBookDialog = () => document.querySelector(".tome-dialog[open]");
     let shutting = !!openBookDialog() && !step.at?.[0].includes(".tome-dialog");
     if (shutting) document.querySelector<HTMLElement>(".tome-dialog[open] .tome-x")?.click();
+    if (!step.at?.[0].startsWith(".rush")) { // Desk Rush's setup, opened by a lesson: the card steps out as it closes
+      const setup = document.querySelector<HTMLElement>(".rush.config[open] .setup-head > button");
+      if (setup) { setHost(null); setup.click(); }
+    }
     let there = false, turn = 0;
     // The old page fades out, and the new one fades in once its pictures are in (see `start` below).
     const arrive = () => { there = true; opened = performance.now(); if (turned) location.hash = href(step.page!); };
     const leave = () => { if (!turned || still) return arrive(); body?.classList.add("tour-turn"); turn = window.setTimeout(arrive, FADE); };
-    if (at >= hospitalAt - 4 && at <= hospitalAt) { warm(["/books/bestiary-front.webp", "/books/open-burgundy.webp"]); warmHospital(); } // in before the tour opens them
+    if (tour ? at >= hospitalAt - 4 && at <= hospitalAt : step.page === "My Hospital") { warm(["/books/bestiary-front.webp", "/books/open-burgundy.webp"]); warmHospital(); } // in before the tour opens them
     card.current?.focus({ preventScroll: true });
     if (!step.at) scrollTo(0, 0);
     const had = new Set(books().map(([id]) => id)), added = () => books().find(([id]) => !had.has(id));
@@ -131,7 +147,8 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
       box.style.height = "auto";
       const tall = box.offsetHeight;
       const r = main?.getBoundingClientRect(),
-        pos = place(hole, { w: box.offsetWidth, h: tall }, { w: innerWidth, h: innerHeight }, main?.closest("dialog") ? innerWidth : r && r.left + r.width / 2);
+        open = step.reader && frame([...document.querySelectorAll(".pen-sheet, .side-pick, .reader-panel")].filter(shown)), // what the step opened in the reader: the card stands beside it
+        pos = place(open ? (step.reader!.side ? open : { ...open, y: 0, h: open.y + open.h }) : hole, /* not above a sheet: its button is there */ { w: box.offsetWidth, h: tall }, { w: innerWidth, h: innerHeight }, main?.closest("dialog") ? innerWidth : r && r.left + r.width / 2);
       // The card can change sides while the page scrolls, or a late picture can push the target away: glide there as well.
       if (aim !== null && Math.abs(pos.y - aim) > 60) { from = now.current; start = t; }
       aim = pos.y;
@@ -172,21 +189,22 @@ function Card({ at, go }: { at: number; go: (n: number | null) => void }) {
         <i style={{ left: 0, top: h.y, width: h.x, height: h.h }} /><i style={{ left: h.x + h.w, right: 0, top: h.y, height: h.h }} />
         <b className="tour-light" style={{ left: h.x, top: h.y, width: h.w, height: h.h }} />
       </> : <i className="tour-dim" style={{ inset: 0 }} />}
-      <div ref={card} className="tour-card" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-body" tabIndex={-1} style={view ? { left: view.x, top: view.y } : { visibility: "hidden" }}>
+      <div ref={card} className={"tour-card" + (step.home ? " wide" : "")} role="dialog" aria-labelledby="tour-title" aria-describedby="tour-body" tabIndex={-1} style={view ? { left: view.x, top: view.y } : { visibility: "hidden" }}>
         <div className="split">
-          <small>{tr("Step")} {at + 1} / {steps.length}</small>
-          <button className="tour-x" aria-label={tr("Skip the tour")} title={tr("Skip the tour")} onClick={() => go(null)}><X /></button>
+          <small>{tr("Step")} {at + 1} / {list.length}</small>
+          <button className="tour-x" aria-label={close} title={close} onClick={() => go(null)}><X /></button>
         </div>
-        <progress value={at + 1} max={steps.length} aria-hidden />
+        <progress value={at + 1} max={list.length} aria-hidden />
         <div key={at} className={"tour-say" + (way.current.back ? " back" : "")}>
-          <h2 id="tour-title">{tr(step.title[0])}</h2>
-          <p id="tour-body">{tr(step.body[0])}</p>
-          {at === 0 && <LangPick />}
+          <h2 id="tour-title">{say(step.title)}</h2>
+          <p id="tour-body">{say(step.body)}</p>
+          {step.home && <HomeSteps />}
+          {tour && at === 0 && <LangPick />}
         </div>
         <div className="split">
-          {at + 1 < steps.length ? <button className="tour-skip" onClick={() => go(null)}>{tr("Skip the tour")}</button> : <span />}
+          {at + 1 < list.length ? <button className="tour-skip" onClick={() => go(null)}>{close}</button> : <span />}
           {at > 0 && <button className="tour-back" onClick={goBack}>{tr("Back")}</button>}
-          <button className="tour-next" onClick={() => { const el = step.press && targets(step)[0]; if (el) el.click(); else next(); }}>{tr((step.next ?? ["Next"])[0])}</button>
+          <button className="tour-next" onClick={() => { const el = step.press && targets(step)[0]; if (el) el.click(); else next(); }}>{step.next ? say(step.next) : tr(at + 1 < list.length ? "Next" : "Done")}</button>
         </div>
       </div>
     </div>

@@ -10,6 +10,8 @@ import { friendsTabKey } from "./requests";
 import { Privacy } from "./Privacy";
 import { Empty, Modal, Skeleton } from "../ui";
 import { supabase } from "./client";
+import { poke, SOCIAL_EVENT } from "./poke";
+import { ONLINE } from "./pace";
 import { CardContext, playerId, type Card } from "./card";
 import { RequestsContext } from "./requests";
 import { snapshot } from "./statsSync";
@@ -36,7 +38,7 @@ type Friend = Student & { state: "friend" | "incoming" | "outgoing"; since: stri
 // public.friend_stats() (migration 0007); a null group is hidden by that friend's privacy.
 type Stats = { id: string; level: number | null; xp: number | null; study_minutes: number | null; week_minutes: number | null;
   questions: number | null; correct: number | null; streak: number | null; bosses: number | null; last_active: string | null };
-const online = (s?: Stats) => !!s?.last_active && Date.now() - Date.parse(s.last_active) < 3 * 60_000;
+const online = (s?: Stats) => !!s?.last_active && Date.now() - Date.parse(s.last_active) < ONLINE;
 function seen(s?: Stats) {
   if (!s?.last_active) return null;
   if (online(s)) return "Online";
@@ -87,7 +89,12 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
     if (Array.isArray(extra.data)) setStats(new Map((extra.data as Stats[]).map((x) => [x.id, x])));
     requests.refresh();
   }, [requests.refresh]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const again = () => { load(); };
+    addEventListener(SOCIAL_EVENT, again);
+    return () => removeEventListener(SOCIAL_EVENT, again);
+  }, [load]);
 
   const duels = useContext(RequestsContext).duels.length;
   const titles = useTitles((list ?? []).filter((f) => f.state === "friend").map((f) => f.id));
@@ -95,13 +102,13 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
     return <Empty>{tr("Friends need a student account. Sign in to add friends by Player ID.")}</Empty>;
   const db = supabase, myId = playerId(account.card.student_no);
 
-  async function act(run: () => PromiseLike<{ data: unknown; error: unknown }>, done?: (data: unknown) => string) {
+  async function act(run: () => PromiseLike<{ data: unknown; error: unknown }>, done?: (data: unknown) => string, other?: string) {
     setBusy(true);
     setError("");
     setNotice("");
     const { data, error } = await run();
     if (error) setError("That did not go through. Try again.");
-    else if (done) setNotice(done(data));
+    else { poke(other); if (done) setNotice(done(data)); }
     await load();
     setBusy(false);
   }
@@ -127,10 +134,10 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
     act(() => db.rpc("friend_request", { code: s.student_no }), (r) => {
       setFound({ ...s, state: r === "accepted" ? "friend" : "outgoing" });
       return results[r as string] ?? tr("Done.");
-    });
-  const remove = (f: Student) => act(() => db.rpc("friend_remove", { other: f.id }));
+    }, s.id);
+  const remove = (f: Student) => act(() => db.rpc("friend_remove", { other: f.id }), undefined, f.id);
   const block = (f: Student) => act(() => db.rpc("block_student", { other: f.id }), () => `${f.full_name} is blocked. Unblock them in Privacy.`);
-  const accept = (f: Student) => act(() => db.rpc("friend_accept", { other: f.id }));
+  const accept = (f: Student) => act(() => db.rpc("friend_accept", { other: f.id }), undefined, f.id);
 
   const group = (state: Friend["state"]) => list?.filter((f) => f.state === state) ?? [];
   const friends = group("friend"), incoming = group("incoming"), outgoing = group("outgoing");

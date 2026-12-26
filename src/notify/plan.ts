@@ -1,6 +1,12 @@
 // What the Study Plan has to say in the bell: today's open tasks and the days that were left unfinished.
 import { backlog, daysBetween, tickFromSessions, type Plan, type TaskKind } from "../planner/plan.ts";
 
+/** The time of day ("HH:MM") the student wants the plan reminder; "" = as soon as the site is open. */
+export const remindKey = "medquest.planner.remind.v1", REMIND_EVENT = "medquest:plan-remind";
+export const readRemind = () => { try { return localStorage.getItem(remindKey) ?? ""; } catch { return ""; } };
+export const writeRemind = (t: string) => { try { localStorage.setItem(remindKey, t); } catch { /* not saved */ } window.dispatchEvent(new Event(REMIND_EVENT)); };
+export const remindReached = (t: string, now = new Date()) => !/^\d\d:\d\d$/.test(t) || now.getHours() * 60 + now.getMinutes() >= +t.slice(0, 2) * 60 + +t.slice(3);
+
 export type PlanDue = { id: string; exam: string; daysLeft: number; tasks: { title: string; kind: TaskKind; minutes: number }[]; minutes: number; missed: number; missedDays: number };
 /** Plans whose exam has not passed and that have something open. Finished Focus Lab sessions count as done, as on the Study Plan page. */
 export function planDue(plans: Plan[], sessions: { topic: string; completedAt: number }[], today: string): PlanDue[] {

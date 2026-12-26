@@ -1,11 +1,13 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Armchair, Check, ChevronDown, ChevronRight, Clock, Dices, Flame, Info, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
+import { Armchair, Check, Globe, ChevronDown, ChevronRight, Clock, Dices, Flame, Info, Copy, Crown, DoorOpen, Lock, LockOpen, LogOut, Pause, Play, Plus, Square, Store, UserPlus, Users } from "lucide-react";
 import { Empty, Modal, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
+import { poke, ROOM_EVENT, SOCIAL_EVENT } from "./poke";
 import { playEnd } from "./roomSound";
 import { roomBeat } from "./roomBeat";
+import { ROOM } from "./pace";
 import { openSoundEvent } from "./FocusSound";
 import { useBust } from "../avatar/StudentCard";
 import { studentLook } from "../avatar/colors";
@@ -19,10 +21,12 @@ import type { Pet } from "../shop/cosmetics";
 import { chairArt, chairs, isChair, isLamp, items, loadDesk, roomItems, themes, toggle, wearChair, type Item, type Theme } from "./roomArt";
 import "./studyroom.css";
 import { tr } from "../i18n";
+import { beforeStudy } from "../noor/Noor";
 
 // Study rooms (migration 0016): up to 4 students at one desk, each as their own doctor, with a shared Pomodoro.
-// shortcut: polls every 5 s instead of Supabase Realtime; R3 moves chat, reactions and presence to Realtime.
-type Room = RoomClock & { code: number; name: string; friends_only: boolean; theme: Theme; i_am_host: boolean; server_now: string; timer_kind: TimerKind | null; timer_done: number; timer_expires: string | null };
+// A change by someone in the room shows at once (cloud/poke.ts); the page also asks on a timer (pace.ts), every minute in the background.
+type OpenRoom = { code: number; name: string; host_name: string; theme: Theme; players: number; focusing: boolean };
+type Room = RoomClock & { code: number; name: string; friends_only: boolean; is_public: boolean; theme: Theme; i_am_host: boolean; server_now: string; timer_kind: TimerKind | null; timer_done: number; timer_expires: string | null };
 // Special timers I own and today's room minutes (the server counts them; at 60 minutes it rolls one daily drop).
 type Owned = Partial<Record<TimerKind, { qty: number; saved: number; expires: string | null }>>; // saved = minutes kept from an unfinished tree or fireplace
 type Today = { minutes: number; rolled: boolean; drop: TimerKind | null; streak: number; week: number; chance: number };
@@ -53,7 +57,7 @@ const joinText: Record<string, string> = {
   not_found: tr("No open room has that code."), full: "That room is full (4 / 4 players).",
   friends_only: "That room is for the host's friends. Ask for an invitation.", already: tr("You are already in that room."),
 };
-// Polling returns a new avatar object every 5 s; key the look by its text so the doctor is drawn once.
+// Polling returns a new avatar object each time; key the look by its text so the doctor is drawn once.
 const useLook = (avatar: Record<string, unknown>) => {
   const text = JSON.stringify(avatar ?? {});
   return useMemo(() => studentLook(JSON.parse(text)), [text]);
@@ -67,39 +71,55 @@ export function StudyRoom() {
     [owned, setOwned] = useState<Owned>({}), [today, setToday] = useState<Today>(noToday),
     [skew, setSkew] = useState(0), // server clock minus this device's clock
     [, setTick] = useState(0),
-    [error, setError] = useState("");
+    [error, setError] = useState(""), asked = useRef(0), had = useRef(false), [closed, setClosed] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) return;
     const sent = Date.now();
-    const [{ data, error }, crowd, mine] = await Promise.all([supabase.rpc("my_room"), supabase.rpc("room_people"), supabase.rpc("my_timers")]);
-    if (error) return setError("Could not reach the study rooms. Check your connection.");
-    const r = (data as Room[])[0] ?? null;
+    asked.current = sent;
+    const { data, error } = await supabase.rpc("room_state");
+    if (error || !data) { setError("Could not reach the study rooms. Check your connection."); return; }
+    const { room: r, people, timers: rows } = data as { room: Room | null; people: Person[]; timers: { kind: string; qty: number; saved: number; expires: string | null; minutes: number; rolled: boolean; drop_kind: TimerKind | null; streak: number; week_minutes: number; chance: number }[] };
     setRoom(r);
-    setPeople((crowd.data ?? []) as Person[]);
-    const rows = (mine.data ?? []) as { kind: string; qty: number; saved: number; expires: string | null; minutes: number; rolled: boolean; drop_kind: TimerKind | null; streak: number; week_minutes: number; chance: number }[];
+    setPeople(people);
     setOwned(Object.fromEntries(rows.filter((x) => x.qty > 0 || x.saved > 0).map((x) => [x.kind, { qty: x.qty, saved: x.saved, expires: x.expires }])));
     if (rows[0]) setToday({ minutes: Number(rows[0].minutes), rolled: rows[0].rolled, drop: rows[0].drop_kind, streak: rows[0].streak, week: rows[0].week_minutes, chance: Number(rows[0].chance) });
+    // My seat status is still set when the room vanished without me leaving: the host closed it or went quiet.
+    if (!r && had.current && localStorage.getItem(roomStatusKey)) setClosed(true);
+    had.current = !!r;
     if (!r) localStorage.removeItem(roomStatusKey);
     else if (!localStorage.getItem(roomStatusKey)) localStorage.setItem(roomStatusKey, "focus");
     if (r) setSkew(Date.parse(r.server_now) - (sent + Date.now()) / 2);
+    return people;
   }, []);
+  /** After I changed something: read the room again and tell the others in it. */
+  const changed = useCallback(async () => { (await load())?.forEach((p) => { if (!p.me) poke(p.id, "room"); }); }, [load]);
   useEffect(() => {
     load();
-    const poll = setInterval(load, 5000), second = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => { clearInterval(poll); clearInterval(second); };
+    const poll = setInterval(() => { if (!document.hidden || Date.now() - asked.current >= 55_000) load(); }, ROOM), second = setInterval(() => setTick((t) => t + 1), 1000);
+    const shown = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange", shown);
+    addEventListener(ROOM_EVENT, load);
+    return () => { clearInterval(poll); clearInterval(second); document.removeEventListener("visibilitychange", shown); removeEventListener(ROOM_EVENT, load); };
   }, [load]);
 
   if (!supabase || !account) return <Empty>{tr("Study rooms need a student account. Sign in to study with friends.")}</Empty>;
   if (room === undefined) return error ? <Empty>{error}</Empty> : <Skeleton label={"Loading study rooms…"} />;
-  if (!room) return <Lobby onEnter={() => { load(); badges.refresh(); }} />;
-  return <InRoom room={room} people={people} now={Date.now() + skew} reload={load} owned={owned} today={today} />;
+  if (!room) return <Lobby closed={closed} onEnter={() => { setClosed(false); changed(); badges.refresh(); }} />;
+  return <InRoom room={room} people={people} now={Date.now() + skew} reload={changed} owned={owned} today={today} />;
 }
 
-function Lobby({ onEnter }: { onEnter: () => void }) {
+function Lobby({ onEnter, closed }: { onEnter: () => void; closed: boolean }) {
   const [invites, setInvites] = useState<Invite[]>([]), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false),
-    [open, setOpen] = useState(true);
-  useEffect(() => { supabase?.rpc("my_room_invites").then(({ data }) => setInvites((data ?? []) as Invite[])); }, []);
+    [mode, setMode] = useState<"friends" | "code" | "global">("code"), [rooms, setRooms] = useState<OpenRoom[]>([]);
+  const listRooms = () => { supabase?.rpc("open_rooms").then(({ data }) => setRooms((data ?? []) as OpenRoom[])); };
+  useEffect(() => {
+    listRooms();
+    const get = () => { supabase?.rpc("my_room_invites").then(({ data }) => setInvites((data ?? []) as Invite[])); };
+    get();
+    addEventListener(SOCIAL_EVENT, get);
+    return () => removeEventListener(SOCIAL_EVENT, get);
+  }, []);
 
   async function join(code: number) {
     setBusy(true);
@@ -114,7 +134,8 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
     const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
     if (!name) return;
     setBusy(true);
-    const { error } = (await supabase?.rpc("room_create", { room_name: name, friends_only: !open })) ?? {};
+    const { error } = (await supabase?.rpc("room_create", { room_name: name, friends_only: mode === "friends" })) ?? {};
+    if (!error && mode === "global") await supabase?.rpc("room_public", { listed: true });
     setBusy(false);
     if (error) return setNotice("Could not open the room. Try again.");
     onEnter();
@@ -140,6 +161,7 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
         </div>
         <Users className="room-lobby-art" aria-hidden />
       </section>
+      {closed && <p className="room-notice" role="status">{tr("The host closed the room.")}</p>}
       {invites.map((i) => (
         <div key={i.code} className="team-invite room-invite" role="status">
           <span className="team-invite-icon"><DoorOpen /></span>
@@ -154,8 +176,9 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
           <h3><Plus /> {tr("Open a room")}</h3>
           <input name="name" maxLength={40} placeholder={tr("Room name, e.g. Night owls")} aria-label={tr("Room name")} required />
           <div className="room-switch" role="radiogroup" aria-label={tr("Who can join")}>
-            <button type="button" role="radio" aria-checked={!open} onClick={() => setOpen(false)}><Lock /> {tr("Friends only")}</button>
-            <button type="button" role="radio" aria-checked={open} onClick={() => setOpen(true)}><LockOpen /> {tr("Anyone with the code")}</button>
+            <button type="button" role="radio" aria-checked={mode === "friends"} onClick={() => setMode("friends")}><Lock /> {tr("Friends only")}</button>
+            <button type="button" role="radio" aria-checked={mode === "code"} onClick={() => setMode("code")}><LockOpen /> {tr("Anyone with the code")}</button>
+            <button type="button" role="radio" aria-checked={mode === "global"} onClick={() => setMode("global")}><Globe /> {tr("Global room")}</button>
           </div>
           <button className="friends-primary" disabled={busy}>{tr("Open room")}</button>
         </form>
@@ -166,6 +189,15 @@ function Lobby({ onEnter }: { onEnter: () => void }) {
           <button className="friends-primary" disabled={busy}>{tr("Join room")}</button>
         </form>
       </div>
+      <section className="room-card room-global">
+        <h3><Globe /> {tr("Global rooms")} <button type="button" className="account-secondary" onClick={listRooms}>{tr("Refresh")}</button></h3>
+        {rooms.length === 0 ? <p>{tr("No global rooms right now. Open one and others can join you.")}</p> : rooms.map((r) => (
+          <div key={r.code} className="room-open">
+            <span><b>{r.name}</b><small>{r.host_name} · {r.players} / {seats} {tr("players")}{r.focusing ? ` · ${tr("Focusing")}` : ""}</small></span>
+            <button className="friends-primary" disabled={busy} onClick={() => join(r.code)}>{tr("Join")}</button>
+          </div>
+        ))}
+      </section>
       {notice && <p className="room-notice" role="alert">{notice}</p>}
     </div>
   );
@@ -256,8 +288,9 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   }
   const theme = (t: Theme) => supabase?.rpc("room_theme", { new_theme: t }).then(reload);
   async function leave() {
-    if (!confirm(people.length > 1 && room.i_am_host ? tr("Leave the room? The next student becomes host.") : tr("Leave the room?"))) return;
+    if (!confirm(people.length > 1 && room.i_am_host ? tr("Leave the room? It closes for everyone.") : tr("Leave the room?"))) return;
     await supabase?.rpc("room_leave");
+    people.forEach((x) => { if (!x.me) poke(x.id, "room"); });
     localStorage.removeItem(roomStatusKey);
     reload(); badges.refresh();
   }
@@ -269,7 +302,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
       <div className="room-head">
         <div>
           <small className="room-crumb">{tr("Study rooms")} <ChevronRight /> {room.name}</small>
-          <h2>{room.name} <span className="room-lock">{room.friends_only ? <><Lock /> {tr("Friends only")}</> : <><LockOpen /> Open with code</>}</span></h2>
+          <h2>{room.name} <span className="room-lock">{room.friends_only ? <><Lock /> {tr("Friends only")}</> : room.is_public ? <><Globe /> {tr("Global room")}</> : <><LockOpen /> Open with code</>}</span></h2>
         </div>
         <div className="room-head-actions">
           <button className="room-chip" title={tr("Copy room code")}
@@ -277,6 +310,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             {code} {copied ? <Check /> : <Copy />}
           </button>
           <span className="room-chip"><i className="room-dot" /> {people.length} / {seats} players</span>
+          {room.i_am_host && <button className="room-chip" aria-pressed={room.is_public} onClick={() => supabase?.rpc("room_public", { listed: !room.is_public }).then(reload)}><Globe /> {room.is_public ? tr("Stop listing") : tr("Make global")}</button>}
           <button className="friends-primary" disabled={!empty} onClick={() => setInviting(true)}><UserPlus /> {tr("Invite")}</button>
           <button className="room-leave" onClick={leave}><LogOut /> {tr("Leave room")}</button>
         </div>
@@ -307,7 +341,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
           {room.i_am_host && (
             <div className="room-controls">
               {p.phase === "idle" || p.phase === "done"
-                ? <button onClick={() => timer("start", pick === "ring" ? ring3 : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) })}><Play /> {tr("Start")}</button>
+                ? <button onClick={() => beforeStudy(() => timer("start", pick === "ring" ? ring3 : { kind: pick, ...(timers[pick].sessions ? { focus: len } : {}) }))}><Play /> {tr("Start")}</button>
                 : <>
                     <button onClick={() => timer(p.paused ? "resume" : "pause")}>{p.paused ? <><Play /> {tr("Resume")}</> : <><Pause /> {tr("Pause")}</>}</button>
                     <button onClick={() => timer("stop")}><Square /> {tr("Stop")}</button>
@@ -634,6 +668,7 @@ function InviteFriends({ people, close }: { people: Person[]; close: () => void 
   const shown = friends?.filter((f) => !people.some((p) => p.id === f.id));
   async function invite(f: Friend) {
     const { data } = (await supabase?.rpc("room_invite", { friend: f.id })) ?? {};
+    if (data === "sent") poke(f.id);
     setSent({ ...sent, [f.id]: ({ sent: tr("Invited"), already: tr("In the room"), full: tr("Room is full"), not_friend: tr("Not a friend") } as Record<string, string>)[data as string] ?? tr("Try again") });
   }
   return (

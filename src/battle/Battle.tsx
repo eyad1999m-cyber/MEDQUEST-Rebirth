@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, Check, Lock, Shield, Volume2, VolumeX, X } from "lucide-react";
 import { provider } from "../rush/questions";
 import { logActivity, recordAnswer } from "../stats";
-import { addCoins, coinsPerFreshWin, solve, xpPerQuestion } from "../wallet";
+import { solve } from "../wallet";
+import { popReward } from "../rewardPop";
 import { answer, hearts, hiddenChoices, items, maxQuestions, medal, monsterFor, monsters, nextMedal, readItems, recordDefeat, score, spendItem, startFight, applyItem, type Item, type Monster } from "./fight";
 import { isMuted, play, setMuted, startTheme } from "./sfx";
 import { minQuestions, recordWin } from "./achievements";
@@ -122,7 +123,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     [owned, setOwned] = useState(() => readItems(localStorage)),
     [removed, setRemoved] = useState(0),
     [usedItems, setUsedItems] = useState(false),
-    [fresh, setFresh] = useState(0), // questions solved for the first time in this fight
+    [paid, setPaid] = useState({ xp: 0, coins: 0 }), // questions solved for the first time in this fight
     [source, setSource] = useState(false),
     [doctor, setDoctor] = useState("idle"),
     [foe, setFoe] = useState("idle"),
@@ -143,12 +144,12 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
   useEffect(() => (muted || fight.result || !ready ? undefined : startTheme(monster.theme)), [muted, !!fight.result, ready, monster]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = deck[fight.answered % deck.length];
 
-  async function choose(i: number) {
+  async function choose(i: number, button: Element) {
     if (busy || fight.result || !ready) return;
     const ok = i === q.correct, next = answer(fight, ok);
     recordAnswer(localStorage, ok, `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
-    const gained = ok ? solve(localStorage, `${q.citations[0].lectureId}:${q.citations[0].passageId}`) : 0, freshNow = fresh + (gained ? 1 : 0);
-    if (gained) setFresh(freshNow);
+    const won = ok && solve(localStorage, `${q.citations[0].lectureId}:${q.citations[0].passageId}`);
+    if (won) { setPaid((p) => ({ xp: p.xp + won.xp, coins: p.coins + won.coins })); popReward(won, button.getBoundingClientRect()); }
     setBusy(true); setPicked(i); setSeq((s) => s + 1);
     if (ok) {
       setDoctor("attack"); await wait(260); // the third attack frame aims at the monster
@@ -166,7 +167,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
     if (!live.current) return;
     setFx(""); setFight(next); setPicked(null); setRemoved(0); setSource(false); setSeq((s) => s + 1);
     if (next.result) play(next.result === "won" ? "win" : "lose");
-    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); addCoins(localStorage, freshNow * coinsPerFreshWin); if (setup.questions >= minQuestions) logActivity(localStorage, ["wins"]); recordWin(localStorage, { monster: monster.id, questions: setup.questions, damage: next.damage, usedItems }); }
+    if (next.result === "won") { setFoe("defeat"); setDoctor("win"); setWins(recordDefeat(localStorage, monster.id)); if (setup.questions >= minQuestions) logActivity(localStorage, ["wins"]); recordWin(localStorage, { monster: monster.id, questions: setup.questions, damage: next.damage, usedItems }); }
     else { setFoe("idle"); setDoctor(next.result === "lost" ? "hurt" : "idle"); }
     setBusy(false);
   }
@@ -226,7 +227,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
                 <div><dt>{tr("Hearts left")}</dt><dd>{Math.max(0, fight.hearts)}/{fight.maxHearts}</dd></div>
               </dl>
               <p className="result-reward">
-                {fresh ? <>+{fresh * xpPerQuestion} XP{won && <> · <span className="gold">{trf("+{n} coins", { n: fresh * coinsPerFreshWin })}</span></>}</> : tr("No XP: you solved all these questions before")}
+                {paid.xp ? <>+{paid.xp} XP · <span className="gold">{trf("+{n} coins", { n: paid.coins })}</span></> : tr("No XP: you solved all these questions before")}
               </p>
               {won && (
                 <div className="result-medal">
@@ -249,7 +250,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
           <p dir="auto">{q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => hidden.includes(i) ? <button key={i} className="gone" disabled aria-label={tr("Removed answer")} /> : (
-              <button key={i} disabled={busy || !ready} className={picked === i ? (i === q.correct ? "right" : "wrong") : missed && i === q.correct ? "right" : ""} onClick={() => choose(i)}>
+              <button key={i} disabled={busy || !ready} className={picked === i ? (i === q.correct ? "right" : "wrong") : missed && i === q.correct ? "right" : ""} onClick={(e) => choose(i, e.currentTarget)}>
                 <i aria-hidden="true">{(missed || picked === i) && i === q.correct ? <Check /> : picked === i ? <X /> : "ABCD"[i]}</i><span dir="auto">{c}</span>
               </button>
             ))}

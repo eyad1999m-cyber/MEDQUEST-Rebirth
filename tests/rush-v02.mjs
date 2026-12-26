@@ -71,7 +71,19 @@ g.items.forEach((i, k) =>
 );
 g.tick(0.01);
 g.tick(0.01);
-assert.equal(g.coins, 5);
+assert.equal(g.picked, 1);
+assert.equal(g.coins, 0, "picked coins are never paid");
+let shields = 0;
+for (let n = 0; n < 12; n++) {
+  g.answers = Array(n).fill(1);
+  g.spawn();
+  shields += g.items.filter((i) => i.kind === "shield").length;
+}
+assert.equal(shields, 2, "one shield in 6 questions");
+g.lives = 2;
+g.shield = false;
+g.hit();
+assert.deepEqual([g.hits, g.lostHeart, g.lives], [1, 2, 1]);
 g.lives = 2;
 g.collect("heart");
 g.collect("heart");
@@ -119,3 +131,23 @@ const ids = (d) => d.map((q) => `${q.citations[0].lectureId}:${q.citations[0].pa
 const book = ids(provider.deck(["Heart Valves", "Cardiac Cycle"], 8, "book"));
 assert.deepEqual(book, [..."0123"].map((n) => `Cardiac Cycle:sample-${n}`).concat([..."0123"].map((n) => `Heart Valves:sample-${n}`)));
 assert.deepEqual(ids(provider.deck(["Heart Valves", "Cardiac Cycle"], 8, "random")).sort(), [...book].sort());
+// Lane mode gives at least 10 s from the question appearing to the gate, and steering stays quick while slowed.
+{
+  const g = make();
+  g.laneMode = true;
+  g.set("running");
+  g.items = [];
+  g.normals = [];
+  let time = 0, shown = 0;
+  while (g.phase === "running") {
+    g.tick(1 / 60);
+    time += 1 / 60;
+    if (!shown && g.z >= trackRules.laneQuestionAt) shown = time;
+    if (g.z > 0.8 && g.lane === 0) {
+      g.move(1);
+      for (let i = 0; i < 15; i++) g.tick(1 / 60);
+      assert.equal(g.x, 1);
+    }
+  }
+  assert(time - shown > 10);
+}

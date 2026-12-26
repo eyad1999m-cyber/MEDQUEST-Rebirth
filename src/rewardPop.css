@@ -1,0 +1,15 @@
+/* Small and quick on purpose (owner): a flash of reward that never hides the next question. */
+.reward-pop { position: fixed; z-index: 9999; width: 0; height: 0; pointer-events: none; }
+.reward-rise { position: absolute; display: flex; gap: 7px; width: max-content; font-weight: 800; font-size: 14px; line-height: 1; text-shadow: 0 1px 3px #000, 0 0 6px #000c; animation: reward-rise .8s ease-out both; }
+.reward-xp { color: #7df3ff; }
+.reward-coins { display: inline-flex; align-items: center; gap: 3px; color: #ffd86b; }
+.reward-coins::before { content: ""; width: .8em; height: .8em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd25a 40%, #c47c00); }
+@keyframes reward-rise {
+  0% { opacity: 0; transform: translate(-50%, -8px) scale(.6); }
+  18% { opacity: 1; transform: translate(-50%, -16px) scale(1.2); }
+  32% { opacity: 1; transform: translate(-50%, -17px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -30px) scale(1); }
+}
+@keyframes reward-fade { 0%, 100% { opacity: 0; } 20%, 50% { opacity: 1; } }
+.rush.still .reward-rise { transform: translate(-50%, -16px); animation-name: reward-fade; }
+@media (prefers-reduced-motion: reduce) { .reward-rise { transform: translate(-50%, -16px); animation-name: reward-fade; } }

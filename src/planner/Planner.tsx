@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from "lucide-react";
-import { indexEntries, readBook, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
-import { OPEN_BOOK, readShelf, shelve, type Shelf } from "../library/shelf";
+import { indexEntries, readBook, readPageSeen, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
+import { OPEN_BOOK, openBook as openInReader, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
-import { parsePages, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
+import { pageCount, pagesLabel, pageWeights, topicRanges, topicWeight } from "./scanTopics";
+import { bookPageTexts, matchTopics, parsePages, parseTopicList, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
 import { OPEN_CARDS, OPEN_CARDS_KEY, OPEN_DECK_KEY } from "../practice/reminders";
 import { findDeck, readCards } from "../practice/cards";
 import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, focused, learnedPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
+import { addReviews, reviewIdeas, topicReading, type Idea } from "./plan";
+import { cleanTitle, markKey, readMarks } from "../studies/progress";
+import { RatePick } from "../studies/RatePick";
+import { trf } from "../hospital/words";
+import { readRemind, writeRemind } from "../notify/plan";
+import { bumpMax } from "../achievements/engine";
 import "./planner.css";
 import { tr } from "../i18n";
 
@@ -102,6 +109,9 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
     [scan, setScan] = useState({ pages: 0, which: "1-4", busy: false, note: "" }),
     [reading, setReading] = useState(""),
     [pasted, setPasted] = useState(""),
+    [list, setList] = useState(""),
+    [testNote, setTestNote] = useState(""),
+    [listNote, setListNote] = useState(""),
     [lastPage, setLastPage] = useState(""),
     [title, setTitle] = useState(""),
     [minutes, setMinutes] = useState("60"),
@@ -165,9 +175,33 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
   function addBook() {
     const have = new Set(topics.filter(t => t.fileId === bookId).map(t => t.title.toLowerCase()));
     add(picked.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
-      id: newId("P-"), title: t.title.trim(), fileId: bookId, ref: t.ref, from: t.from, to: t.to,
-      minutes: t.questions ? Math.max(1, Math.round(t.questions * mpq)) : t.from && t.to ? fromPages(t.from, t.to) : 60,
+      id: newId("P-"), title: t.title.trim(), fileId: bookId, ref: t.ref, from: t.from, to: t.to, ...(t.ranges ? { ranges: t.ranges } : {}),
+      minutes: t.questions ? Math.max(1, Math.round(t.questions * mpq)) : t.from && t.to ? Math.round(pageCount(t) * mpp) : 60,
     })));
+  }
+  /** The student's own list of topics (copied from anywhere): look each one up in the chosen book, tick the ones found with their pages here. */
+  const plannedTitles = topics.filter(t => t.fileId === bookId).map(t => t.title.trim().toLowerCase());
+  async function findList() {
+    const wanted = parseTopicList(list);
+    if (!bookId) return setListNote(tr("Choose a book above first."));
+    if (!wanted.length) return setListNote(tr("Write or paste your topics first, one per line."));
+    setListNote(tr("Reading your book…"));
+    try {
+      const f = await loadFile(bookId), book = f && await bookPageTexts(f);
+      if (!book) return setListNote(tr("Could not read this book."));
+      const texts = book.texts;
+      if (book.scanned && !wanted.every(t => t.ranges)) return setListNote(tr("This book has no text to search (scanned). Use Read with AI, add topics by hand, or give each topic a PDF (53-59) line."));
+      const topics = matchTopics(wanted, texts), hit = topics.filter(t => t.from), miss = topics.filter(t => !t.from);
+      const have = new Set(plannedTitles);
+      const weights = pageWeights(texts); // dense pages take longer, light ones less
+      add(hit.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
+        id: newId("P-"), title: t.title.trim(), fileId: bookId, from: t.from, to: t.to, ...(t.ranges ? { ranges: t.ranges } : {}), minutes: Math.max(1, Math.round(pageCount(t) * mpp * topicWeight(t, weights))),
+      })));
+      setList(miss.map(t => t.title).join("\n"));
+      setListNote(hit.length
+        ? tr("Added {n} topics with their pages to the plan below. Time follows how dense their pages are.").replace("{n}", String(hit.length)) + (miss.length ? " " + tr("Not found in your book (kept here): {names}").replace("{names}", miss.map(t => t.title).join(" | ")) : "")
+        : tr("None of these topics were found in this book."));
+    } catch { setListNote(tr("Could not read this book.")); }
   }
   function addPasted() {
     const last = Math.max(+lastPage || 0, ...entries.map(e => e.page));
@@ -206,6 +240,20 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
           </select>
           <small>{tr("The plan learns your real speed from the time you spend on each page in the reader, and offers to adjust.")}</small>
         </label>
+        <div className="pl-speedtest">
+          <b>{tr("Speed test")}</b>
+          <small>{tr("Read 3 or more pages of your book the way you really study, then come back and press Check. The plan is built on your own minutes a page.")}</small>
+          <div className="pl-row">
+            <button type="button" disabled={!bookId} onClick={() => openInReader(bookId, Math.max(1, topics.find(t => t.fileId === bookId)?.from ?? 1))}>{tr("Start the test in the reader")}</button>
+            <button type="button" disabled={!bookId} onClick={() => {
+              const r = measuredPace(readPageTimes(bookId), mpp);
+              if (!r) return setTestNote(tr("Not enough yet: read at least 3 pages for 30 seconds or more each."));
+              setPace(String(r.pace)); bumpMax(localStorage, "plan.speed", 1);
+              setTestNote(tr("You take about {m} min a page ({n} pages). Pace set to ×{p}.").replace("{m}", String(r.minutes)).replace("{n}", String(r.pages)).replace("{p}", String(r.pace)));
+            }}>{tr("Check my result")}</button>
+          </div>
+          <small role="status">{bookId ? testNote : tr("Choose a book in Content first.")}</small>
+        </div>
         <div className="pl-row">
           <label>{tr("Hours per day")}<input type="number" min="0.25" max="16" step="0.25" value={daily} onChange={e => setDaily(e.target.value)} /></label>
           <label>{tr("Revision before exam (%)")}<input type="number" min="0" max="50" step="5" value={revision} onChange={e => setRevision(e.target.value)} /></label>
@@ -272,16 +320,19 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
                   <button type="button" onClick={() => setMany(shown.map(x => x.i), true)}>{tr("All")}{q ? ` (${shown.length})` : ""}</button>
                   <button type="button" onClick={() => setMany(shown.map(x => x.i), false)}>{tr("None")}</button>
                 </div>
-                <small>{tr("Click a topic to pick it")}{found.length > 8 ? " · " + tr("Shift-click to pick a range.") : ""} · {tr("Double-click a name to rename it.")}</small>
+                <small>{tr("On a tablet: hold the ⠿ handle and drag up or down to pick many topics.")} {tr("Click a topic to pick it")}{found.length > 8 ? " · " + tr("Shift-click to pick a range.") : ""} · {tr("Double-click a name to rename it.")}</small>
                 <ol>
                   {shown.map(({ t, i }) => (
-                    <li key={i} className={t.on ? "on" : "off"}
+                    <li key={i} data-i={i} className={t.on ? "on" : "off"}
                       onPointerDown={e => { if (e.button !== 0 || (e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).type !== "checkbox" && !(e.target as HTMLInputElement).readOnly) return; guard.current = true; shift.current = e.shiftKey; brush.current = !t.on; toggle(i, !t.on); }}
                       onPointerEnter={e => { if (brush.current !== null && e.buttons === 1 && found[i].on !== brush.current) { setMany([i], brush.current); anchor.current = i; } }}>
+                      <span className="pl-grip" role="presentation" title={tr("Hold and drag down to pick many")}
+                        onPointerDown={e => { e.stopPropagation(); guard.current = true; brush.current = !t.on; toggle(i, !t.on); }}
+                        onPointerMove={e => { if (brush.current === null) return; const r = document.elementFromPoint(e.clientX, e.clientY)?.closest("li[data-i]"), j = r ? Number(r.getAttribute("data-i")) : -1; if (j >= 0 && found[j].on !== brush.current) setMany([j], brush.current); }}>⠿</span>
                       <input type="checkbox" aria-label={`${tr("Use")} ${t.title}`} checked={t.on} onChange={e => { if (guard.current) return; shift.current = false; toggle(i, e.target.checked); }} />
                       <input aria-label={tr("Topic name")} maxLength={120} value={t.title} readOnly={editing !== i} autoFocus={editing === i} title={tr("Double-click to rename")}
                         onDoubleClick={() => setEditing(i)} onBlur={() => setEditing(-1)} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} onChange={e => setFound(found.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                      <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${t.from}–${t.to} · ${hours(fromPages(t.from, t.to!))}` : ""}</small>
+                      <small>{t.questions ? `${t.questions} questions · ${hours(Math.round(t.questions * mpq))}` : t.from ? `p. ${pagesLabel(topicRanges(t))} · ${hours(Math.round(pageCount(t) * mpp))}` : ""}</small>
                     </li>
                   ))}
                   {!shown.length && <li className="off"><small>{tr("No topic matches.")}</small></li>}
@@ -309,7 +360,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
         <ol className="pl-topics">
           {topics.map(t => (
             <li key={t.id}>
-              <span>{t.title}{t.from ? <small> · p. {t.from}–{t.to}</small> : null}</span>
+              <span>{t.title}{t.from ? <small> · p. {pagesLabel(topicRanges(t))}</small> : null}</span>
               <input aria-label={`Minutes for ${t.title}`} type="number" min="1" value={t.minutes}
                 onChange={e => setTopics(topics.map(x => (x.id === t.id ? { ...x, minutes: Math.max(1, Math.round(+e.target.value || 1)) } : x)))} />
               <small>{tr("min")}</small>
@@ -319,6 +370,16 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
         </ol>
         {!!topics.length && <small>{topics.length} topics · {hours(topics.reduce((a, t) => a + t.minutes, 0))} of study</small>}
       </section>
+
+      <details className="pl-card pl-listcard" open>
+        <summary><h2><BookOpen /> {tr("Your book's topics")}</h2></summary>
+        <small>{tr("Write or paste the topics you need, one per line. Add a line PDF (53-59) under a topic to give its pages in your PDF; otherwise the site finds the topic inside your book above.")}</small>
+        <textarea rows={6} value={list} placeholder={"Ectopic pregnancy\nPreeclampsia\nPlacenta previa"} onChange={e => setList(e.target.value)} aria-label={tr("Your book's topics")} />
+        <div className="pl-row">
+          <button type="button" className="pl-primary" disabled={!list.trim()} onClick={findList}>{tr("Find them in my book and add to the plan")}</button>
+        </div>
+        <p role="status" className="pl-hint">{listNote}</p>
+      </details>
 
       <div className="pl-actions">
         <p role="alert">{error}</p>
@@ -343,6 +404,9 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
   const byDay = (d: string) => plan.tasks.filter(t => t.day === d);
   const missed = plan.tasks.filter(t => !t.done && t.day < now).length;
   const left = daysBetween(now, plan.examDate);
+  const [remind, setRemind] = useState(readRemind);
+  const bookTimes = Object.fromEntries(plan.topics.flatMap(t => t.fileId ? [[t.fileId, readPageTimes(t.fileId)]] : [])), speedBook = plan.topics.find(t => t.fileId);
+  const mine = measuredPace(Object.fromEntries(Object.values(bookTimes).flatMap(o => Object.values(o)).map((v, i) => [i + 1, v])), 1), fit = learnedPace(plan, bookTimes, 3);
   const learned = plan.mode === "auto" ? learnedPace(plan, Object.fromEntries(plan.topics.flatMap(t => t.fileId ? [[t.fileId, readPageTimes(t.fileId)]] : []))) : null, cur = plan.pace ?? 1;
   const check = plan.mode === "auto" ? replan(plan, now) : null; // only for the "does it fit" warning
   // Moving a task or changing its time is the student's own decision: Replan keeps it (pinned).
@@ -440,6 +504,18 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
         <Ring value={studyTotal ? focusTotal / studyTotal : 0} big={hours(focusTotal)} small="in Focus Lab" tone="mint" />
         <div className="pl-head-opts">
         <div className="pl-tiles">
+        {speedBook && <div className="pl-review-days pl-speedtile">
+          <b>{tr("Your reading speed")}</b>
+          <small>{mine ? tr("You take about {m} min a page ({n} pages measured). The plan uses ×{p}.").replace("{m}", String(mine.minutes)).replace("{n}", String(mine.pages)).replace("{p}", String(plan.pace ?? 1)) : tr("Not measured yet. Read 3 pages in the reader (30 seconds or more each); the reader times every page.")}</small>
+          <div className="pl-row">
+            <button type="button" onClick={() => openInReader(speedBook.fileId!, speedBook.from)}>{tr("Start a test in the reader")}</button>
+            {fit !== null && fit !== (plan.pace ?? 1) && <button type="button" onClick={() => { bumpMax(localStorage, "plan.speed", 1); const p = { ...plan, pace: fit }; update(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p); }}>{tr("Use my speed (×{p})").replace("{p}", String(fit))}</button>}
+          </div>
+        </div>}
+        <label className="pl-review-days">{tr("Remind me at")}
+          <input type="time" value={remind} onChange={e => { setRemind(e.target.value); writeRemind(e.target.value); if (e.target.value && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission(); }} />
+          <small>{tr("The bell tells you about the day's tasks at this time, while the site is open.")}</small>
+        </label>
         <label className="pl-review-days">Hours a day (most)
           <input type="number" min="0.25" max="16" step="0.25" defaultValue={plan.dailyMinutes / 60}
             onBlur={e => { const m = Math.round(+e.target.value * 60); if (m >= 15 && m <= 960 && m !== plan.dailyMinutes) update({ ...plan, dailyMinutes: m }); else e.target.value = String(plan.dailyMinutes / 60); }} />
@@ -467,6 +543,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
         </p>)}
       {!!check?.short && <p className="pl-warn" role="alert">The content does not fit before the revision days: {hours(check.short)} are left out. About {hours(check.need)} a day would fit it, or move the exam date or drop topics.</p>}
       {missed > 0 && <Backlog plan={plan} now={now} name={name} update={update} />}
+      <ReviewIdeas ideas={reviewIdeas(plan, now, known(plan))} name={name} add={list => { const p = addReviews(plan, list, now), had = new Set(plan.tasks.map(t => t.id)); update(p); const first = p.tasks.find(t => !had.has(t.id)); if (first) setTimeout(() => showDay(first.day)); }} />
       {plan.mode === "manual" && !plan.tasks.length && <p className="pl-hint">Your own plan: drag a topic from Topics onto a day (or use Add a task on a day), or let MEDQUEST fill the plan.</p>}
 
       <div className="pl-grid">
@@ -495,7 +572,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
           <ul className="pl-progress">
             {plan.topics.map(t => {
               const book = t.fileId && t.from && t.to ? readBook(t.fileId) : null;
-              const spent = fx.byTopic[t.id] ?? 0;
+              const spent = fx.byTopic[t.id] ?? 0, rd = t.fileId ? topicReading(t, readPageTimes(t.fileId)) : null;
               return (
                 <li key={t.id} className={unplaced(plan, t.id) ? "pl-drag-topic" : ""} draggable={!!unplaced(plan, t.id)}
                   onDragStart={e => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", t.id); setDragTopic(t.id); }} onDragEnd={() => { setDragTopic(""); setOver(""); }}>
@@ -503,7 +580,8 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
                   <progress max={t.minutes} value={Math.min(spent, t.minutes)} aria-label={`${t.title}: focus minutes of planned`} />
                   <button className="pl-delete" aria-label={`Remove topic ${t.title}`} title={tr("Remove this topic and its tasks")}
                     onClick={() => { if (confirm(`Remove "${t.title}" and its tasks from this plan?`)) update({ ...plan, topics: plan.topics.filter(x => x.id !== t.id), tasks: plan.tasks.filter(x => x.topicId !== t.id) }); }}><Trash2 /></button>
-                  <small>{hours(spent)} focused of {hours(t.minutes)}{unplaced(plan, t.id) ? ` · ${hours(unplaced(plan, t.id))} not on a day yet` : ""}{book ? ` · ${book.read.filter(n => n >= t.from! && n <= t.to!).length}/${t.to! - t.from! + 1} pages` : ""}</small>
+                  <small>{hours(spent)} focused of {hours(t.minutes)}{unplaced(plan, t.id) ? ` · ${hours(unplaced(plan, t.id))} not on a day yet` : ""}{book ? ` · ${book.read.filter(n => topicRanges(t).some(([x, y]) => n >= x && n <= y)).length}/${pageCount(t)} pages` : ""}{rd ? <><br />{tr("Reading history")}: {tr("{m} in the reader, {n} pages, {p} min a page").replace("{m}", hours(rd.minutes)).replace("{n}", String(rd.pages)).replace("{p}", String(rd.perPage))}</> : null}</small>
+                  <RatePick id={rateKey(t)} title={t.title} changed={() => update({ ...plan })} />
                 </li>
               );
             })}
@@ -511,6 +589,35 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
         </section>
       </div>
     </div>
+  );
+}
+
+/** A lecture's mark key: shared with My Studies when it comes from a book's topics, its own otherwise. */
+const rateKey = (t: PlanTopic) => (t.fileId && t.ref ? markKey(t.fileId, t.ref) : markKey("plan", t.id));
+/** What the student said about each lecture, and when they last read a page of it or marked it. */
+function known(plan: Plan) {
+  const marks = readMarks(localStorage), books = Object.fromEntries(plan.topics.flatMap(t => (t.fileId ? [[t.fileId, readPageSeen(t.fileId)]] : [])));
+  return Object.fromEntries(plan.topics.map(t => {
+    const m = marks[rateKey(t)] ?? {}, seen = t.fileId ? topicRanges(t).flatMap(([a, b]) => Object.entries(books[t.fileId!]).filter(([n]) => +n >= a && +n <= b).map(([, ms]) => ms)) : [];
+    return [t.id, { rate: m.rate, last: Math.max(0, m.rated ?? 0, m.studied ?? 0, m.mastered ?? 0, ...seen) || undefined }];
+  }));
+}
+const whyText = (i: Idea) => (i.why === "hard" ? tr("You said it's hard") : i.why === "half" ? tr("You said so-so") : trf("Not opened for {n} days", { n: i.days }));
+/** Lectures worth a review now. Nothing changes until the student adds one. */
+function ReviewIdeas({ ideas, name, add }: { ideas: Idea[]; name: (id: string) => string; add: (list: Idea[]) => void }) {
+  if (!ideas.length) return null;
+  return (
+    <section className="pl-card pl-ideas" aria-label={tr("Review these next")}>
+      <div className="pl-bl-head">
+        <span className="pl-bl-icon"><RefreshCw /></span>
+        <div><h3>{tr("Review these next")}</h3><small>{tr("From your own rating and the lectures you left for long.")}</small></div>
+        {ideas.length > 1 && <button className="pl-primary" onClick={() => add(ideas)}><Plus /> {tr("Add all to my plan")}</button>}
+      </div>
+      <ul>{ideas.map(i => (
+        <li key={i.topicId}><span><b data-own>{cleanTitle(name(i.topicId))}</b><small className={"pl-why-" + i.why}>{whyText(i)}</small></span>
+          <button onClick={() => add([i])} aria-label={trf("Add a review of {t}", { t: name(i.topicId) })}><Plus /> {tr("Add review")}</button></li>
+      ))}</ul>
+    </section>
   );
 }
 

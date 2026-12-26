@@ -6,6 +6,7 @@ import { WALLET_EVENT } from "../economy/wallet";
 import { href } from "../navigation";
 import { readReviews, reviewOf, REVIEW_FOCUS } from "./review";
 import { claimStudy, rewardFor, type Reward } from "./rewards";
+import { RatePick } from "./RatePick";
 import { usePan } from "./usePan";
 import { bodySize, cleanTitle, wrapTitle, examsByTopic, galaxyLayout, linkedTo, markKey, percent, readLinks, sections, setMark, toggleLink, type Lecture } from "./progress";
 import { tr } from "../i18n";
@@ -177,6 +178,7 @@ export default function KnowledgeMap({ book, list, plans, changed }: {
               <span className={sel.studied ? "on studied" : ""}><Check /> {sel.studied ? tr("Studied") : trf("Not studied yet · +{n} coins", { n: rewardFor("studied", sel.pages).coins })}</span>
               <span className={sel.mastered ? "on mastered" : ""}><Star /> {sel.mastered ? tr("Mastered") : trf("Not mastered · +{n} coins", { n: rewardFor("mastered", sel.pages).coins })}</span>
             </div>
+            <RatePick key={sel.id} id={key(sel.id)} title={cleanTitle(sel.title)} changed={changed} />
             {paid?.id === sel.id && <p className="km-reward" role="status">{trf("+{n} coins · +{x} XP", { n: paid.r.coins, x: paid.r.xp })}</p>}
             {(exams[sel.id] ?? []).map(x => <p key={x.id} className="km-exam" style={{ "--exam": examColor(x.color) } as React.CSSProperties}>{x.exam} · {fmtDay(x.examDate)}</p>)}
             <div className="km-links">

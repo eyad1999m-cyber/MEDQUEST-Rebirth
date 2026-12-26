@@ -2,7 +2,7 @@
 // Pure functions plus localStorage, so the algorithm runs in node tests.
 
 /** fileId/ref/from/to link a topic to a book topic in the reader (ref is its id; pages read count as progress). */
-export type PlanTopic = { id: string; title: string; minutes: number; fileId?: string; ref?: string; from?: number; to?: number };
+export type PlanTopic = { id: string; title: string; minutes: number; fileId?: string; ref?: string; from?: number; to?: number; /** separate page ranges of the same lecture; from/to are the first start and the last end */ ranges?: [number, number][] };
 export type TaskKind = "study" | "review" | "revision";
 /** day: local date "YYYY-MM-DD". */
 /** pinned: the student placed or changed it by hand, so Replan keeps it where it is. */
@@ -226,15 +226,34 @@ export function tickFromSessions(plan: Plan, sessions: { topic: string; complete
 
 /** Pace the student's own reading points to: seconds kept on pages of the plan's lectures against the minutes the book's
  *  size gives those pages. times: fileId -> page -> seconds. null until 10 pages are measured (too little to learn from). */
-export function learnedPace(plan: Plan, times: Record<string, Record<number, number>>) {
+export function learnedPace(plan: Plan, times: Record<string, Record<number, number>>, minPages = 10) {
   let pages = 0, planned = 0, real = 0;
   for (const t of plan.topics) {
-    if (!t.fileId || !t.from || !t.to) continue;
-    const size = t.to - t.from + 1, perPage = t.minutes / size;
-    for (let n = t.from; n <= t.to; n++) { const s = times[t.fileId]?.[n]; if (s) { pages++; planned += perPage; real += s / 60; } }
+    const rs = t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to]] : [];
+    if (!t.fileId || !rs.length) continue;
+    const perPage = t.minutes / rs.reduce((a, [x, y]) => a + y - x + 1, 0);
+    for (const [x, y] of rs) for (let n = x; n <= y; n++) { const s = times[t.fileId]?.[n]; if (s) { pages++; planned += perPage; real += s / 60; } }
   }
-  if (pages < 10 || planned <= 0) return null;
+  if (pages < minPages || planned <= 0) return null;
   return Math.round(Math.min(2.5, Math.max(0.5, real / planned)) * 20) / 20;
+}
+
+/** The student's own speed from a book's page times (seconds per page in the reader): minutes a page by the median of pages kept open
+ *  at least 30 s, and the pace that makes the plan use it (minutes a page over the plan's minutes per page). null under 3 such pages. */
+export function measuredPace(times: Record<number, number>, minutesPerPage: number) {
+  const m = Object.values(times).filter(s => s >= 30).map(s => s / 60).sort((a, b) => a - b);
+  if (m.length < 3 || !(minutesPerPage > 0)) return null;
+  const minutes = m[(m.length - 1) >> 1];
+  return { pages: m.length, minutes: Math.round(minutes * 10) / 10, pace: Math.round(Math.min(2.5, Math.max(0.5, minutes / minutesPerPage)) * 20) / 20 };
+}
+
+/** Reading history of one lecture: reader time on the pages of its ranges (pages kept open 30 s or more only). null when none. */
+export function topicReading(t: { from?: number; to?: number; ranges?: [number, number][] }, times: Record<number, number>) {
+  const ranges = t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to]] : [];
+  const secs = Object.entries(times).filter(([n, s]) => s >= 30 && ranges.some(([a, b]) => +n >= a && +n <= b)).map(([, s]) => s);
+  if (!secs.length) return null;
+  const total = secs.reduce((a, s) => a + s, 0) / 60;
+  return { pages: secs.length, minutes: Math.round(total), perPage: Math.round((total / secs.length) * 10) / 10 };
 }
 
 /** Focus Lab minutes spent on the plan's lectures (session topic = lecture title), per day and per lecture. */
@@ -248,4 +267,39 @@ export function focused(plan: Plan, sessions: { topic: string; minutes: number; 
     byTopic[id] = (byTopic[id] ?? 0) + s.minutes;
   }
   return { byDay, byTopic };
+}
+
+/** Why a lecture is worth a review now: the student's own rating, or not opened for STALE_DAYS (days: how long). */
+export type Idea = { topicId: string; why: "hard" | "half" | "stale"; days: number };
+export const STALE_DAYS = 14;
+/** Days to leave a lecture alone after a review of it, by reason. */
+const GAP = { hard: 2, half: 5, stale: STALE_DAYS };
+/** Reviews to suggest, hardest first. known: per topic id, the student's rating and when the lecture was last read or rated (ms).
+ *  Nothing is suggested when a review is already planned within the gap, or was ticked done within it. */
+export function reviewIdeas(plan: Plan, now: string, known: Record<string, { rate?: "got" | "half" | "hard"; last?: number }>): Idea[] {
+  if (now >= plan.examDate) return [];
+  const order = ["hard", "half", "stale"];
+  return plan.topics.flatMap((t): Idea[] => {
+    const { rate, last } = known[t.id] ?? {}, mine = plan.tasks.filter(x => x.topicId === t.id);
+    const seen = [...mine.filter(x => x.done).map(x => x.day), ...(last ? [dayKey(new Date(last))] : [])].sort().at(-1), days = seen ? Math.max(0, daysBetween(seen, now)) : 0;
+    const why = rate === "hard" || rate === "half" ? rate : days >= STALE_DAYS ? "stale" : null;
+    if (!why) return [];
+    const near = (d: string) => Math.abs(daysBetween(now, d)) < GAP[why];
+    if (mine.some(x => x.kind !== "study" && near(x.day) && (x.done || x.day >= now))) return [];
+    return [{ topicId: t.id, why, days }];
+  }).sort((a, b) => order.indexOf(a.why) - order.indexOf(b.why) || b.days - a.days);
+}
+/** Puts the suggested reviews on the plan, each on the first study day with room under the daily time (the emptiest of the next 7 when none has).
+ *  Pinned, so Replan keeps them. */
+export function addReviews(plan: Plan, ideas: Idea[], now: string): Plan {
+  const days = studyDays(now > plan.start ? now : plan.start, plan.examDate, plan.offDays), tasks = [...plan.tasks];
+  const load = (d: string) => tasks.filter(t => t.day === d).reduce((a, t) => a + t.minutes, 0);
+  for (const i of ideas) {
+    const topic = plan.topics.find(t => t.id === i.topicId);
+    if (!topic || !days.length) continue;
+    const minutes = Math.max(10, Math.round(topic.minutes * (i.why === "hard" ? 0.2 : 0.1)));
+    const day = days.find(d => load(d) + minutes <= plan.dailyMinutes) ?? days.slice(0, 7).reduce((a, d) => (load(d) < load(a) ? d : a));
+    tasks.push({ id: newId("K-"), topicId: topic.id, day, kind: "review", minutes, pinned: true });
+  }
+  return { ...plan, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
 }

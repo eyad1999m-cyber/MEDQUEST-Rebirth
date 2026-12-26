@@ -56,7 +56,7 @@ const inside = (m: Box, w: OcrWord) => w.x + w.w / 2 >= m.x && w.x + w.w / 2 <= 
 
 /** Words as boxes on the picture: drag a rectangle (or click a word) to choose the words inside it. Dragging a box does not follow the reading order, so it works on columns and drawings too. */
 function Picker({ words, chosen, choose }: { words: OcrWord[]; chosen: number[]; choose: (i: number[]) => void }) {
-  const box = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<{ id: number; x0: number; y0: number; x1: number; y1: number } | null>(null); // id: the pointer that drags, so a resting palm does not change the box
   const at = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   const pick = (d: { x0: number; y0: number; x1: number; y1: number }) => {
     const click = Math.abs(d.x1 - d.x0) < 0.004 && Math.abs(d.y1 - d.y0) < 0.004, pad = click ? 0.004 : 0;
@@ -69,10 +69,10 @@ function Picker({ words, chosen, choose }: { words: OcrWord[]; chosen: number[];
   };
   return (
     <div ref={box} className="ig-picker"
-      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); const p = at(e); setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); }}
-      onPointerMove={e => { if (drag) { const p = at(e); setDrag({ ...drag, x1: p.x, y1: p.y }); } }}
-      onPointerUp={e => { if (drag) { const p = at(e); choose(pick({ ...drag, x1: p.x, y1: p.y })); setDrag(null); } }}
-      onPointerCancel={() => setDrag(null)}>
+      onPointerDown={e => { if (drag && e.pointerType === "touch") return; e.currentTarget.setPointerCapture(e.pointerId); const p = at(e); setDrag({ id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y }); }}
+      onPointerMove={e => { if (drag?.id === e.pointerId) { const p = at(e); setDrag({ ...drag, x1: p.x, y1: p.y }); } }}
+      onPointerUp={e => { if (drag?.id === e.pointerId) { const p = at(e); choose(pick({ ...drag, x1: p.x, y1: p.y })); setDrag(null); } }}
+      onPointerCancel={e => { if (drag?.id === e.pointerId) setDrag(null); }}>
       {chosen.map(i => <i key={i} className="ig-chosen" style={{ left: words[i].x * 100 + "%", top: words[i].y * 100 + "%", width: words[i].w * 100 + "%", height: words[i].h * 100 + "%" }} />)}
       {drag && <i className="ig-marquee" style={{ left: Math.min(drag.x0, drag.x1) * 100 + "%", top: Math.min(drag.y0, drag.y1) * 100 + "%", width: Math.abs(drag.x1 - drag.x0) * 100 + "%", height: Math.abs(drag.y1 - drag.y0) * 100 + "%" }} />}
     </div>
