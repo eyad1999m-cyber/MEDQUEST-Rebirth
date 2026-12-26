@@ -44,7 +44,7 @@ export function RoomShop() {
         <div className="shop-themes">
           {(Object.keys(themes) as Theme[]).map((t) => (
             <article key={t} className="shop-card">
-              <img src={art(t)} alt="" />
+              <img decoding="async" src={art(t)} alt="" />
               <div><b>{themes[t]}</b>{themePrices[t] === 0 ? <span className="shop-owned"><Check /> {tr("Free")}</span> : tag(t, themes[t])}</div>
             </article>
           ))}
@@ -56,7 +56,7 @@ export function RoomShop() {
         <div className="shop-items">
           {(Object.keys(items) as Item[]).map((it) => (
             <article key={it} className={`shop-card${it.endsWith("premium") ? " premium" : ""}`}>
-              <img src={art(it)} alt="" />
+              <img decoding="async" src={art(it)} alt="" />
               <div><b>{items[it].name}</b>{tag(it, items[it].name)}</div>
             </article>
           ))}
@@ -68,7 +68,7 @@ export function RoomShop() {
         <div className="shop-items">
           {(Object.keys(chairs) as Chair[]).map((c) => (
             <article key={c} className="shop-card">
-              <img src={art(chairArt(c))} alt="" />
+              <img decoding="async" src={art(chairArt(c))} alt="" />
               <div><b>{chairs[c].name}</b>{desk.chairs.includes(c)
                 ? <span className="shop-owned"><Check /> {tr("Owned")}</span>
                 : buyBtn(`chair-${c}`, chairs[c].name)}</div>

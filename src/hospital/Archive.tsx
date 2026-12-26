@@ -58,7 +58,7 @@ export default function Archive({ visiting }: { visiting?: Outcome[] } = {}) {
     ];
     return (
       <div className="tome-page hs-tome" dir={dir()} aria-live="polite">
-        <div className="hs-photo">{portrait(p, "stand").map(src => <img key={src} src={src} alt="" />)}</div>
+        <div className="hs-photo">{portrait(p, "stand").map(src => <img decoding="async" key={src} src={src} alt="" />)}</div>
         <h3>{p.name}</h3>
         <p>{trf("Patient no. {n}", { n: String(r.patient + 1).padStart(4, "0") })}</p>
         <b className={"hs-stamp " + r.state.split(" ")[0].toLowerCase()}>{tr(r.state)}</b>

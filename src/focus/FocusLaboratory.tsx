@@ -510,7 +510,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const tube = (
     <span className="tube-stack">
       {stages.map((n, i) => (
-        <img
+        <img decoding="async"
           key={n}
           src={art(n)}
           alt=""
@@ -644,7 +644,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     const stand = Array.from({ length: 6 }, (_, i) => samples.find(s => s.page === pageNumber && s.shelf === shelfNumber && s.slot === i && s.id !== held));
     return (
       <div data-cabinet-page={pageNumber} data-cabinet-shelf={shelfNumber} className={`rack stand ${className}`}>
-        <img className="rack-frame" src={art("rack")} alt="" />
+        <img decoding="async" className="rack-frame" src={art("rack")} alt="" />
         {stand.map((s, i) => s ? (
           <button
             key={s.id}
@@ -657,7 +657,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
             style={{ "--slot": i } as React.CSSProperties}
             onClick={() => { select(s.id); setDraft(null); detailDialog.current?.showModal(); }}
           >
-            <img src={art(origin(s) ? "sample-" + origin(s) : "sample")} alt="" />
+            <img decoding="async" src={art(origin(s) ? "sample-" + origin(s) : "sample")} alt="" />
             <PaperLabel sample={s} inTransfer={s.id === arriving} compact />
           </button>
         ) : (
@@ -841,23 +841,23 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
               >
                 <div ref={chamber} className="bl-body" data-spinning={active && timer.running}>
                   <i className="bl-shadow" />
-                  <img className="base" src={art("body")} alt={tr("Centrifuge")} />
+                  <img decoding="async" className="base" src={art("body")} alt={tr("Centrifuge")} />
                   <div className="bl-ellipse" style={machineLayers.rotor}>
                     <div ref={rotor} className="bl-wheel">
-                      <img src={art("rotor")} alt="" />
+                      <img decoding="async" src={art("rotor")} alt="" />
                     </div>
-                    <img className="bl-blur" src={art("rotor-blur")} alt="" />
+                    <img decoding="async" className="bl-blur" src={art("rotor-blur")} alt="" />
                   </div>
                   {(active || last || ["braking", "opening", "reveal", "transfer", "waiting"].includes(stage)) &&
                     (last && stage === "idle" ? [-1] : [1, -1]).map(side => <div key={side} className={"slot-tube " + (side === 1 ? "specimen" : "balance") + (side === 1 && picked ? " picked" : "")} style={{ "--side": side } as React.CSSProperties}
                       {...(side === 1 && held ? { role: "button", tabIndex: 0, "aria-pressed": picked, "aria-label": "Pick up the finished sample",
                         onClick: () => pick(p => !p), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(p => !p); } } } : {})}>
                       <span className="rotor-vial">
-                        {side === 1 && !last ? tube : <img src={art(side === -1 ? "tube" : origin(last!) ? "sample-" + origin(last!) : "sample")} alt={side === -1 ? "Balancing tube" : "Study sample"} />}
+                        {side === 1 && !last ? tube : <img decoding="async" src={art(side === -1 ? "tube" : origin(last!) ? "sample-" + origin(last!) : "sample")} alt={side === -1 ? "Balancing tube" : "Study sample"} />}
                       </span>
                     </div>)}
                   <span className="bl-mist" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map(i => <i key={i} style={{ "--i": i, "--order": i * 3 % 8 } as React.CSSProperties} />)}</span>
-                  <img className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
+                  <img decoding="async" className="lid" style={machineLayers.lid} src={art("lid")} alt="" />
                   <i className="lcd-ring" />
                   <div className="screen" style={machineLayers.clock} title={status}><b>{time}</b></div>
                   <span className="lcd-mode" style={machineLayers.mode}>{timer.phase ? "BREAK TIME" : "FOCUS TIME"}</span>
@@ -876,7 +876,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                               : !active
                         }
                         onClick={[askStart, pauseOrResume, stop][i]}
-                      ><img src={art(["key-start", "key-pause", "key-stop"][i])} alt="" /></button>
+                      ><img decoding="async" src={art(["key-start", "key-pause", "key-stop"][i])} alt="" /></button>
                     ))}
                   </div>
                 </div>
@@ -913,7 +913,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   {active || last ? (
                     tube
                   ) : (
-                    <img src={art("tube")} alt={tr("Empty sample tube")} />
+                    <img decoding="async" src={art("tube")} alt={tr("Empty sample tube")} />
                   )}
                   <div>
                     <b>{tr("Plasma")}</b>
@@ -935,9 +935,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                         disabled={!door || !!arriving || !!pageMotion} onClick={() => goToPage(next)}>
                         <b className="rear-number">{next + 1}</b>
                         <span className="rear-rack">
-                          <img src={art("rack")} alt="" />
+                          <img decoding="async" src={art("rack")} alt="" />
                           {samples.filter(s => s.page * 3 + s.shelf === next && s.id !== held).map(s => (
-                            <img key={s.id} className="rear-tube" src={art(origin(s) ? "sample-" + origin(s) : "sample")} alt="" style={{ "--slot": s.slot } as React.CSSProperties} />
+                            <img decoding="async" key={s.id} className="rear-tube" src={art(origin(s) ? "sample-" + origin(s) : "sample")} alt="" style={{ "--slot": s.slot } as React.CSSProperties} />
                           ))}
                         </span>
                       </button>
@@ -952,7 +952,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   <div className="cab-door">
                     {["left", "right"].map(side => (
                       <div key={side} className={"cab-leaf " + side}>
-                        <img src={art("door")} alt="" />
+                        <img decoding="async" src={art("door")} alt="" />
                         <button type="button" className={"cab-handle " + side}
                           aria-label={`${door ? tr("Close") : tr("Open")} cabinet (${side} handle)`}
                           aria-expanded={door} onClick={event => { event.stopPropagation(); toggleDoor(); }} />
@@ -1027,7 +1027,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <button type="button" onClick={() => setDraft(null)}>{tr("Cancel")}</button></div>
                   </form>}
                   {selected && <div className="sample-record">
-                    <img src={art(origin(selected) ? "tube-" + origin(selected) : "whole")} alt={tr("Blood sample tube")} />
+                    <img decoding="async" src={art(origin(selected) ? "tube-" + origin(selected) : "whole")} alt={tr("Blood sample tube")} />
                     <div>
                     <p className="sample-origin">{{ "": "Studied in the Focus Lab", room: "Studied in a study room", friends: `Studied with ${selected.friends} friend${selected.friends! > 1 ? "s" : ""} in a study room` }[origin(selected)]} · {selected.minutes} min</p>
                     <details className="sample-more"><summary>{tr("More details")} <ChevronDown /></summary>

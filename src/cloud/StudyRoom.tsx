@@ -318,15 +318,15 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
 
       <div className="room-body">
         <section className={`room-scene theme-${room.theme}`} aria-label={`Study room desk, ${themes[room.theme]}`}>
-          <img className="room-art" src={art(room.theme)} alt="" />
+          <img decoding="async" className="room-art" src={art(room.theme)} alt="" />
           <Weather theme={room.theme} />
-          {seatX.map((x, i) => <img key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art(seatChair(people[i], room.theme))} alt="" style={{ left: `${x}%` }} />)}
+          {seatX.map((x, i) => <img decoding="async" key={i} className={`room-chair${people[i] ? "" : " empty"}`} src={art(seatChair(people[i], room.theme))} alt="" style={{ left: `${x}%` }} />)}
           <div className="room-caption"><b>{room.name}</b><small>Max {seats} players · one desk</small></div>
           <div className="room-caption right"><b>{tr("Everyone focuses together")}</b>{room.i_am_host && <small className="room-host-chip"><Crown /> {tr("Host control")}</small>}</div>
           <div className={`room-timer ${p.phase}${p.paused ? " paused" : ""}${kind ? ` special ${kind}` : ""}${Date.now() - alertAt < 8000 ? " alert" : ""}`}>
             {Date.now() - alertAt < 8000 && <div className="room-alert" role="alert">{p.phase === "done" ? "Timer finished!" : "Round finished — take a break"}</div>}
             {kind
-              ? <img className="room-timer-art" src={art7} alt="" />
+              ? <img decoding="async" className="room-timer-art" src={art7} alt="" />
               : <svg viewBox="0 0 160 160" aria-hidden>
                   <circle cx="80" cy="80" r="70" className="track" />
                   <circle cx="80" cy="80" r="70" className="fill" strokeDasharray={`${ring * done} ${ring}`} />
@@ -349,9 +349,9 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
             </div>
           )}
           {people.slice(0, seats).map((x, i) => <Seat key={x.id} person={x} phase={p.phase} left={p.left} x={seatX[i]} />)}
-          <img className="room-desk" src={art(`desk-${room.theme}`)} alt="" />
+          <img decoding="async" className="room-desk" src={art(`desk-${room.theme}`)} alt="" />
           {people.slice(0, seats).flatMap((x, i) => deskSpots(x.items).map(([it, dx]) => (
-            <img key={`${x.id}${it}`} className={`room-item ${it.split("-")[0]}`} src={art(it)} alt={items[it].name}
+            <img decoding="async" key={`${x.id}${it}`} className={`room-item ${it.split("-")[0]}`} src={art(it)} alt={items[it].name}
               style={{ left: `${seatX[i] + dx}%`, width: `${items[it].width * 0.04}cqw` }} />
           )))}
           {people.slice(0, seats).map((x, i) => {
@@ -494,7 +494,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
                   const owned = loadDesk(localStorage).themes.includes(t);
                   return (
                     <button key={t} aria-pressed={room.theme === t} disabled={!owned} onClick={() => theme(t)} title={owned ? themes[t] : "Buy it in the Shop"}>
-                      <img src={art(t)} alt="" /><span>{owned ? themes[t] : <><Lock /> {themes[t]}</>}</span>
+                      <img decoding="async" src={art(t)} alt="" /><span>{owned ? themes[t] : <><Lock /> {themes[t]}</>}</span>
                     </button>
                   );
                 })}
@@ -548,7 +548,7 @@ function TimerCards({ owned, host, players, pick, onPick, active, grown, now }: 
       <button key={k} className={reason ? "locked" : "ready"} aria-pressed={pick === k} disabled={!!reason} onClick={() => onPick(k)} title={`${t.reward}, ${t.players}`}>
         <span className="tc-ring">
           <svg viewBox="0 0 72 72" aria-hidden><circle cx="36" cy="36" r={r} className="track" /><circle cx="36" cy="36" r={r} className="fill" strokeDasharray={`${c * f} ${c}`} /></svg>
-          <img src={art(`timers/${k}-${f >= 1 ? 7 : 6}`)} alt="" />
+          <img decoding="async" src={art(`timers/${k}-${f >= 1 ? 7 : 6}`)} alt="" />
         </span>
         <b>{t.name}{o?.qty ? ` ×${o.qty}` : ""}</b>
         <small>{reason || (o?.saved ? `Continue: ${o.saved} / ${t.goal} min` : `${t.goal} min · ${t.reward}`)}</small>
@@ -614,7 +614,7 @@ function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
             const on = desk.placed.includes(it);
             return (
               <button key={it} aria-pressed={on} className="owned" onClick={() => pick(it)} title={items[it].name}>
-                <img src={art(it)} alt="" />
+                <img decoding="async" src={art(it)} alt="" />
                 <span>{items[it].name}</span>
                 <small>{on ? tr("On desk") : tr("Place")}</small>
               </button>
@@ -626,7 +626,7 @@ function MyDesk({ onChange }: { onChange: (placed: Item[]) => void }) {
         <div className="room-shop">
           {(["", ...desk.chairs] as const).map((c) => (
             <button key={c || "room"} aria-pressed={desk.chair === c} className="owned" onClick={() => { wearChair(localStorage, c); setDesk(loadDesk(localStorage)); onChange(desk.placed); }}>
-              {c ? <img src={art(chairArt(c))} alt="" /> : <Armchair />}
+              {c ? <img decoding="async" src={art(chairArt(c))} alt="" /> : <Armchair />}
               <span>{c ? chairs[c].name : "Room's own chair"}</span>
               <small>{desk.chair === c ? "Seated" : "Sit here"}</small>
             </button>
@@ -650,7 +650,7 @@ function Seat({ person, phase, left, x }: { person: Person; phase: string; left:
         {person.online && person.activity && <small className="room-doing">{person.activity}</small>}
       </div>
       <canvas ref={bust} className="room-doctor" aria-label={`${person.full_name}'s doctor`} />
-      <img src={art(`legs-${look.gender === "female" && ["student", "resident", "blue", "navy", "burgundy"].includes(look.outfit) ? "f-" : ""}${look.outfit}`)} className="room-legs" alt="" />
+      <img decoding="async" src={art(`legs-${look.gender === "female" && ["student", "resident", "blue", "navy", "burgundy"].includes(look.outfit) ? "f-" : ""}${look.outfit}`)} className="room-legs" alt="" />
     </div>
   );
 }

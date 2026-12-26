@@ -28,7 +28,7 @@ export function Bestiary({ data = readBooks() }: { data?: BookData }) {
           const t = timers[k], n = done[k] ?? 0;
           return {
             id: k, name: tr(t.name), sub: `${t.goal} ${tr("min")} · ${tr(t.reward)} · ${tr(t.players)}`,
-            art: <img className={n ? "" : "unmet"} src={`./study-room/timers/${k}-7.webp`} alt="" />,
+            art: <img decoding="async" className={n ? "" : "unmet"} src={`./study-room/timers/${k}-7.webp`} alt="" />,
             feats: [["Finish it once", n >= 1], ["Finish it 5 times", n >= 5], ["Finish it 15 times", n >= 15]],
           };
         })} />

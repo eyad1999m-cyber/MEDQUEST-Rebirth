@@ -126,7 +126,7 @@ function Inside({ palace, save, back, unsaved }: { palace: Palace; save: (review
 
 function Fact({ s, color }: { s: Station; color: string }) {
   return <div className="mp-fact" dir="rtl" style={{ borderColor: color }}>
-    <img src={s.sprites.at(-1)!.src} alt="" />
+    <img decoding="async" src={s.sprites.at(-1)!.src} alt="" />
     <div><b>{s.fact}</b><p>{s.picture}</p><small>{trf("Page {n}", { n: s.page })}</small></div>
   </div>;
 }
@@ -137,8 +137,8 @@ function Scene({ palace, on, dim, ask, pins }: { palace: Palace; on: Station[]; 
   return (
     <div className="mp-scene">
       {palace.room === "room"
-        ? <div className="hs-scene"><RoomArt {...FIXED}>{PATIENT.map(src => <img key={src} className="hs-patient" src={src} alt="" />)}</RoomArt></div>
-        : <img className="mp-dept" src={tileArt(palace.room, 3)} alt="" />}
+        ? <div className="hs-scene"><RoomArt {...FIXED}>{PATIENT.map(src => <img decoding="async" key={src} className="hs-patient" src={src} alt="" />)}</RoomArt></div>
+        : <img decoding="async" className="mp-dept" src={tileArt(palace.room, 3)} alt="" />}
       <svg viewBox={`0 0 ${W} ${H}`} role={pins ? "img" : undefined} aria-label={pins ? on.map(s => `${s.n} ${s.at}`).join(", ") : undefined} aria-hidden={!pins || undefined}>
         {dim && <>
           <radialGradient id={id + "-g"}><stop offset=".6" /><stop offset="1" stopOpacity="0" /></radialGradient>

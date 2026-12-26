@@ -16,7 +16,7 @@ const useNarrow = media("(max-width:640px)"), useStill = media("(prefers-reduced
 function CoverArt({ title, cover, flat }: { title: string; cover: Cover; flat?: boolean }) {
   return (
     <span className={`tome-art-cover${flat ? " flat" : ""}`}>
-      <img src={`./books/${cover}-${flat ? "front" : "closed"}.webp`} alt="" />
+      <img decoding="async" src={`./books/${cover}-${flat ? "front" : "closed"}.webp`} alt="" />
       <b>{tr(title)}</b>
     </span>
   );

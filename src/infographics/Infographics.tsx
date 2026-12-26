@@ -23,8 +23,8 @@ function Thumb({ image, alt, open }: { image: Blob; alt: string; open?: () => vo
   useEffect(() => { const u = URL.createObjectURL(image); setUrl(u); return () => URL.revokeObjectURL(u); }, [image]);
   if (!url) return null;
   return open
-    ? <button type="button" className="ig-thumb" onClick={open} title={tr("Open")}><img src={url} alt={alt} /></button>
-    : <a href={url} target="_blank" rel="noopener" title={tr("Open full size")}><img src={url} alt={alt} /></a>;
+    ? <button type="button" className="ig-thumb" onClick={open} title={tr("Open")}><img decoding="async" src={url} alt={alt} /></button>
+    : <a href={url} target="_blank" rel="noopener" title={tr("Open full size")}><img decoding="async" src={url} alt={alt} /></a>;
 }
 
 /** Step 4: add an image made in the student's AI and link it to a book topic. */

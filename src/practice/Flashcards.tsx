@@ -32,7 +32,7 @@ const num = (n: number, cls: string) => <td className={n ? cls : "zero"}>{n}</td
 function Face({ text, image, highlights }: { text: string; image?: string; highlights: string[] }) {
   return (
     <>
-      {image && <img className="fc-img" src={image} alt="" />}
+      {image && <img decoding="async" className="fc-img" src={image} alt="" />}
       {text && <p className="fc-face" dir="auto">{paint(text, highlights).map((p, i) => (p.color ? <mark key={i} className={"pr-cue hl-" + p.color}>{p.text}</mark> : p.text))}</p>}
     </>
   );
@@ -475,7 +475,7 @@ function ImagePick({ label, value, set }: { label: string; value?: string; set: 
   return (
     <div className="fc-imgpick">
       {value ? (
-        <div className="fc-imgprev"><img src={value} alt="" /><button type="button" className="pr-ghost" onClick={() => set(undefined)}><X /> {tr("Remove picture")}</button></div>
+        <div className="fc-imgprev"><img decoding="async" src={value} alt="" /><button type="button" className="pr-ghost" onClick={() => set(undefined)}><X /> {tr("Remove picture")}</button></div>
       ) : (
         <label className="pr-ghost fc-addimg"><ImagePlus /> {label}
           <input type="file" accept="image/*" hidden onChange={async e => {

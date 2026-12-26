@@ -12,9 +12,9 @@ import { trf } from "./words";
 
 const sound = new AudioBus();
 const sessions = () => readSamples(localStorage);
-const wallArt = (part: string, n: number) => <img className={"hs-pic-wall " + part} src={`/hospital/room/${part}_${n}.webp`} alt="" loading="lazy" />;
-const thingArt = (id: string, n: number) => <img src={`/hospital/devices/${id}-${n}.webp`} alt="" loading="lazy" />;
-const skyArt = (id: string) => <span className={"hs-pic-sky " + id}><img src={`/hospital/outside${id === "night" ? "-night" : ""}.webp`} alt="" loading="lazy" /><i className="hs-sky" /></span>;
+const wallArt = (part: string, n: number) => <img decoding="async" className={"hs-pic-wall " + part} src={`/hospital/room/${part}_${n}.webp`} alt="" loading="lazy" />;
+const thingArt = (id: string, n: number) => <img decoding="async" src={`/hospital/devices/${id}-${n}.webp`} alt="" loading="lazy" />;
+const skyArt = (id: string) => <span className={"hs-pic-sky " + id}><img decoding="async" src={`/hospital/outside${id === "night" ? "-night" : ""}.webp`} alt="" loading="lazy" /><i className="hs-sky" /></span>;
 
 /** Pick a thing, then buy its next level or change to any level already owned. The room beside it shows the result. */
 export default function RoomStudio({ charging, start, changed, skies, close }: Pick<ReturnType<typeof useUpgrade>, "charging" | "start"> & {

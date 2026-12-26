@@ -14,7 +14,7 @@ export function PetBuddy({ pet: shown, sleeping, happyAt = 0, className = "pet-b
   return (
     <button type="button" className={`${className} ${mood}${hop ? " hop" : ""}`} title={pets[pet].name} aria-label={`Pet ${pets[pet].name}`}
       onClick={() => setPetted(Date.now())} onMouseEnter={() => setNear(true)} onMouseLeave={() => setNear(false)}>
-      <img src={petArt(pet, mood)} alt="" />
+      <img decoding="async" src={petArt(pet, mood)} alt="" />
       {now - petted < 1500 && <i className="pet-heart" aria-hidden="true">♥</i>}
     </button>
   );

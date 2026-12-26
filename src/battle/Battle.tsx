@@ -269,7 +269,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
               const n = owned[it.id];
               return (
                 <button key={it.id} disabled={!n || busy || !ready} title={n ? tr(it.about) : `${tr(it.about)}. ${tr("Buy it in the Shop.")}`} onClick={() => use(it.id)}>
-                  <img src={`./shop/${it.id}.webp`} alt="" /> <span>{tr(it.name)}</span> <b>{n}</b>
+                  <img decoding="async" src={`./shop/${it.id}.webp`} alt="" /> <span>{tr(it.name)}</span> <b>{n}</b>
                 </button>
               );
             })}

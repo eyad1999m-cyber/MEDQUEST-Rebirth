@@ -62,7 +62,7 @@ export default function HospitalMap({ visiting, door, goOutside, coins = 0, sess
         onTouchStart={e => { swipe.current = e.touches.length === 1 ? e.touches[0].clientX : NaN; }}
         onTouchEnd={e => { const dx = e.changedTouches[0].clientX - swipe.current; if (close && Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }}>
       <ul className={"hs-plan"} style={close ? { "--cx": `${50 - (spot.x + 1) / 6 * 100}%`, "--cy": `${50 - (spot.y * 1188 + 822) / 63.96}%` } as CSSProperties : undefined}>
-        <li className="hs-garden" aria-hidden="true"><img src={gardenArt(sky)} alt="" /><i className="hs-sky" /></li>
+        <li className="hs-garden" aria-hidden="true"><img decoding="async" src={gardenArt(sky)} alt="" /><i className="hs-sky" /></li>
         {CELLS.map(({ id, x, y }) => {
           const locked = levels[id] === 0, fresh = built?.id === id ? built : null;
           const name = tr(nameOf(id)), state = id === "room" ? tr(visiting ? "Patient" : "Your patient") : locked ? tr("Locked") : trf("Level {n}", { n: levels[id] });
@@ -70,9 +70,9 @@ export default function HospitalMap({ visiting, door, goOutside, coins = 0, sess
             <li key={id} className={"hs-tile" + (locked ? " locked" : "") + (picked === id ? " picked" : "")} style={{ "--x": x, "--y": y } as CSSProperties}>
               <div className={"hs-tile-art" + (fresh ? " built" : "") + (charging === id ? " charging" : "")} key={fresh?.at}>
                 {id === "room"
-                  ? <div className="hs-scene"><RoomArt {...shownRoom(storage)}>{portrait(patient, "asleep").map(src => <img key={src} className="hs-patient" src={src} alt="" />)}</RoomArt></div>
-                  : <img src={tileArt(id, levels[id])} alt="" />}
-                {fresh && <><img className={"hs-old" + (from.current === 0 ? " was-locked" : "")} src={tileArt(id, from.current)} alt="" /><i className="hs-shine" /></>}
+                  ? <div className="hs-scene"><RoomArt {...shownRoom(storage)}>{portrait(patient, "asleep").map(src => <img decoding="async" key={src} className="hs-patient" src={src} alt="" />)}</RoomArt></div>
+                  : <img decoding="async" src={tileArt(id, levels[id])} alt="" />}
+                {fresh && <><img decoding="async" className={"hs-old" + (from.current === 0 ? " was-locked" : "")} src={tileArt(id, from.current)} alt="" /><i className="hs-shine" /></>}
               </div>
               <button type="button" aria-pressed={picked === id} aria-label={`${name}, ${state}`} onClick={() => look(id)} />
               <p className="hs-plate" aria-hidden="true"><b>{name}</b><small>{state}</small></p>

@@ -70,7 +70,7 @@ export default function Viewer({ item, list, show, close, edit, openBook }: { it
       </div>
       <div ref={scroller} {...swipe} className="ig-vscroll" style={{ "--r": ratio, "--z": zoom } as React.CSSProperties}>
         <div className="ig-vpage">
-          {url && <img src={url} alt={item.title} draggable={false} onLoad={e => setRatio(e.currentTarget.naturalHeight / e.currentTarget.naturalWidth)} />}
+          {url && <img decoding="async" src={url} alt={item.title} draggable={false} onLoad={e => setRatio(e.currentTarget.naturalHeight / e.currentTarget.naturalWidth)} />}
           {hand && <div className="ig-hand" onPointerDown={pan(scroller.current)} />}
           {covers.map((c, i) => (
             <button key={i} className={"ig-vcover" + (peek.includes(i) ? " peek" : "")} aria-label={peek.includes(i) ? "Cover the answer again" : "Show what is covered"}

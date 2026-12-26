@@ -68,7 +68,7 @@ export function RewardCard({ name, reward, title, close }: { name: string; rewar
       <Confetti target={card} />
       <div className="gift-card prize-card" ref={card}>
         <div className="reward-box" aria-hidden="true">
-          {bits.map((k, i) => k === "coin" ? <i key={i} className="rb coin" style={{ "--i": i, left: `${6 + ((i * 29) % 62)}%`, bottom: 3 + (i % 3) * 13 } as React.CSSProperties}>✦</i> : <img key={i} className="rb pill" style={{ "--i": i, left: `${6 + ((i * 29) % 62)}%`, bottom: 3 + (i % 3) * 13 } as React.CSSProperties} src="./pill.webp" alt="" />)}
+          {bits.map((k, i) => k === "coin" ? <i key={i} className="rb coin" style={{ "--i": i, left: `${6 + ((i * 29) % 62)}%`, bottom: 3 + (i % 3) * 13 } as React.CSSProperties}>✦</i> : <img decoding="async" key={i} className="rb pill" style={{ "--i": i, left: `${6 + ((i * 29) % 62)}%`, bottom: 3 + (i % 3) * 13 } as React.CSSProperties} src="./pill.webp" alt="" />)}
         </div>
         <h2>{name}</h2>
         <p className="reward-line">

@@ -85,7 +85,7 @@ export function Outside({ enter: open, visiting }: { enter: (at: DepartmentId) =
   return (<>
     <section className="hs-outside" aria-label={tr("Hospital from outside")} ref={view}>
       <div className={`hs-street ${sky.on}` + (to === "garage" ? " by-garage" : "")}>
-        <img src={streetArt(sky.on)} alt="" />
+        <img decoding="async" src={streetArt(sky.on)} alt="" />
         <i className="hs-sky" />
         <button type="button" className="hs-door" aria-label={tr("Enter the hospital")} onClick={() => enter("reception")} />
         <button type="button" className="hs-garage-door" aria-label={tr("Enter the ambulance garage")} onClick={() => enter("garage")} />
@@ -184,11 +184,11 @@ function PatientRoom({ zoomOut }: { zoomOut: () => void }) {
     <article className={"hospital" + (studio ? " designing" : "")}>
       <div ref={scene} className={`hs-scene blood-${c.blood}` + (awake ? " awake" : "") + (charging ? " charging" : "")} role="group" aria-label={trf("{name} in a hospital bed, blood level {n}%", { name: p.name, n: c.blood })}>
         <RoomArt {...look} fresh={built?.id}>
-          {portrait(p, mood).map(src => <img key={src} className="hs-patient" src={src} alt="" />)}
-          {mood === "awake" && portrait(p, "asleep").map(src => <img key={src} className="hs-patient hs-eyes" src={src} alt="" />)}
+          {portrait(p, mood).map(src => <img decoding="async" key={src} className="hs-patient" src={src} alt="" />)}
+          {mood === "awake" && portrait(p, "asleep").map(src => <img decoding="async" key={src} className="hs-patient hs-eyes" src={src} alt="" />)}
         </RoomArt>
         {/* The empty part of the blood bag is greyed out to show the level. */}
-        <img className="hs-device hs-blood-stand hs-drained" src={art("devices/blood")} alt=""
+        <img decoding="async" className="hs-device hs-blood-stand hs-drained" src={art("devices/blood")} alt=""
           style={{ clipPath: `inset(15.8% 59% ${84.2 - 12.5 * (1 - Math.max(fill, 10) / 100)}% 12%)` }} />
         <svg className={"hs-line" + (flowing ? " flowing" : "")} viewBox="0 0 1803 1352" aria-hidden="true">
           <path className="hs-tube" d="M1256 724 C1226 826 1123 760 1058 699 S1008 669 983 674" />

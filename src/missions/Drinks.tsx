@@ -49,7 +49,7 @@ const art = (id: DrinkId) => `./drinks/${id}.webp`; // owner art, cut by scripts
 export function DrinkIcon({ id }: { id: DrinkId }) {
   const Icon = looks[id].icon;
   const [broken, setBroken] = useState(false);
-  return <span className={`drink-icon ${id}${broken ? "" : " has-art"}`}>{broken ? <Icon /> : <img src={art(id)} alt="" onError={() => setBroken(true)} />}</span>;
+  return <span className={`drink-icon ${id}${broken ? "" : " has-art"}`}>{broken ? <Icon /> : <img decoding="async" src={art(id)} alt="" onError={() => setBroken(true)} />}</span>;
 }
 
 // Drinking: the drink tilts to the mouth, empties, then bursts into a ring of its colour while the boost text rises.
@@ -242,7 +242,7 @@ export function Shop() {
   );
 }
 
-export const PillIcon = () => <img className="pill-img" src="./pill.webp" alt="" />;
+export const PillIcon = () => <img decoding="async" className="pill-img" src="./pill.webp" alt="" />;
 
 // A premium gain burst (pills or coins): rays, a spinning hero, a ring, small copies flying out, "+N".
 function GainBurst({ amount, label, art, kind, close }: { amount: number; label: string; art: (cls: string, style?: CSSProperties) => ReactNode; kind: string; close: () => void }) {
@@ -266,7 +266,7 @@ function useGain(value: number, sound: () => void) {
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return [gain, () => setGain(0)] as const;
 }
-const pillArt = (cls: string, style?: CSSProperties) => <img className={cls} style={style} src="./pill.webp" alt="" />;
+const pillArt = (cls: string, style?: CSSProperties) => <img decoding="async" className={cls} style={style} src="./pill.webp" alt="" />;
 const coinArt = (cls: string, style?: CSSProperties) => <i className={`${cls} big-coin`} style={style}>✦</i>;
 
 // Header balances. Whenever pills or coins go up, from anywhere, the gain burst plays once.

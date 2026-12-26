@@ -50,7 +50,7 @@ function Helpers() {
           return (
             <article key={it.id} className={"drink-card" + (locked ? " locked" : "")} style={{ "--c": colors[it.id] } as CSSProperties}>
               <span className="drink-rarity">You have {bag[it.id]}</span>
-              <img className="helper-icon" src={`./shop/${it.id}.webp`} alt="" />
+              <img decoding="async" className="helper-icon" src={`./shop/${it.id}.webp`} alt="" />
               <b>{it.name}</b>
               <small>{it.about}</small>
               <strong className="drink-count"><Coins /> {helperPrices[it.id]}</strong>
@@ -69,7 +69,7 @@ export function FramedHead({ frame, background, children }: { frame: Frame | nul
   return (
     <span className="framed-head" style={background ? { backgroundImage: `url(${backgroundArt(background)})` } : undefined}>
       {children ?? <Portrait className="avatar" crop="head" />}
-      {frame && <img className="frame-art" src={frameArt(frame)} alt="" />}
+      {frame && <img decoding="async" className="frame-art" src={frameArt(frame)} alt="" />}
     </span>
   );
 }
@@ -108,7 +108,7 @@ function useShelf() {
   }
   return { c, card, notice };
 }
-const img = (src: string) => <img src={src} alt="" loading="lazy" />;
+const img = (src: string) => <img decoding="async" src={src} alt="" loading="lazy" />;
 
 // Avatar frames and profile backgrounds for coins; wear or take them off here.
 function Looks() {

@@ -25,7 +25,7 @@ export default function HospitalShop() {
     <div className="hs-shop">
       <div className="hs-shop-room" ref={preview}>
         <div className={"hs-scene" + (charging ? " charging" : "")} role="img" aria-label={tr("Your patient room")}>
-          <RoomArt {...look} fresh={built?.id}>{portrait(patient, "asleep").map(src => <img key={src} className="hs-patient" src={src} alt="" />)}</RoomArt>
+          <RoomArt {...look} fresh={built?.id}>{portrait(patient, "asleep").map(src => <img decoding="async" key={src} className="hs-patient" src={src} alt="" />)}</RoomArt>
           {built && <Burst key={built.at} {...built} />}
         </div>
         <a href={href("My Hospital")}>{tr("Open my hospital")}</a>

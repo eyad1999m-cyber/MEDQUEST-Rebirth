@@ -141,7 +141,7 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
         </div>
         <div className="revenge-bar">{tr("Shards")} <bdi>{run.placed}/{shardCount}</bdi></div>
         <div className="revenge-hearts" aria-label={trf("{n} of {max} hearts left", { n: run.hearts, max: hearts })}>
-          {Array.from({ length: hearts }, (_, i) => <img key={i} alt="" src={i < run.hearts ? "./revenge/heart.webp" : "./revenge/heart-cracked.webp"} className={i < run.hearts ? "" : "lost"} />)}
+          {Array.from({ length: hearts }, (_, i) => <img decoding="async" key={i} alt="" src={i < run.hearts ? "./revenge/heart.webp" : "./revenge/heart-cracked.webp"} className={i < run.hearts ? "" : "lost"} />)}
         </div>
         <button className="revenge-bar revenge-sound" aria-label={tr(muted ? "Turn sound on" : "Turn sound off")} onClick={() => { setMuted(!muted); mute(!muted); }}>{muted ? <VolumeX /> : <Volume2 />}</button>
         {shown && (

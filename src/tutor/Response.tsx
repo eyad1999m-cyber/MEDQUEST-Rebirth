@@ -9,7 +9,7 @@ const side = (node: unknown) => (/[\u0600-\u06FF]/.test(JSON.stringify(node)) ? 
 export function TutorAvatar({ children }: { children?: ReactNode }) {
   return (
     <span className="tutor-avatar">
-      {children ?? <img src="/brain.webp" alt="" />}
+      {children ?? <img decoding="async" src="/brain.webp" alt="" />}
     </span>
   );
 }

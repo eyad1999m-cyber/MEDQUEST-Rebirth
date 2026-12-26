@@ -20,7 +20,7 @@ type Gate = (typeof gates)[number];
 /** Gates by level, so each road card can show the thing's own picture. */
 const gatesAt = new Map<number, Gate[]>();
 for (const g of gates) if (g.level > 1) gatesAt.set(g.level, [...(gatesAt.get(g.level) ?? []), g]);
-const img = (src: string) => <img src={src} alt="" loading="lazy" />;
+const img = (src: string) => <img decoding="async" src={src} alt="" loading="lazy" />;
 /** A small picture of what opens: its art where there is some, a swatch, a sample or an icon where there is not. */
 export function Thumb({ g }: { g: Gate }) {
   switch (g.kind) {

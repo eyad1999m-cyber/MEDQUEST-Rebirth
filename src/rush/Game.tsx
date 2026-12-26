@@ -203,7 +203,7 @@ function Game({ exit }: { exit: () => void }) {
     return s.lectureId;
   };
   function icon(name: string) {
-    return <img data-token={name} src={art!.images[name].src} alt={name} />;
+    return <img decoding="async" data-token={name} src={art!.images[name].src} alt={name} />;
   }
   return (
     <dialog

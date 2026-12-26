@@ -11,7 +11,7 @@ import "./shop-page.css";
 import { tr } from "../i18n";
 
 type Kind = "frame" | "background" | "pet" | "title" | "color" | "font";
-const img = (src: string) => <img src={src} alt="" loading="lazy" />;
+const img = (src: string) => <img decoding="async" src={src} alt="" loading="lazy" />;
 
 // Everything bought in the Shop, kept here: wear it, take it off, or switch it. The Shop only sells.
 export default function MyStuff({ tab }: { tab: "weapons" | "helpers" | "looks" | "pets" | "skins" | "names" }) {

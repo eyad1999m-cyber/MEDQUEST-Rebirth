@@ -345,7 +345,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
             style={{ left: it.x * 100 + "%", top: it.y * 100 + "cqw", width: it.w * 100 + "%",
               ...(it.kind === "cover" && { height: it.w * it.ratio * 100 + "cqw" }),
               ...(it.kind === "text" && { fontSize: it.size * 100 + "cqw", color: it.color }) }}>
-            {it.kind === "image" && <img src={it.url} alt="" draggable={false} />}
+            {it.kind === "image" && <img decoding="async" src={it.url} alt="" draggable={false} />}
             {it.kind === "image" && it.hl?.map((m, i) => <i key={i} className="ig-hl" style={{ left: m.x * 100 + "%", top: m.y * 100 + "%", width: m.w * 100 + "%", height: m.h * 100 + "%", background: m.color }} />)}
             {it.kind === "image" && picking && it.words && <Picker words={it.words} chosen={chosen} choose={setChosen} />}
             {it.kind === "cover" && <span className="ig-cover-label">{tr("Cover")}</span>}
