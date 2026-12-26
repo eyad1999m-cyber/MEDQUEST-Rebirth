@@ -22,8 +22,10 @@ import { machineLayers } from "./calibration";
 import { listBooks, PAGE_READ, type Book } from "../bookTopics";
 import { labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
 import { playChime, roomStatusKey, SESSION_DONE } from "../cloud/requests";
-import { readSound, startAlarm } from "../cloud/roomSound";
+import { readSound, soundChanged, startAlarm, writeSound } from "../cloud/roomSound";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
+import { askNotes, closeNote, showNote } from "../notify/system";
+import { openBook } from "../library/shelf";
 import "./focus.css";
 import { tr } from "../i18n";
 import { beforeStudy, breakEnded, breakStarted } from "../noor/Noor";
@@ -32,6 +34,7 @@ const art = (name: string) => "/focus/" + name + ".webp";
 // Where a sample was studied: in the lab (teal cap), alone in a study room (gold cap) or with friends in one (purple cap).
 const origin = (s: Sample) => s.friends ? "friends" : s.id.startsWith("room-") ? "room" : "";
 // Rotor speeds in degrees per second: at full speed, and just before it settles with the sample at the front.
+const leaveLimit = 120_000; // with the leave-page alarm on: how long a student may stay away before the session is cancelled
 const TOP_SPEED = 1080, CREEP = 150;
 const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 const openBlock = 30 * 60000;
@@ -42,6 +45,22 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     [breakMinutes, breakSet] = useState("20"),
     [autoBreak, autoBreakSet] = useState(() => localStorage.getItem("medquest.lab.autobreak") === "1"),
     [autoNext, autoNextSet] = useState(() => localStorage.getItem("medquest.lab.autonext") === "1"); // start the next focus session when a break ends
+  const [openLesson, openLessonSet] = useState(() => localStorage.getItem("medquest.lab.openlesson") === "1"), // go to the book at the chosen lesson when the timer starts
+    [awayNote, awayNoteSet] = useState(() => localStorage.getItem("medquest.lab.awaynote") === "1"),
+    [noteHelp, noteHelpSet] = useState(""),
+    [leaveAlarm, leaveAlarmSet] = useState(() => readSound().leaveAlarm);
+  useEffect(() => {
+    const reread = () => leaveAlarmSet(readSound().leaveAlarm);
+    addEventListener(soundChanged, reread);
+    return () => removeEventListener(soundChanged, reread);
+  }, []);
+  async function switchAwayNote(on: boolean) {
+    const answer = on ? await askNotes() : "granted";
+    noteHelpSet(answer === "missing" ? "On an iPad or iPhone: Share, then Add to Home Screen, open MEDQUEST from there and switch this on."
+      : answer === "denied" ? "Notifications are blocked. Allow them for MEDQUEST in the device settings." : "");
+    if (answer !== "granted") return;
+    awayNoteSet(on); localStorage.setItem("medquest.lab.awaynote", on ? "1" : "0");
+  }
   // Keep going: the session does not end at the set time but runs on until the student presses Finish (a plan task starts it this way).
   const [keepGoing, keepGoingSet] = useState(false), openRef = useRef(false), openBase = useRef(0);
   const [session, setSession] = useState<StudySession | null>(null),
@@ -139,7 +158,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       // The study room page rings by itself (its sound depends on the timer), so the lab stays quiet while it is open.
       if (!document.querySelector("[data-study-room]")) {
         playChime();
-        if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Focus session finished", { body: `${sample.subject} · ${sample.topic}` });
+        void showNote(tr("Focus session finished"), `${sample.subject} · ${sample.topic}`, "lab-timer");
       }
       doorTouched.current = false;
       stageSet("braking");
@@ -189,7 +208,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     window.addEventListener(PLAN_FOCUS, onPlan);
     return () => window.removeEventListener(PLAN_FOCUS, onPlan);
   }, []);
-  // Leaving the page during a focus session: alarm at once, session cancelled (no sample) after 60 s. Switch it off in the header speaker panel.
+  // Leaving the page during a focus session: the timer goes on. With the alarm switched on (here or in the header speaker panel): alarm at once, session cancelled (no sample) after 2 minutes.
   useEffect(() => {
     if (!(session && timer.running && timer.phase === 0)) return;
     let at = 0, stopAlarm: (() => void) | undefined, warn = 0, drop = 0;
@@ -200,19 +219,29 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       const t = timerRef.current; t.reset(0); counting.current = false; setSession(null); completed(null); stageSet("idle");
       notify("Session cancelled: you left the page.");
     };
+    // A website cannot keep a counting clock outside its own page, so the note says when the session ends.
+    const leaveNote = async () => {
+      const at = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), t = timerRef.current;
+      await showNote(tr("The focus timer is running"),
+        `${session.subject} · ${openRef.current ? tr("Started at {t}").replace("{t}", at(Date.now() - openBase.current - t.total + t.remaining)) : tr("Ends at {t}").replace("{t}", at(Date.now() + t.remaining))}`, "lab-timer");
+      if (!document.hidden) void closeNote("lab-timer"); // already back
+    };
     const onVisible = () => {
       if (document.hidden) {
-        if (!readSound().away) return;
+        if (!readSound().leaveAlarm) { if (awayNote) leaveNote(); return; }
         at = Date.now();
         stopAlarm = startAlarm();
-        if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Come back to your session", { body: "Your focus session will be cancelled in 60 seconds." });
-        drop = window.setTimeout(cancel, 60000);
-      } else if (at && Date.now() - at >= 60000) cancel();
-      else clear();
+        void showNote("Come back to your session", "Your focus session will be cancelled in 2 minutes.", "lab-timer");
+        drop = window.setTimeout(cancel, leaveLimit);
+      } else {
+        void closeNote("lab-timer");
+        if (at && Date.now() - at >= leaveLimit) cancel();
+        else clear();
+      }
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => { document.removeEventListener("visibilitychange", onVisible); clear(); };
-  }, [!!session, timer.running, timer.phase]);
+  }, [!!session, timer.running, timer.phase, awayNote]);
   // Keep the running session in storage and pick it up again after a refresh; the study room can start one too.
   useEffect(() => {
     if (!session || timer.phase !== 0) { localStorage.removeItem(labRunKey); return; }
@@ -315,7 +344,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     notify("");
     stageSet("loading");
     angle.current = 180; // the sample goes in at the front
-    transition.current = setTimeout(() => closeLid(() => timer.start(+minutes * 60000, 0)), 1050);
+    transition.current = setTimeout(() => closeLid(() => {
+      timer.start(+minutes * 60000, 0);
+      if (openLesson && book) openBook(book.fileId, chosenTopic?.from);
+    }), 1050);
   }
   // The student's own press on Start: a NOOR reminder may come first. Sessions that start by themselves never wait for one.
   const begin = useRef(start);
@@ -790,6 +822,19 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                   <input type="checkbox" checked={autoNext} onChange={(e) => { autoNextSet(e.target.checked); localStorage.setItem("medquest.lab.autonext", e.target.checked ? "1" : "0"); }} />
                   {tr("Start the next session after the break")}
                 </label>
+                <label className="fl-check">
+                  <input type="checkbox" checked={openLesson} onChange={(e) => { openLessonSet(e.target.checked); localStorage.setItem("medquest.lab.openlesson", e.target.checked ? "1" : "0"); }} />
+                  {tr("Open the book at the lesson when the timer starts")}
+                </label>
+                <label className="fl-check">
+                  <input type="checkbox" checked={awayNote} onChange={(e) => void switchAwayNote(e.target.checked)} />
+                  {tr("Show when the session ends in notifications while I am in another app")}
+                </label>
+                <label className="fl-check">
+                  <input type="checkbox" checked={leaveAlarm} onChange={(e) => writeSound({ ...readSound(), leaveAlarm: e.target.checked })} />
+                  <span>{tr("Leave-page alarm")}<small>{tr("For studying inside MEDQUEST: rings when you leave the app, and cancels the session after 2 minutes. Leave it off to watch a lecture elsewhere")}</small></span>
+                </label>
+                {noteHelp && <p className="fl-help" role="status">{tr(noteHelp)}</p>}
               </section>
               <div
                 className={"bl-machine " + stage + (active ? " occupied" : "") + (cooling ? " cooling" : "")}

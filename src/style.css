@@ -890,6 +890,7 @@ a.notice:hover, a.notice:focus-visible { border-color: var(--n); }
 @media (prefers-reduced-motion: reduce) { .arrival section, .arrival-bell svg { animation: none; } }
 /* Messages at the bottom of the screen */
 .toast-area { position: fixed; inset-inline: 0; bottom: 20px; z-index: 60; display: grid; justify-items: center; padding: 0 12px; pointer-events: none; }
+.daily-backup { bottom: 96px; } /* above a passing message */
 .toast { width: min(440px, 100%); pointer-events: auto; border-color: var(--n); box-shadow: 0 14px 40px -8px #000a, 0 0 26px color-mix(in srgb, var(--n) 30%, transparent); }
 .toast-link { flex: 1; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
 .notice.request .notice-icon { border-radius: 50%; animation: friend-hi 1.4s ease-in-out 3; }
@@ -1096,6 +1097,26 @@ header .clock > a svg { display: block; }
 }
 @media (max-width: 400px) { header .clock b { font-size: 15px; } header .clock select { width: 50px; } header .clock button { width: 27px; height: 27px; } header .bell { width: 32px; height: 32px; } }
 @media (max-width: 375px) { header .clock .pet-buddy { display: none; } }
+@media (max-width: 740px) and (pointer: coarse) { /* 44px touch targets do not fit five controls on one phone row: the avatar dropped to its own row and its menu opened off the screen */
+  header.row { gap: 4px; }
+  header.row > button, header .bell, header .user-menu summary { min-width: 38px; min-height: 40px; }
+  header .clock { gap: 2px; padding-inline: 5px; }
+  header .clock button { min-width: 34px; min-height: 38px; }
+  header .user-menu { margin-inline-start: auto; } /* if a pet still pushes it down, the menu keeps opening inwards */
+}
+@media (max-width: 380px) and (pointer: coarse) { header.row { gap: 1px; } header .clock { padding-inline: 2px; } }
 .offline-note { margin: 12px 20px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgb(var(--veil) / .06); }
 .settings-sound progress { width: 100%; accent-color: #29dfec; }
 .body:has(> .offline-note):has(> div:not([hidden]) > .tutor) { grid-template-rows: auto auto minmax(0, 1fr); }
+/* Side menu: groups fold, and the student hides pages (src/menuLayout.ts). The narrow icon menu has no group names, so it never folds. */
+nav .nav-group { display: flex; align-items: center; width: 100%; margin-top: 8px; padding: 6px 14px 4px; }
+nav .nav-group small { margin: 0; }
+.nav-group svg { width: 15px; height: 15px; margin-inline-start: auto; color: var(--text-3); transition: rotate .18s; }
+.nav-group .nav-badge { min-width: 8px; height: 8px; padding: 0; margin-inline-start: 8px; }
+.folded .nav-group svg { rotate: -90deg; }
+[dir="rtl"] .folded .nav-group svg { rotate: 90deg; }
+nav a.row.off, .folded > a.row, nav section:not(:has(> a:not(.off))) .nav-group { display: none; }
+@media (min-width: 901px) { .compact .nav-group { display: none; } .compact .folded > a.row:not(.off) { display: flex; } }
+:root:has(.tour) nav a.row[href="#library"] { display: flex; } /* the tour asks for it */
+@media (pointer: coarse) { nav .nav-group { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .nav-group svg { transition: none; } }

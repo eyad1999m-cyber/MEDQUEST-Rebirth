@@ -3,7 +3,8 @@ import { Eraser, EyeOff, Hand, Highlighter, ImagePlus, Maximize, Minimize, PenLi
 import { cleanWords, ocrText, readPicture, type OcrWord } from "../tutor/ocr";
 import { pan, usePinch } from "./pan";
 import { Twice } from "../Twice";
-import { InkLayer, paintStroke, type Stroke, type Tool } from "./Ink";
+import { InkLayer, paintInk, type Rub, type Stroke, type Tool } from "./Ink";
+import { light, markerEl, markStyles, palette, penStyles, straight, strokeEl, wave } from "../tutor/strokes";
 import { MAX_BYTES, type Cover } from "./store";
 import { tr } from "../i18n";
 
@@ -17,7 +18,7 @@ type Txt = Base & { kind: "text"; text: string; color: string; size: number };
 type Cov = Base & { kind: "cover"; ratio: number };
 export type Item = Img | Txt | Cov;
 /** What the editor hands to the save form. */
-export type Made = { file: File; covers: Cover[] };
+export type Made = { file: File; covers: Cover[]; words?: OcrWord[] };
 const W = 1200, DEFAULT_PAGE = 4 / 3; // export width; the page is 3:4 until a picture sets its own shape
 const ZOOMS = [1, 1.5, 2, 3, 4];
 const FONT = "system-ui, sans-serif", MARK_ALPHA = 0.5, LINE = 1.25;
@@ -93,7 +94,7 @@ function marker(g: CanvasRenderingContext2D, color: string, x: number, y: number
 }
 
 /** Draws the board as a PNG: white page with everything in place (later items on top). */
-export async function render(items: Item[], page: number, strokes: Stroke[] = []): Promise<Blob> {
+export async function render(items: Item[], page: number, ink: SVGSVGElement[] = []): Promise<Blob> {
   const c = document.createElement("canvas");
   c.width = W; c.height = Math.round(W * page);
   const g = c.getContext("2d")!;
@@ -125,13 +126,16 @@ export async function render(items: Item[], page: number, strokes: Stroke[] = []
       }
     }
   }
-  strokes.forEach(s => paintStroke(g, s, W));
+  await paintInk(g, ink, c.width, c.height);
   return new Promise((ok, fail) => c.toBlob(b => (b ? ok(b) : fail(new Error("Export failed"))), "image/png"));
 }
 
+/** The pen settings the student last used in the book: the editor starts with the same. */
+const book = (): { style?: string; opacity?: number; hl?: string; hlW?: number; hlStyle?: string; hlOp?: number; smooth?: number } => { try { return JSON.parse(localStorage.getItem("medquest.reader.pen.v1") ?? "{}") ?? {}; } catch { return {}; } };
+
 /** Step 4: compose an infographic from the student's pictures, highlights and text, then hand it to the save form. */
 /** replace: editing a saved infographic in place (Save changes / Cancel) instead of making a new one. */
-export default function Editor({ done, load, replace }: { done: (m: Made) => void | Promise<void>; load: { file: File; covers: Cover[] } | null; replace?: { cancel: () => void } }) {
+export default function Editor({ done, load, replace }: { done: (m: Made) => void | Promise<void>; load: { file: File; covers: Cover[]; words?: OcrWord[] } | null; replace?: { cancel: () => void } }) {
   const [items, setItems] = useState<Item[]>([]),
     [sel, setSel] = useState<number | null>(null),
     [notice, setNotice] = useState(""),
@@ -145,11 +149,13 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
     [speaking, setSpeaking] = useState(false),
     [tool, setTool] = useState<Tool | "">(""), // writing by hand
     [strokes, setStrokes] = useState<Stroke[]>([]),
-    [penInk, setPenInk] = useState({ color: textColors[0], width: 0.004 }),
-    [markInk, setMarkInk] = useState({ color: markColors[0], width: 0.022 });
+    [penInk, setPenInk] = useState(() => ({ color: "#111111", width: 0.004, style: book().style ?? "ball", opacity: book().opacity ?? 1 })),
+    [markInk, setMarkInk] = useState(() => ({ color: book().hl ?? "#ffd84a", width: book().hlW ?? 0.022, style: book().hlStyle ?? "free", opacity: book().hlOp ?? 0.5 })),
+    [rubber, setRubber] = useState<Rub>({ partial: false, size: 0.012 }),
+    [types, setTypes] = useState(false); // the pen or highlighter types are open
   const past = useRef<Stroke[][]>([]);
   const draw = (s: Stroke[]) => { past.current.push(strokes); setStrokes(s); };
-  const take = (t: Tool) => { setTool(tool === t ? "" : t); setHand(false); setPicking(false); setSel(null); };
+  const take = (t: Tool) => { setTypes(false); setTool(tool === t ? "" : t); setHand(false); setPicking(false); setSel(null); };
   const scroller = useRef<HTMLDivElement>(null), stage = useRef<HTMLElement>(null), board = useRef<HTMLDivElement>(null), serial = useRef(0), list = useRef(items), typing = useRef<HTMLTextAreaElement>(null);
   list.current = items;
   useEffect(() => () => list.current.forEach(i => i.kind === "image" && URL.revokeObjectURL(i.url)), []);
@@ -161,7 +167,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
   const spot = () => 0.1 + (list.current.length % 5) * 0.04;
 
   /** The infographic fills the page and stays put; a new one replaces it (highlights and text on the old one go too). */
-  async function add(files: File[], bars: Cover[] = []) {
+  async function add(files: File[], bars: Cover[] = [], words?: OcrWord[]) {
     const f = files[0];
     if (!f) return;
     if (!f.type.startsWith("image/") || f.size > MAX_BYTES) return setNotice(`Skipped ${f.name}: images up to 15 MB only.`);
@@ -172,13 +178,13 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
     list.current.forEach(i => i.kind === "image" && URL.revokeObjectURL(i.url));
     const pg = Math.min(5, Math.max(0.3, ratio));
     setPage(pg);
-    setItems([{ kind: "image", url, x: 0, y: 0, w: 1, ratio, id }, ...bars.map(c => ({ kind: "cover" as const, x: c.x, y: c.y * pg, w: c.w, ratio: (c.h * pg) / c.w, id: ++serial.current }))]);
+    setItems([{ kind: "image", url, x: 0, y: 0, w: 1, ratio, id, words }, ...bars.map(c => ({ kind: "cover" as const, x: c.x, y: c.y * pg, w: c.w, ratio: (c.h * pg) / c.w, id: ++serial.current }))]);
     setSel(id);
-    setStrokes([]); past.current = []; setPicking(false);
+    setStrokes([]); past.current = []; setPicking(!!words?.length); // read before: its words are ready to choose
     setNotice("");
   }
   // A saved infographic sent here from the gallery to be marked up.
-  useEffect(() => { if (load) add([load.file], load.covers); }, [load]);
+  useEffect(() => { if (load) add([load.file], load.covers, load.words); }, [load]);
   useEffect(() => { setChosen([]); }, [sel]);
   useEffect(() => { if (picked?.kind === "text" && picked.text === "Your text") typing.current?.select(); }, [sel]);
 
@@ -258,7 +264,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
   async function use() {
     try {
       const covers = items.flatMap(i => (i.kind === "cover" ? [{ x: i.x, y: i.y / page, w: i.w, h: (i.w * i.ratio) / page }] : []));
-      await done({ file: new File([await render(items, page, strokes)], "my-infographic.png", { type: "image/png" }), covers });
+      await done({ file: new File([await render(items, page, strokes.length ? [...board.current!.querySelectorAll<SVGSVGElement>("svg.ig-ink")] : [])], "my-infographic.png", { type: "image/png" }), covers, words: items.find((i): i is Img => i.kind === "image")?.words });
       if (!replace) setNotice("Added to step 5: choose its topic and save.");
     } catch { setNotice("Could not make the image."); }
   }
@@ -293,12 +299,26 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
         {replace && <button onClick={replace.cancel}>{tr("Cancel")}</button>}
       </div>
       {(tool === "pen" || tool === "marker") && (() => {
-        const [now, set, widths] = tool === "pen" ? [penInk, setPenInk, [0.0025, 0.004, 0.008]] as const : [markInk, setMarkInk, [0.014, 0.022, 0.036]] as const;
+        const marking = tool === "marker", now = marking ? markInk : penInk, set = marking ? setMarkInk : setPenInk, list = marking ? markStyles : penStyles;
+        const show = (k: string) => <svg viewBox="0 0 160 60" className={!marking && light(now.color) > 190 ? "on-dark" : undefined} aria-hidden="true">
+          {marking ? markerEl("set-" + k, straight(k) ? [[22, 30], [138, 30]] : wave, now.color, 18, k, now.opacity) : strokeEl("set-" + k, wave, now.color, 8, k)}</svg>;
         return <div className="ig-tools">
-          {swatches(tool === "pen" ? textColors : markColors, now.color, c => set({ ...now, color: c }))}
-          <label>{tr("Size")} <input type="range" min={widths[0]} max={widths[2]} step={0.0005} value={now.width} onChange={e => set({ ...now, width: +e.target.value })} /></label>
+          <button className="ig-type" aria-expanded={types} onClick={() => setTypes(!types)}>{show(now.style)} {tr(list.find(([k]) => k === now.style)?.[1] ?? list[0][1])}</button>
+          <label>{tr("Size")} <input type="range" min={marking ? 0.008 : 0.001} max={marking ? 0.05 : 0.014} step={marking ? 0.002 : 0.0005} value={now.width} onChange={e => set({ ...now, width: +e.target.value })} /></label>
+          <label>{tr("Opacity")} <input type="range" min={0.15} max={marking ? 0.8 : 1} step={0.05} value={now.opacity} onChange={e => set({ ...now, opacity: +e.target.value })} /></label>
+          {types && <div className="ig-types">{list.map(([k, l]) => <button key={k} aria-pressed={now.style === k} onClick={() => { set({ ...now, style: k }); setTypes(false); }}>{show(k)}<small>{tr(l)}</small></button>)}</div>}
+          <span className="ig-palette" role="radiogroup" aria-label={tr("Colour")}>
+            {palette.map(c => <button key={c} type="button" role="radio" aria-checked={c === now.color} aria-label={c} style={{ background: c }} onClick={() => set({ ...now, color: c })} />)}
+            <input type="color" aria-label={tr("Pick another colour")} value={now.color} onChange={e => set({ ...now, color: e.target.value })} />
+          </span>
         </div>;
       })()}
+      {tool === "erase" && (
+        <div className="ig-tools">
+          {([[false, "Whole"], [true, "Partial"]] as const).map(([part, l]) => <button key={l} aria-pressed={rubber.partial === part} onClick={() => setRubber({ ...rubber, partial: part })}>{tr(l)}</button>)}
+          <label>{tr("Size")} <input type="range" min={0.004} max={0.04} step={0.002} value={rubber.size} onChange={e => setRubber({ ...rubber, size: +e.target.value })} /></label>
+        </div>
+      )}
       {picked?.kind === "text" && (
         <div className="ig-tools">
           <textarea ref={typing} aria-label={tr("Text")} rows={2} value={picked.text} onChange={e => patch(picked.id, { text: e.target.value })} />
@@ -333,7 +353,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
             {it.id === sel && it.kind !== "image" && <span className="ig-handle" aria-hidden onPointerDown={e => drag(e, it, true)} />}
           </div>
         ))}
-        {!!items.length && <InkLayer strokes={strokes} page={page} tool={hand ? "" : tool} pen={tool === "marker" ? markInk : penInk} change={draw} />}
+        {!!items.length && <InkLayer strokes={strokes} page={page} tool={hand ? "" : tool} pen={tool === "marker" ? markInk : penInk} rubber={rubber} smooth={book().smooth ?? 1} change={draw} />}
       </div>
       </div>
       <p role="status" className="ig-muted">{notice}</p>

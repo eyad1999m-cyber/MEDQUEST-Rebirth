@@ -1205,3 +1205,6 @@ main:has(.benchlab) > .heading {
 .benchlab .fl-finish:active:not(:disabled) { transform: scale(.97); }
 .benchlab .fl-finish:disabled { opacity: .55; cursor: default; background: rgb(255 255 255 / .04); border-color: rgb(255 255 255 / .14); box-shadow: none; font-weight: 600; }
 [role="timer"].timer-link { cursor: pointer; }
+.fl-help { margin: .3rem 0 0; color: var(--gold); font-size: .78rem; line-height: 1.5; }
+.fl-panel .fl-check input { flex-shrink: 0; }
+.fl-panel .fl-check small { display: block; margin-top: 2px; color: var(--text-2); font-size: .72rem; line-height: 1.45; }

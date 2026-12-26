@@ -125,3 +125,21 @@ dialog > .tour > :not(.tour-card) { display: none; }
 @keyframes home-press { 0%, 34%, 100% { transform: none; } 14% { transform: scale(.82); } }
 @keyframes home-ring { 0%, 12% { opacity: 0; transform: scale(.5); } 16% { opacity: .95; } 60%, 100% { opacity: 0; transform: scale(2.3); } }
 @media (prefers-reduced-motion: reduce) { .home-scene * { animation: none !important; } .home-ring:not(.two) { opacity: 1; } }
+/* Arrange your menu */
+.menu-editor > p { padding: 0 16px 12px; color: var(--text-2); font-weight: 500; }
+.me-list { display: grid; gap: 4px; padding: 0 12px; }
+.me-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 2px 6px; border-radius: 10px; background: rgb(var(--veil) / .05); }
+.me-row b { flex: 1; min-width: 0; }
+.me-row > svg { color: var(--text-2); }
+.me-row button { display: grid; place-items: center; width: 40px; height: 40px; }
+.me-row button:disabled { opacity: .3; }
+.me-group { margin-top: 10px; background: none; }
+.me-group b { color: var(--cyan); }
+.me-row.off > :is(b, svg) { opacity: .45; }
+.me-grip { display: grid; place-items: center; width: 36px; height: 42px; color: var(--text-3); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.me-row.held { z-index: 2; background: var(--panel); outline: 2px solid var(--cyan); box-shadow: 0 12px 30px rgb(0 0 0 / .4); }
+.me-row.held .me-grip { cursor: grabbing; }
+.me-row:is(.land, .land-top)::after { content: ""; position: absolute; inset-inline: 0; height: 3px; border-radius: 3px; background: var(--cyan); z-index: 3; }
+.me-row.land::after { bottom: -4px; }
+.me-row.land-top::after { top: -4px; }
+.me-reset { margin: 12px; padding: 10px 14px; border: 1px solid var(--line); }

@@ -1,22 +1,10 @@
 // Voice recordings made beside a book. They stay in this browser (IndexedDB) and are never uploaded.
 import { useEffect, useRef, useState } from "react";
+import { deviceDb } from "../deviceDb";
 
 export type Clip = { id: string; fileId: string; page: number; /** when it started, so writing made meanwhile can be replayed with it */ start: number; ms: number; type: string; bytes: ArrayBuffer };
-const DB = "medquest-voice"; // emptied by a progress reset too (src/cloud/progressReset.ts)
-let opening: Promise<IDBDatabase> | null = null;
-function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>) {
-  opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => { req.result.createObjectStore("clips", { keyPath: "id" }).createIndex("fileId", "fileId"); };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => { opening = null; reject(req.error); };
-  });
-  return opening.then(d => new Promise<T>((resolve, reject) => {
-    const tx = d.transaction("clips", mode), req = work(tx.objectStore("clips"));
-    tx.oncomplete = () => resolve(req.result);
-    tx.onerror = tx.onabort = () => reject(tx.error ?? req.error);
-  }));
-}
+const db = deviceDb("medquest-voice", (d) => { d.createObjectStore("clips", { keyPath: "id" }).createIndex("fileId", "fileId"); }); // emptied by a progress reset too (src/cloud/progressReset.ts)
+const run = <T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>) => db("clips", mode, work);
 export const allClips = () => run<Clip[]>("readonly", s => s.getAll());
 export const putClip = (c: Clip) => run("readwrite", s => s.put(c));
 const clipsOf = (fileId: string) => run<Clip[]>("readonly", s => s.index("fileId").getAll(fileId));

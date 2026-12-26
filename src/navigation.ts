@@ -48,6 +48,8 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
   },
   Social: { Leaderboard: ChartNoAxesColumn, Friends: Users },
 };
+/** The menu as it comes, before the student arranges it (src/menuLayout.ts). */
+export const menuGroups = Object.entries(groups).map(([group, items]): [string, string[]] => [group, Object.keys(items)]);
 // Personal pages live in the header's avatar menu.
 export const menu: Record<string, LucideIcon> = { Statistics: ChartPie, Profile: User, Settings };
 // Pages reached from inside another page, not from the sidebar. Students is the admin's (src/Admin.tsx).

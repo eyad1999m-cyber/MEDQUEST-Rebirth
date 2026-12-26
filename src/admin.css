@@ -15,7 +15,11 @@
 .adm-scroll th { border: 0; color: var(--text-2); }
 .adm-scroll td small { color: var(--text-3); }
 .adm-search input { flex: 1; min-width: 0; }
-.adm-student { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.adm-fold > :not(summary) { margin: 18px 0 0; }
+.adm-fold summary { cursor: pointer; list-style: none; }
+.adm-fold summary::-webkit-details-marker { display: none; }
+.adm-fold summary svg:last-child { margin-inline-start: auto; }
+.adm-fold[open] summary svg:last-child { rotate: 180deg; }
 .adm-student button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .adm-confirm { display: grid; gap: 12px; max-width: 460px; }
 .adm-confirm p { margin: 0; line-height: 1.7; }

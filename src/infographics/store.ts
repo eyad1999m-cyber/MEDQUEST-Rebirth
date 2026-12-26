@@ -1,32 +1,18 @@
 // Saved infographics: images in this browser's IndexedDB, each linked to a book topic.
 import type { Book, BookTopic } from "../bookTopics";
+import type { OcrWord } from "../tutor/ocr";
 import { bumpMax } from "../achievements/engine.ts";
+import { deviceDb } from "../deviceDb.ts";
 
 /** The book topic an infographic belongs to, copied so renaming topics later does not lose it. */
 export type Link = { fileId: string; fileName: string; topicId: string; topic: string; page: number };
 /** A bar that hides part of the infographic until the student peeks; as shares of the picture's width and height. */
 export type Cover = { x: number; y: number; w: number; h: number };
-export type Saved = { id: string; title: string; image: Blob; added: number; link?: Link; covers?: Cover[] };
+export type Saved = { id: string; title: string; image: Blob; added: number; link?: Link; covers?: Cover[]; words?: OcrWord[] }; // words: the text once read from the picture, so it is read only once
 
 export const MAX_BYTES = 15 * 1048576;
-const DB = "medquest-infographics";
-let opening: Promise<IDBDatabase> | null = null;
-function db() {
-  opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("images", { keyPath: "id" });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => { opening = null; reject(req.error); };
-  });
-  return opening;
-}
-function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>) {
-  return db().then(d => new Promise<T>((resolve, reject) => {
-    const tx = d.transaction("images", mode), req = work(tx.objectStore("images"));
-    tx.oncomplete = () => resolve(req.result);
-    tx.onerror = tx.onabort = () => reject(tx.error ?? req.error);
-  }));
-}
+const db = deviceDb("medquest-infographics", (d) => { d.createObjectStore("images", { keyPath: "id" }); });
+const run = <T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>) => db("images", mode, work);
 export const listSaved = () => run<Saved[]>("readonly", s => s.getAll()).then(all => all.sort((a, b) => b.added - a.added));
 export const putSaved = (x: Saved) => run("readwrite", s => s.put(x)).then(async r => { bumpMax(localStorage, "info.saved", (await listSaved()).length); return r; });
 export const deleteSaved = (id: string) => run("readwrite", s => s.delete(id));

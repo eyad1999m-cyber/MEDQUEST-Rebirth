@@ -1,7 +1,7 @@
 // Achievements for every section: three stars each, each star claimed once.
 // Progress is either derived from data other features already store, or counted here with bump().
 // The hardest achievement of a section carries a title, kept in the record when its third star is claimed.
-import { readAnswers } from "../stats.ts";
+import { allAnswers } from "../stats.ts";
 import { readCards, readDeckNames } from "../practice/cards.ts";
 import { readSamples } from "../focus/samples.ts";
 import { readPlans } from "../planner/plan.ts";
@@ -75,7 +75,7 @@ export function rows(s: Storage, r = readRec(s)): Row[] {
   let samples: { minutes: number }[] = [];
   try { samples = readSamples(s); } catch { /* no samples */ }
   const cards = readCards(s), plans = readPlans(s), w = readWallet(s);
-  const c: Ctx = { count: (id) => r.counts[id] ?? 0, answers: readAnswers(s), cards: cards.length, decks: new Set([...cards.map((x) => x.subject), ...readDeckNames(s)]).size, samples, plans: plans.length, tasks: plans.reduce((n, p) => n + p.tasks.filter((t) => t.done).length, 0), saved: r.counts["info.saved"] ?? 0, discharged: readHistory(s).filter((o) => !o.died).length, level: level(w.xp), taskMinutes: plans.reduce((n, p) => n + p.tasks.filter((t) => t.done).reduce((m, t) => m + t.minutes, 0), 0), shelved: Object.keys(readShelf(s)).length, cases: readHistory(s).length, wardDays: hospitalStats(readHistory(s), null, Date.now()).days };
+  const c: Ctx = { count: (id) => r.counts[id] ?? 0, answers: allAnswers(s), cards: cards.length, decks: new Set([...cards.map((x) => x.subject), ...readDeckNames(s)]).size, samples, plans: plans.length, tasks: plans.reduce((n, p) => n + p.tasks.filter((t) => t.done).length, 0), saved: r.counts["info.saved"] ?? 0, discharged: readHistory(s).filter((o) => !o.died).length, level: level(w.xp), taskMinutes: plans.reduce((n, p) => n + p.tasks.filter((t) => t.done).reduce((m, t) => m + t.minutes, 0), 0), shelved: Object.keys(readShelf(s)).length, cases: readHistory(s).length, wardDays: hospitalStats(readHistory(s), null, Date.now()).days };
   return catalog.map((d) => { const p = d.progress(c); return { ...d, progress: p, stars: d.tiers.filter((t) => p >= t).length, claimed: r.claimed[d.id] ?? 0 }; });
 }
 export function addTitle(s: Storage, title: string) { const r = readRec(s); if (!r.titles.includes(title)) { r.titles.push(title); save(s, r); } }

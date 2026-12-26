@@ -1,3 +1,4 @@
+import { others } from "./others.ts";
 import { markGone } from "./cloud/syncGone.ts";
 import type { Sample } from "./focus/samples";
 
@@ -10,6 +11,11 @@ export function readAnswers(storage: Pick<Storage, "getItem">): Answers {
     if (Number.isInteger(a?.total) && Number.isInteger(a?.correct) && a.correct <= a.total) return a;
   } catch { /* damaged record: start again */ }
   return { total: 0, correct: 0 };
+}
+/** With what the other devices counted: for showing, never for writing back. */
+export function allAnswers(storage: Pick<Storage, "getItem">): Answers {
+  const a = readAnswers(storage), o = others(storage);
+  return { total: a.total + o.total, correct: a.correct + o.correct };
 }
 // id ("lecture:passage") feeds Revenge Mode: a miss joins the list, a later right answer anywhere takes it off.
 export function recordAnswer(storage: Pick<Storage, "getItem" | "setItem"> | undefined, correct: boolean, id?: string) {

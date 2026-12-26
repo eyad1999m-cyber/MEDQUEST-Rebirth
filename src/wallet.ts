@@ -1,3 +1,4 @@
+import { others } from "./others.ts";
 import { useEffect, useState } from "react";
 import { gateLevel, level } from "./levels.ts";
 
@@ -26,9 +27,13 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 const studyXP = (storage: Pick<Storage, "getItem">) => {
   try { const x = JSON.parse(storage.getItem("medquest.studytotals.v1") ?? "null")?.xp; return Number.isSafeInteger(x) && x > 0 ? x : 0; } catch { return 0; }
 };
+/** XP counted outside this device's wallet record: confirmed topics here, and everything from the other devices. */
+const outside = (storage: Pick<Storage, "getItem">) => studyXP(storage) + others(storage).xp;
+/** The XP earned on this device alone: what it sends to the account. */
+export const ownXP = (storage: Pick<Storage, "getItem">) => readStored(storage).xp + studyXP(storage);
 export const readWallet = (storage: Pick<Storage, "getItem">): Wallet => {
   const w = readStored(storage);
-  return { ...w, xp: w.xp + studyXP(storage) };
+  return { ...w, xp: w.xp + outside(storage) };
 };
 function readStored(storage: Pick<Storage, "getItem">): Wallet {
   try {
@@ -44,7 +49,7 @@ function readStored(storage: Pick<Storage, "getItem">): Wallet {
   return { xp: 0, coins: 0, solved: [], boostUntil: 0, pills: 0, drinks: {}, drink: null };
 }
 function save(storage: Store, w: Wallet) {
-  try { storage.setItem(key, JSON.stringify({ ...w, xp: Math.max(0, w.xp - studyXP(storage)) })); } catch { /* storage blocked */ }
+  try { storage.setItem(key, JSON.stringify({ ...w, xp: Math.max(0, w.xp - outside(storage)) })); } catch { /* storage blocked */ }
   if (typeof window !== "undefined") window.dispatchEvent(new Event(changed));
 }
 // Records a right answer and pays it at once, whether the round is won or lost; null when the question was solved before.

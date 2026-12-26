@@ -124,8 +124,8 @@ export function CardSetup({ userId, email, children }: { userId: string; email: 
         value={{
           card,
           email,
-          // Offline, the server sign-out fails; still end the session on this device.
-          signOut: () => void supabase!.auth.signOut().then(({ error }) => error && supabase!.auth.signOut({ scope: "local" })),
+          // This device only: without the scope supabase-js ends the account's sessions on every device. Works offline too.
+          signOut: () => void supabase!.auth.signOut({ scope: "local" }),
           saveAvatar: (look) => {
             // The worn background travels with the doctor so other students see it too.
             const bg = readCosmetics(localStorage).background ?? (card.avatar as { bg?: string }).bg, avatar = { ...(look as object), bg };
