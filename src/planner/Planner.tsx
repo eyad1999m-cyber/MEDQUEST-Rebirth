@@ -11,7 +11,7 @@ import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, moveTask, taskPages, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import { addReviews, reviewIdeas, topicReading, type Idea } from "./plan";
 import { cleanTitle, markKey, readMarks } from "../studies/progress";
@@ -410,7 +410,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
   const learned = plan.mode === "auto" ? learnedPace(plan, Object.fromEntries(plan.topics.flatMap(t => t.fileId ? [[t.fileId, readPageTimes(t.fileId)]] : []))) : null, cur = plan.pace ?? 1;
   const check = plan.mode === "auto" ? replan(plan, now) : null; // only for the "does it fit" warning
   // Moving a task or changing its time is the student's own decision: Replan keeps it (pinned).
-  const setTask = (id: string, change: Partial<Task>) => update({ ...plan, tasks: plan.tasks.map(t => (t.id === id ? { ...t, ...change, ...("day" in change || "minutes" in change ? { pinned: true } : {}) } : t)).sort((a, b) => a.day.localeCompare(b.day)) });
+  const setTask = (id: string, change: Partial<Task>) => { const { day, ...rest } = change; if (day !== undefined && !Object.keys(rest).length) return update(moveTask(plan, id, day)); update({ ...plan, tasks: plan.tasks.map(t => (t.id === id ? { ...t, ...change, ...("day" in change || "minutes" in change ? { pinned: true } : {}) } : t)).sort((a, b) => a.day.localeCompare(b.day)) }); };
 
   function start(t: Task) {
     const topic = plan.topics.find(x => x.id === t.topicId);
@@ -444,7 +444,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
       onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.id); setDragging(t.id); }} onDragEnd={() => { setDragging(""); setOver(""); }}>
       <td><span className="pl-grip" title={tr("Drag to another day")} aria-hidden="true"><GripVertical /></span><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
       <td>{t.kind === "review" ? <button className="pl-kind pl-review pl-kind-link" title={tr("Open this lecture's flashcards, or its pages if it has none")} onClick={() => cards(t)}>{kinds[t.kind]}</button> : <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>}</td>
-      <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}{t.pinned && <Pin className="pl-pin" aria-label="Your change: Replan keeps it" />}</td>
+      <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}{(() => { const pg = taskPages(plan, t); return pg.length ? <small className="pl-pages"> · p. {pagesLabel(pg)}</small> : null; })()}{t.pinned && <Pin className="pl-pin" aria-label="Your change: Replan keeps it" />}</td>
       <td className="pl-min"><input type="number" min="1" max="960" aria-label={`Minutes for ${name(t.topicId)}`} value={t.minutes}
         onChange={e => { const m = Math.round(+e.target.value); if (m >= 1 && m <= 960) setTask(t.id, { minutes: m }); }} /><small>{tr("min")}</small></td>
       <td className="pl-acts">
