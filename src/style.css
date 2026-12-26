@@ -1099,3 +1099,15 @@ header .clock > a svg { display: block; }
 .offline-note { margin: 12px 20px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgb(var(--veil) / .06); }
 .settings-sound progress { width: 100%; accent-color: #29dfec; }
 .body:has(> .offline-note):has(> div:not([hidden]) > .tutor) { grid-template-rows: auto auto minmax(0, 1fr); }
+/* Side menu: groups fold, and the student hides pages (src/menuLayout.ts). The narrow icon menu has no group names, so it never folds. */
+nav .nav-group { display: flex; align-items: center; width: 100%; margin-top: 8px; padding: 6px 14px 4px; }
+nav .nav-group small { margin: 0; }
+.nav-group svg { width: 15px; height: 15px; margin-inline-start: auto; color: var(--text-3); transition: rotate .18s; }
+.nav-group .nav-badge { min-width: 8px; height: 8px; padding: 0; margin-inline-start: 8px; }
+.folded .nav-group svg { rotate: -90deg; }
+[dir="rtl"] .folded .nav-group svg { rotate: 90deg; }
+nav a.row.off, .folded > a.row, nav section:not(:has(> a:not(.off))) .nav-group { display: none; }
+@media (min-width: 901px) { .compact .nav-group { display: none; } .compact .folded > a.row:not(.off) { display: flex; } }
+:root:has(.tour) nav a.row[href="#library"] { display: flex; } /* the tour asks for it */
+@media (pointer: coarse) { nav .nav-group { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .nav-group svg { transition: none; } }
