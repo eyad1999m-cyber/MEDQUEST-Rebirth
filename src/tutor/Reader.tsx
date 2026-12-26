@@ -1379,17 +1379,19 @@ export default function Reader({
       y: (r.y + r.h) * h + 8,
     });
   }
-  /** Copies the words of a whole page, or of a marked box of it. A box of a scanned picture with no words yet is read first. */
-  function copyText(n: number, area?: { rect: Rect; image: string }) {
+  /** The words of a whole page, or of a marked box of it. A box of a scanned picture with no words yet is read first. */
+  async function textOf(n: number, area?: { rect: Rect; image: string }) {
     const sheet = sheetAt(n);
-    if (!sheet) return;
+    if (!sheet) return "";
     const s = sheet.getBoundingClientRect(), a = area?.rect ?? { x: 0, y: 0, w: 1, h: 1 };
     const found = wordsIn(sheet, { left: s.left + a.x * s.width, right: s.left + (a.x + a.w) * s.width, top: s.top + a.y * s.height, bottom: s.top + (a.y + a.h) * s.height }, !!area, true);
-    const text = (async () => {
-      const t = found || (area ? await ocrCanvas(await canvasOf(area.image)) : "");
+    return found || (area ? await ocrCanvas(await canvasOf(area.image)) : "");
+  }
+  function copyText(n: number, area?: { rect: Rect; image: string }) {
+    const text = textOf(n, area).then(t => {
       if (!t) throw new Error("no text");
       return new Blob([t], { type: "text/plain" });
-    })();
+    });
     copyLater("text/plain", text).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."));
   }
   async function canvasOf(jpeg: string) {
@@ -1534,7 +1536,9 @@ export default function Reader({
   /** Select text and press Card front or Card back, in either order; the second half completes the card. */
   async function cardSide(side: "front" | "back") {
     if (!selection || !file) return;
-    const half = { side, text: selection.text, page: selection.page, image: selection.image && await shrinkImage("data:image/jpeg;base64," + selection.image) }; // an area goes on the card as its picture
+    // An area goes on the card as its words, so they can be highlighted and edited. Its picture only when it holds none (a diagram).
+    const words = selection.image ? await textOf(selection.page, { rect: selection.rects[0], image: selection.image }).catch(() => "") : selection.text;
+    const half = { side, text: words, page: selection.page, image: words || !selection.image ? undefined : await shrinkImage("data:image/jpeg;base64," + selection.image) };
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
       if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || findDeck(localStorage, readShelf(localStorage)[file.id]?.subject ?? i18n("Unsorted")), lecture: lecture(half.page) ?? "" });

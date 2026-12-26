@@ -520,7 +520,7 @@ function BulkForm({ subject, lecture, done }: { subject: string; lecture: string
         <label>{tr("Deck")}<input value={deck} onChange={e => setDeck(e.target.value)} required /></label>
         <label>{tr("Lecture")}<input value={lec} onChange={e => setLec(e.target.value)} /></label>
       </div>
-      <label>{tr("Paste text or JSON")}<textarea rows={4} dir="auto" value={paste} onChange={e => setPaste(e.target.value)} placeholder={'front | back\nfront | back\n\n[{"front": "…", "back": "…"}]'} /></label>
+      <label>{tr("Paste text or JSON")}<textarea rows={4} dir="auto" value={paste} onChange={e => setPaste(e.target.value)} onPaste={e => { const t = e.clipboardData.getData("text"); if (!paste.trim() && parseCards(t)) { e.preventDefault(); read(t); } }} placeholder={'front | back\nfront | back\n\n[{"front": "…", "back": "…"}]'} /></label>
       <div className="row">
         <button className="pr-ghost" type="button" disabled={!paste.trim()} onClick={() => read(paste)}>{tr("Make cards from the text")}</button>
         <label className="pr-ghost fc-file">{tr("Choose a file")}<input type="file" accept=".json,.txt,.tsv,application/json,text/plain" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void f.text().then(read); }} /></label>
