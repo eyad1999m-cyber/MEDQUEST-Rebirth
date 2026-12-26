@@ -7,6 +7,7 @@ import { shrinkImage } from "./cardImage";
 import { COLORS, paint, paintWith, removes, type Color } from "./cardHl";
 import { OPEN_CARDS, OPEN_DECK_KEY } from "./reminders";
 import { parseCards } from "./cardImport";
+import LecturePick, { lastLecture } from "./LecturePick";
 import { bump } from "../achievements/engine";
 import { LazyBoundary, lazyFeature } from "../LazyBoundary";
 import { tr } from "../i18n";
@@ -439,7 +440,7 @@ function ImagePick({ label, value, set }: { label: string; value?: string; set: 
 }
 
 function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[]; names: string[]; card: Card | null; subject: string; lecture: string; done: () => void }) {
-  const [f, setF] = useState({ subject: card?.subject ?? subject, lecture: card?.lecture ?? lecture, front: card?.front ?? "", back: card?.back ?? "" }),
+  const [f, setF] = useState({ subject: card?.subject ?? subject, lecture: card?.lecture ?? (lecture || lastLecture()), front: card?.front ?? "", back: card?.back ?? "" }),
     [img, setImg] = useState<{ front?: string; back?: string }>({ front: card?.frontImage, back: card?.backImage }),
     [hl, setHl] = useState<string[]>(card?.highlights ?? []),
     [sel, setSel] = useState(""),
@@ -466,7 +467,7 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
     <form ref={form} className="pr-card fc-form" onSubmit={submit}>
       <div className="pr-pick">
         <label>{tr("Deck")}<input list="fc-subjects" value={f.subject} onChange={set("subject")} placeholder={`Pick a deck or type a new one (${SEP} makes a subdeck)`} required /></label>
-        <label>{tr("Lecture")}<input list="fc-lectures" value={f.lecture} onChange={set("lecture")} placeholder={tr("Which lecture is this card for?")} /></label>
+        <LecturePick list="fc-lectures" value={f.lecture} set={v => setF(x => ({ ...x, lecture: v }))} />
       </div>
       <datalist id="fc-subjects">{subjects.map(s => <option key={s} value={s} />)}</datalist>
       <datalist id="fc-lectures">{lectures.map(s => <option key={s} value={s} />)}</datalist>
@@ -498,7 +499,7 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
 /** Several cards in one go: typed rows, or pasted text / JSON / a file that fills the rows. */
 function BulkForm({ subject, lecture, done }: { subject: string; lecture: string; done: () => void }) {
   const blank = () => ({ front: "", back: "" });
-  const [deck, setDeck] = useState(subject), [lec, setLec] = useState(lecture), [rows, setRows] = useState<{ front: string; back: string; lecture?: string }[]>([blank(), blank()]),
+  const [deck, setDeck] = useState(subject), [lec, setLec] = useState(() => lecture || lastLecture()), [rows, setRows] = useState<{ front: string; back: string; lecture?: string }[]>([blank(), blank()]),
     [paste, setPaste] = useState(""), [error, setError] = useState("");
   const filled = rows.filter(r => r.front.trim() || r.back.trim());
   const edit = (i: number, k: "front" | "back", v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
@@ -518,7 +519,7 @@ function BulkForm({ subject, lecture, done }: { subject: string; lecture: string
     <form className="pr-card fc-form" onSubmit={submit}>
       <div className="pr-pick">
         <label>{tr("Deck")}<input value={deck} onChange={e => setDeck(e.target.value)} required /></label>
-        <label>{tr("Lecture")}<input value={lec} onChange={e => setLec(e.target.value)} /></label>
+        <LecturePick value={lec} set={setLec} />
       </div>
       <label>{tr("Paste text or JSON")}<textarea rows={4} dir="auto" value={paste} onChange={e => setPaste(e.target.value)} onPaste={e => { const t = e.clipboardData.getData("text"); if (!paste.trim() && parseCards(t)) { e.preventDefault(); read(t); } }} placeholder={'front | back\nfront | back\n\n[{"front": "…", "back": "…"}]'} /></label>
       <div className="row">
