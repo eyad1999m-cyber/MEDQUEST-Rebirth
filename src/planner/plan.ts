@@ -247,6 +247,39 @@ export function measuredPace(times: Record<number, number>, minutesPerPage: numb
   return { pages: m.length, minutes: Math.round(minutes * 10) / 10, pace: Math.round(Math.min(2.5, Math.max(0.5, minutes / minutesPerPage)) * 20) / 20 };
 }
 
+/** Moves a task to another day. A lecture's last study task takes its open reviews along, keeping their distance from it. */
+export function moveTask(plan: Plan, taskId: string, day: string): Plan {
+  const t = plan.tasks.find((x) => x.id === taskId);
+  if (!t || t.day === day) return plan;
+  const last = addDays(plan.examDate, -1), delta = daysBetween(t.day, day);
+  const studies = plan.tasks.filter((x) => x.topicId === t.topicId && x.kind === "study");
+  const lastStudy = t.kind === "study" && studies.every((x) => x.day <= t.day);
+  const tasks = plan.tasks.map((x) => {
+    if (x.id === t.id) return { ...x, day, pinned: true };
+    if (lastStudy && x.kind === "review" && x.topicId === t.topicId && !x.done && x.day >= t.day) {
+      const d = addDays(x.day, delta);
+      return { ...x, day: d > last ? last : d <= day ? addDays(day, 1) > last ? last : addDays(day, 1) : d, pinned: true };
+    }
+    return x;
+  });
+  return { ...plan, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
+}
+
+/** The pages a study task covers: the lecture's pages are shared out over its study tasks in day order, by their minutes. [] when the lecture has no pages. */
+export function taskPages(plan: Plan, task: Task): [number, number][] {
+  const topic = plan.topics.find((x) => x.id === task.topicId);
+  const ranges = topic?.ranges?.length ? topic.ranges : topic?.from && topic.to ? [[topic.from, topic.to] as [number, number]] : [];
+  const pages = ranges.flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.min(b - a + 1, 2000)) }, (_, i) => a + i));
+  const mine = plan.tasks.filter((x) => x.topicId === task.topicId && x.kind === "study").sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id));
+  const total = mine.reduce((n, x) => n + x.minutes, 0), i = mine.findIndex((x) => x.id === task.id);
+  if (task.kind !== "study" || !pages.length || !(total > 0) || i < 0) return [];
+  const before = mine.slice(0, i).reduce((n, x) => n + x.minutes, 0);
+  const part = pages.slice(Math.round((pages.length * before) / total), Math.round((pages.length * (before + task.minutes)) / total));
+  const out: [number, number][] = [];
+  for (const p of part) { const l = out[out.length - 1]; if (l && p === l[1] + 1) l[1] = p; else out.push([p, p]); }
+  return out;
+}
+
 /** Reading history of one lecture: reader time on the pages of its ranges (pages kept open 30 s or more only). null when none. */
 export function topicReading(t: { from?: number; to?: number; ranges?: [number, number][] }, times: Record<number, number>) {
   const ranges = t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to]] : [];

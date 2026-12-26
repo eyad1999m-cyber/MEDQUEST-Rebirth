@@ -47,3 +47,5 @@ Resolve each obstacle once. Correct answers automatically trigger Rear Jump over
 
 Reserve combo, shields, collectibles, XP, coins, difficulty and equipped skin/outfit fields. Effects, rewards and balancing require approval. No simulation, question provider, game UI or production animations are implemented. Learning access always remains independent of level.
 Desk Rush playable preview and asset preparation are documented in DESK_RUSH_SPEC.md and ASSET_PROCESSING_REPORT.md.
+
+- Study Plan task rows show the pages of the day (`taskPages`: a lecture's pages are shared over its study tasks by minutes). Moving a lecture's last study task moves its open reviews by the same distance (`moveTask`).
