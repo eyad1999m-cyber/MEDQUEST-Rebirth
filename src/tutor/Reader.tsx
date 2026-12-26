@@ -1155,7 +1155,7 @@ export default function Reader({
     if (st.tool === "marker" && r && st.points.length > 1) {
       const ys = st.points.map(q => q[1]), low = Math.min(...ys), high = Math.max(...ys);
       // a line of text marked by hand comes out straight
-      if (Math.abs(z[0] - a[0]) > 0.03 && ((high - low) * r.height) / r.width < st.width * 0.7) st.points = [[a[0], round4((low + high) / 2)], [z[0], round4((low + high) / 2)]];
+      if (Math.abs(z[0] - a[0]) > 0.03 && ((high - low) * r.height) / r.width < st.width * 1.3) st.points = [[a[0], round4((low + high) / 2)], [z[0], round4((low + high) / 2)]];
       else st.points = steadied(st.points, r);
     }
     if (st.tool === "shape" && r && Math.hypot(z[0] - a[0], ((z[1] - a[1]) * r.height) / r.width) < 0.01) return;
@@ -1928,6 +1928,11 @@ export default function Reader({
                     : [])}
                 </div>
                 {pen.guides && <i className={"guides " + pen.guides} aria-hidden="true" style={{ backgroundSize: `${pen.guides === "grid" ? Math.round(w * pen.gap) + "px" : "100%"} ${Math.round(w * pen.gap)}px` }} />}
+                {/* highlighter has its own layer: only the layer itself can multiply with the printed page, so the words stay black */}
+                <svg className="mark-layer" width={w} height={h}>
+                  {here.map(a => a.kind === "drawing" && a.tool === "marker" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}><Ink a={a} w={w} h={h} onMark={onMark} /></g>)}
+                  {liveN === n && tool === "marker" && draw && <LiveInk from={liveInk} w={w} h={h} />}
+                </svg>
                 <svg className="ink-layer" width={w} height={h} onClick={e => { if (draw && idle.current) tapCover(n, spot(e, e.currentTarget.getBoundingClientRect())); }} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else if (e.pointerType === "touch") dropStroke(); else endStroke(); }}>
                   {pictures(n).map(a => {
                     const [p0, p1] = (picLive?.id === a.id ? picLive.points : a.points), x = p0[0] * w, y = p0[1] * h, bw = (p1[0] - p0[0]) * w, bh = (p1[1] - p0[1]) * h, on = pic === a.id && draw && tool === "image";
@@ -1941,7 +1946,7 @@ export default function Reader({
                       </g>
                     );
                   })}
-                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}>{a.tool === "cover" ? (() => {
+                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && a.tool !== "marker" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}>{a.tool === "cover" ? (() => {
                       const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
                       return (
                         <g key={a.id}>
@@ -1955,7 +1960,7 @@ export default function Reader({
                     : <Ink a={a} w={w} h={h} onMark={onMark} />}</g>)}
                   {beams.filter(b => b.n === n).map(b => <g key={b.id} className="beam" onAnimationEnd={() => setBeams(l => l.filter(x => x.id !== b.id))}>{strokeEl(b.id, px(b.pts, w, h), b.color, b.width * w, "glow")}</g>)}
                   {picked?.n === n && (() => { const b = pickedBox(); return b && <rect className="area-box picked" transform={`translate(${moveBy[0] * w} ${moveBy[1] * h})`} x={b.x * w} y={b.y * h} width={b.w * w} height={b.h * h} />; })()}
-                  {liveN === n && <LiveInk from={liveInk} w={w} h={h} />}
+                  {liveN === n && !(tool === "marker" && draw) && <LiveInk from={liveInk} w={w} h={h} />}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
