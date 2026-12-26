@@ -5,7 +5,7 @@ export const arBackup: Record<string, string> = {
   "Add all to my plan": "ضيفهم كلهم للخطة", "Add review": "ضيف مراجعة", "Add a review of {t}": "ضيف مراجعة {t}",
   "You said it's hard": "قلت إنها صعبة", "You said so-so": "قلت نص نص", "Not opened for {n} days": "متفتحتش من {n} يوم",
   "Backup of your study data": "نسخة احتياطية من مذاكرتك",
-  "Your books, highlights, notebooks, flashcards, questions and plans live on this device only. Keep a copy in one file, and bring it back here or on another device.": "كتبك وتظليلاتك والنوت بوك والبطاقات والأسئلة والخطط محفوظين على الجهاز ده بس. خد منهم نسخة في ملف واحد، ورجّعها هنا أو على جهاز تاني.",
+  "Your books, highlights, notebooks, flashcards, questions and plans are kept on this device. Keep a copy in one file, and bring it back here or on another device.": "كتبك وتظليلاتك والنوت بوك والبطاقات والأسئلة والخطط محفوظين على الجهاز ده بس. خد منهم نسخة في ملف واحد، ورجّعها هنا أو على جهاز تاني.",
   "Include the book files (a bigger file)": "حط ملفات الكتب كمان (الملف هيكبر)",
   "Make a backup": "اعمل نسخة", "Preparing…": "بيجهز…", "Restore from a file": "رجّع من ملف", "Restoring…": "بيرجّع…", "Save the file ({s})": "احفظ الملف ({s})",
   "The backup could not be made. This device may be low on space: try without the books.": "مقدرناش نعمل النسخة. ممكن المساحة قليلة: جرّب من غير الكتب.",

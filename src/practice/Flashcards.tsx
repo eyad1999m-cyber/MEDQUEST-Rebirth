@@ -2,10 +2,11 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, FolderInput, FolderPlus, GripVertical, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { readReminder, writeReminder, type Reminder } from "./reminders";
-import { addDeck, CARDS_EVENT, counts, deckTree, deleteDeck, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, nextInterval, pick, putCard, rate, readCards, readDeckNames, removeCard, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
+import { addDeck, CARDS_EVENT, cleanCard, counts, deckTree, deleteDeck, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, nextInterval, pick, putCard, putCards, rate, readCards, readDeckNames, removeCard, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
 import { shrinkImage } from "./cardImage";
 import { COLORS, paint, paintWith, removes, type Color } from "./cardHl";
 import { OPEN_CARDS, OPEN_DECK_KEY } from "./reminders";
+import { parseCards } from "./cardImport";
 import { bump } from "../achievements/engine";
 import { LazyBoundary, lazyFeature } from "../LazyBoundary";
 import { tr } from "../i18n";
@@ -36,7 +37,7 @@ function Face({ text, image, highlights }: { text: string; image?: string; highl
   );
 }
 
-function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, groups, over, grip }: { nodes: DeckNode[]; depth: number; collapsed: Set<string>; toggle: (p: string) => void; open: (p: string) => void; moving: string; move: (p: string) => void; groups: string[]; over: string; grip: (n: DeckNode) => React.HTMLAttributes<HTMLElement> }) {
+function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, del, groups, over, grip }: { nodes: DeckNode[]; depth: number; collapsed: Set<string>; toggle: (p: string) => void; open: (p: string) => void; moving: string; move: (p: string) => void; del: (p: string) => void; groups: string[]; over: string; grip: (n: DeckNode) => React.HTMLAttributes<HTMLElement> }) {
   return (
     <>
       {nodes.map(n => (
@@ -45,17 +46,18 @@ function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, groups,
             <th scope="row">
               {/* The folder button does the same move without dragging. */}
               <span className="fc-grip" aria-hidden="true" title={tr("Drag into another deck")} {...grip(n)}><GripVertical /></span>
-              <span style={{ width: depth * 22, flex: "none" }} />
+              <span style={{ width: depth * 30, flex: "none" }} />
               {n.children.length ? (
                 <button className="fc-caret" aria-label={tr(collapsed.has(n.path) ? "Show subdecks" : "Hide subdecks")} onClick={() => toggle(n.path)}>{collapsed.has(n.path) ? <ChevronRight /> : <ChevronDown />}</button>
               ) : <span className="fc-caret" />}
               <button className="fc-deck-name" data-own dir="auto" onClick={() => open(n.path)}>{n.name}</button>
               <button className="fc-caret fc-move" title={tr("Move to a group")} aria-label={`${tr("Move to a group")}: ${n.name}`} aria-expanded={moving === n.path} onClick={() => move(moving === n.path ? "" : n.path)}><FolderInput /></button>
+              <button className="fc-caret fc-del" title={tr("Delete deck")} aria-label={`${tr("Delete deck")}: ${n.name}`} onClick={() => del(n.path)}><Trash2 /></button>
             </th>
             {num(n.counts.new, "new")}{num(n.counts.learn, "learn")}{num(n.counts.due, "due")}
           </tr>
           {moving === n.path && <tr><td colSpan={4} className="fc-moving"><MoveDeck path={n.path} groups={groups} close={() => move("")} /></td></tr>}
-          {!collapsed.has(n.path) && <DeckRows nodes={n.children} depth={depth + 1} {...{ collapsed, toggle, open, moving, move, groups, over, grip }} />}
+          {!collapsed.has(n.path) && <DeckRows nodes={n.children} depth={depth + 1} {...{ collapsed, toggle, open, moving, move, del, groups, over, grip }} />}
         </Fragment>
       ))}
     </>
@@ -66,9 +68,10 @@ function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, groups,
 function MoveDeck({ path, groups, close }: { path: string; groups: string[]; close: () => void }) {
   const from = groupOf(path), inside = (g: string) => (g + SEP).toLowerCase().startsWith((path + SEP).toLowerCase());
   const options = groups.filter(g => !inside(g) && g !== from);
-  const [to, setTo] = useState(from ? "" : options.find(g => groups.some(x => x.startsWith(g + SEP))) ?? "\u0000new"), [fresh, setFresh] = useState(""), [error, setError] = useState("");
+  const [to, setTo] = useState("\u0001"), [fresh, setFresh] = useState(""), [error, setError] = useState("");
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (to === "\u0001") return;
     const g = to === "\u0000new" ? fresh.split(SEP).map(x => x.trim()).filter(Boolean).join(SEP) : to;
     if (to === "\u0000new" && !g) return;
     if (moveDeck(localStorage, path, g)) close(); else setError(tr(TAKEN));
@@ -76,12 +79,13 @@ function MoveDeck({ path, groups, close }: { path: string; groups: string[]; clo
   return (
     <form className="fc-name" onSubmit={submit}>
       <select autoFocus aria-label={tr("Group")} value={to} onChange={e => { setTo(e.target.value); setError(""); }}>
+        <option value={"\u0001"} disabled>{tr("Put it inside…")}</option>
         {from && <option value="">{tr("No group")}</option>}
         {options.map(g => <option key={g} data-own value={g}>{label(g)}</option>)}
         <option value={"\u0000new"}>{tr("+ New group…")}</option>
       </select>
       {to === "\u0000new" && <input aria-label={tr("Group name")} placeholder={tr("Group name")} value={fresh} onChange={e => setFresh(e.target.value)} maxLength={100} required />}
-      <button className="pr-main" type="submit">{tr("Move")}</button>
+      <button className="pr-main" type="submit" disabled={to === "\u0001"}>{tr("Move")}</button>
       <button className="pr-ghost" type="button" onClick={close}>{tr("Cancel")}</button>
       {error && <p role="alert" className="pr-error">{error}</p>}
     </form>
@@ -141,6 +145,7 @@ export default function Flashcards() {
     [editing, setEditing] = useState<Card | null>(null),
     [naming, setNaming] = useState<"" | "new" | "group" | "sub" | "rename">(""),
     [sending, setSending] = useState(false),
+    [many, setMany] = useState(false),
     [draft, setDraft] = useState("");
   useEffect(() => {
     const sync = () => { setCards(readCards(localStorage)); setNames(readDeckNames(localStorage)); };
@@ -185,6 +190,7 @@ export default function Flashcards() {
     },
     onPointerCancel: () => setDrag(null),
   });
+  const del = (path: string) => { if (confirm(`Delete "${path}", its subdecks and their ${pick(cards, path, "").length} cards?`)) { deleteDeck(localStorage, path); setOpened(false); setMoving(""); } };
   function name(e: React.FormEvent) {
     e.preventDefault();
     const d = draft.split(SEP).map(x => x.trim()).filter(Boolean).join(SEP);
@@ -215,7 +221,7 @@ export default function Flashcards() {
           <table className="fc-table">
             <thead><tr data-deck="" className={drag?.over === "" ? "over" : undefined}><th scope="col">{tr(drag && groupOf(drag.path) ? "Drop here to take it out" : "Deck")}</th><th scope="col">{tr("New")}</th><th scope="col">{tr("Learn")}</th><th scope="col">{tr("Due")}</th></tr></thead>
             <tbody>
-              <DeckRows nodes={tree} depth={0} collapsed={collapsed} open={open} moving={moving} move={setMoving} groups={flat(tree)} over={drag?.over ?? ""} grip={grip}
+              <DeckRows nodes={tree} depth={0} collapsed={collapsed} open={open} moving={moving} move={setMoving} del={del} groups={flat(tree)} over={drag?.over ?? ""} grip={grip}
                 toggle={p => { const n = new Set(collapsed); if (!n.delete(p)) n.add(p); fold(n); }} />
               {!tree.length && <tr><td colSpan={4} className="fc-none">{tr("No decks yet. Make cards from a book, or create a deck.")}</td></tr>}
             </tbody>
@@ -249,7 +255,7 @@ export default function Flashcards() {
                 {cloudOn && chosen.length > 0 && <button className="pr-ghost" onClick={() => setSending(s => !s)}><Send /> {tr("Send to friend")}</button>}
                 <button className="pr-ghost" onClick={() => { setNaming("rename"); setDraft(leafOf(deck)); }}><Pencil /> {tr("Rename")}</button>
                 <button className="pr-ghost" onClick={() => { setNaming("sub"); setDraft(""); }}><Plus /> {tr("Subdeck")}</button>
-                <button className="pr-ghost" onClick={() => { if (confirm(`Delete "${deck}", its subdecks and their ${total.total} cards?`)) { deleteDeck(localStorage, deck); setOpened(false); } }}><Trash2 /> {tr("Delete")}</button>
+                <button className="pr-ghost" onClick={() => del(deck)}><Trash2 /> {tr("Delete")}</button>
               </>
             )}
           </div>
@@ -299,7 +305,14 @@ export default function Flashcards() {
             ) : <p className="pr-empty">{tr("No cards here yet.")}</p>
           )}
           <Reminders />
-          {(tab === "add" || editing) && (
+          {tab === "add" && !editing && (
+            <div className="pr-tabs" role="tablist">
+              <button role="tab" aria-selected={!many} onClick={() => setMany(false)}>{tr("One card")}</button>
+              <button role="tab" aria-selected={many} onClick={() => setMany(true)}>{tr("Many cards")}</button>
+            </div>
+          )}
+          {tab === "add" && many && !editing && <BulkForm subject={deck} lecture={lecture && lecture !== "-" ? lecture : ""} done={() => setTab("cards")} />}
+          {(tab === "add" && !many || editing) && (
             <CardForm key={editing?.id ?? "new"} cards={cards} names={names} card={editing} subject={deck} lecture={lecture && lecture !== "-" ? lecture : ""}
               done={() => { setEditing(null); if (tab === "add") setTab("study"); }} />
           )}
@@ -332,6 +345,16 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
     [pickd, setPickd] = useState<{ text: string; x: number; y: number } | null>(null),
     box = useRef<HTMLDivElement>(null);
   const card = queue[0];
+  // Select words on the card to highlight them (select a highlight again to remove it).
+  // selectionchange, not mouseup: a finger selection on iPad sends no mouse events.
+  const checkRef = useRef(check);
+  checkRef.current = check;
+  useEffect(() => {
+    let t = 0;
+    const changed = () => { clearTimeout(t); t = window.setTimeout(() => checkRef.current(), 300); };
+    document.addEventListener("selectionchange", changed);
+    return () => { clearTimeout(t); document.removeEventListener("selectionchange", changed); };
+  }, []);
   if (!total) return <p className="pr-empty">{tr("No cards yet. Select text in a book and press Flashcard › Front / Back, or add one by hand.")}</p>;
   if (!card) return <p className="pr-empty">{done ? `Done: ${done} answer${done > 1 ? "s" : ""}.` : "Nothing is due right now."} Come back when more cards are due.</p>;
   function answer(g: Grade) {
@@ -344,13 +367,12 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
     // A card due again within 15 minutes comes back at the end of this session.
     setQueue(q => (next.due - Date.now() < 15 * 60_000 ? [...q.slice(1), next] : q.slice(1)));
   }
-  // Select words on the card to highlight them (select a highlight again to remove it).
   function check() {
     const sel = getSelection(), text = sel?.toString().trim() ?? "", el = box.current;
     const inFace = (n: Node | null | undefined) => !!n && !!(n.nodeType === 1 ? n as Element : n.parentElement)?.closest(".fc-face");
     if (!el || !sel?.rangeCount || !text || !inFace(sel.anchorNode) || !inFace(sel.focusNode)) return setPickd(null);
     const r = sel.getRangeAt(0).getBoundingClientRect(), b = el.getBoundingClientRect();
-    setPickd({ text, x: r.left + r.width / 2 - b.left, y: r.top - b.top });
+    setPickd({ text, x: r.left + r.width / 2 - b.left, y: r.bottom - b.top }); // under the words: iPad puts its own menu above them
   }
   function highlight(color: Color) {
     if (!pickd) return;
@@ -368,7 +390,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
         <small>{queue.length} left · <span className={"fc-kind " + k}>{k === "new" ? "New" : k === "learn" ? "Learn" : "Due"}</span>{card.file ? ` · ${card.file}${card.page ? " p. " + card.page : ""}` : ""}</small>
         <button className="fc-edit" onClick={() => edit(card)}><Pencil /> {tr("Edit")}</button>
       </div>
-      <div ref={box} className={"fc-card" + (shown ? " flipped" : "")} onMouseUp={check} onKeyUp={check}>
+      <div ref={box} className={"fc-card" + (shown ? " flipped" : "")} >
         <small className="fc-side">{tr("Question")}</small>
         <Face text={card.front} image={card.frontImage} highlights={card.highlights} />
         {shown && (
@@ -379,7 +401,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
           </>
         )}
         {pickd && (
-          <div className="pr-hl-pop fc-colors" style={{ left: pickd.x, top: pickd.y }} onMouseDown={e => e.preventDefault()}>
+          <div className="pr-hl-pop fc-colors below" style={{ left: pickd.x, top: pickd.y }} onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()}>
             {(Object.keys(COLORS) as Color[]).map(c => (
               <button key={c} type="button" className={"fc-dot hl-" + c} title={(removes(card.highlights, pickd.text, c) ? "Remove " : "Highlight ") + COLORS[c].toLowerCase()} aria-label={COLORS[c]} onClick={() => highlight(c)} />
             ))}
@@ -425,7 +447,15 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
   const subjects = useMemo(() => [...new Set([...cards.map(c => c.subject), ...names])].sort(), [cards, names]);
   const lectures = useMemo(() => [...new Set(cards.filter(c => c.subject.toLowerCase() === f.subject.trim().toLowerCase()).map(c => c.lecture).filter(Boolean))].sort(), [cards, f.subject]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-  const pickSel = (e: React.SyntheticEvent<HTMLTextAreaElement>) => { const t = e.currentTarget; setSel(t.value.slice(t.selectionStart, t.selectionEnd)); };
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const changed = () => {
+      const t = document.activeElement;
+      if (t instanceof HTMLTextAreaElement && form.current?.contains(t)) setSel(t.value.slice(t.selectionStart, t.selectionEnd));
+    };
+    document.addEventListener("selectionchange", changed);
+    return () => document.removeEventListener("selectionchange", changed);
+  }, []);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const ok = putCard(localStorage, { ...(card ?? { id: newCardId() }), ...f, frontImage: img.front, backImage: img.back, highlights: hl });
@@ -433,16 +463,16 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
     done();
   }
   return (
-    <form className="pr-card fc-form" onSubmit={submit}>
+    <form ref={form} className="pr-card fc-form" onSubmit={submit}>
       <div className="pr-pick">
         <label>{tr("Deck")}<input list="fc-subjects" value={f.subject} onChange={set("subject")} placeholder={`Pick a deck or type a new one (${SEP} makes a subdeck)`} required /></label>
         <label>{tr("Lecture")}<input list="fc-lectures" value={f.lecture} onChange={set("lecture")} placeholder={tr("Which lecture is this card for?")} /></label>
       </div>
       <datalist id="fc-subjects">{subjects.map(s => <option key={s} value={s} />)}</datalist>
       <datalist id="fc-lectures">{lectures.map(s => <option key={s} value={s} />)}</datalist>
-      <label>Front (question)<textarea rows={3} value={f.front} onChange={set("front")} onSelect={pickSel} /></label>
+      <label>Front (question)<textarea rows={3} value={f.front} onChange={set("front")} /></label>
       <ImagePick label="Add a picture to the front" value={img.front} set={v => setImg({ ...img, front: v })} />
-      <label>Back (answer)<textarea rows={4} value={f.back} onChange={set("back")} onSelect={pickSel} /></label>
+      <label>Back (answer)<textarea rows={4} value={f.back} onChange={set("back")} /></label>
       <ImagePick label="Add a picture to the back" value={img.back} set={v => setImg({ ...img, back: v })} />
       {hl.length > 0 && (f.front || f.back) && (
         <div className="fc-preview" aria-label={tr("Highlight preview")}>
@@ -453,7 +483,7 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
       <div className="fc-hlbar">
         <small className="fc-hint">Select words in the text, then pick a colour{hl.length ? ` (${hl.length} highlighted)` : ""}:</small>
         {(Object.keys(COLORS) as Color[]).map(c => (
-          <button key={c} type="button" className={"fc-dot hl-" + c} disabled={!sel.trim()} title={COLORS[c]} aria-label={"Highlight " + COLORS[c].toLowerCase()} onMouseDown={e => e.preventDefault()} onClick={() => setHl(paintWith(hl, sel, c))} />
+          <button key={c} type="button" className={"fc-dot hl-" + c} disabled={!sel.trim()} title={COLORS[c]} aria-label={"Highlight " + COLORS[c].toLowerCase()} onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} onClick={() => setHl(paintWith(hl, sel, c))} />
         ))}
       </div>
       {error && <p role="alert" className="pr-error">{error}</p>}
@@ -461,6 +491,50 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
         <button className="pr-main" type="submit"><Plus /> {card ? "Save card" : "Add card"}</button>
         {card && <button className="pr-ghost" type="button" onClick={done}>{tr("Cancel")}</button>}
       </div>
+    </form>
+  );
+}
+
+/** Several cards in one go: typed rows, or pasted text / JSON / a file that fills the rows. */
+function BulkForm({ subject, lecture, done }: { subject: string; lecture: string; done: () => void }) {
+  const blank = () => ({ front: "", back: "" });
+  const [deck, setDeck] = useState(subject), [lec, setLec] = useState(lecture), [rows, setRows] = useState<{ front: string; back: string; lecture?: string }[]>([blank(), blank()]),
+    [paste, setPaste] = useState(""), [error, setError] = useState("");
+  const filled = rows.filter(r => r.front.trim() || r.back.trim());
+  const edit = (i: number, k: "front" | "back", v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  function read(text: string) {
+    const list = parseCards(text);
+    if (!list) return setError(tr("Could not read it. Use JSON, or one card per line: front | back"));
+    setRows([...filled, ...list]); setPaste(""); setError("");
+  }
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!deck.trim() || !filled.length || filled.some(r => !r.front.trim() || !r.back.trim())) return setError(tr("Fill in the deck, and a front and back for every card."));
+    const list = filled.flatMap(r => cleanCard({ id: newCardId(), subject: deck, lecture: r.lecture ?? lec, front: r.front, back: r.back, highlights: [] }) ?? []);
+    if (list.length !== filled.length || !putCards(localStorage, list)) return setError(tr("The cards could not be saved. The browser storage may be full."));
+    done();
+  }
+  return (
+    <form className="pr-card fc-form" onSubmit={submit}>
+      <div className="pr-pick">
+        <label>{tr("Deck")}<input value={deck} onChange={e => setDeck(e.target.value)} required /></label>
+        <label>{tr("Lecture")}<input value={lec} onChange={e => setLec(e.target.value)} /></label>
+      </div>
+      <label>{tr("Paste text or JSON")}<textarea rows={4} dir="auto" value={paste} onChange={e => setPaste(e.target.value)} placeholder={'front | back\nfront | back\n\n[{"front": "…", "back": "…"}]'} /></label>
+      <div className="row">
+        <button className="pr-ghost" type="button" disabled={!paste.trim()} onClick={() => read(paste)}>{tr("Make cards from the text")}</button>
+        <label className="pr-ghost fc-file">{tr("Choose a file")}<input type="file" accept=".json,.txt,.tsv,application/json,text/plain" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void f.text().then(read); }} /></label>
+      </div>
+      {rows.map((r, i) => (
+        <div key={i} className="fc-row">
+          <textarea rows={2} dir="auto" aria-label={`${tr("Front")} ${i + 1}`} placeholder={`${tr("Front")} ${i + 1}`} value={r.front} onChange={e => edit(i, "front", e.target.value)} />
+          <textarea rows={2} dir="auto" aria-label={`${tr("Back")} ${i + 1}`} placeholder={tr("Back")} value={r.back} onChange={e => edit(i, "back", e.target.value)} />
+          <button type="button" className="fc-caret fc-del" aria-label={`${tr("Delete")} ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><X /></button>
+        </div>
+      ))}
+      <button className="pr-ghost" type="button" onClick={() => setRows([...rows, blank()])}><Plus /> {tr("Another card")}</button>
+      {error && <p role="alert" className="pr-error">{error}</p>}
+      <div className="row"><button className="pr-main" type="submit" disabled={!filled.length}><Plus /> {tr("Add cards")} ({filled.length})</button></div>
     </form>
   );
 }

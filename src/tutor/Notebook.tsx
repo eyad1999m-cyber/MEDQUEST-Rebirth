@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Eraser, PenLine, Plus, Trash2, Undo2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eraser, Highlighter, PenLine, Plus, Trash2, Undo2, X } from "lucide-react";
+import { Twice } from "../Twice";
 import { trf } from "../hospital/words";
 import { tr } from "../i18n";
 import type { InkLine, Note } from "./annotations";
-import { pressed, smoothing, steady, type Pt } from "./inkPath";
+import { pressed, ruled, smoothing, steady, type Pt } from "./inkPath";
 
 // The study notebook: lined pages written with the pen beside the book. Every book page has a notebook of its own; each sheet in it is a note.
-const W = 1000, H = 1400, K = H / W, inks = ["#1b2540", "#2456d6", "#d8344f", "#1d8a55", "#7a3fd1"], widths = [0.0025, 0.004, 0.007];
+const W = 1000, H = 1400, K = H / W;
 const round = (n: number) => Math.round(n * 10000) / 10000;
-type Draw = (key: string, pts: Pt[], color: string, width: number, style?: string, opacity?: number, sharp?: string, press?: number[]) => ReactNode;
+type Draw = (key: string, pts: Pt[], color: string, width: number, style?: string, opacity?: number, sharp?: string, press?: number[], tool?: "marker") => ReactNode;
 /** How far a spot is from a piece of a line, in shares of the page width. */
 function near(q: Pt, a: Pt, b: Pt) {
   const dx = b[0] - a[0], dy = (b[1] - a[1]) * K, px = q[0] - a[0], py = (q[1] - a[1]) * K, len = dx * dx + dy * dy, t = len ? Math.max(0, Math.min(1, (px * dx + py * dy) / len)) : 0;
   return Math.hypot(px - t * dx, py - t * dy);
 }
-const lineEl = (draw: Draw, key: string, l: InkLine) => draw(key, l.points.map(([x, y]): Pt => [x * W, y * H]), l.color, l.width * W, l.style, 1, undefined, l.press);
+const lineEl = (draw: Draw, key: string, l: InkLine) => draw(key, l.points.map(([x, y]): Pt => [x * W, y * H]), l.color, l.width * W, l.style, l.opacity ?? 1, undefined, l.press, l.tool);
 
 /** A page as a picture: its lines, its margin and what was written. */
 export function NotePaper({ ink, draw, id }: { ink: InkLine[]; draw: Draw; id: string }) {
@@ -26,12 +27,14 @@ export function NotePaper({ ink, draw, id }: { ink: InkLine[]; draw: Draw; id: s
   </>;
 }
 
-export function Notebook({ pages, start, fresh, save, remove, close, draw, pen }: {
+export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, using, take }: {
   pages: Note[]; start: Note; fresh: () => Note; save: (n: Note) => void; remove: (id: string) => void; close: () => void;
-  draw: Draw; pen: { style: string; feel: number; smooth: number; finger: boolean };
+  draw: Draw; pen: { style: string; feel: number; smooth: number; steady: number; ruler: boolean; opacity: number; size: number; finger: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number };
+  /** The tool of the reader's top bar: the notebook writes with the same pen, highlighter and eraser. */
+  using: { tool: string; color: string; width: number }; take: (tool: "pen" | "marker" | "erase") => void;
 }) {
   const [note, setNote] = useState(start), [live, setLive] = useState<InkLine | null>(null);
-  const [color, setColor] = useState(inks[0]), [width, setWidth] = useState(widths[1]), [erase, setErase] = useState(false);
+  const erase = using.tool === "erase", marking = using.tool === "marker";
   const paper = useRef<SVGSVGElement>(null), now = useRef(note), line = useRef<InkLine | null>(null), hand = useRef<{ id: number; pen: boolean } | null>(null), stylus = useRef(false);
   const past = useRef<InkLine[][]>([]), rubbed = useRef(false);
   const ink = note.ink ?? [], at = pages.findIndex((p) => p.id === note.id), total = pages.length + (at < 0 ? 1 : 0), here = at < 0 ? pages.length : at;
@@ -50,7 +53,7 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen }
 
   const spot = (e: { clientX: number; clientY: number }): Pt => { const r = paper.current!.getBoundingClientRect(); return [round((e.clientX - r.left) / r.width), round((e.clientY - r.top) / r.height)]; };
   function rub([x, y]: Pt) {
-    const all = now.current.ink ?? [], left = all.filter((l) => !l.points.some((p, i) => near([x, y], l.points[Math.max(0, i - 1)], p) < 0.014));
+    const all = now.current.ink ?? [], left = all.filter((l) => !l.points.some((p, i) => near([x, y], l.points[Math.max(0, i - 1)], p) < pen.size * 0.7 + l.width / 2));
     if (left.length === all.length) return;
     if (!rubbed.current) { rubbed.current = true; past.current.push(all); }
     now.current = { ...now.current, ink: left }; setNote(now.current);
@@ -64,7 +67,9 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen }
     paper.current!.setPointerCapture(e.pointerId);
     const q = spot(e);
     if (erase) { rubbed.current = false; rub(q); return; }
-    line.current = { points: [q], color, width, style: pen.style, ...(isPen && pen.feel ? { press: [pressed(e.pressure, pen.feel)] } : {}) };
+    // the page is white: a white pen would write nothing anyone can see
+    line.current = marking ? { points: [q], tool: "marker", color: pen.hl, width: pen.hlW, style: pen.hlStyle, opacity: pen.hlOp }
+      : { points: [q], color: /^#f{3}(f{3})?$/i.test(using.color) ? "#111111" : using.color, width: using.width, style: pen.style, opacity: pen.opacity, ...(isPen && pen.feel ? { press: [pressed(e.pressure, pen.feel)] } : {}) };
     setLive(line.current);
   }
   function move(e: React.PointerEvent) {
@@ -78,7 +83,8 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen }
     }
     setLive({ ...l, points: calm(l.points) });
   }
-  const calm = (pts: Pt[]) => steady(pts, (smoothing[pen.smooth]?.[1] ?? 0) / paper.current!.getBoundingClientRect().width, K);
+  const calm = (pts: Pt[]) => steady(pts, ((smoothing[pen.smooth]?.[1] ?? 0) + pen.steady) / paper.current!.getBoundingClientRect().width, K);
+  const settle = (pts: Pt[]) => { const r = paper.current!.getBoundingClientRect(); return (pen.ruler && ruled(pts, r.width, r.height)) || calm(pts); };
   function finish() {
     hand.current = null;
     if (rubbed.current) { rubbed.current = false; save(now.current); return; }
@@ -86,7 +92,7 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen }
     if (!l) return;
     const dot = l.points.length === 1, all = now.current.ink ?? [];
     past.current.push(all);
-    put({ ...now.current, ink: [...all, { ...l, points: dot ? [l.points[0], l.points[0]] : calm(l.points), ...(l.press ? { press: dot ? [l.press[0], l.press[0]] : l.press } : {}) }] });
+    put({ ...now.current, ink: [...all, { ...l, points: dot ? [l.points[0], l.points[0]] : settle(l.points), ...(l.press ? { press: dot ? [l.press[0], l.press[0]] : l.press } : {}) }] });
   }
   const up = (e: React.PointerEvent) => { if (hand.current?.id === e.pointerId) finish(); };
   const cancel = (e: React.PointerEvent) => { if (hand.current?.id !== e.pointerId) return; if (!hand.current.pen) line.current = null; finish(); }; // a cancelled touch was a palm
@@ -101,14 +107,13 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen }
         <button aria-label={tr("Next page")} title={tr("Next page")} disabled={here >= pages.length - 1} onClick={() => turn(here + 1)}><ChevronRight /></button>
         <button aria-label={tr("New notebook page")} title={tr("New notebook page")} disabled={at < 0} onClick={() => show(fresh())}><Plus /></button>
         <span className="reader-spacer" />
-        {at >= 0 && <button aria-label={tr("Delete this page")} title={tr("Delete this page")} onClick={() => { remove(note.id); const next = pages[at + 1] ?? pages[at - 1]; show(next ?? fresh()); }}><Trash2 /></button>}
+        {at >= 0 && <Twice key={note.id} aria-label={tr("Delete this page")} title={tr("Delete this page")} onSure={() => { remove(note.id); const next = pages[at + 1] ?? pages[at - 1]; show(next ?? fresh()); }}><Trash2 /></Twice>}
         <button aria-label={tr("Close")} title={tr("Close")} onClick={close}><X /></button>
       </div>
       <div className="nb-tools">
-        <button aria-label={tr("Pen")} title={tr("Pen")} aria-pressed={!erase} onClick={() => setErase(false)}><PenLine /></button>
-        {inks.map((c) => <button key={c} className="ink-swatch" style={{ background: c }} aria-label={trf("Ink colour {c}", { c })} aria-pressed={!erase && c === color} onClick={() => { setColor(c); setErase(false); }} />)}
-        {widths.map((x, i) => <button key={x} className="nb-width" aria-label={trf("Width {n}", { n: i + 1 })} aria-pressed={!erase && x === width} onClick={() => { setWidth(x); setErase(false); }}><i style={{ height: 2 + i * 2.5 }} /></button>)}
-        <button aria-label={tr("Eraser")} title={tr("Eraser")} aria-pressed={erase} onClick={() => setErase(true)}><Eraser /></button>
+        {/* a press takes the tool, a second one opens its settings: the same as the top bar */}
+        {([["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser]] as const).map(([t, l, Icon]) =>
+          <button key={t} aria-label={tr(l)} title={tr(l)} aria-pressed={t === "pen" ? !erase && !marking : using.tool === t} onClick={() => take(t)}><Icon /> <small>{tr(l)}</small></button>)}
         <button aria-label={tr("Undo")} title={tr("Undo")} disabled={!past.current.length} onClick={() => { const was = past.current.pop(); if (was) put({ ...now.current, ink: was }); }}><Undo2 /></button>
       </div>
       <input className="nb-title" dir="auto" maxLength={120} aria-label={tr("Page title")} placeholder={tr("Page title")} value={note.body} onChange={(e) => put({ ...now.current, body: e.target.value })} />
