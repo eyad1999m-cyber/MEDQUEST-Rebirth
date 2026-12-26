@@ -190,6 +190,7 @@ export default function Infographics() {
         {grouped(saved).map(b => (
           <details key={b.name} open>
             <summary><b>{b.name}</b></summary>
+            <div className="ig-strip">
             {b.topics.map(t => (
               <div key={t.link?.topicId ?? "none"} className="ig-topic">
                 <h4>{t.link ? t.link.topic : tr("Not linked to a topic")}
@@ -209,6 +210,7 @@ export default function Infographics() {
                 </ul>
               </div>
             ))}
+            </div>
           </details>
         ))}
         <small className="ig-muted">{tr("Saved in this browser only.")}</small>
@@ -227,7 +229,7 @@ export default function Infographics() {
             }} />
         </div>
       )}
-      {viewing && <Viewer item={viewing} close={() => setViewing(null)} edit={() => editIt(viewing)} openBook={viewing.link ? () => openBook(viewing.link!) : undefined} />}
+      {viewing && <Viewer item={viewing} list={grouped(saved).flatMap(b => b.topics.flatMap(t => t.items))} show={setViewing} close={() => setViewing(null)} edit={() => editIt(viewing)} openBook={viewing.link ? () => openBook(viewing.link!) : undefined} />}
     </article>
   );
 }

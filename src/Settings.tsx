@@ -8,6 +8,7 @@ import { play } from "./battle/sfx";
 import { offlineSupported, turnOff, turnOn, useOffline } from "./offline";
 import { applyLang, t, useLang, tr } from "./i18n";
 import { BackupCard } from "./backup/BackupCard";
+import { SyncCard } from "./cloud/SyncCard";
 import { NoorSettingsCard } from "./noor/Noor";
 
 const donate = "https://ipn.eg/S/mansi1000/instapay/3NLNDc";
@@ -88,6 +89,7 @@ export function Settings() {
     </article>
     <OfflineCard />
     <BackupCard />
+    {!!import.meta.env.VITE_SUPABASE_URL && <SyncCard />}
     </div>
     <NoorSettingsCard />
     <article className="settings-sound">

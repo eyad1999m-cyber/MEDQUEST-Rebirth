@@ -26,7 +26,7 @@ export type Highlight = Base & {
   image?: string;
 };
 /** One pen line on a notebook page, points in shares of that page. */
-export type InkLine = { points: [number, number][]; color: string; width: number; style?: string; press?: number[] };
+export type InkLine = { points: [number, number][]; color: string; width: number; style?: string; press?: number[]; opacity?: number; tool?: "marker" };
 /** ink: written with the pen, a page of the study notebook; body is then its title. */
 export type Note = Base & { kind: "note"; body: string; quote?: string; rects?: Rect[]; ink?: InkLine[] };
 export type Bookmark = Base & { kind: "bookmark"; title: string };

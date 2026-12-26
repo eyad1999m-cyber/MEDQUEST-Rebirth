@@ -224,6 +224,7 @@
 .fc-table td.zero { color: var(--muted); font-weight: 400; opacity: .5; }
 .fc-none { text-align: center !important; width: auto !important; color: var(--muted); padding: 22px !important; font-weight: 400 !important; }
 .fc-caret { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); }
+@media (pointer: coarse) { span.fc-caret { width: 44px; flex: none; } } /* as wide as the arrow button, or a deck inside another does not look inside */
 .fc-caret svg { width: 15px; height: 15px; }
 .fc-deck-name { border: 0; background: none; color: inherit; font: inherit; padding: 2px 4px; text-align: left; }
 .fc-deck-name:hover { color: var(--cyan); text-decoration: underline; }
@@ -309,6 +310,14 @@
 .fc-table tr.over { background: #38dfef26; box-shadow: inset 0 0 0 2px var(--cyan); }
 .fc-table tr.over th { color: var(--cyan); }
 .fc-ghost { position: fixed; z-index: 9999; transform: translate(14px, -50%); max-width: 60vw; padding: 8px 14px; border: 1px solid var(--cyan); border-radius: 10px; background: #0d1626; color: #fff; font-weight: 700; pointer-events: none; }
+.fc-move + .fc-del { margin-inline-start: 0; }
+.fc-del { width: 32px; height: 32px; border-radius: 8px; }
+.fc-del:hover { color: #ff6b7a; }
+.fc-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
+.fc-file { position: relative; cursor: pointer; }
+.fc-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pr-hl-pop.below { transform: translate(-50%, 10px); }
+.pr-hl-pop.below::after { top: -5px; bottom: auto; }
 .fc-move { margin-inline-start: auto; width: 32px; height: 32px; border-radius: 8px; }
 .fc-move:hover, .fc-move[aria-expanded="true"] { color: var(--cyan); }
 .fc-table td.fc-moving { width: auto; padding: 12px; text-align: start; background: rgb(var(--veil) / .03); }
