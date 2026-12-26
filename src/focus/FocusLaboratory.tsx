@@ -34,6 +34,7 @@ const art = (name: string) => "/focus/" + name + ".webp";
 // Where a sample was studied: in the lab (teal cap), alone in a study room (gold cap) or with friends in one (purple cap).
 const origin = (s: Sample) => s.friends ? "friends" : s.id.startsWith("room-") ? "room" : "";
 // Rotor speeds in degrees per second: at full speed, and just before it settles with the sample at the front.
+const leaveLimit = 120_000; // with the leave-page alarm on: how long a student may stay away before the session is cancelled
 const TOP_SPEED = 1080, CREEP = 150;
 const bookName = (b: Book) => b.fileName.replace(/\.pdf$/i, "");
 const openBlock = 30 * 60000;
@@ -207,7 +208,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     window.addEventListener(PLAN_FOCUS, onPlan);
     return () => window.removeEventListener(PLAN_FOCUS, onPlan);
   }, []);
-  // Leaving the page during a focus session: the timer goes on. With the alarm switched on (here or in the header speaker panel): alarm at once, session cancelled (no sample) after 60 s.
+  // Leaving the page during a focus session: the timer goes on. With the alarm switched on (here or in the header speaker panel): alarm at once, session cancelled (no sample) after 2 minutes.
   useEffect(() => {
     if (!(session && timer.running && timer.phase === 0)) return;
     let at = 0, stopAlarm: (() => void) | undefined, warn = 0, drop = 0;
@@ -230,11 +231,11 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
         if (!readSound().leaveAlarm) { if (awayNote) leaveNote(); return; }
         at = Date.now();
         stopAlarm = startAlarm();
-        void showNote("Come back to your session", "Your focus session will be cancelled in 60 seconds.", "lab-timer");
-        drop = window.setTimeout(cancel, 60000);
+        void showNote("Come back to your session", "Your focus session will be cancelled in 2 minutes.", "lab-timer");
+        drop = window.setTimeout(cancel, leaveLimit);
       } else {
         void closeNote("lab-timer");
-        if (at && Date.now() - at >= 60000) cancel();
+        if (at && Date.now() - at >= leaveLimit) cancel();
         else clear();
       }
     };
@@ -831,7 +832,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 </label>
                 <label className="fl-check">
                   <input type="checkbox" checked={leaveAlarm} onChange={(e) => writeSound({ ...readSound(), leaveAlarm: e.target.checked })} />
-                  <span>{tr("Leave-page alarm")}<small>{tr("For studying inside MEDQUEST: rings when you leave the app, and cancels the session after 60 s. Leave it off to watch a lecture elsewhere")}</small></span>
+                  <span>{tr("Leave-page alarm")}<small>{tr("For studying inside MEDQUEST: rings when you leave the app, and cancels the session after 2 minutes. Leave it off to watch a lecture elsewhere")}</small></span>
                 </label>
                 {noteHelp && <p className="fl-help" role="status">{tr(noteHelp)}</p>}
               </section>
