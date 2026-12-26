@@ -22,7 +22,7 @@ import { machineLayers } from "./calibration";
 import { listBooks, PAGE_READ, type Book } from "../bookTopics";
 import { labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
 import { playChime, roomStatusKey, SESSION_DONE } from "../cloud/requests";
-import { readSound, startAlarm } from "../cloud/roomSound";
+import { readSound, soundChanged, startAlarm, writeSound } from "../cloud/roomSound";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
 import { askNotes, closeNote, showNote } from "../notify/system";
 import { openBook } from "../library/shelf";
@@ -46,7 +46,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     [autoNext, autoNextSet] = useState(() => localStorage.getItem("medquest.lab.autonext") === "1"); // start the next focus session when a break ends
   const [openLesson, openLessonSet] = useState(() => localStorage.getItem("medquest.lab.openlesson") === "1"), // go to the book at the chosen lesson when the timer starts
     [awayNote, awayNoteSet] = useState(() => localStorage.getItem("medquest.lab.awaynote") === "1"),
-    [noteHelp, noteHelpSet] = useState("");
+    [noteHelp, noteHelpSet] = useState(""),
+    [leaveAlarm, leaveAlarmSet] = useState(() => readSound().leaveAlarm);
+  useEffect(() => {
+    const reread = () => leaveAlarmSet(readSound().leaveAlarm);
+    addEventListener(soundChanged, reread);
+    return () => removeEventListener(soundChanged, reread);
+  }, []);
   async function switchAwayNote(on: boolean) {
     const answer = on ? await askNotes() : "granted";
     noteHelpSet(answer === "missing" ? "On an iPad or iPhone: Share, then Add to Home Screen, open MEDQUEST from there and switch this on."
@@ -201,7 +207,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     window.addEventListener(PLAN_FOCUS, onPlan);
     return () => window.removeEventListener(PLAN_FOCUS, onPlan);
   }, []);
-  // Leaving the page during a focus session: the timer goes on. With the alarm switched on in the header speaker panel: alarm at once, session cancelled (no sample) after 60 s.
+  // Leaving the page during a focus session: the timer goes on. With the alarm switched on (here or in the header speaker panel): alarm at once, session cancelled (no sample) after 60 s.
   useEffect(() => {
     if (!(session && timer.running && timer.phase === 0)) return;
     let at = 0, stopAlarm: (() => void) | undefined, warn = 0, drop = 0;
@@ -822,6 +828,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                 <label className="fl-check">
                   <input type="checkbox" checked={awayNote} onChange={(e) => void switchAwayNote(e.target.checked)} />
                   {tr("Show when the session ends in notifications while I am in another app")}
+                </label>
+                <label className="fl-check">
+                  <input type="checkbox" checked={leaveAlarm} onChange={(e) => writeSound({ ...readSound(), leaveAlarm: e.target.checked })} />
+                  <span>{tr("Leave-page alarm")}<small>{tr("For studying inside MEDQUEST: rings when you leave the app, and cancels the session after 60 s. Leave it off to watch a lecture elsewhere")}</small></span>
                 </label>
                 {noteHelp && <p className="fl-help" role="status">{tr(noteHelp)}</p>}
               </section>

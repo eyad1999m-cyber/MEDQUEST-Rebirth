@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Volume2 } from "lucide-react";
 import "./focussound.css";
-import { playEnd, readSound, startAlpha, writeSound, youtubeId } from "./roomSound";
+import { playEnd, readSound, soundChanged, startAlpha, writeSound, youtubeId } from "./roomSound";
 import { tr } from "../i18n";
 
 // Focus sound for the whole app (header speaker button): alpha waves and a YouTube sound that keep playing on every page,
@@ -17,8 +17,9 @@ export function FocusSound() {
   useEffect(setVideoVolume, [sound.vol]);
   useEffect(() => {
     const show = () => setOpen(true), away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    addEventListener(openSoundEvent, show); addEventListener("pointerdown", away);
-    return () => { removeEventListener(openSoundEvent, show); removeEventListener("pointerdown", away); };
+    const reread = () => setSound(readSound());
+    addEventListener(soundChanged, reread); addEventListener(openSoundEvent, show); addEventListener("pointerdown", away);
+    return () => { removeEventListener(soundChanged, reread); removeEventListener(openSoundEvent, show); removeEventListener("pointerdown", away); };
   }, []);
   return (
     <div className="snd-menu" ref={box}>
@@ -34,7 +35,7 @@ export function FocusSound() {
             <input type="checkbox" role="switch" checked={sound.alpha} onChange={(e) => change({ alpha: e.target.checked })} /></label>
           <label className="snd-row"><span>{tr("Round-end sounds")}<small>{tr("Study room timers ring their own sound")}</small></span>
             <input type="checkbox" role="switch" checked={sound.alerts} onChange={(e) => change({ alerts: e.target.checked })} /></label>
-          <label className="snd-row"><span>{tr("Leave-page alarm")}<small>{tr("Alarm after 10 s away during a focus session, cancelled after 60 s")}</small></span>
+          <label className="snd-row"><span>{tr("Leave-page alarm")}<small>{tr("For studying inside MEDQUEST: rings when you leave the app, and cancels the session after 60 s. Leave it off to watch a lecture elsewhere")}</small></span>
             <input type="checkbox" role="switch" checked={sound.leaveAlarm} onChange={(e) => change({ leaveAlarm: e.target.checked })} /></label>
           <label className="snd-link"><span>{tr("YouTube link")}</span>
             <input value={sound.link} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => change({ link: e.target.value })} />

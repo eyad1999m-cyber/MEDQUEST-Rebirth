@@ -10,7 +10,8 @@ export function readSound(): SoundSettings {
   try { const s = JSON.parse(localStorage.getItem(key) ?? "{}"); return { leaveAlarm: s.leaveAlarm === true, alerts: s.alerts ?? true, vol: Number.isFinite(s.vol) ? Math.min(1, Math.max(0, s.vol)) : .5, alpha: s.alpha === true, link: typeof s.link === "string" ? s.link : defaultLink }; }
   catch { return { leaveAlarm: false, alerts: true, vol: .5, alpha: false, link: defaultLink }; }
 }
-export const writeSound = (s: SoundSettings) => localStorage.setItem(key, JSON.stringify(s));
+export const soundChanged = "medquest:sound-changed"; // the header panel and the Focus Lab show the same switches
+export const writeSound = (s: SoundSettings) => { localStorage.setItem(key, JSON.stringify(s)); dispatchEvent(new Event(soundChanged)); };
 
 type Note = [from: number, at: number, length: number, wave: OscillatorType, to?: number];
 // The plain timer rings a tune (special timers use their own sounds, see startTimerSound).
