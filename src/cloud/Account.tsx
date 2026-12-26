@@ -404,10 +404,7 @@ export function Account() {
         </h2>
         <p>{session.user.email}</p>
         {notice && <p role="status">{notice}</p>}
-        <button className="account-secondary" onClick={() =>
-            // Offline, the server sign-out fails; still end the session on this device.
-            auth.signOut().then(({ error }) => error && auth.signOut({ scope: "local" }))
-          }>
+        <button className="account-secondary" onClick={() => void auth.signOut({ scope: "local" }) /* this device only, see CardSetup */}>
           <LogOut />
           {tr("Sign out")}
         </button>

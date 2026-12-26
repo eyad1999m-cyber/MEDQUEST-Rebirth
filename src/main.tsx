@@ -58,6 +58,7 @@ import "./premium.css";
 import "./keepImages";
 import { Settings } from "./Settings";
 import { keepOffline, useOnline } from "./offline";
+import { DailyBackup } from "./backup/DailyBackup";
 import { guideUnseen } from "./guide/tips";
 import { Tour } from "./guide/TourOverlay";
 import { Noor } from "./noor/Noor";
@@ -171,6 +172,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       <Prizes />
       <Arrival cards={cardsDue.total} decks={cardsDue.groups.length} plans={plans} social={social + roomsLeft + decksLeft} open={() => show("Notifications")} />
       <Toasts onShow={(m) => { if (m.kind === "rank" && page !== "Leaderboard") setRankNew(true); }} />
+      <DailyBackup />
       <Noor />
       <Tour />
       <aside className={drawer ? "opened" : ""}>

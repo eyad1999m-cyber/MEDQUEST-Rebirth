@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { merge, pack, pointAt, readKeys, unpack, writeKeys } from "../src/backup/file.ts";
 
+import { dailyDue, readDaily } from "../src/backup/daily.ts";
+
 const store = (data = {}, room = Infinity) => ({ data, get length() { return Object.keys(data).length; }, key: (i) => Object.keys(data)[i] ?? null, getItem: (k) => data[k] ?? null,
   setItem: (k, v) => { if (v.length > room) throw new Error("full"); data[k] = v; } });
 const contents = (more = {}) => ({ made: 1, keys: {}, notes: [], images: [], clips: [], books: [], ...more });
@@ -38,4 +40,17 @@ test("a book already here under another id gets the saved highlights and marks",
   const p = pointAt(c, [{ id: now, name: 'A "b".pdf', size: 9 }]);
   assert.deepEqual([Object.keys(p.keys)[0], Object.keys(p.keys["medquest.topicmarks.v1"])[0], p.notes[0].fileId, p.books[0].id], ["medquest.book.v1." + now, now + "|t", now, now]);
   assert.deepEqual(pointAt(c, [{ id: old, name: 'A "b".pdf', size: 9 }, { id: now, name: 'A "b".pdf', size: 9 }]), c); // the same book is here: leave it
+});
+
+test("the daily backup is due once after its time, also when the site was closed then", () => {
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m), due = (last, now, time = "23:00") => dailyDue({ at: time, last: +last }, now);
+  assert.equal(due(at(26, 20), at(26, 22, 59)), false); // not yet
+  assert.equal(due(at(26, 20), at(26, 23)), true);
+  assert.equal(due(at(26, 23, 1), at(26, 23, 30)), false); // saved already
+  assert.equal(due(at(26, 20), at(27, 9)), true); // closed at 23:00: the next morning
+  assert.equal(due(at(27, 9), at(27, 22)), false);
+  assert.equal(due(at(27, 9), at(27, 23)), true); // and again that night
+  assert.equal(due(at(26, 23), at(27, 0, 30), "00:30"), true); // after midnight
+  assert.equal(dailyDue(null), false);
+  assert.equal(readDaily({ getItem: () => '{"at":"25:00","last":1}' }), null);
 });
