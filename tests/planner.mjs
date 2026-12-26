@@ -332,3 +332,18 @@ PDF(133-135)`);
   assert.deepEqual(reviewIdeas(ticked, "2027-01-23", known).map(i => i.topicId), ["hard"]); // hard comes back after 2 days, half after 5
   assert.deepEqual(reviewIdeas(plan, plan.examDate, known), []);
 }
+
+{
+  const { moveTask, taskPages } = await import("../src/planner/plan.ts");
+  const mk = (id, day, kind, minutes) => ({ id, topicId: "T", day, kind, minutes });
+  const plan = { id: "P", exam: "E", examDate: "2027-01-20", start: "2027-01-01", dailyMinutes: 120, offDays: [], revisionShare: 0, mode: "auto", topics: [{ id: "T", title: "L35", from: 117, to: 137, ranges: [[117, 118], [121, 122], [123, 124], [127, 128], [130, 131], [136, 137]], minutes: 60 }],
+    tasks: [mk("a", "2027-01-02", "study", 30), mk("b", "2027-01-03", "study", 30), mk("r", "2027-01-06", "review", 6)] };
+  const pg = (t) => taskPages(plan, t).map(([x, y]) => x + "-" + y).join(",");
+  assert.equal(pg(plan.tasks[0]), "117-118,121-124"); // 6 of 12 pages on the first day
+  assert.equal(pg(plan.tasks[1]), "127-128,130-131,136-137");
+  assert.equal(pg(plan.tasks[2]), "");
+  const moved = moveTask(plan, "b", "2027-01-10"), rv = moved.tasks.find((t) => t.id === "r");
+  assert.equal(rv.day, "2027-01-13"); // the review keeps its 3 days after the last study task
+  const early = moveTask(plan, "a", "2027-01-04"); // not the last study task: the review stays
+  assert.equal(early.tasks.find((t) => t.id === "r").day, "2027-01-06");
+}

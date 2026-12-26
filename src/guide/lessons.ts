@@ -146,6 +146,7 @@ export const lessons: Record<string, Step[]> = {
       ["Want it exact? Press Start the test, read 3 pages (30 seconds or more each), then Check my result. Later, the Your reading speed tile in the plan shows it and Use my speed replans.", "عايزها بالظبط؟ اضغط ابدأ الاختبار، اقرأ 3 صفحات (30 ثانية أو أكتر لكل صفحة)، وبعدين تحقق من نتيجتي. وبعد كده مربع سرعة قراءتك في الخطة بيعرضها وزرار استخدم سرعتي بيعيد التخطيط."]]),
     stop("Study Plan", [".pl-setup .pl-card:nth-of-type(2)", ".planner"], ["2. What is in the exam", "2. الامتحان فيه إيه"], [
       ["Choose a book from your Library and tick only the lectures in the exam.", "اختار كتاب من مكتبتك وعلّم على المحاضرات اللي في الامتحان بس."],
+      ["In the book, every lecture of your plan gets a START line on its first page and a FINISH line on its last page, and each day in the plan lists the pages to read.", "في الكتاب، كل محاضرة في خطتك ليها خط ابدأ في أول صفحة وخط نهاية في آخر صفحة، وكل يوم في الخطة بيكتب لك الصفحات اللي تقراها."],
       ["The time is counted from the pages: 3 minutes a page, and you can change it.", "الوقت بيتحسب من الصفحات: 3 دقايق للصفحة، وتقدر تغيّرها."],
       ["Question books work too, counted by question. Or paste a table of contents, or type a topic by hand.", "وكتب الأسئلة كمان، بتتحسب بالسؤال. أو الصق فهرس المحتويات، أو اكتب الموضوع بإيدك."]]),
     stop("Study Plan", [".pl-actions", ".planner"], ["3. Make the plan", "3. اعمل الخطة"], [

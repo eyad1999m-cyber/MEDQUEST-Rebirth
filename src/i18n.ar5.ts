@@ -373,7 +373,7 @@ export const ar5: Record<string, string> = {
   "Type a word, a question or a whole paragraph.": "اكتب كلمة أو سؤال أو فقرة كاملة.",
   "Answer {n} questions right before you lose {h} hearts.": "جاوب {n} سؤال صح قبل ما تخسر {h} قلوب.", "Hint: see {lecture}.": "تلميح: شوف {lecture}.",
   "Choose sources for the next response.": "اختار مصادر الرد الجاي.", "Names only. Files are never uploaded or read.": "أسماء بس. الملفات مابتترفعش ولا بتتقرأ.",
-  "Source page": "صفحة المصدر", "Focus session": "جلسة تركيز",
+  Finish: "نهاية", "Source page": "صفحة المصدر", "Focus session": "جلسة تركيز",
   "Professor AI is not available right now. Try again in a little while.": "الأستاذ الذكي مش متاح دلوقتي. جرّب تاني بعد شوية.",
   // Device walk, 2026-12-26
   "Counted on this device.": "محسوب على الجهاز ده.", "Lectures you marked as studied in My Studies": "المحاضرات اللي علّمت إنك ذاكرتها في دراستي",

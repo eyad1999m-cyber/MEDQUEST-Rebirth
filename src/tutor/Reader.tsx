@@ -2,12 +2,14 @@ import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNa
 import { HomeSteps } from "../guide/HomeScreen";
 import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
+import { lectureMarks } from "../planner/lectureMarks";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Flag, FlagTriangleRight,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
@@ -41,7 +43,7 @@ import { trf } from "../hospital/words";
 const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older versions; may still be remembered as the last file
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
-type PenHelp = { smooth: number; steady: number; guides: "" | "lines" | "grid"; gap: number; ruler: boolean; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; seen: boolean; direct: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number; sound: boolean; fx: boolean; pop: boolean; feel: number; laser: string; laserW: number; paint: string; paintOp: number; loop: "box" | "free"; takePen: boolean; takeMark: boolean; takeBox: boolean; shapeInk: string; shapeOp: number; shape: string; fill: boolean; txt: number }; // finger: fingers draw too; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
+type PenHelp = { smooth: number; steady: number; guides: "" | "lines" | "grid"; gap: number; ruler: boolean; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; v: number; seen: boolean; direct: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number; sound: boolean; fx: boolean; pop: boolean; feel: number; laser: string; laserW: number; paint: string; paintOp: number; loop: "box" | "free"; takePen: boolean; takeMark: boolean; takeBox: boolean; shapeInk: string; shapeOp: number; shape: string; fill: boolean; txt: number }; // finger: the Finger button (off unless the student turns it on); v: 2 once that is so; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
 export const penStyles: [string, string][] = [["ball", "Ball pen"], ["dashed", "Dashed"], ["fountain", "Fountain pen"], ["dotted", "Dotted"], ["calligraphy", "Calligraphy"], ["outline", "Outline"], ["tape", "Patterned tape"], ["shadow", "Shadow"], ["felt", "Felt tip"], ["pencil", "Writing pencil"], ["sketch", "Sketch pencil"], ["water", "Water brush"], ["glow", "Glow"], ["gold", "Golden"], ["rainbow", "Rainbow"], ["peach", "Peach"]]; // shown in two rows, column by column
 const metals: Record<string, string[]> = { gold: ["#8a5a00", "#ffd54a", "#fff3b0", "#e0a100", "#8a5a00"], rainbow: ["#ff3b5c", "#ffb020", "#ffe94a", "#33d17a", "#2f8cff", "#a04bff", "#ff3b5c"], peach: ["#e2475f", "#ff9a86", "#ffd9c2", "#ff7d8a", "#e2475f"] }; // these carry their own colours
 /** Pens a shape can be drawn with: not the ones whose width follows the hand. */
@@ -155,14 +157,15 @@ const isPhone = () => innerWidth <= 899; // the width where book and chat become
 type Trans = { free: boolean; from: string; to: string; read: "off" | "from" | "to"; secs: number; voice: string; rate: number };
 const trKey = "medquest.reader.translate.v1", defaultTr: Trans = { free: false, from: "en", to: "ar-EG", read: "off", secs: 7, voice: i18n("auto"), rate: 1 };
 const readTr = (): Trans => { try { return { ...defaultTr, ...JSON.parse(localStorage.getItem(trKey) ?? "{}") }; } catch { return defaultTr; } };
-const defaultPen: PenHelp = { smooth: 1, steady: 0, guides: "", gap: 0.045, ruler: false, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: true, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, hlStyle: "free", hlOp: 0.5, sound: false, fx: true, pop: true, feel: 1, laser: "#ff2d3f", laserW: 0.005, paint: "#38a4ff", paintOp: 0.5, loop: "free", takePen: true, takeMark: true, takeBox: true, shapeInk: "ball", shapeOp: 1, shape: "rect", fill: false, txt: 0.022 };
+const defaultPen: PenHelp = { smooth: 1, steady: 0, guides: "", gap: 0.045, ruler: false, partial: false, size: 0.012, back: true, scribble: true, style: "ball", opacity: 1, finger: false, v: 2, seen: false, direct: true, hl: "#ffd84a", hlW: 0.022, hlStyle: "free", hlOp: 0.5, sound: false, fx: true, pop: true, feel: 1, laser: "#ff2d3f", laserW: 0.005, paint: "#38a4ff", paintOp: 0.5, loop: "free", takePen: true, takeMark: true, takeBox: true, shapeInk: "ball", shapeOp: 1, shape: "rect", fill: false, txt: 0.022 };
 const railKey = "medquest.reader.rail.v1";
 const readRail = () => { try { return localStorage.getItem(railKey) ?? (innerWidth > 899 ? "open" : "closed"); } catch { return "open"; } };
 type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser";
-/** The tools of the top bar, in order. "hand" reads and selects; "translate" is the area box. */
-const bar: [PageTool | "hand" | "words" | "translate", string, typeof PenLine][] = [["hand", "Read", Hand], ["words", "Select text", TextSelect], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["fill", "Fill", PaintBucket], ["laser", "Laser", Wand2]];
+/** The tools of the top bar, in order. "translate" is the area box; with none of them on ("hand") the page is only read. */
+const bar: [PageTool | "hand" | "words" | "translate", string, typeof PenLine][] = [["words", "Select text", TextSelect], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["fill", "Fill", PaintBucket], ["laser", "Laser", Wand2]];
 const penKey = "medquest.reader.pen.v1";
-const readPen = (): PenHelp => { try { return { ...defaultPen, ...JSON.parse(localStorage.getItem(penKey) ?? "{}") }; } catch { return defaultPen; } };
+// Before v 2 "fingers draw" was on without being asked for, and a finger could then not move the page: it starts off again.
+const readPen = (): PenHelp => { try { const s = JSON.parse(localStorage.getItem(penKey) ?? "{}"); return { ...defaultPen, ...s, ...(s.v === 2 ? {} : { finger: false, v: 2 }) }; } catch { return defaultPen; } };
 /** Distance from p to the segment a-b (units of page width; y is scaled by the page's height/width). */
 function segDist(p: [number, number], a: [number, number], b: [number, number], k: number) {
   const [px, py, ax, ay, bx, by] = [p[0], p[1] * k, a[0], a[1] * k, b[0], b[1] * k], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
@@ -282,12 +285,14 @@ function wordsIn(sheet: Element, box: { left: number; right: number; top: number
 
 /** A mouse or pen drag selects text up to the last word it reached: over white space the selection stays where it was until the button is released.
  *  Starting on white space anchors at the nearest word, not at the top of the page. A stylus takes whole words, and a tap of it takes one.
- *  Touch and double or triple clicks keep the system behaviour. */
+ *  With the "Select text" tool and the Finger button on, a finger does the same, and the page stays where it is. Otherwise touch, and double or triple clicks, keep the system behaviour. */
 function startSelect(e: React.PointerEvent, layer = e.currentTarget as HTMLElement) {
-  const stylus = e.pointerType === "pen", x0 = e.clientX, y0 = e.clientY;
+  const finger = e.pointerType === "touch", stylus = e.pointerType === "pen" || finger, x0 = e.clientX, y0 = e.clientY; // a finger takes whole words, as a stylus does
+  const root = layer.closest<HTMLElement>(".reader-scroll");
+  if (finger && (!e.isPrimary || !root?.dataset.words || !root.dataset.finger)) return void layer.classList.add("selecting");
   layer.classList.add("selecting");
   addEventListener("pointerup", () => layer.classList.remove("selecting", "dragging"), { once: true });
-  if (e.pointerType === "touch" || e.detail > 1) return;
+  if (e.detail > 1) return;
   layer.classList.add("dragging"); // highlighter strokes over the words let the pointer through
   const from = textPointAt(layer, x0, y0), onWord = document.elementFromPoint(x0, y0) instanceof HTMLSpanElement;
   layer.classList.remove("dragging");
@@ -307,7 +312,8 @@ function startSelect(e: React.PointerEvent, layer = e.currentTarget as HTMLEleme
     layer.classList.add("dragging");
     const over = document.elementFromPoint(m.clientX, m.clientY), hit = over instanceof HTMLSpanElement && layer.contains(over) ? document.caretRangeFromPoint?.(m.clientX, m.clientY) : null; // the browser also reports the nearest text over white space
     const to = hit && layer.contains(hit.startContainer) && hit.startContainer.nodeType === Node.TEXT_NODE ? { node: hit.startContainer, offset: hit.startOffset } : (() => { const r = focus?.getBoundingClientRect(); return r && m.clientY >= r.top && m.clientY <= r.bottom ? textOnLine(layer, m.clientX, m.clientY) : null; })(); // past the end of the line being selected still counts
-    if (to) { focus = to.node.parentElement; take(to); } // no word under the pointer: keep the last selection
+    // Safari may scroll to follow a selection made by the page itself: the page stays where the student has it.
+    if (to) { const at = root?.scrollTop; focus = to.node.parentElement; take(to); if (root && root.scrollTop !== at) root.scrollTop = at!; } // no word under the pointer: keep the last selection
   };
   addEventListener("pointermove", move);
   for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => removeEventListener("pointermove", move), { once: true });
@@ -543,6 +549,7 @@ export default function Reader({
       setNotice("Opened for this session only: the browser refused to save it.");
     }
   }
+  const lectures = useMemo(() => lectureMarks(file?.id), [file?.id, active]); // re-read when the student comes back to this page after editing a plan
   const started = useRef(false);
   useEffect(() => {
     refreshFiles();
@@ -860,6 +867,7 @@ export default function Reader({
   function captureSelection() {
     const sel = getSelection();
     if (draw || area || !sel || sel.isCollapsed || !sel.rangeCount) return;
+    if (scroller.current?.querySelector(".textLayer.dragging")) return; // the menu waits for the lift, or it lands under the pencil
     const range = sel.getRangeAt(0), node = range.commonAncestorContainer;
     const t = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>(".textLayer"), s = t?.closest<HTMLElement>(".sheet");
     if (!t || !s) return; // not inside one page's text
@@ -1018,23 +1026,28 @@ export default function Reader({
   // A finger on the page scrolls it. A stylus must not, nor a palm that comes down while something is being drawn.
   useEffect(() => {
     const el = scroller.current!;
-    let stylus = false;
-    const down = (e: PointerEvent) => { stylus = e.pointerType === "pen"; };
+    let stylus = false, penDown = false;
+    const down = (e: PointerEvent) => { stylus = e.pointerType === "pen"; if (stylus) penDown = true; };
+    const up = (e: PointerEvent) => { if (e.pointerType === "pen") penDown = false; };
     const touch = (e: TouchEvent) => {
       const pencil = [...e.changedTouches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus"); // touchType: Safari only
+      // "Select text": with Finger on, one finger selects, so the page must not scroll. With it off the finger scrolls, except while
+      // the pencil is down: a resting palm would drag the page up and down under it. Two fingers still move and zoom (the pinch above).
+      if (e.cancelable && el.dataset.words && (penDown || (el.dataset.finger && e.touches.length === 1)) && (e.target as Element).closest(".page-fill")) e.preventDefault();
       if (e.cancelable && (stylus || pencil || hand.current) && (e.target as Element).closest(".page-fill, .sheet.drawing .ink-layer, path.marker") && !(e.target as Element).closest(".cover-x")) e.preventDefault();
     };
     el.addEventListener("pointerdown", down, true);
+    addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
     // The move and the lift too: Safari can take a short stroke for a tap, then wait for a second tap and swallow the next stroke.
     const kinds = ["touchstart", "touchmove", "touchend"] as const;
     kinds.forEach(k => el.addEventListener(k, touch, { passive: false }));
-    return () => { el.removeEventListener("pointerdown", down, true); kinds.forEach(k => el.removeEventListener(k, touch)); };
+    return () => { el.removeEventListener("pointerdown", down, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true); kinds.forEach(k => el.removeEventListener(k, touch)); };
   }, []);
   function startStroke(e: React.PointerEvent, n: number, svg: Element = e.currentTarget) {
     if (!file || (!draw && !area && svg === e.currentTarget)) return;
     idle.current = false;
     const stylus = e.pointerType === "pen";
-    if (e.pointerType === "touch" && ((!area && !pen.finger) || (hand.current && !(hand.current.type === "touch" && e.isPrimary)))) { idle.current = !hand.current; return; } // a first finger while one is still noted: that one's lift was missed
+    if (e.pointerType === "touch" && ((!area && !pen.finger) || (hand.current && !(hand.current.type === "touch" && e.isPrimary)))) { idle.current = !hand.current; if (draw && !pen.finger && !pen.seen) setNotice("To write with your finger, press Finger."); return; } // a first finger while one is still noted: that one's lift was missed
     if (hand.current?.type === "pen") endStroke(); // the pen is back but its last lift was missed: keep what it wrote
     else if (hand.current) dropStroke(); // the palm came down before the pen: drop what it drew
     if (stylus && !pen.seen) { setPen({ ...pen, seen: true, finger: false }); setNotice("Stylus found: it writes, and your fingers only scroll. You can change this in the pen settings."); }
@@ -1370,17 +1383,19 @@ export default function Reader({
       y: (r.y + r.h) * h + 8,
     });
   }
-  /** Copies the words of a whole page, or of a marked box of it. A box of a scanned picture with no words yet is read first. */
-  function copyText(n: number, area?: { rect: Rect; image: string }) {
+  /** The words of a whole page, or of a marked box of it. A box of a scanned picture with no words yet is read first. */
+  async function textOf(n: number, area?: { rect: Rect; image: string }) {
     const sheet = sheetAt(n);
-    if (!sheet) return;
+    if (!sheet) return "";
     const s = sheet.getBoundingClientRect(), a = area?.rect ?? { x: 0, y: 0, w: 1, h: 1 };
     const found = wordsIn(sheet, { left: s.left + a.x * s.width, right: s.left + (a.x + a.w) * s.width, top: s.top + a.y * s.height, bottom: s.top + (a.y + a.h) * s.height }, !!area, true);
-    const text = (async () => {
-      const t = found || (area ? await ocrCanvas(await canvasOf(area.image)) : "");
+    return found || (area ? await ocrCanvas(await canvasOf(area.image)) : "");
+  }
+  function copyText(n: number, area?: { rect: Rect; image: string }) {
+    const text = textOf(n, area).then(t => {
       if (!t) throw new Error("no text");
       return new Blob([t], { type: "text/plain" });
-    })();
+    });
     copyLater("text/plain", text).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."));
   }
   async function canvasOf(jpeg: string) {
@@ -1525,7 +1540,9 @@ export default function Reader({
   /** Select text and press Card front or Card back, in either order; the second half completes the card. */
   async function cardSide(side: "front" | "back") {
     if (!selection || !file) return;
-    const half = { side, text: selection.text, page: selection.page, image: selection.image && await shrinkImage("data:image/jpeg;base64," + selection.image) }; // an area goes on the card as its picture
+    // An area goes on the card as its words, so they can be highlighted and edited. Its picture only when it holds none (a diagram).
+    const words = selection.image ? await textOf(selection.page, { rect: selection.rects[0], image: selection.image }).catch(() => "") : selection.text;
+    const half = { side, text: words, page: selection.page, image: words || !selection.image ? undefined : await shrinkImage("data:image/jpeg;base64," + selection.image) };
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
       if (!pending) setCardMeta({ subject: localStorage.getItem("medquest.flashcards.lastdeck") || findDeck(localStorage, readShelf(localStorage)[file.id]?.subject ?? i18n("Unsorted")), lecture: lecture(half.page) ?? "" });
@@ -1656,10 +1673,9 @@ export default function Reader({
         <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
         <div className="tool-bar" role="toolbar" aria-label={i18n("Page tools")}>
           {/* for a student with no stylus: one press and a finger writes and highlights */}
-          <button className="finger-write" aria-pressed={draw && pen.finger} disabled={!file} title={i18n("Write with a finger too")} onClick={() => {
-            const on = !(draw && pen.finger);
-            setPen({ ...pen, finger: on });
-            if (!on) take("hand"); else if (!draw) take("pen");
+          <button className="finger-write" aria-pressed={pen.finger} disabled={!file} title={i18n("Write with a finger too")} onClick={() => {
+            setPen({ ...pen, finger: !pen.finger });
+            if (!pen.finger && !draw && !picking) take("pen");
           }}><FingerInk /><small>{i18n("Finger")}</small></button>
           {bar.map(([t, l, Icon]) => (
             <button key={t} data-tour={t} aria-pressed={taken === t} disabled={!file} title={taken === t && sheets[t] ? i18n("Settings") : i18n(l)} onClick={() => take(t)}>
@@ -1907,7 +1923,7 @@ export default function Reader({
             </button>); })}
         </div>}
         {popped && (() => { const Icon = bar.find(([t]) => t === popped.tool)![2]; return <span key={popped.k} className="tool-pop" aria-hidden="true" onAnimationEnd={() => setPopped(null)}><Icon /></span>; })()}
-        <div className="reader-scroll" ref={scroller} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
+        <div className="reader-scroll" ref={scroller} data-words={picking || undefined} data-finger={pen.finger || undefined} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
           onPointerDownCapture={stylusDown} onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null);
             const words = !draw && !area && (e.target as Element).matches("path.marker") && (e.target as Element).closest(".sheet")?.querySelector<HTMLElement>(".textLayer");
             if (words) startSelect(e, words); }}>
@@ -1927,6 +1943,8 @@ export default function Reader({
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
             return (
               <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
+                {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b>{l.title}</b></span></div>)}
+                {lectures.map((l, k) => l.to === n && <div key={"f" + k} className="race-line finish" aria-hidden="true"><span><Flag /><small>{i18n("Finish")}</small><b>{l.title}</b></span></div>)}
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"

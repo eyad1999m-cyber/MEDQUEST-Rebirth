@@ -145,6 +145,7 @@
   transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
 .textLayer .markedContent { display: contents; }
+.reader-scroll[data-words][data-finger] .textLayer, .reader-scroll[data-words][data-finger] .textLayer span { touch-action: none; -webkit-touch-callout: none; }
 .textLayer ::selection { background: rgb(0 90 255 / .3); }
 .textLayer br::selection { background: transparent; }
 .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
@@ -807,3 +808,17 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 /* A page wider than the screen starts at its left edge in Arabic too: right-to-left scrolling hid the start of every English line. */
 [dir="rtl"] .reader-scroll { direction: ltr; }
 [dir="rtl"] .reader-scroll > * { direction: rtl; }
+/* Start and finish lines of each lecture of a plan: a hairline with a centred glass pill, never over the text. */
+.race-line { position: absolute; left: 0; right: 0; z-index: 3; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 5%; }
+.race-line.start { top: 14px; }
+.race-line.finish { bottom: 14px; }
+.race-line::before, .race-line::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #2dd4bf, #f5d77a); opacity: .85; }
+.race-line::after { background: linear-gradient(90deg, #f5d77a, #2dd4bf, transparent); }
+.race-line.finish::before, .race-line.finish::after { height: 6px; border: 0; background: repeating-conic-gradient(#0b1220 0 25%, #f4efe2 0 50%) 0 0 / 6px 6px; opacity: .7; -webkit-mask: linear-gradient(90deg, transparent, #000 40%); mask: linear-gradient(90deg, transparent, #000 40%); }
+.race-line.finish::after { -webkit-mask: linear-gradient(270deg, transparent, #000 40%); mask: linear-gradient(270deg, transparent, #000 40%); }
+.race-line span { display: inline-flex; align-items: center; gap: 8px; max-width: 72%; padding: 7px 18px 7px 14px; border: 1px solid transparent; border-radius: 999px; color: #f4efe2; font-family: system-ui, sans-serif;
+  background: linear-gradient(#0c1424ee, #0c1424ee) padding-box, linear-gradient(135deg, #f5d77a, #2dd4bf 55%, #a78bfa) border-box; box-shadow: 0 6px 22px #0009, 0 0 18px #2dd4bf33; backdrop-filter: blur(6px); }
+.race-line span svg { width: 16px; height: 16px; flex: none; color: #f5d77a; filter: drop-shadow(0 0 4px #f5d77a88); }
+.race-line span small { font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: #5eead4; }
+.race-line.finish span small { color: #f5d77a; }
+.race-line span b { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

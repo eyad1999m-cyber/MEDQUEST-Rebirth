@@ -22,7 +22,7 @@ export const readerLesson: Step[] = [
   { ...stop("Professor AI", [".reader", ".study-split"], ["Select text with the pen", "حدد كلام بالقلم"], [
     ["On an iPad, press Select text and drag the pen over the words. One tap takes one word.", "على الآيباد اضغط حدد كلام ومرّر القلم على الكلام. ولمسة واحدة بتاخد كلمة."],
     ["The same small menu opens: explain, translate, listen, highlight, note or flashcard.", "هتفتحلك نفس القايمة الصغيرة: اشرح، ترجم، اسمع، تعليم، ملاحظة أو بطاقة."],
-    ["To write again, press Pen or Read.", "عشان ترجع تكتب اضغط قلم أو قراءة."]]), reader: { tool: "words", sheet: true }, point: '[data-tour="words"]' },
+    ["To write again, press Pen.", "عشان ترجع تكتب اضغط قلم."], ["To write with your finger, turn Finger on. The page then stays still; two fingers still move it.", "عشان تكتب بصباعك شغّل زرار الصباع. الصفحة ساعتها بتثبت، وتحركها بصباعين."]]), reader: { tool: "words", sheet: true }, point: '[data-tour="words"]' },
   { ...stop("Professor AI", [".reader", ".study-split"], ["The pen", "القلم"], [
     ["16 kinds of pen. Press the pen again to choose the kind, colour and width.", "16 نوع قلم. اضغط على القلم تاني تختار النوع واللون والعرض."],
     ["With a stylus the line gets thicker as you press. One finger scrolls, two fingers zoom in and out, and your resting hand draws nothing.", "مع قلم الآيباد الخط بيتخن لما تضغط. صباع واحد بينزّل الصفحة، وصباعين بيقرّبوا ويبعّدوا، وإيدك المسنودة مش بترسم."],

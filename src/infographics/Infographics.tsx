@@ -193,14 +193,15 @@ export default function Infographics() {
             <div className="ig-strip">
             {b.topics.map(t => (
               <div key={t.link?.topicId ?? "none"} className="ig-topic">
-                <h4>{t.link ? t.link.topic : tr("Not linked to a topic")}
-                  {t.link && <button onClick={() => openBook(t.link!)} title={tr("Open the book at this topic")}><BookOpen /> Open book p. {t.link.page}</button>}
-                </h4>
                 <ul>
                   {t.items.map(x => (
                     <li key={x.id}>
                       <Thumb image={x.image} alt={x.title} open={() => setViewing(x)} />
                       <span>{x.title}</span>
+                      {x.link ? <>
+                        {x.link.topic !== x.title && <small dir="auto">{x.link.topic}</small>}
+                        <button className="ig-page" onClick={() => openBook(x.link!)} title={tr("Open the book at this topic")}><BookOpen /> Open book p. {x.link.page}</button>
+                      </> : <small>{tr("Not linked to a topic")}</small>}
                       <button className="ig-edit" aria-label={`Highlight, write or cover on ${x.title}`} title="Highlight, write or cover"
                         onClick={() => editIt(x)}><Pencil /></button>
                       <button className="ig-remove" aria-label={`Delete ${x.title}`} title={tr("Delete")}
