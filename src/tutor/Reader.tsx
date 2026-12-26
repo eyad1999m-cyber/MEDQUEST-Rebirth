@@ -6,7 +6,7 @@ import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../lib
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
+  ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Hand, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
@@ -18,6 +18,8 @@ import { closedArea, curvePath, inside, nibPath, pressed, ruled, shapePoints, sh
 import { effect, writing } from "./penSound";
 import { RowDemo, ScribbleDemo, ToolDemo, VoiceDemo } from "./ToolDemo";
 import { NotePaper, Notebook } from "./Notebook";
+import { Twice } from "../Twice";
+import { markGone } from "../cloud/syncGone";
 import { clock, deleteClips, useVoice } from "./voice";
 import "./reader.css";
 import {
@@ -111,6 +113,9 @@ function markerEl(key: string, pts: Pt[], color: string, sw: number, style = "fr
     {style === "real" && <><pattern id={"ink-" + key} width={36} height={36} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 26} ${sw / 60})`}><use href="#ink-grain" fill={color} /></pattern>
       <path {...own} stroke={`url(#ink-${key})`} style={{ opacity: opacity * 0.6, strokeLinecap: cap, pointerEvents: "none" }} /></>}</g>;
 }
+/** A line of the study notebook: pen or highlighter. */
+const noteLine = (key: string, pts: Pt[], color: string, sw: number, style?: string, opacity?: number, sharp?: string, press?: number[], tool?: "marker") =>
+  tool === "marker" ? markerEl(key, pts, color, sw, style, opacity) : strokeEl(key, pts, color, sw, style, opacity, sharp, press);
 const px = (pts: Pt[], w: number, h: number) => pts.map(([x, y]): Pt => [x * w, y * h]);
 const path = (pts: [number, number][], w: number, h: number) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x * w} ${y * h}`).join(" ");
 const shapeEl = (key: string, a: Pick<Drawing, "color" | "width" | "style" | "fill" | "ink" | "opacity">, [p, q]: Pt[], w: number, h: number) => {
@@ -179,6 +184,14 @@ function isScribble(pts: [number, number][]) {
   return turns >= 5 && wide < 0.3 && len > 3 * wide;
 }
 const MARKER = 0.022; // bar height, as a share of the page width
+const FingerInk = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M8 14V7.5a1.5 1.5 0 0 1 3 0V12l5 1.200c1.300.4 2 1.500 1.700 2.800L17 20a2 2 0 0 1-2 1.600h-3.5a3 3 0 0 1-2.300-1.100L5.500 16c-.9-1.100.7-2.600 1.800-1.600Z" />
+    <path stroke="#ff5d73" d="M9.500 3.500c2-2 3.500 1.500 5.500.5s2.500-2 5-1" />
+  </svg>
+);
+/** Writes to the clipboard while the text or picture is still being made: Safari only allows the write inside the press itself. */
+const copyLater = (type: string, data: Promise<Blob>) => navigator.clipboard.write([new ClipboardItem({ [type]: data })]);
 /** The list's sections: covers are drawings with their own section, and highlighter strokes belong with the highlights. */
 type Chip = Kind | "cover";
 const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool === "cover" ? "cover" : a.tool === "marker" ? "highlight" : "drawing");
@@ -244,13 +257,13 @@ function textOnLine(layer: HTMLElement, x: number, y: number): { node: Node; off
 }
 
 /** The characters of a page whose middle lies in a box of the screen; whole: complete words, those with half their letters or more in it. */
-function wordsIn(sheet: Element, box: { left: number; right: number; top: number; bottom: number }, whole = false) {
+function wordsIn(sheet: Element, box: { left: number; right: number; top: number; bottom: number }, whole = false, lines = false) {
   const range = document.createRange();
-  let text = "";
+  let text = "", low = -Infinity; // lines: keep the page's line breaks
   sheet.querySelectorAll<HTMLElement>(".textLayer span").forEach(sp => {
     const t = sp.firstChild, r = sp.getBoundingClientRect();
     if (t?.nodeType !== Node.TEXT_NODE || r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) return;
-    const s = t.textContent ?? "";
+    const s = t.textContent ?? "", before = text.length;
     const isIn = (i: number) => {
       range.setStart(t, i); range.setEnd(t, i + 1);
       const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
@@ -258,9 +271,13 @@ function wordsIn(sheet: Element, box: { left: number; right: number; top: number
     };
     if (whole) for (const w of s.matchAll(/\S+/g)) { if ([...w[0]].filter((_, i) => isIn(w.index + i)).length * 2 >= w[0].length) text += w[0] + " "; }
     else for (let i = 0; i < s.length; i++) if (isIn(i)) text += s[i];
+    if (lines && text.length > before) {
+      if (before && r.top + r.height / 2 > low) text = text.slice(0, before) + "\n" + text.slice(before);
+      low = r.bottom;
+    }
     text += " ";
   });
-  return text.replace(/\s+/g, " ").trim();
+  return (lines ? text.replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n") : text.replace(/\s+/g, " ")).trim();
 }
 
 /** A mouse or pen drag selects text up to the last word it reached: over white space the selection stays where it was until the button is released.
@@ -303,9 +320,14 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
   cb.current = { drawn, failed, found };
   useEffect(() => {
     const el = box.current!;
-    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: el.closest(".reader-scroll"), rootMargin: "100% 0px" });
+    const root = el.closest<HTMLElement>(".reader-scroll")!;
+    let seen = false;
+    // While two fingers stretch the pages they seem to move in and out of reach: drawing then would stall the fingers, so it waits for the lift.
+    const apply = () => { if (!root.dataset.pinching) setNear(seen); };
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; apply(); }, { root, rootMargin: "100% 0px" });
     io.observe(el);
-    return () => io.disconnect();
+    root.addEventListener("pinchend", apply);
+    return () => { io.disconnect(); root.removeEventListener("pinchend", apply); };
   }, []);
   useEffect(() => {
     const c = canvas.current!, t = text.current!;
@@ -606,10 +628,12 @@ export default function Reader({
   useEffect(() => {
     const el = scroller.current!;
     let from: { gap: number; spot: Spot; sheets: HTMLElement[]; on: boolean; f: number } | null = null;
+    // After a pinch a finger left on the glass must not scroll: a scroll that began at the old size lands hundreds of pages away.
+    let held = false;
     const look = ([a, b]: TouchList | Touch[]) => ({ gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 2) { end(); return; }
-      if (hand.current || [...e.touches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus" || !el.contains(t.target as Node))) return;
+      if (hand.current?.type === "pen" || [...e.touches].some(t => (t as Touch & { touchType?: string }).touchType === "stylus" || !el.contains(t.target as Node))) return;
       const { gap, x, y } = look(e.touches), all = [...el.querySelectorAll<HTMLElement>(".sheet")];
       const i = all.findIndex(s => s.getBoundingClientRect().bottom + 12 > y);
       if (i < 0 || !gap) return;
@@ -617,11 +641,12 @@ export default function Reader({
       from = { gap, spot: { n: i + 1, u: (x - r.left) / r.width, v: (y - r.top) / r.height, x, y }, sheets: all.slice(Math.max(0, i - 4), i + 5), on: false, f: 1 };
     };
     const move = (e: TouchEvent) => {
+      if (held && e.cancelable) e.preventDefault();
       if (!from || e.touches.length !== 2) return;
-      if (hand.current) { from = null; return; } // the pen came down: those were a palm
+      if (hand.current?.type === "pen") { end(); return; } // the pen came down: those were a palm
       if (e.cancelable) e.preventDefault();
       const { gap, x, y } = look(e.touches), { spot, sheets } = from;
-      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; setSelection(null); getSelection()?.removeAllRanges(); } // a resting hand is no pinch
+      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; held = true; el.style.overflow = "hidden"; /* also stops a glide already under way */ if (hand.current) { hand.current = null; dropStroke(); } /* the first finger was starting a line: it is a pinch */ setSelection(null); getSelection()?.removeAllRanges(); el.dataset.pinching = "1"; for (const s of sheets) s.style.willChange = "transform"; } // a resting hand is no pinch
       const f = from.f = Math.min(4 / zoomNow.current, Math.max(0.4 / zoomNow.current, gap / from.gap)), box = el.getBoundingClientRect();
       Object.assign(spot, { x, y });
       const left = (s: HTMLElement) => box.left + s.offsetLeft - el.scrollLeft, top = (s: HTMLElement) => box.top + s.offsetTop - el.scrollTop, on = sheetAt(spot.n)!;
@@ -631,14 +656,21 @@ export default function Reader({
     const end = () => {
       const p = from; from = null;
       if (!p?.on) return;
-      for (const s of p.sheets) s.style.transform = s.style.transformOrigin = "";
+      for (const s of p.sheets) s.style.transform = s.style.transformOrigin = s.style.willChange = "";
       const z = Math.min(4, Math.max(0.4, Math.round(zoomNow.current * p.f * 100) / 100));
       if (z === zoomNow.current) holdSpot(p.spot); else { pinched.current = p.spot; setZoom(z); }
+      // two frames: the pages have their new size and place by then
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.overflow = "";
+        holdSpot(p.spot); // again, in case the browser moved the page meanwhile
+        delete el.dataset.pinching; el.dispatchEvent(new Event("pinchend"));
+      }));
     };
     el.addEventListener("touchstart", start, { passive: true });
     el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
-    return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); };
+    const lift = (e: TouchEvent) => { end(); if (!e.touches.length) held = false; };
+    el.addEventListener("touchend", lift); el.addEventListener("touchcancel", lift);
+    return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", lift); el.removeEventListener("touchcancel", lift); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remember page and zoom per file.
@@ -913,6 +945,7 @@ export default function Reader({
     if (track && was) record({ was });
     noted.current = noted.current.filter(x => x.id !== id);
     setNotes(list => list.filter(x => x.id !== id));
+    markGone(localStorage, "note", [id]); // the account is told only of what the student deleted
     try { await deleteAnnotation(id); } catch { /* already gone */ }
   }
   function base(pg = page) { return { id: annotationId(), fileId: file!.id, page: pg, created: Date.now() }; }
@@ -1128,7 +1161,7 @@ export default function Reader({
     if (st.tool === "marker" && r && st.points.length > 1) {
       const ys = st.points.map(q => q[1]), low = Math.min(...ys), high = Math.max(...ys);
       // a line of text marked by hand comes out straight
-      if (Math.abs(z[0] - a[0]) > 0.03 && ((high - low) * r.height) / r.width < st.width * 0.7) st.points = [[a[0], round4((low + high) / 2)], [z[0], round4((low + high) / 2)]];
+      if (Math.abs(z[0] - a[0]) > 0.03 && ((high - low) * r.height) / r.width < st.width * 1.3) st.points = [[a[0], round4((low + high) / 2)], [z[0], round4((low + high) / 2)]];
       else st.points = steadied(st.points, r);
     }
     if (st.tool === "shape" && r && Math.hypot(z[0] - a[0], ((z[1] - a[1]) * r.height) / r.width) < 0.01) return;
@@ -1337,6 +1370,30 @@ export default function Reader({
       y: (r.y + r.h) * h + 8,
     });
   }
+  /** Copies the words of a whole page, or of a marked box of it. A box of a scanned picture with no words yet is read first. */
+  function copyText(n: number, area?: { rect: Rect; image: string }) {
+    const sheet = sheetAt(n);
+    if (!sheet) return;
+    const s = sheet.getBoundingClientRect(), a = area?.rect ?? { x: 0, y: 0, w: 1, h: 1 };
+    const found = wordsIn(sheet, { left: s.left + a.x * s.width, right: s.left + (a.x + a.w) * s.width, top: s.top + a.y * s.height, bottom: s.top + (a.y + a.h) * s.height }, !!area, true);
+    const text = (async () => {
+      const t = found || (area ? await ocrCanvas(await canvasOf(area.image)) : "");
+      if (!t) throw new Error("no text");
+      return new Blob([t], { type: "text/plain" });
+    })();
+    copyLater("text/plain", text).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."));
+  }
+  async function canvasOf(jpeg: string) {
+    const img = new Image();
+    img.src = "data:image/jpeg;base64," + jpeg;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width; c.height = img.height;
+    c.getContext("2d")!.drawImage(img, 0, 0);
+    return c;
+  }
+  const copyPicture = (jpeg: string) => copyLater("image/png", canvasOf(jpeg).then(c => new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("no picture"))), "image/png"))))
+    .then(() => setNotice("Copied."), () => setNotice("This browser could not copy the picture."));
   /** Fits a cover to the text line where it was started: its height follows that line, and each end grows to the edge of the letter it touches, so no letter peeks out. */
   function snapToLine(st: Drawing) {
     const sheet = sheetAt(st.page);
@@ -1533,7 +1590,7 @@ export default function Reader({
             </form>
           ) : (
             a.kind === "note" && a.ink ? <button className="nb-thumb" title={i18n("Open the notebook")} onClick={() => openBook(a)}>
-              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} draw={strokeEl} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
+              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} draw={noteLine} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
             <p dir="auto" data-own={a.kind === "drawing" && !a.text ? undefined : ""} onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
               {label(a) || <em>{i18n("Empty note. Click to write.")}</em>}
             </p>
@@ -1598,6 +1655,12 @@ export default function Reader({
         {file && <i className={"time-dot" + (timing ? " on" : "")} role="status" title={timing ? i18n("Timing this page for your Study Plan") : i18n("Page timer paused: move, scroll or write to resume")} />}
         <b className="reader-name" title={file?.name}>{file?.name ?? i18n("No book open")}</b>
         <div className="tool-bar" role="toolbar" aria-label={i18n("Page tools")}>
+          {/* for a student with no stylus: one press and a finger writes and highlights */}
+          <button className="finger-write" aria-pressed={draw && pen.finger} disabled={!file} title={i18n("Write with a finger too")} onClick={() => {
+            const on = !(draw && pen.finger);
+            setPen({ ...pen, finger: on });
+            if (!on) take("hand"); else if (!draw) take("pen");
+          }}><FingerInk /><small>{i18n("Finger")}</small></button>
           {bar.map(([t, l, Icon]) => (
             <button key={t} data-tour={t} aria-pressed={taken === t} disabled={!file} title={taken === t && sheets[t] ? i18n("Settings") : i18n(l)} onClick={() => take(t)}>
               <Icon style={t === "marker" ? { color: pen.hl } : undefined} /><small>{i18n(l)}</small>{taken === t && sheets[t] && <ChevronDown className="caret" />}
@@ -1776,6 +1839,7 @@ export default function Reader({
       {area && !areaTr && (
         <div className="reader-strip">
           <span><Scan /> {i18n("Drag a box around the part you want")}</span>
+          <button className="copy-page" onClick={() => copyText(page)}><Copy /> {i18n("Copy page text")}</button>
           <button onClick={() => { setArea(false); setSelection(null); }}><X /> {i18n("Done")}</button>
         </div>
       )}
@@ -1870,6 +1934,11 @@ export default function Reader({
                     : [])}
                 </div>
                 {pen.guides && <i className={"guides " + pen.guides} aria-hidden="true" style={{ backgroundSize: `${pen.guides === "grid" ? Math.round(w * pen.gap) + "px" : "100%"} ${Math.round(w * pen.gap)}px` }} />}
+                {/* highlighter has its own layer: only the layer itself can multiply with the printed page, so the words stay black */}
+                <svg className="mark-layer" width={w} height={h}>
+                  {here.map(a => a.kind === "drawing" && a.tool === "marker" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}><Ink a={a} w={w} h={h} onMark={onMark} /></g>)}
+                  {liveN === n && tool === "marker" && draw && <LiveInk from={liveInk} w={w} h={h} />}
+                </svg>
                 <svg className="ink-layer" width={w} height={h} onClick={e => { if (draw && idle.current) tapCover(n, spot(e, e.currentTarget.getBoundingClientRect())); }} onPointerDown={e => startStroke(e, n)} onPointerMove={e => { if (!picMove(e)) moveStroke(e); }} onPointerUp={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else endStroke(); }} onPointerCancel={e => { if (!lifted(e)) return; if (picDrag.current) picUp(); else if (e.pointerType === "touch") dropStroke(); else endStroke(); }}>
                   {pictures(n).map(a => {
                     const [p0, p1] = (picLive?.id === a.id ? picLive.points : a.points), x = p0[0] * w, y = p0[1] * h, bw = (p1[0] - p0[0]) * w, bh = (p1[1] - p0[1]) * h, on = pic === a.id && draw && tool === "image";
@@ -1883,7 +1952,7 @@ export default function Reader({
                       </g>
                     );
                   })}
-                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}>{a.tool === "cover" ? (() => {
+                  {here.map(a => a.kind === "drawing" && a.tool !== "image" && a.tool !== "text" && a.tool !== "marker" && <g key={a.id} transform={drag(a.id, w, h)} opacity={later(a) ? 0.12 : undefined}>{a.tool === "cover" ? (() => {
                       const [p0, p1] = a.points, x = Math.min(p0[0], p1[0]) * w, bw = Math.abs(p1[0] - p0[0]) * w, bh = a.width * w, y = p0[1] * h - bh / 2, open = revealed.has(a.id);
                       return (
                         <g key={a.id}>
@@ -1897,7 +1966,7 @@ export default function Reader({
                     : <Ink a={a} w={w} h={h} onMark={onMark} />}</g>)}
                   {beams.filter(b => b.n === n).map(b => <g key={b.id} className="beam" onAnimationEnd={() => setBeams(l => l.filter(x => x.id !== b.id))}>{strokeEl(b.id, px(b.pts, w, h), b.color, b.width * w, "glow")}</g>)}
                   {picked?.n === n && (() => { const b = pickedBox(); return b && <rect className="area-box picked" transform={`translate(${moveBy[0] * w} ${moveBy[1] * h})`} x={b.x * w} y={b.y * h} width={b.w * w} height={b.h * h} />; })()}
-                  {liveN === n && <LiveInk from={liveInk} w={w} h={h} />}
+                  {liveN === n && !(tool === "marker" && draw) && <LiveInk from={liveInk} w={w} h={h} />}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
                   {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
@@ -1974,6 +2043,11 @@ export default function Reader({
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
                 </div>
                 <div className="row">
+                  <button className="cat copy-text" onClick={() => selection.image ? copyText(selection.page, { rect: selection.rects[0], image: selection.image }) : void copyLater("text/plain", Promise.resolve(new Blob([selection.text], { type: "text/plain" }))).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."))}><Copy /> {i18n("Copy text")}</button>
+                  {selection.image && <button className="cat copy-picture" onClick={() => copyPicture(selection.image!)}><ImagePlus /> {i18n("Copy picture")}</button>}
+                  <button className="cat copy-page" onClick={() => copyText(selection.page)}><Copy /> {i18n("Copy page text")}</button>
+                </div>
+                <div className="row">
                   {[...fixed, ...Object.keys(ownTints) as Category[]].map(c => (
                     <button key={c} className="cat" aria-label={tintName(c) || trf("Highlighter colour {c}", { c })} onClick={() => highlight(c)}><i style={{ background: tintColor(c) }} /><span data-own="">{tintName(c)}</span></button>
                   ))}
@@ -2022,7 +2096,7 @@ export default function Reader({
                       <small>{(f.size / 1048576).toFixed(1)} MB{read ? ` · ${read} page${read > 1 ? "s" : ""} read` : ""}</small>
                     </span>
                   </button>
-                  <button className="file-remove" title={"Remove " + f.name} onClick={async () => { await deleteFile(f.id).catch(() => {}); await deleteClips(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></button>
+                  <Twice className="file-remove" title={"Remove " + f.name} onSure={async () => { await deleteFile(f.id).catch(() => {}); await deleteClips(f.id).catch(() => {}); refreshFiles(); }}><Trash2 /></Twice>
                 </div>
               );
             })}
@@ -2157,7 +2231,7 @@ export default function Reader({
           </aside>
         )}
         {inkPage && file && <Notebook key={inkPage.id} pages={inkNotes.filter(x => x.page === inkPage.page)} start={inkPage} fresh={freshInk} save={a => save(a, false)} remove={id => { remove(id); setNotice(i18n("Notebook page deleted. Undo at the top brings it back.")); }}
-          close={() => setInkPage(null)} draw={strokeEl} pen={pen} />}
+          close={() => setInkPage(null)} draw={noteLine} pen={pen} using={{ tool: draw ? tool : "pen", color: ink, width: penW }} take={take} />}
         {panel === "list" && (
           <aside className="reader-panel">
             <div className="split"><h3>{i18n("Annotations")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>
