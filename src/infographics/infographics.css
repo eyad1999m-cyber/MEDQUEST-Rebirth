@@ -37,7 +37,10 @@
 .ig-strip { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 8px; }
 .ig-topic { flex: none; }
 .ig-topic ul { display: flex; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.ig-topic li { flex: none; width: 190px; scroll-snap-align: start; }
+.ig-topic li { flex: none; width: 190px; scroll-snap-align: start; align-content: start; }
+.ig-topic li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.ig-page { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--cyan); font-size: 12px; font-weight: 700; margin-bottom: 30px; }
+.ig-page svg { width: 15px; height: 15px; }
 .ig-topic li { position: relative; display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
 .ig-topic li img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; background: rgb(var(--veil) / .06); }
 .ig-topic li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 26px; }
