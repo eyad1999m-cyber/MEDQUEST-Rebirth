@@ -5,7 +5,7 @@ export const arBackup: Record<string, string> = {
   "Add all to my plan": "ضيفهم كلهم للخطة", "Add review": "ضيف مراجعة", "Add a review of {t}": "ضيف مراجعة {t}",
   "You said it's hard": "قلت إنها صعبة", "You said so-so": "قلت نص نص", "Not opened for {n} days": "متفتحتش من {n} يوم",
   "Backup of your study data": "نسخة احتياطية من مذاكرتك",
-  "Your books, highlights, notebooks, flashcards, questions and plans live on this device only. Keep a copy in one file, and bring it back here or on another device.": "كتبك وتظليلاتك والنوت بوك والبطاقات والأسئلة والخطط محفوظين على الجهاز ده بس. خد منهم نسخة في ملف واحد، ورجّعها هنا أو على جهاز تاني.",
+  "Your books, highlights, notebooks, flashcards, questions and plans are kept on this device. Keep a copy in one file, and bring it back here or on another device.": "كتبك وتظليلاتك والنوت بوك والبطاقات والأسئلة والخطط محفوظين على الجهاز ده بس. خد منهم نسخة في ملف واحد، ورجّعها هنا أو على جهاز تاني.",
   "Include the book files (a bigger file)": "حط ملفات الكتب كمان (الملف هيكبر)",
   "A backup every day": "نسخة احتياطية كل يوم",
   "After this time, when MEDQUEST is open or the next time you open it, the file gets ready by itself. A computer downloads it alone; a phone or tablet asks you to press Save. Book files are not in the daily one: make one full backup with the books too.": "بعد الوقت ده، والموقع مفتوح أو أول ما تفتحه، الملف بيتجهز لوحده. الكمبيوتر بينزّله لوحده، والموبايل والتابلت بيطلبوا منك تدوس احفظ. ملفات الكتب مش في النسخة اليومية: اعمل نسخة كاملة بالكتب مرة.",

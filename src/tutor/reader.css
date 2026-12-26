@@ -108,7 +108,8 @@
 .ink-layer { z-index: 2; pointer-events: none; overflow: visible; width: 100%; height: 100%; }
 .sheet .guides { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, #3b82f666 1px, transparent 1px); }
 .sheet .guides.grid { background-image: linear-gradient(to top, #3b82f655 1px, transparent 1px), linear-gradient(to right, #3b82f655 1px, transparent 1px); }
-.ink-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mark-layer { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; mix-blend-mode: multiply; }
+.ink-layer path, .mark-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .sheet.drawing .ink-layer { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .sheet.drawing.stylus .ink-layer { touch-action: pan-x pan-y; } /* fingers scroll; the stylus is held back in Reader.tsx */
 .sheet.drawing .textLayer { pointer-events: none; }
@@ -361,6 +362,9 @@ html:has(.reader.full) { overflow: hidden; overscroll-behavior: none; } /* a dra
 .reader-strip .card-meta { max-width: 170px; padding: 5px 8px; font-size: 12px; }
 /* Continuous scrolling: every page in one column */
 .reader-scroll { position: relative; touch-action: pan-x pan-y; } /* two fingers zoom the page (Reader.tsx), not the whole site */
+/* lighter to stretch while two fingers move */
+.reader-scroll[data-pinching] .textLayer { visibility: hidden; }
+.reader-scroll[data-pinching] .hl-layer, .reader-scroll[data-pinching] .mark-layer { mix-blend-mode: normal; }
 .page-fill > canvas { display: block; width: 100%; height: 100%; }
 .sheet { margin: 0 auto 12px; }
 .page-fill { position: absolute; inset: 0; }
@@ -370,8 +374,8 @@ html:has(.reader.full) { overflow: hidden; overscroll-behavior: none; } /* a dra
 .sel-pop .cat.card-go { border-color: #4be3ae88; background: #4be3ae1a; color: #b9ffe3; font-weight: 700; }
 
 /* Marker: a flat see-through bar; click it (when not drawing) to see the words under it */
-.ink-layer path.marker { mix-blend-mode: multiply; pointer-events: stroke; cursor: pointer; }
-.sheet.drawing .ink-layer path.marker, .sheet:has(.textLayer.dragging) .ink-layer path.marker { pointer-events: none; }
+.mark-layer path.marker { pointer-events: stroke; cursor: pointer; }
+.sheet.drawing .mark-layer path.marker, .sheet:has(.textLayer.dragging) .mark-layer path.marker { pointer-events: none; }
 .ink-custom { width: 26px; height: 26px; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .mark-pop p { margin: 4px 0 8px; max-width: 260px; max-height: 140px; overflow: auto; font-size: 13px; line-height: 1.5; }
 
@@ -412,15 +416,14 @@ html:has(.reader.full) { overflow: hidden; overscroll-behavior: none; } /* a dra
 .notebook button svg { width: 19px; height: 19px; }
 .nb-top b { min-width: 44px; text-align: center; }
 .nb-tools button[aria-pressed="true"] { background-color: #4f7bff; color: #fff; }
-.notebook .nb-tools .ink-swatch { min-width: 0; min-height: 0; width: 30px; height: 30px; margin: 3px; border-radius: 50%; border: 2px solid #fff8; }
-.notebook .nb-tools .ink-swatch[aria-pressed="true"] { outline: 3px solid #4f8bff; }
-.nb-width i { width: 22px; border-radius: 9px; background: currentColor; }
+.nb-tools button small { font-size: 12px; }
 .nb-title { min-height: 38px; font-weight: 700; }
 .nb-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 10px; }
 .nb-paper { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
 .nb-paper.finger { touch-action: none; }
 .nb-paper.erase { cursor: cell; }
 .nb-paper path, .nb-thumb path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.nb-paper path.marker, .nb-thumb path.marker { mix-blend-mode: multiply; }
 .reader-panel .notes .nb-thumb { width: 100%; height: auto; }
 .reader-panel .notes .nb-thumb svg { width: 74px; height: 104px; flex: none; border-radius: 6px; }
 /* Covers list: topic > page > covers */

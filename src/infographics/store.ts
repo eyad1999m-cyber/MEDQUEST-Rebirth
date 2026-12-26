@@ -30,5 +30,6 @@ export function grouped(items: Saved[]) {
     topics.get(tk)!.items.push(x);
   }
   return [...books.entries()].sort(([a, x], [b, y]) => (!a ? 1 : !b ? -1 : x.name.localeCompare(y.name)))
-    .map(([, b]) => ({ name: b.name, topics: [...b.topics.values()].sort((x, y) => (x.link?.page ?? 1e9) - (y.link?.page ?? 1e9)) }));
+    .map(([, b]) => ({ name: b.name, // inside a topic by name ("2" before "10"), so a numbered set is studied in order
+      topics: [...b.topics.values()].sort((x, y) => (x.link?.page ?? 1e9) - (y.link?.page ?? 1e9)).map(t => ({ ...t, items: [...t.items].sort((x, y) => x.title.localeCompare(y.title, undefined, { numeric: true }) || x.added - y.added) })) }));
 }

@@ -36,7 +36,7 @@ export function BackupCard() {
   return (
     <article className="settings-sound set-backup">
       <h3 className="row"><Archive /> {tr("Backup of your study data")}</h3>
-      <p className="avatar-note">{tr("Your books, highlights, notebooks, flashcards, questions and plans live on this device only. Keep a copy in one file, and bring it back here or on another device.")}</p>
+      <p className="avatar-note">{tr("Your books, highlights, notebooks, flashcards, questions and plans are kept on this device. Keep a copy in one file, and bring it back here or on another device.")}</p>
       <label className="row"><input type="checkbox" checked={books} disabled={!!busy} onChange={e => { setBooks(e.target.checked); setReady(null); }} /> {tr("Include the book files (a bigger file)")}</label>
       <div className="row">
         <button className="action" disabled={!!busy} onClick={make}><Archive /> {tr(busy === "make" ? "Preparing…" : "Make a backup")}</button>

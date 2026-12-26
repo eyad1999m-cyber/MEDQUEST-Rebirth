@@ -1,3 +1,4 @@
+import { markGone } from "../cloud/syncGone.ts";
 // Flashcards, saved on this device. Cards come from the Reader (select text, "Card front" / "Card back") or are typed in Practice.
 // Scheduling is Anki-like with four fixed answers; Practice gives no XP or coins.
 export type Card = {
@@ -40,6 +41,7 @@ export function readCards(storage: Pick<Storage, "getItem">): Card[] {
     return Array.isArray(raw) ? raw.flatMap(c => cleanCard(c) ?? []) : [];
   } catch { return []; }
 }
+export const writeCards = (storage: Store, cards: Card[]) => save(storage, cards);
 function save(storage: Store, cards: Card[]) {
   try { storage.setItem(KEY, JSON.stringify(cards)); } catch { return false; }
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CARDS_EVENT));
@@ -54,7 +56,7 @@ export function putCard(storage: Store, c: Partial<Card>) {
 }
 /** Adds many cards with one save (a received deck). False when storage is full. */
 export const putCards = (storage: Store, list: Card[]) => save(storage, [...readCards(storage), ...list]);
-export const removeCard = (storage: Store, id: string) => save(storage, readCards(storage).filter(c => c.id !== id));
+export const removeCard = (storage: Store, id: string) => { markGone(storage, "card", [id]); return save(storage, readCards(storage).filter(c => c.id !== id)); };
 
 // A deck is a card's "subject" under a name the student picks. Empty decks are remembered here; decks with cards need no entry.
 const DECKS = "medquest.flashcards.decks.v1", LAST_DECK = "medquest.flashcards.lastdeck";
@@ -65,6 +67,7 @@ const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** Decks nest with "::" like Anki ("endocrine::ADH"). A deck holds its own cards and those of its subdecks. */
 export const SEP = "::";
 const inDeck = (name: string, deck: string) => sameName(name, deck) || name.toLowerCase().startsWith(deck.toLowerCase() + SEP);
+export const writeDeckNames = (storage: Store, names: string[]) => saveDecks(storage, names);
 function saveDecks(storage: Store, names: string[]) {
   try { storage.setItem(DECKS, JSON.stringify(names)); } catch { return false; }
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CARDS_EVENT));
@@ -81,6 +84,7 @@ export function renameDeck(storage: Store, from: string, to: string) {
   const n = text(to, 200);
   if (!n) return false;
   const move = (x: string) => (inDeck(x, from) ? n + x.slice(from.length) : x);
+  markGone(storage, "deck", readDeckNames(storage).filter(x => inDeck(x, from)));
   const names = [...new Set(readDeckNames(storage).map(move).concat(n))];
   const ok = save(storage, readCards(storage).map(c => ({ ...c, subject: move(c.subject) })));
   const last = storage.getItem(LAST_DECK); // the Reader's next card follows the deck to its new name
@@ -112,6 +116,8 @@ export function findDeck(storage: Pick<Storage, "getItem">, name: string) {
 }
 /** Deletes a deck, its subdecks and their cards. */
 export function deleteDeck(storage: Store, name: string) {
+  markGone(storage, "card", readCards(storage).filter(c => inDeck(c.subject, name)).map(c => c.id));
+  markGone(storage, "deck", readDeckNames(storage).filter(x => inDeck(x, name)));
   const ok = save(storage, readCards(storage).filter(c => !inDeck(c.subject, name)));
   return ok && saveDecks(storage, readDeckNames(storage).filter(x => !inDeck(x, name)));
 }

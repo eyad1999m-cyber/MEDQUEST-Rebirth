@@ -106,3 +106,13 @@ assert.equal(moveDeck(gm, "OBG", "x".repeat(198)), false); // too long: the end 
 removeCard(gm, "4"); assert.ok(moveDeck(gm, "endocrine::ADH", "")); assert.deepEqual(subj(), ["ADH", "ADH::sub", "OBG"]);
 assert.ok(readDeckNames(gm).includes("endocrine")); // an emptied group stays
 console.log("groups ok");
+
+// Adding many cards at once: JSON in its usual shapes, or one "front | back" line each.
+const { parseCards } = await import("../src/practice/cardImport.ts");
+assert.deepEqual(parseCards('[{"front":"a","back":"b","lecture":"L1"}]'), [{ front: "a", back: "b", lecture: "L1" }]);
+assert.deepEqual(parseCards('{"cards":[["q","a"]]}'), [{ front: "q", back: "a" }]);
+assert.deepEqual(parseCards("```json\n[{\"q\":\"x\",\"a\":\"y\"}]\n```"), [{ front: "x", back: "y" }]);
+assert.deepEqual(parseCards("a | b\n\nc\td | e"), [{ front: "a", back: "b" }, { front: "c", back: "d | e" }]);
+assert.equal(parseCards("only a front"), null);
+assert.equal(parseCards('[{"front":"a"}]'), null);
+assert.equal(parseCards("[broken"), null);

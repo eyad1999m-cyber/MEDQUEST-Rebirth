@@ -345,7 +345,7 @@ if (import.meta.env.DEV && location.pathname === "/character-lab") {
 } else if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
   // Accounts are required whenever Supabase is configured; without it (local dev) the app opens as before.
   import("./cloud/Account").then(
-    ({ AuthGate }) => root.render(<LegalGate><AuthGate><App /></AuthGate></LegalGate>),
+    ({ AuthGate }) => { root.render(<LegalGate><AuthGate><App /></AuthGate></LegalGate>); void import("./cloud/studySync").then(m => m.startSync()).catch(() => {}); },
     () => root.render(<LoadFailure label="MEDQUEST" retry={() => location.reload()} />),
   );
 } else root.render(<LegalGate><App /></LegalGate>);
