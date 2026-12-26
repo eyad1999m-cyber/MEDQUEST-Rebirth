@@ -303,9 +303,14 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
   cb.current = { drawn, failed, found };
   useEffect(() => {
     const el = box.current!;
-    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: el.closest(".reader-scroll"), rootMargin: "100% 0px" });
+    const root = el.closest<HTMLElement>(".reader-scroll")!;
+    let seen = false;
+    // While two fingers stretch the pages they seem to move in and out of reach: drawing then would stall the fingers, so it waits for the lift.
+    const apply = () => { if (!root.dataset.pinching) setNear(seen); };
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; apply(); }, { root, rootMargin: "100% 0px" });
     io.observe(el);
-    return () => io.disconnect();
+    root.addEventListener("pinchend", apply);
+    return () => { io.disconnect(); root.removeEventListener("pinchend", apply); };
   }, []);
   useEffect(() => {
     const c = canvas.current!, t = text.current!;
@@ -618,10 +623,10 @@ export default function Reader({
     };
     const move = (e: TouchEvent) => {
       if (!from || e.touches.length !== 2) return;
-      if (hand.current) { from = null; return; } // the pen came down: those were a palm
+      if (hand.current) { end(); return; } // the pen came down: those were a palm
       if (e.cancelable) e.preventDefault();
       const { gap, x, y } = look(e.touches), { spot, sheets } = from;
-      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; setSelection(null); getSelection()?.removeAllRanges(); } // a resting hand is no pinch
+      if (!from.on) { if (Math.abs(gap - from.gap) < 16) return; from.on = true; from.gap = gap; setSelection(null); getSelection()?.removeAllRanges(); el.dataset.pinching = "1"; for (const s of sheets) s.style.willChange = "transform"; } // a resting hand is no pinch
       const f = from.f = Math.min(4 / zoomNow.current, Math.max(0.4 / zoomNow.current, gap / from.gap)), box = el.getBoundingClientRect();
       Object.assign(spot, { x, y });
       const left = (s: HTMLElement) => box.left + s.offsetLeft - el.scrollLeft, top = (s: HTMLElement) => box.top + s.offsetTop - el.scrollTop, on = sheetAt(spot.n)!;
@@ -631,9 +636,11 @@ export default function Reader({
     const end = () => {
       const p = from; from = null;
       if (!p?.on) return;
-      for (const s of p.sheets) s.style.transform = s.style.transformOrigin = "";
+      for (const s of p.sheets) s.style.transform = s.style.transformOrigin = s.style.willChange = "";
       const z = Math.min(4, Math.max(0.4, Math.round(zoomNow.current * p.f * 100) / 100));
       if (z === zoomNow.current) holdSpot(p.spot); else { pinched.current = p.spot; setZoom(z); }
+      // two frames: the pages have their new size and place by then
+      requestAnimationFrame(() => requestAnimationFrame(() => { delete el.dataset.pinching; el.dispatchEvent(new Event("pinchend")); }));
     };
     el.addEventListener("touchstart", start, { passive: true });
     el.addEventListener("touchmove", move, { passive: false });
