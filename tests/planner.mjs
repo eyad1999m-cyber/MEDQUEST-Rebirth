@@ -347,3 +347,11 @@ PDF(133-135)`);
   const early = moveTask(plan, "a", "2027-01-04"); // not the last study task: the review stays
   assert.equal(early.tasks.find((t) => t.id === "r").day, "2027-01-06");
 }
+
+{
+  const { applyMoves } = await import("../src/planner/plan.ts");
+  const mk = (id, day, kind, minutes) => ({ id, topicId: "T", day, kind, minutes });
+  const plan = { id: "P", exam: "E", examDate: "2027-01-20", start: "2027-01-01", dailyMinutes: 120, offDays: [], revisionShare: 0, mode: "auto", topics: [{ id: "T", title: "L", minutes: 30 }], tasks: [mk("a", "2027-01-02", "study", 30), mk("r", "2027-01-05", "review", 6)] };
+  const out = applyMoves(plan, [{ taskId: "a", day: "2027-01-08", minutes: 30 }]);
+  assert.equal(out.tasks.find((t) => t.kind === "review").day, "2027-01-11"); // review follows the missed lecture
+}

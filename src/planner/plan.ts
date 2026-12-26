@@ -181,7 +181,23 @@ export function spreadBacklog(plan: Plan, from: string): { moves: Move[]; left: 
 }
 
 /** Moves part (or all) of tasks to other days; what is not moved stays where it was. */
+const lastStudyDay = (tasks: Task[], topicId: string) => tasks.filter((x) => x.topicId === topicId && x.kind === "study").reduce((m, x) => (x.day > m ? x.day : m), "");
+/** After a lecture's last study day moved, its open reviews follow by the same distance (never before the day after it, never on or past the exam). */
+function followReviews(before: Plan, after: Plan): Plan {
+  const last = addDays(after.examDate, -1);
+  const tasks = after.tasks.map((x) => {
+    if (x.kind !== "review" || x.done) return x;
+    const o = lastStudyDay(before.tasks, x.topicId), n = lastStudyDay(after.tasks, x.topicId);
+    if (!o || !n || o === n || x.day < o) return x;
+    const d = addDays(x.day, daysBetween(o, n)), min = addDays(n, 1);
+    return { ...x, day: d < min ? min : d > last ? last : d };
+  });
+  return { ...after, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
+}
 export function applyMoves(plan: Plan, moves: Move[]): Plan {
+  return followReviews(plan, moveStudy(plan, moves));
+}
+function moveStudy(plan: Plan, moves: Move[]): Plan {
   let tasks = [...plan.tasks];
   for (const mv of moves) {
     const t = tasks.find(x => x.id === mv.taskId), m = Math.round(Math.min(mv.minutes, t?.minutes ?? 0));
