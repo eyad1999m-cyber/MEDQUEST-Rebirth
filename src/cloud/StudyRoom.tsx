@@ -4,6 +4,7 @@ import { Empty, Modal, Skeleton } from "../ui";
 import { supabase } from "./client";
 import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
+import { showNote } from "../notify/system";
 import { poke, ROOM_EVENT, SOCIAL_EVENT } from "./poke";
 import { playEnd } from "./roomSound";
 import { roomBeat } from "./roomBeat";
@@ -264,8 +265,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     if (!ended) return;
     playEnd(kind, p.phase === "done");
     setAlertAt(Date.now()); setTimeout(() => setAlertAt(0), 8000);
-    if (typeof Notification !== "undefined" && Notification.permission === "granted")
-      new Notification(p.phase === "done" ? "Study room timer finished" : "Focus round finished", { body: `${room.name}: time for a break.` });
+    void showNote(p.phase === "done" ? "Study room timer finished" : "Focus round finished", `${room.name}: time for a break.`);
   }, [p.phase, p.round]);
   // The server records the prize and Account.tsx credits it; this just shows the message.
   useEffect(() => {
