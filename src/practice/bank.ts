@@ -1,4 +1,5 @@
 // Practice question bank, saved on this device. Practice gives no XP or coins.
+import { markGone } from "../cloud/syncGone.ts";
 export type Question = { id: string; subject: string; topic: string; stem: string; choices: string[]; correct: number; explanation: string; highlights: string[] };
 type Store = Pick<Storage, "getItem" | "setItem">;
 const KEY = "medquest.practice.v1";
@@ -30,7 +31,8 @@ export function addQuestion(storage: Store, q: Partial<Question>) {
   if (at < 0) bank.push(c); else bank[at] = c; // an edit keeps its place
   return save(storage, bank);
 }
-export const removeQuestion = (storage: Store, id: string) => save(storage, readBank(storage).filter(q => q.id !== id));
+export const writeBank = (storage: Store, bank: Question[]) => save(storage, bank);
+export const removeQuestion = (storage: Store, id: string) => { markGone(storage, "question", [id]); return save(storage, readBank(storage).filter(q => q.id !== id)); };
 
 /** Subjects A–Z, each with its topics A–Z and question counts (case-insensitive grouping). */
 export function outline(bank: Question[]) {
