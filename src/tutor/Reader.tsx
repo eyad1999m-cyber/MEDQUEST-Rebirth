@@ -18,6 +18,7 @@ import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
 import { closedArea, curvePath, inside, nibPath, pressed, ruled, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
 import { effect, writing } from "./penSound";
+import { grain, light, markerEl, markStyles, palette, penStyles, straight, strokeEl, wave } from "./strokes";
 import { RowDemo, ScribbleDemo, ToolDemo, VoiceDemo } from "./ToolDemo";
 import { NotePaper, Notebook } from "./Notebook";
 import { Twice } from "../Twice";
@@ -44,8 +45,6 @@ const OLD_SAMPLE = "sample:cardiac-cycle"; // the built-in lecture of older vers
 const widths: [string, number][] = [["Thin", 0.002], ["Medium", 0.004], ["Thick", 0.009]];
 const COVER_INK = "#ff5d73";
 type PenHelp = { smooth: number; steady: number; guides: "" | "lines" | "grid"; gap: number; ruler: boolean; partial: boolean; size: number; back: boolean; scribble: boolean; style: string; opacity: number; finger: boolean; v: number; seen: boolean; direct: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number; sound: boolean; fx: boolean; pop: boolean; feel: number; laser: string; laserW: number; paint: string; paintOp: number; loop: "box" | "free"; takePen: boolean; takeMark: boolean; takeBox: boolean; shapeInk: string; shapeOp: number; shape: string; fill: boolean; txt: number }; // finger: the Finger button (off unless the student turns it on); v: 2 once that is so; seen: a stylus was used on this device; direct: a stylus writes without opening the pen first
-export const penStyles: [string, string][] = [["ball", "Ball pen"], ["dashed", "Dashed"], ["fountain", "Fountain pen"], ["dotted", "Dotted"], ["calligraphy", "Calligraphy"], ["outline", "Outline"], ["tape", "Patterned tape"], ["shadow", "Shadow"], ["felt", "Felt tip"], ["pencil", "Writing pencil"], ["sketch", "Sketch pencil"], ["water", "Water brush"], ["glow", "Glow"], ["gold", "Golden"], ["rainbow", "Rainbow"], ["peach", "Peach"]]; // shown in two rows, column by column
-const metals: Record<string, string[]> = { gold: ["#8a5a00", "#ffd54a", "#fff3b0", "#e0a100", "#8a5a00"], rainbow: ["#ff3b5c", "#ffb020", "#ffe94a", "#33d17a", "#2f8cff", "#a04bff", "#ff3b5c"], peach: ["#e2475f", "#ff9a86", "#ffd9c2", "#ff7d8a", "#e2475f"] }; // these carry their own colours
 /** Pens a shape can be drawn with: not the ones whose width follows the hand. */
 const shapeInks = penStyles.filter(([k]) => !["felt", "fountain", "calligraphy"].includes(k));
 /** What each tool does, in words under its moving picture. */
@@ -61,9 +60,6 @@ const howTo: Record<string, [string, string]> = {
   fill: ["Tap inside a closed area to paint it", "Tap a painted area again to change its colour."],
 };
 const explain = (k: string) => <p className="sheet-say"><b>{i18n(howTo[k][0])}</b><small>{i18n(howTo[k][1])}</small></p>;
-/** Highlighter types: two drawn freely, two always a straight line. */
-const markStyles: [string, string][] = [["free", "Freehand"], ["real", "Real marker"], ["round", "Round line"], ["square", "Square line"]];
-const straight = (style?: string) => style === "round" || style === "square";
 /** A pen or highlighter kept for one-tap use, in every book. */
 type Fav = { tool: "pen" | "marker"; style: string; color: string; width: number; opacity: number };
 /** Highlight colours the student added or named: colour to name. */
@@ -72,9 +68,6 @@ const readTints = (): Record<string, string> => { try { const o = JSON.parse(loc
 const fixed = Object.keys(categories) as Category[], tintColor = (c: string) => categories[c as keyof typeof categories] ?? c;
 const favKey = "medquest.reader.favourites.v1", sameFav = (a: Fav, b: Fav) => a.tool === b.tool && a.style === b.style && a.color === b.color && a.width === b.width && a.opacity === b.opacity;
 const readFavs = (): Fav[] => { try { const l = JSON.parse(localStorage.getItem(favKey) ?? "[]"); return Array.isArray(l) ? l.filter(f => f && (f.tool === "pen" || f.tool === "marker") && typeof f.color === "string") : []; } catch { return []; } };
-/** Four shades to a column. */
-const palette = ("111111 444444 9aa3b2 ffffff 7f1d1d e8321f ff5d73 fda4af 9a3412 f2590d ff9f43 fdc58b 7a5200 c9a227 f5c518 ffd84a 3f6212 65a30d a3e635 ffff3d 1f6b3a 2e9d4f 4be6a0 a7f3d0 0f766e 14b8a6 38dfef a5f3fc "
-  + "12385c 2563eb 38a4ff a9d5ff 1e2a8a 4338ca 7c5cff c4b5fd 4a0e78 7e22ce a855f7 dcb8ff 7a0b52 c2187a ec4899 f9a8d4 5b3a1a 8b5a2b b98a5c ead3b5 0b1f3a 334e68 6b8aa8 c9d6e2").split(" ").map(c => "#" + c);
 /** Lines a settings sheet up under the button that opened it (the pressed one in its strip), on either side of the screen, without leaving the strip; what does not fit above the bottom of the reader scrolls. */
 function underButton(el: HTMLElement | null) {
   const strip = el?.parentElement, btn = strip?.querySelector('.tool-bar button[aria-pressed="true"]');
@@ -82,38 +75,6 @@ function underButton(el: HTMLElement | null) {
   const s = strip.getBoundingClientRect(), b = btn.getBoundingClientRect(), rtl = getComputedStyle(strip).direction === "rtl", w = el.offsetWidth;
   el.style.left = Math.max(8, Math.min((rtl ? b.right - w : b.left) - s.left, s.width - w - 8)) + "px";
   el.style.maxHeight = Math.max(160, Math.min(innerHeight, strip.closest(".reader")!.getBoundingClientRect().bottom) - s.bottom - 20) + "px";
-}
-const light = (c: string) => parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5, 7), 16) * 0.11; // 0 black, 255 white
-/** One pen stroke in its pen type, points in pixels (also used for the previews in the pen sheet). */
-function strokeEl(key: string, pts: Pt[], color: string, sw: number, style = "ball", opacity = 1, sharp?: string, press?: number[]) { // sharp: the exact path of a shape, corners kept
-  const d = sharp ?? curvePath(pts), line = (w: number, more?: React.SVGProps<SVGPathElement>) => <path d={d} stroke={color} strokeWidth={w} {...more} />;
-  const long = pts.some(q => Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) > sw); // a tap is a dot in every pen
-  const pencil = style === "pencil" || style === "sketch", thin = press?.length ? Math.min(...press) : 1;
-  if (!long && press?.length) sw *= [...press].sort((a, b) => a - b)[press.length >> 1];
-  const nib = !long || sharp ? "" : style === "ball" || style === "felt" || style === "fountain" || style === "calligraphy" ? nibPath(pts, sw * 0.8, style, press) : pencil && press ? nibPath(pts, sw * (style === "sketch" ? 1.8 : 1), "ball", press) : "";
-  const inked = "ink-" + key, pattern = (size: number, inside: React.ReactNode) => <pattern id={inked} width={size} height={size} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 8})`}>{inside}</pattern>;
-  const body = nib && pencil ? <>{pattern(36, <use href="#ink-grain" fill={color} />)}<path d={nib} stroke="none" style={{ fill: `url(#${inked})` }} /><path d={nib} stroke="none" fillOpacity={style === "sketch" ? 0.18 : 0.5} style={{ fill: color }} /></>
-    : nib ? <>{line(sw * thin * (style === "calligraphy" ? 0.12 : style === "fountain" ? 0.3 : 0.5))}<path d={nib} stroke={color} strokeWidth={sw * (style === "calligraphy" ? 0.08 : 0.2)} style={{ fill: color }} /></> // the thin line under the shape closes the gaps a sharp turn leaves
-    : !long ? line(sw)
-    : style === "dashed" ? line(sw, { strokeDasharray: `${sw * 3} ${sw * 2.6}` })
-    : style === "dotted" ? line(sw * 1.25, { strokeDasharray: `0 ${sw * 2.4}` })
-    : style === "outline" ? (light(color) < 60 ? <>{line(sw * 1.9 + 1)}{line(sw * 1.5 + 0.6, { stroke: "#fff" })}{line(sw)}</> : <>{line(sw * 1.6 + 1, { stroke: "#111" })}{line(sw)}</>) // a dark ink needs a white gap to show its border
-    : style === "tape" ? <>{pattern(5, <path d="M0 0L5 5M5 0L0 5" stroke={color} strokeWidth={0.9} />)}{line(sw * 2)}{line(sw * 1.8, { stroke: "#fff" })}{line(sw * 1.8, { stroke: `url(#${inked})` })}</>
-    : style === "sketch" || style === "pencil" ? <>{pattern(36, <use href="#ink-grain" fill={color} />)}{line(sw * (style === "sketch" ? 1.8 : 1), { stroke: `url(#${inked})` })}{line(sw * (style === "sketch" ? 1.2 : 0.7), { strokeOpacity: style === "sketch" ? 0.18 : 0.5 })}</>
-    : style === "water" ? <>{line(sw * 3.2, { strokeOpacity: 0.08 })}{line(sw * 2.7, { strokeOpacity: 0.1 })}{line(sw * 2.2, { strokeOpacity: 0.12 })}{line(sw * 1.6, { strokeOpacity: 0.12 })}</>
-    : metals[style] ? <><linearGradient id={inked} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={sw * 14} y2={sw * 14} spreadMethod="repeat">{metals[style].map((c, i, all) => <stop key={i} offset={i / (all.length - 1)} stopColor={c} />)}</linearGradient>
-      <g transform={`translate(${sw * 0.12} ${sw * 0.22})`}>{line(sw * 1.1, { stroke: "#000", strokeOpacity: 0.3 })}</g>{line(sw * 1.1, { stroke: `url(#${inked})` })}<g transform={`translate(${-sw * 0.12} ${-sw * 0.2})`}>{line(sw * 0.22, { stroke: "#fff", strokeOpacity: 0.7 })}</g></>
-    : style === "shadow" ? <><g transform={`translate(${sw * 0.35} ${sw * 0.55})`}>{line(sw * 1.5, { stroke: "#000", strokeOpacity: 0.12 })}{line(sw, { stroke: "#000", strokeOpacity: 0.25 })}</g>{line(sw)}</>
-    : style === "glow" ? <>{line(sw * 3.4, { strokeOpacity: 0.13 })}{line(sw * 2.3, { strokeOpacity: 0.2 })}{line(sw * 1.5, { strokeOpacity: 0.45 })}{line(sw)}{line(sw * 0.4, { stroke: "#fff", strokeOpacity: 0.85 })}</>
-    : line(sw);
-  return <g key={key} opacity={opacity * (style === "felt" ? 0.85 : 1)}>{body}</g>;
-}
-/** One highlighter stroke, points in pixels. */
-function markerEl(key: string, pts: Pt[], color: string, sw: number, style = "free", opacity = 0.5, onClick?: React.MouseEventHandler<SVGPathElement>) {
-  const d = curvePath(pts), cap = style === "round" || style === "real" ? "round" : "butt", own = { className: "marker", d, strokeWidth: sw };
-  return <g key={key}><path {...own} stroke={color} style={{ opacity: opacity * (style === "real" ? 0.75 : 1), strokeLinecap: cap }} onClick={onClick} />
-    {style === "real" && <><pattern id={"ink-" + key} width={36} height={36} patternUnits="userSpaceOnUse" patternTransform={`scale(${sw / 26} ${sw / 60})`}><use href="#ink-grain" fill={color} /></pattern>
-      <path {...own} stroke={`url(#ink-${key})`} style={{ opacity: opacity * 0.6, strokeLinecap: cap, pointerEvents: "none" }} /></>}</g>;
 }
 /** A line of the study notebook: pen or highlighter. */
 const noteLine = (key: string, pts: Pt[], color: string, sw: number, style?: string, opacity?: number, sharp?: string, press?: number[], tool?: "marker") =>
@@ -144,10 +105,7 @@ function LiveInk({ from, w, h }: { from: React.RefObject<{ now: Live | null; dra
     : st.tool === "marker" ? markerEl("live", px(pts, w, h), st.color, st.width * w, st.style, st.opacity)
     : <path className="cover-live" d={path([pts[0], [pts.at(-1)![0], pts[0][1]]], w, h)} stroke={st.color} strokeWidth={MARKER * w} />;
 }
-/** The grain of pencils and of the real marker: about half the cells of a small tile, always the same ones. */
-const grain = (() => { let seed = 7, d = ""; for (let i = 0; i < 24 * 24; i++) { seed = (seed * 16807) % 2147483647; if (seed % 100 < 48) d += `M${(i % 24) * 1.5} ${Math.floor(i / 24) * 1.5}h1.5v1.5h-1.5z`; } return d; })();
 /** The preview lines of the pen sheet: a letter-like wave, and the same wave written by a shaky hand. */
-const wave: Pt[] = Array.from({ length: 41 }, (_, i) => [12 + i * 3.4, 32 - Math.sin(i / 4.2) * 17 * (1 - i / 75)]);
 const shaky: Pt[] = Array.from({ length: 137 }, (_, i) => [12 + i, 32 - Math.sin(i / 21) * 15 + Math.sin(i * 1.3) * 3.2 + Math.sin(i * 0.42) * 0.9]);
 /** An iPad calls itself a Mac; no Mac has a touch screen. */
 const isApplePad = () => /iPad|iPhone|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
