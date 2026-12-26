@@ -40,11 +40,13 @@
 .mp-parts button { display: grid; padding: 7px 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
 .mp-parts button[aria-pressed="true"] { background: rgb(var(--veil) / .14); }
 .mp-parts small { font-weight: 400; }
-.mp-grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.mp-grades button { display: grid; align-content: center; justify-items: center; min-height: 58px; padding: 6px 2px; border: 1px solid; border-radius: 11px; background: transparent; font: inherit; font-weight: 800; text-align: center; cursor: pointer; }
-.mp-grades i { display: block; font-size: 12px; font-style: normal; font-weight: 500; }
-.mp-grades .again { color: #ff9c9c; } .mp-grades .hard { color: #ffcf5e; } .mp-grades .good { color: #8fe9d1; } .mp-grades .easy { color: #7cc4ff; }
-:root[data-theme="light"] .mp-grades button { color: var(--text); }
+.mp-choices { display: grid; gap: 8px; }
+.mp-choices button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 11px; background: rgb(var(--s1) / .6); color: var(--text); font: inherit; font-weight: 700; text-align: start; opacity: 1; cursor: pointer; }
+.mp-choices button:hover:not(:disabled), .mp-choices button:focus-visible { border-color: var(--cyan); }
+.mp-choices button:disabled { cursor: default; }
+.mp-choices .right { border-color: #4be3ae; background: #4be3ae2e; }
+.mp-choices .wrong { border-color: #ff8f8f; background: #ff8f8f2e; }
+.mp-choices svg { flex: none; width: 20px; height: 20px; }
 @media (max-width: 900px) {
   .mp-body { grid-template-columns: minmax(0, 1fr); }
   .mp-room, .mp-side { grid-column: 1; grid-row: auto; }

@@ -15,6 +15,13 @@ export type Palace = {
 export const sectionOf = (p: Palace, n: number) => p.data.sections.find(s => n >= s.from && n <= s.to) ?? p.data.sections[0];
 /** The stops to walk now, in order: never walked, or their day has come. */
 export const dueStations = (p: Palace, now: number) => p.data.stations.filter(s => (p.review[s.n]?.due ?? 0) <= now);
+/** The place's own fact and three others in a random order; facts of the same part come first, being the easiest to mix up. */
+export function choices(all: Station[], stop: Station, sections: Section[], random = Math.random): Station[] {
+  const shuffle = (list: Station[]) => list.map(s => [random(), s] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const part = sections.find(s => stop.n >= s.from && stop.n <= s.to), near = (s: Station) => !!part && s.n >= part.from && s.n <= part.to;
+  const others = shuffle(all.filter(s => s.n !== stop.n));
+  return shuffle([stop, ...[...others.filter(near), ...others.filter(s => !near(s))].slice(0, 3)]);
+}
 /** The review dates after one answer, on the same steps as the flashcards. */
 export function rateStation(review: Review, n: number, g: Grade, now: number): Review {
   const interval = nextInterval({ interval: review[n]?.interval ?? 0 }, g);

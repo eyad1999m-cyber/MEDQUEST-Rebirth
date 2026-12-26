@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Eye, Footprints } from "lucide-react";
+import { ArrowRight, Check, Footprints, X } from "lucide-react";
 import { supabase } from "../cloud/client";
-import { grades, intervalLabel, nextInterval, type Grade } from "../practice/cards";
 import { Empty, Skeleton } from "../ui";
 import { tr } from "../i18n";
 import { nameOf, type DepartmentId } from "./departments";
-import { dueStations, rateStation, sectionOf, shelves, type Palace, type Station } from "./palace";
+import { choices, dueStations, rateStation, sectionOf, shelves, type Palace, type Station } from "./palace";
 import { portrait, type Person } from "./people";
 import RoomArt from "./RoomArt";
 import { tileArt } from "./Views";
@@ -17,7 +16,6 @@ const W = 1479, H = 1352;
 const FIXED = { room: { left: 3, right: 3, floor: 3 }, spots: { table: 3, monitor: 2, drip: 3, equip: 3 } };
 // Always the same woman, not the patient of the day.
 const PATIENT = portrait({ sex: "female", hair: "brown" } as Person, "awake");
-const gradeName: Record<Grade, string> = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
 const minute = 60_000;
 
 /** The student's own memory palaces; the server gives each account only its own rows. */
@@ -70,12 +68,17 @@ export default function Palaces() {
 
 function Inside({ palace, save, back, unsaved }: { palace: Palace; save: (review: Palace["review"]) => void; back: () => void; unsaved: boolean }) {
   const { stations, sections, intro } = palace.data;
-  const [walk, setWalk] = useState<{ stops: Station[]; at: number; seen: boolean; known: number } | null>(null), [part, setPart] = useState(-1);
+  const [walk, setWalk] = useState<{ stops: Station[]; at: number; options: Station[]; picked: number; known: number } | null>(null), [part, setPart] = useState(-1);
   const due = dueStations(palace, Date.now()), section = sections[part], stop = walk?.stops[walk.at];
-  const start = (stops: Station[]) => setWalk({ stops, at: 0, seen: false, known: 0 });
-  const answer = (g: Grade) => {
-    save(rateStation(palace.review, stop!.n, g, Date.now()));
-    setWalk({ ...walk!, at: walk!.at + 1, seen: false, known: walk!.known + (g === "again" ? 0 : 1) });
+  const start = (stops: Station[]) => setWalk({ stops, at: 0, options: choices(stations, stops[0], sections), picked: 0, known: 0 });
+  const answer = (n: number) => {
+    const right = n === stop!.n;
+    save(rateStation(palace.review, stop!.n, right ? "good" : "again", Date.now()));
+    setWalk({ ...walk!, picked: n, known: walk!.known + (right ? 1 : 0) });
+  };
+  const next = () => {
+    const at = walk!.at + 1, to = walk!.stops[at];
+    setWalk({ ...walk!, at, picked: 0, options: to ? choices(stations, to, sections) : [] });
   };
   const shown = section ? stations.filter(s => s.n >= section.from && s.n <= section.to) : stations;
   return (
@@ -88,20 +91,19 @@ function Inside({ palace, save, back, unsaved }: { palace: Palace; save: (review
       </div>
       {unsaved && <p role="alert">{tr("Your answer was not saved. Check your connection: the next answer saves both.")}</p>}
       <div className="mp-body">
-        <div className="mp-room"><Scene palace={palace} on={stop ? [stop] : walk ? [] : shown} dim={!!walk || !!section} ask={!!stop && !walk!.seen} pins /></div>
+        <div className="mp-room"><Scene palace={palace} on={stop ? [stop] : walk ? [] : shown} dim={!!walk || !!section} ask={!!stop && !walk!.picked} pins /></div>
         <div className="mp-side" aria-live={walk ? "polite" : undefined}>
           {walk ? stop ? <>
             <small>{trf("Place {n}", { n: stop.n })}</small>
             <h4>{stop.at}</h4>
-            {walk.seen ? <>
+            {!walk.picked && <p>{tr("What did you put here?")}</p>}
+            <div className="mp-choices">{walk.options.map(o => <button type="button" key={o.n} dir="rtl" disabled={!!walk.picked} onClick={() => answer(o.n)}
+              className={!walk.picked ? "" : o.n === stop.n ? "right" : o.n === walk.picked ? "wrong" : ""}>
+              {o.fact.split("\n")[0]}{walk.picked && o.n === stop.n ? <Check aria-label={tr("Correct answer")} /> : o.n === walk.picked ? <X aria-label={tr("Your answer")} /> : null}
+            </button>)}</div>
+            {!!walk.picked && <>
+              <button type="button" className="hs-action" onClick={next}>{tr("Next place")}</button>
               <Fact s={stop} color={sectionOf(palace, stop.n).color} />
-              <p>{tr("Did you remember it?")}</p>
-              <div className="mp-grades">{grades.map(g => <button type="button" key={g} className={g} onClick={() => answer(g)}>
-                {tr(gradeName[g])}<i>{intervalLabel(nextInterval({ interval: palace.review[stop.n]?.interval ?? 0 }, g))}</i>
-              </button>)}</div>
-            </> : <>
-              <p>{tr("Close your eyes for a second. What did you put here?")}</p>
-              <button type="button" className="hs-action" onClick={() => setWalk({ ...walk, seen: true })}><Eye aria-hidden="true" /> {tr("Show me")}</button>
             </>}
           </> : <>
             <h4>{tr("The walk is done")}</h4>
