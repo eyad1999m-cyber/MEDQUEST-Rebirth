@@ -116,7 +116,8 @@
 @media (max-width: 700px) {
   .pr-hero { flex-wrap: wrap; }
   .pr-stats { width: 100%; }
-  .pr-stats div { flex: 1; }
+  .pr-stats div { flex: 1; padding-inline: 4px; }
+  .pr-stats dt { letter-spacing: .02em; }
   .pr-pick, .pr-add > .row:first-of-type { grid-template-columns: 1fr; }
   .pr-done { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .pr-done > div { justify-items: center; }

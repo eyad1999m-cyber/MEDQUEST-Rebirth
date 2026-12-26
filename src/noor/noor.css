@@ -28,6 +28,7 @@ dialog:has(.noor-words) { width: min(440px, 92vw); }
 .noor-card blockquote { font-size: 20px; }
 .noor-card svg, .noor-support h2 svg { color: var(--gold); }
 .noor-card > .noor-plain { margin-top: 4px; }
+.app:has(> aside.opened) > .noor-card { visibility: hidden; } /* it covered the menu on a phone */
 @keyframes noor-in { from { opacity: 0; transform: translateY(14px); } }
 @media (max-width: 600px) { .noor-card { inset-inline: 12px; bottom: 12px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .noor-card { animation: none; } }

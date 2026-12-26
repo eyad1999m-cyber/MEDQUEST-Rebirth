@@ -1,6 +1,7 @@
 // Arabic safety net: translates any text the t() calls missed (strings in arrays, objects, template literals).
 // It only rewrites whole text nodes / attributes that match the dictionary or a pattern, so code values are never touched.
 type Rule = [RegExp, (...m: string[]) => string];
+const days = (n: string) => `${n} ${+n >= 3 && +n <= 10 ? "أيام" : "يوم"}`;
 const rules: Rule[] = [
   [/^(\d+) added by you$/, (_, n) => `${n} أضفتها أنت`],
   [/^(\d+) day streak$/, (_, n) => `${n} يوم متتالي`],
@@ -28,6 +29,28 @@ const rules: Rule[] = [
   [/^From a (study|question) book in your Library$/, (_, k) => `من كتاب ${k === "study" ? "مذاكرة" : "أسئلة"} في مكتبتك`],
   [/^Active (\d+) (min|h|d) ago$/, (_, n, u) => `نشط من ${n} ${({ min: "دقيقة", h: "ساعة", d: "يوم" } as Record<string, string>)[u]}`],
   [/^Challenges$/, () => "التحديات"],
+  // Statistics, Dashboard, Shop, Friends activity
+  [/^(\d+) days?$/, (_, n) => days(n)],
+  [/^(\d+) h (\d+) min$/, (_, h, m) => `${h} س ${m} د`],
+  [/^(\d+) h$/, (_, h) => `${h} س`],
+  [/^(\d+) min$/, (_, m) => `${m} د`],
+  [/^New record: (\d+) days in a row!$/, (_, n) => `رقم قياسي: ${days(n)} ورا بعض!`],
+  [/^(\d+) days in a row\. Keep the chain alive!$/, (_, n) => `${days(n)} ورا بعض. حافظ على السلسلة!`],
+  [/^Your (\d+)-day streak needs you today$/, (_, n) => `سلسلة الـ ${days(n)} محتاجاك النهارده`],
+  [/^You studied (\d+)% more than last week\.$/, (_, n) => `ذاكرت ${n}% أكتر من الأسبوع اللي فات.`],
+  [/^(\d+)% accuracy\. Your answers are sharp\.$/, (_, n) => `دقتك ${n}%. إجاباتك ممتازة.`],
+  [/^Reach Level (\d+) · ([\d,]+) XP to go$/, (_, n, x) => `وصل للمستوى ${n} · فاضل ${x} XP`],
+  [/^(\d+) more pills$/, (_, n) => `فاضل ${n} حبة`],
+  [/^(?:Opens|Unlocks) at level (\d+)$/, (_, n) => `بيفتح عند المستوى ${n}`],
+  [/^Your level is (\d+)\. Each outfit opens at a level, then you buy it with coins and wear it from your Inventory\.?$/, (_, n) => `مستواك ${n}. كل زي بيفتح عند مستوى، وبعدين تشتريه بالكوينز وتلبسه من المخزن.`],
+  [/^(\d+) books? added to (.+)\.$/, (_, n, s) => `اتضاف ${n} كتاب في ${s}.`],
+  [/^Year (\d)( · .+)?$/, (_, n, rest = "") => `سنة ${n}${rest}`],
+  [/^reached Level (\d+)$/, (_, n) => `وصل للمستوى ${n}`],
+  [/^(?:are|is) on a (\d+)-day study streak$/, (_, n) => `مكمّل ${days(n)} مذاكرة ورا بعض`],
+  [/^defeated (\d+) monsters$/, (_, n) => `هزم ${n} وحش`],
+  [/^studied (\d+) hours in total$/, (_, n) => `ذاكر ${n} ساعة في المجموع`],
+  [/^finished #(\d+) on the (weekly|monthly) leaderboard$/, (_, n, p) => `طلع رقم ${n} في الترتيب ${p === "weekly" ? "الأسبوعي" : "الشهري"}`],
+  [/^(\d+)([mhd]) ago$/, (_, n, u) => `من ${n} ${({ m: "د", h: "س", d: "يوم" } as Record<string, string>)[u]}`],
 ];
 export function install(lookup: (s: string) => string | undefined, active: () => boolean) {
   const tx = (s: string) => {

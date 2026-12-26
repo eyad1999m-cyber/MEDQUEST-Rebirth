@@ -1,34 +1,16 @@
 // Local-only persistence for the reader: PDFs and annotations in IndexedDB,
 // small reading/layout state in localStorage. Nothing here leaves the browser.
 import type { Annotation } from "./annotations";
+import { deviceDb } from "../deviceDb.ts";
 import { readShelf } from "../library/shelf.ts";
 
 export type StoredFile = { id: string; name: string; size: number; added: number; bytes: ArrayBuffer };
 export type FileInfo = Omit<StoredFile, "bytes">;
 
-const DB = "medquest-reader", VERSION = 1;
-let opening: Promise<IDBDatabase> | null = null;
-function db() {
-  opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, VERSION);
-    req.onupgradeneeded = () => {
-      const d = req.result;
-      if (!d.objectStoreNames.contains("files")) d.createObjectStore("files", { keyPath: "id" });
-      if (!d.objectStoreNames.contains("annotations"))
-        d.createObjectStore("annotations", { keyPath: "id" }).createIndex("fileId", "fileId");
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => { opening = null; reject(req.error); };
-  });
-  return opening;
-}
-function run<T>(store: string, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>) {
-  return db().then(d => new Promise<T>((resolve, reject) => {
-    const tx = d.transaction(store, mode), req = work(tx.objectStore(store));
-    tx.oncomplete = () => resolve(req.result);
-    tx.onerror = tx.onabort = () => reject(tx.error ?? req.error);
-  }));
-}
+const run = deviceDb("medquest-reader", (d) => {
+  d.createObjectStore("files", { keyPath: "id" });
+  d.createObjectStore("annotations", { keyPath: "id" }).createIndex("fileId", "fileId");
+});
 
 /** Same name, size and modification time means the same file, so reopening restores its state. */
 export const fileId = (f: { name: string; size: number; lastModified: number }) => `${f.name}:${f.size}:${f.lastModified}`;
