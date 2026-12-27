@@ -141,3 +141,6 @@ assert.equal(parseCards("[broken"), null);
   assert.ok(readDeckNames(s).includes("OBG"));
   console.log("bin ok");
 }
+// as pasted on an iPhone from an AI answer: words around it, curly quotes, a trailing comma, another list name
+assert.deepEqual(parseCards('Here:\n{“flashcards”:[{“front”:“q”,“back”:“a”},]}'), [{ front: "q", back: "a" }]);
+assert.deepEqual(parseCards('What is "x" [1] | a'), [{ front: 'What is "x" [1]', back: "a" }]);
