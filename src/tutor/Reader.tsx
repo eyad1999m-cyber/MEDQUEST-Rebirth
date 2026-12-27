@@ -1827,6 +1827,7 @@ export default function Reader({
       {area && !areaTr && (
         <div className="reader-strip">
           <span><Scan /> {i18n("Drag a box around the part you want")}</span>
+          {selection?.image && <button className="primary copy-box" onClick={() => copyText(selection.page, { rect: selection.rects[0], image: selection.image! })}><Copy /> {i18n("Copy text")}</button>}
           <button className="copy-page" onClick={() => copyText(page)}><Copy /> {i18n("Copy page text")}</button>
           <button onClick={() => { setArea(false); setSelection(null); }}><X /> {i18n("Done")}</button>
         </div>
