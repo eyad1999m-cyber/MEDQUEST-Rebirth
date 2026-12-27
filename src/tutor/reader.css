@@ -183,6 +183,8 @@
   color: var(--text);
 }
 .sel-pop .row { flex-wrap: wrap; gap: 4px; }
+.sel-pop { overflow: auto; overscroll-behavior: contain; }
+.sel-pop .row.copy-first { order: -1; }
 .sel-pop .primary { padding: 6px 10px !important; }
 .sel-pop select { padding: 5px; font-size: 12px; flex: 1; }
 .sel-pop .cat { font-size: 12px; padding: 4px 7px; border: 1px solid #435176; border-radius: 999px; gap: 4px; min-height: 26px !important; }

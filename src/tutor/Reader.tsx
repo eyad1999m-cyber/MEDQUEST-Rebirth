@@ -1326,6 +1326,16 @@ export default function Reader({
     return () => clearTimeout(t);
   }, [result?.text, tr.secs, talking]);
   useEffect(() => { try { localStorage.setItem(trKey, JSON.stringify(tr)); } catch { /* storage blocked */ } }, [tr]);
+  // The selection menu opens under the words or the box, but never off the screen.
+  useLayoutEffect(() => {
+    const box = scroller.current, pop = box?.querySelector<HTMLElement>(".sel-pop:not(.mark-pop)");
+    if (!box || !pop) return;
+    const view = box.getBoundingClientRect();
+    pop.style.translate = "";
+    pop.style.maxHeight = view.height - 16 + "px";
+    const r = pop.getBoundingClientRect();
+    pop.style.translate = `0 ${Math.max(view.top + 8 - r.top, Math.min(0, view.bottom - 8 - r.bottom))}px`;
+  }, [selection, cardPick]);
   /** Crops the rendered page to the box and opens the selection menu for it. */
   function pickArea(b: { n: number; x0: number; y0: number; x1: number; y1: number }) {
     const s = sheetAt(b.n), c = s?.querySelector("canvas");
@@ -2022,7 +2032,7 @@ export default function Reader({
                   </select>
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
                 </div>
-                <div className="row">
+                <div className={"row" + (selection.image ? " copy-first" : "")}>
                   <button className="cat copy-text" onClick={() => selection.image ? copyText(selection.page, { rect: selection.rects[0], image: selection.image }) : void copyLater("text/plain", Promise.resolve(new Blob([selection.text], { type: "text/plain" }))).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."))}><Copy /> {i18n("Copy text")}</button>
                   {selection.image && <button className="cat copy-picture" onClick={() => copyPicture(selection.image!)}><ImagePlus /> {i18n("Copy picture")}</button>}
                   <button className="cat copy-page" onClick={() => copyText(selection.page)}><Copy /> {i18n("Copy page text")}</button>
