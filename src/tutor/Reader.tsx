@@ -1326,6 +1326,16 @@ export default function Reader({
     return () => clearTimeout(t);
   }, [result?.text, tr.secs, talking]);
   useEffect(() => { try { localStorage.setItem(trKey, JSON.stringify(tr)); } catch { /* storage blocked */ } }, [tr]);
+  // The selection menu opens under the words or the box, but never off the screen.
+  useLayoutEffect(() => {
+    const box = scroller.current, pop = box?.querySelector<HTMLElement>(".sel-pop:not(.mark-pop)");
+    if (!box || !pop) return;
+    const view = box.getBoundingClientRect();
+    pop.style.translate = "";
+    pop.style.maxHeight = view.height - 16 + "px";
+    const r = pop.getBoundingClientRect();
+    pop.style.translate = `0 ${Math.max(view.top + 8 - r.top, Math.min(0, view.bottom - 8 - r.bottom))}px`;
+  }, [selection, cardPick]);
   /** Crops the rendered page to the box and opens the selection menu for it. */
   function pickArea(b: { n: number; x0: number; y0: number; x1: number; y1: number }) {
     const s = sheetAt(b.n), c = s?.querySelector("canvas");
@@ -1454,7 +1464,7 @@ export default function Reader({
   async function addPicture(file: File) {
     if (!file || !file.type.startsWith("image/") || !file.size || !fileRef()) return;
     try {
-      const src = await shrinkImage(file, 1200, 0.85), img = new Image();
+      const src = await shrinkImage(file, 1000, 0.75), img = new Image();
       await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("Not a picture")); img.src = src; });
       const k = aspect(page), w = 0.4, h = Math.min(0.6 / k, (w * img.height) / img.width / k); // as page shares
       // centre it in the part of the page that is on screen
@@ -1569,7 +1579,7 @@ export default function Reader({
             </form>
           ) : (
             a.kind === "note" && a.ink ? <button className="nb-thumb" title={i18n("Open the notebook")} onClick={() => openBook(a)}>
-              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} draw={noteLine} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
+              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} pics={a.pics} draw={noteLine} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
             <p dir="auto" data-own={a.kind === "drawing" && !a.text ? undefined : ""} onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
               {label(a) || <em>{i18n("Empty note. Click to write.")}</em>}
             </p>
@@ -1817,6 +1827,7 @@ export default function Reader({
       {area && !areaTr && (
         <div className="reader-strip">
           <span><Scan /> {i18n("Drag a box around the part you want")}</span>
+          {selection?.image && <button className="primary copy-box" onClick={() => copyText(selection.page, { rect: selection.rects[0], image: selection.image! })}><Copy /> {i18n("Copy text")}</button>}
           <button className="copy-page" onClick={() => copyText(page)}><Copy /> {i18n("Copy page text")}</button>
           <button onClick={() => { setArea(false); setSelection(null); }}><X /> {i18n("Done")}</button>
         </div>
@@ -1905,8 +1916,8 @@ export default function Reader({
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
             return (
               <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
-                {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b>{l.title}</b></span></div>)}
-                {lectures.map((l, k) => l.to === n && <div key={"f" + k} className="race-line finish" aria-hidden="true"><span><Flag /><small>{i18n("Finish")}</small><b>{l.title}</b></span></div>)}
+                {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
+                {lectures.map((l, k) => l.to === n && <div key={"f" + k} className="race-line finish" aria-hidden="true"><span><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></span></div>)}
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
@@ -2022,7 +2033,7 @@ export default function Reader({
                   </select>
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
                 </div>
-                <div className="row">
+                <div className={"row" + (selection.image ? " copy-first" : "")}>
                   <button className="cat copy-text" onClick={() => selection.image ? copyText(selection.page, { rect: selection.rects[0], image: selection.image }) : void copyLater("text/plain", Promise.resolve(new Blob([selection.text], { type: "text/plain" }))).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."))}><Copy /> {i18n("Copy text")}</button>
                   {selection.image && <button className="cat copy-picture" onClick={() => copyPicture(selection.image!)}><ImagePlus /> {i18n("Copy picture")}</button>}
                   <button className="cat copy-page" onClick={() => copyText(selection.page)}><Copy /> {i18n("Copy page text")}</button>

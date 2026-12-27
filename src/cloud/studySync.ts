@@ -1,4 +1,4 @@
-// Keeps the student's writing and progress on their account. Books, pictures and recordings stay on the device.
+// Keeps the student's writing, pictures and progress on their account. Books and recordings stay on the device.
 import { allAnnotations, deleteAnnotation, listFiles, putAnnotation } from "../tutor/readerStore";
 import type { Annotation } from "../tutor/annotations";
 import { CARDS_EVENT, readCards, readDeckNames, writeCards, writeDeckNames, type Card } from "../practice/cards";
@@ -12,6 +12,7 @@ import { readPlans, writePlans, type Plan } from "../planner/plan";
 import { readSamples, readUsed, type Sample } from "../focus/samples";
 import { readCosmetics } from "../shop/cosmetics";
 import { supabase } from "./client";
+import { packed, unpacked, upload } from "./pics";
 import { resetApplied } from "./progressReset";
 import { bookKey, incoming, keyOf, outgoing, print, type Base, type Row } from "./syncCore";
 import { GONE, readGone } from "./syncGone";
@@ -39,7 +40,10 @@ async function read() {
   const notes = await allAnnotations(), cards = readCards(localStorage), local = new Map<string, unknown>();
   for (const c of cards) { const { frontImage, backImage, ...text } = c; if (text.front && text.back) local.set(keyOf("card", c.id), text); }
   for (const d of readDeckNames(localStorage)) local.set(keyOf("deck", d), { name: d });
-  for (const a of notes) if (!(a.kind === "drawing" && a.src)) local.set(keyOf("note", a.id), { ...a, fileId: bookKey(a.fileId) });
+  for (const a of notes) {
+    const sent = packed(a);
+    if (sent) local.set(keyOf("note", a.id), { ...sent, fileId: bookKey(a.fileId) });
+  }
   for (const q of readBank(localStorage)) local.set(keyOf("question", q.id), q);
   for (const id of readWallet().solved ?? []) local.set(keyOf("solved", id), { id });
   for (const id of readMisses(localStorage)) local.set(keyOf("miss", id), { id });
@@ -53,7 +57,7 @@ async function read() {
   return { local, notes, cards };
 }
 
-async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
+async function apply(user: string, take: Row[], have: Awaited<ReturnType<typeof read>>) {
   const files = await listFiles(), here = (id: string) => files.find(f => bookKey(f.id) === bookKey(id))?.id ?? id;
   let cards = have.cards, names = readDeckNames(localStorage), decks = false, cardsChanged = false;
   let bank = readBank(localStorage), bankChanged = false, misses = readMisses(localStorage), missed = false;
@@ -90,7 +94,7 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
       dispatchEvent(new Event(SETTINGS[r.id]));
     } else if (r.kind === "note") {
       if (r.deleted) await deleteAnnotation(r.id);
-      else { const a = r.data as Annotation; if (a?.id === r.id && typeof a.fileId === "string") await putAnnotation({ ...a, fileId: here(a.fileId) }); }
+      else { const a = r.data as Annotation; if (a?.id === r.id && typeof a.fileId === "string") await putAnnotation({ ...await unpacked(user, a, have.notes), fileId: here(a.fileId) }); }
     } else if (r.kind === "card") {
       cardsChanged = true;
       const old = cards.find(c => c.id === r.id);
@@ -156,7 +160,8 @@ export async function sync(pull = true) {
     localStorage.setItem(OWNER, user);
     have = await read(); // the student may have written while we waited
     const take = incoming(rows, have.local, base, gone);
-    if (take.length) await apply(take, have);
+    if (take.length) await apply(user, take, have);
+    await upload(user, (await read()).notes);
     have = await read();
     const out = outgoing(have.local, base, new Set(readGone(localStorage)));
     for (let i = 0; i < out.length; i += 200) {

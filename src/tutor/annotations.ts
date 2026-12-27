@@ -28,7 +28,8 @@ export type Highlight = Base & {
 /** One pen line on a notebook page, points in shares of that page. */
 export type InkLine = { points: [number, number][]; color: string; width: number; style?: string; press?: number[]; opacity?: number; tool?: "marker" };
 /** ink: written with the pen, a page of the study notebook; body is then its title. */
-export type Note = Base & { kind: "note"; body: string; quote?: string; rects?: Rect[]; ink?: InkLine[] };
+export type Pic = { src: string; x: number; y: number; w: number; h: number };
+export type Note = Base & { kind: "note"; body: string; quote?: string; rects?: Rect[]; ink?: InkLine[]; /** pictures on a notebook sheet, in shares of the sheet; kept on this device only */ pics?: Pic[] };
 export type Bookmark = Base & { kind: "bookmark"; title: string };
 /** Points are page-relative like Rect. */
 /** tool "cover" is a solid bar that hides text until clicked (self-test); tool "marker" is a wide see-through line over text; tool "shape" goes from points[0] to points[1] and its style names it; tool "fill" is a painted area, its points the outline; tool "text" is typed text between points[0] (top left) and points[1] (bottom right), width is its font size (older drawings have no tool and are pens). */

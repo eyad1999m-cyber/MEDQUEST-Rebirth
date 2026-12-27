@@ -7,7 +7,7 @@ export const labSync = "medquest:lab-sync";
 export type LabSync = { action: "pause" | "break" | "stop"; ms?: number };
 export const labRunKey = "medquest.lab.run.v1", LAB_RUN = "medquest:lab-run"; // the event: it was started, paused or stopped
 /** A running session ends at `end`; a paused one keeps `left` milliseconds. */
-export type LabRun = { session: StudySession; end?: number; left?: number };
+export type LabRun = { session: StudySession; end?: number; left?: number; open?: boolean; done?: number }; // done: minutes studied (ms) when this block ends
 export function readLabRun(storage: Storage): LabRun | null {
   try {
     const r = JSON.parse(storage.getItem(labRunKey) ?? "null");

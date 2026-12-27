@@ -93,16 +93,14 @@ export const lessons: Record<string, Step[]> = {
       ["Press a deck's name to study it, or study every deck together.", "اضغط على اسم المجموعة تذاكرها، أو ذاكر كل المجموعات مع بعض."]], [CARDS_TAB, BACK_TO_DECKS]),
     stop("Practice", [".fc-grades", ".fc-table-wrap"], ["When does a card come back?", "الكارت بيرجع إمتى؟"], [
       ["Read the question, try to answer in your head, then press Show answer. Now say how it went:", "اقرا السؤال، وحاول تجاوب في دماغك، وبعدين اضغط اعرض الإجابة. دلوقتي قول عملت إيه:"],
-      ["Again (you forgot): it comes back after 1 minute.", "تاني (نسيتها): بترجع بعد دقيقة."],
-      ["Hard: after 10 minutes.", "صعب: بعد 10 دقايق."],
-      ["Good: after 1 day.", "كويس: بعد يوم."],
-      ["Easy: after 3 days.", "سهل: بعد 3 أيام."],
+      ["Flashcards follow Anki. A new card: Again 1 minute, Hard about 6 minutes, Good 10 minutes, Easy 4 days.", "الكروت ماشية بنظام أنكي. الكارت الجديد: تاني دقيقة، صعب حوالي 6 دقايق، كويس 10 دقايق، سهل 4 أيام."],
+      ["Good a second time, after those 10 minutes: it comes back tomorrow.", "لو ضغطت كويس تاني مرة بعد الـ10 دقايق، بيرجعلك بكرة."],
       ["The time is written on each button before you press it.", "والوقت مكتوب على كل زرار قبل ما تضغطه."]], [CARDS_TAB, ".fc-show", ALL_DECKS]),
     stop("Practice", [".fc-grades", ".fc-table-wrap"], ["The time grows with you", "الوقت بيكبر معاك"], [
-      ["Every Good doubles the gap: 1 day, 2 days, 4, 8, 16, and so on.", "كل مرة تضغط كويس المدة بتتضاعف: يوم، يومين، 4، 8، 16، وهكذا."],
-      ["Every Easy makes it three times longer: 3 days, 9, 27.", "كل مرة تضغط سهل بتبقى 3 أضعاف: 3 أيام، 9، 27."],
-      ["Hard makes it only a little longer.", "صعب بتزوّدها حاجة بسيطة بس."],
-      ["Again takes the card back to 1 minute, and it starts over.", "تاني بترجّع الكارت لدقيقة ويبدأ من الأول."],
+      ["After that every Good makes the gap about two and a half times longer: 1 day, 3 days, about a week, about 3 weeks.", "بعد كده كل مرة كويس المدة بتكبر حوالي مرتين ونص: يوم، 3 أيام، حوالي أسبوع، حوالي 3 أسابيع."],
+      ["Easy makes it longer still, and makes that card grow faster from then on.", "سهل بيبعده أكتر، وبيخلي الكارت ده يكبر أسرع بعد كده."],
+      ["Hard makes it only a little longer, and makes that card grow slower.", "صعب بتزوّدها حاجة بسيطة، وبتخلي الكارت يكبر أبطأ."],
+      ["Again on an old card: it comes back after 10 minutes, then tomorrow, and grows again from there.", "تاني على كارت قديم: بيرجع بعد 10 دقايق، وبعدين بكرة، ويبدأ يكبر من هناك."],
       ["So be honest: what you know goes far away, and what you forget stays close.", "فخليك صريح: اللي حافظه بيبعد، واللي بتنساه بيفضل قريب."]], [CARDS_TAB, ".fc-show", ALL_DECKS]),
     stop("Practice", [".pr-modes"], ["Making cards, and the bell", "عمل البطاقات، والجرس"], [
       ["The easiest way: in Professor AI, select the question and press Flashcard then Front, then select the answer and save it as the back.", "أسهل طريقة: في الأستاذ الذكي حدد السؤال واضغط بطاقة وبعدين الأمام، وبعدها حدد الإجابة واحفظها في الضهر."],
