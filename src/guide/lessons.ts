@@ -93,7 +93,7 @@ export const lessons: Record<string, Step[]> = {
       ["Press a deck's name to study it, or study every deck together.", "اضغط على اسم المجموعة تذاكرها، أو ذاكر كل المجموعات مع بعض."]], [CARDS_TAB, BACK_TO_DECKS]),
     stop("Practice", [".fc-grades", ".fc-table-wrap"], ["When does a card come back?", "الكارت بيرجع إمتى؟"], [
       ["Read the question, try to answer in your head, then press Show answer. Now say how it went:", "اقرا السؤال، وحاول تجاوب في دماغك، وبعدين اضغط اعرض الإجابة. دلوقتي قول عملت إيه:"],
-      ["Flashcards follow Anki. A new card: Again 1 minute, Hard about 6 minutes, Good 10 minutes, Easy 4 days.", "الكروت ماشية بنظام أنكي. الكارت الجديد: تاني دقيقة، صعب حوالي 6 دقايق، كويس 10 دقايق، سهل 4 أيام."],
+      ["Flashcards follow Anki. A new card: Again 1 minute, Hard about 6 minutes, Good 10 minutes, Easy 3 days.", "الكروت ماشية بنظام أنكي. الكارت الجديد: تاني دقيقة، صعب حوالي 6 دقايق، كويس 10 دقايق، سهل 3 أيام."],
       ["Good a second time, after those 10 minutes: it comes back tomorrow.", "لو ضغطت كويس تاني مرة بعد الـ10 دقايق، بيرجعلك بكرة."],
       ["The time is written on each button before you press it.", "والوقت مكتوب على كل زرار قبل ما تضغطه."]], [CARDS_TAB, ".fc-show", ALL_DECKS]),
     stop("Practice", [".fc-grades", ".fc-table-wrap"], ["The time grows with you", "الوقت بيكبر معاك"], [

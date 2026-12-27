@@ -48,13 +48,13 @@ test("the numbers in the lessons are the numbers in the code", () => {
   const text = (page) => lessons[page].map((l) => l.body[0]).join("\n"), has = (page, ...parts) => { for (const p of parts) assert.ok(text(page).includes(p), page + ": " + p); };
   const ask = (c, g) => ({ ...c, ...schedule(c, g, c.due, null), reps: c.reps + 1 }), day = 1440;
   const fresh = { id: "g", reps: 0, interval: 0, due: new Date(2026, 0, 1, 12).getTime() };
-  assert.deepEqual(["again", "hard", "good", "easy"].map((g) => ask(fresh, g).interval), [1, 5.5, 10, 4 * day]);
+  assert.deepEqual(["again", "hard", "good", "easy"].map((g) => ask(fresh, g).interval), [1, 5.5, 10, 3 * day]);
   let card = ask(ask(fresh, "good"), "good");
   const days = [card.interval / day];
   for (let i = 0; i < 3; i++) { card = ask(card, "good"); days.push(card.interval / day); }
   assert.deepEqual(days, [1, 3, 8, 20]);
   assert.deepEqual([ask(card, "again").interval, ask(ask(card, "again"), "good").interval], [10, day]);
-  has("Practice", "Again 1 minute, Hard about 6 minutes, Good 10 minutes, Easy 4 days", "it comes back tomorrow", "1 day, 3 days, about a week, about 3 weeks", "after 10 minutes, then tomorrow");
+  has("Practice", "Again 1 minute, Hard about 6 minutes, Good 10 minutes, Easy 3 days", "it comes back tomorrow", "1 day, 3 days, about a week, about 3 weeks", "after 10 minutes, then tomorrow");
   let from = 1;
   for (const m of monsters) { has("Game Arena", `${from} to ${m.upTo}${from === 1 ? " questions" : ""}: ${m.name}`); from = m.upTo + 1; }
   for (const m of modes) has("Game Arena", `${m} minutes: ${goalFor(m)} right answers`);

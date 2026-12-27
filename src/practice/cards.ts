@@ -170,7 +170,7 @@ export function deleteDeck(storage: Store, name: string) {
 }
 
 // Anki's default scheduler (SM-2, FSRS off), with its default deck options: learning steps 1m and 10m, one relearning
-// step of 10m, graduating 1d, easy 4d, ease 250%, hard 120%, easy bonus 130%, a lapse starts again from 1d.
+// step of 10m, graduating 1d, easy 3d (Anki: 4d), ease 250%, hard 120%, easy bonus 130%, a lapse starts again from 1d.
 const START_EASE = 2.5, MIN_EASE = 1.3, MAX_DAYS = 36_500;
 /** A day starts at 4 in the morning, as in Anki. */
 const dayStart = (t: number) => { const d = new Date(t - 4 * 3_600_000); d.setHours(4, 0, 0, 0); return d.getTime(); };
@@ -204,7 +204,7 @@ export function schedule(c: Card, g: Grade, now = Date.now(), r: number | null =
   if (g === "again") return step(1, {});
   if (g === "hard") return step(at ? 10 : 5.5, { step: at });
   if (g === "good") return at ? review(fuzzed(1, 1, r), START_EASE) : step(10, { step: 1 });
-  return review(fuzzed(4, 1, r), START_EASE);
+  return review(3, START_EASE); // the owner's choice (Anki says 4), with no fuzz
 }
 export const rate = (c: Card, g: Grade, now = Date.now()): Card => ({ ...c, ...schedule(c, g, now), reps: c.reps + 1 });
 /** As on Anki's buttons: "<10m", "4d", "2.3mo", "1.1y". */
