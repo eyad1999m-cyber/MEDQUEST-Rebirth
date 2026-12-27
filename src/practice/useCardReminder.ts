@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { playNotice } from "../notify/sounds";
+import { cardsNote } from "../notify/jobs";
+import { showNote } from "../notify/system";
+import { tr } from "../i18n";
 import { CARDS_EVENT, readCards } from "./cards";
 import { dayKey, dueSummary, readMemory, readReminder, REMINDER_EVENT, shouldNotify, writeMemory } from "./reminders";
 
@@ -19,6 +22,7 @@ export function useCardReminder(onFire: () => void) {
         sessionStorage.setItem(GREETED, "1");
         writeMemory({ day: dayKey(now), count: s.total, at: now.getTime() });
         if (r.sound) playNotice("cards");
+        if (r.time) { const n = cardsNote(s, tr); void showNote(n.title, n.body, "cards", "#practice"); }
         fire.current();
       } else if (last && s.total < last.count) writeMemory({ ...last, count: s.total }); // studied some: the next rise counts as new
     }

@@ -1,7 +1,7 @@
-// One sound per kind of notification, made with Web Audio so no sound file ships. Loud on purpose; follows the Sound effects volume in Settings.
+// One sound per kind of notification. The ones about studying are recordings (scripts/notify-sounds.py), the rest is made with Web Audio; follows the Sound effects volume in Settings.
 import { volumes } from "../sound.ts";
 
-export type NoticeSound = "cards" | "friend" | "race" | "plan" | "missed" | "rank";
+export type NoticeSound = "cards" | "friend" | "race" | "plan" | "missed" | "rank" | "timer";
 
 type Out = { c: BaseAudioContext; out: AudioNode };
 const C4 = 261.63, hz = (semis: number) => C4 * 2 ** (semis / 12); // notes below are semitones above middle C
@@ -41,10 +41,11 @@ const draw: Record<NoticeSound, (o: Out, t: number) => void> = {
   missed: (o, t) => [0, 0.72].forEach((d, k) => { [9, 5, 2].forEach((n, i) => { marimba(o, t + d + i * 0.15, n, k ? 0.5 : 0.65); bell(o, t + d + i * 0.15, n, i === 2 ? 1 : 0.4, 0.22); }); drum(o, t + d + 0.3, 0.6); }),
   // A harp run up to a sparkle.
   rank: (o, t) => { [12, 14, 16, 19, 21, 24, 28].forEach((n, i) => bell(o, t + i * 0.065, n, 0.7, 0.32)); [31, 36, 40].forEach((n, i) => bell(o, t + 0.5 + i * 0.08, n, 1.2, 0.2)); [12, 19].forEach((n) => bell(o, t + 0.5, n, 1.4, 0.3)); },
+  timer: (o, t) => draw.plan(o, t), // only when the recording can't be loaded
 };
-export const lengthOf: Record<NoticeSound, number> = { cards: 2.3, friend: 1.9, race: 1.6, plan: 2.6, missed: 2, rank: 1.9 };
+export const lengthOf: Record<NoticeSound, number> = { cards: 3, friend: 1.9, race: 1.6, plan: 3.6, missed: 2, rank: 1.9, timer: 4.6 };
 // Brings the six to about the same loudness, with the flashcards a little above the rest.
-const level: Record<NoticeSound, number> = { cards: 1.2, friend: 1.2, race: 1, plan: 0.95, missed: 0.65, rank: 1.05 };
+const level: Record<NoticeSound, number> = { cards: 1.2, friend: 1.2, race: 1, plan: 0.95, missed: 0.65, rank: 1.05, timer: 0.95 };
 const rooms = new WeakMap<BaseAudioContext, AudioBuffer>();
 // A small room's echo: noise that fades out in under a second.
 function room(c: BaseAudioContext) {
@@ -65,18 +66,29 @@ export function schedule(c: BaseAudioContext, kind: NoticeSound, t: number, volu
   draw[kind]({ c, out: g }, t);
 }
 
+// A deck being shuffled, the Focus Lab centrifuge winding down, a pencil writing the plan.
+const recorded: NoticeSound[] = ["cards", "timer", "plan"], tapes = new Map<NoticeSound, AudioBuffer | null>(); // null: not loaded, use the drawn sound
+async function load(c: AudioContext, kind: NoticeSound) {
+  if (tapes.get(kind)) return;
+  try { const r = await fetch(`/notify/${kind}.mp3`); if (!r.ok) throw r.status; tapes.set(kind, await c.decodeAudioData(await r.arrayBuffer())); } catch { tapes.set(kind, null); }
+}
+function playTape(c: AudioContext, tape: AudioBuffer, t: number, volume: number) {
+  const s = c.createBufferSource(), g = c.createGain();
+  s.buffer = tape; g.gain.value = volume; s.connect(g).connect(c.destination); s.start(t);
+}
+
 let ctx: AudioContext | undefined, free = 0;
 const waiting = new Set<NoticeSound>();
 const touches = ["pointerdown", "pointerup", "keydown"];
 function flush() {
   if (ctx?.state !== "running") return;
   touches.forEach((e) => removeEventListener(e, wake, true));
-  for (const kind of waiting) { // one after another, never on top of each other
-    const at = Math.max(ctx.currentTime + 0.03, free);
-    schedule(ctx, kind, at, volumes().effects);
+  for (const kind of waiting) if (!recorded.includes(kind) || tapes.has(kind)) { // one after another, never on top of each other
+    const at = Math.max(ctx.currentTime + 0.03, free), tape = tapes.get(kind);
+    if (tape) playTape(ctx, tape, at, volumes().effects); else schedule(ctx, kind, at, volumes().effects);
     free = at + lengthOf[kind];
+    waiting.delete(kind);
   }
-  waiting.clear();
 }
 function wake() { ctx?.resume().then(flush, () => {}); }
 /** Plays now, or at the student's first click or key press: browsers keep a page silent until then. */
@@ -84,6 +96,7 @@ export function playNotice(kind: NoticeSound) {
   try {
     ctx ??= new AudioContext();
     waiting.add(kind);
+    if (recorded.includes(kind)) void load(ctx, kind).then(flush);
     touches.forEach((e) => addEventListener(e, wake, true));
     if (ctx.state === "running") flush(); else wake();
   } catch { /* no audio: stay silent */ }

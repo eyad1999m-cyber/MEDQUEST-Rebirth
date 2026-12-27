@@ -1,7 +1,7 @@
 // Notifications of the device itself (the list that is pulled down on a tablet or phone).
 const canAsk = () => typeof Notification !== "undefined";
 
-async function worker() {
+export async function worker() {
   const reg = await navigator.serviceWorker.register("/notes/sw.js", { scope: "/notes/" }), next = reg.installing ?? reg.waiting;
   if (!reg.active && next)
     await new Promise<void>((done) => next.addEventListener("statechange", () => { if (next.state === "activated" || next.state === "redundant") done(); }));
@@ -14,10 +14,10 @@ export async function askNotes(): Promise<"granted" | "denied" | "missing"> {
   void worker().catch(() => {}); // ready before the first note
   return "granted";
 }
-/** Shows a note if the student allowed them. A new note replaces the one with the same tag. */
-export async function showNote(title: string, body: string, tag?: string) {
+/** Shows a note if the student allowed them. A new note replaces the one with the same tag; a tap opens the page `hash`. */
+export async function showNote(title: string, body: string, tag?: string, hash = "") {
   if (!canAsk() || Notification.permission !== "granted") return;
-  const options = { body, tag, icon: "/icon-192.png" };
+  const options = { body, tag, icon: "/icon-192.png", data: { hash } };
   try { await (await worker()).showNotification(title, options); }
   catch { try { new Notification(title, options); } catch { /* phones refuse this form */ } }
 }

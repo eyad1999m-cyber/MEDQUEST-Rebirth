@@ -265,7 +265,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
     if (!ended) return;
     playEnd(kind, p.phase === "done");
     setAlertAt(Date.now()); setTimeout(() => setAlertAt(0), 8000);
-    void showNote(p.phase === "done" ? "Study room timer finished" : "Focus round finished", `${room.name}: time for a break.`);
+    void showNote(p.phase === "done" ? "Study room timer finished" : "Focus round finished", `${room.name}: time for a break.`, "lab-timer", "#study-room");
   }, [p.phase, p.round]);
   // The server records the prize and Account.tsx credits it; this just shows the message.
   useEffect(() => {

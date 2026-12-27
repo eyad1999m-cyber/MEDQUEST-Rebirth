@@ -9,6 +9,7 @@ import { offlineSupported, turnOff, turnOn, useOffline } from "./offline";
 import { applyLang, t, useLang, tr } from "./i18n";
 import { BackupCard } from "./backup/BackupCard";
 import { SyncCard } from "./cloud/SyncCard";
+import { PushCard } from "./notify/PushCard";
 import { NoorSettingsCard } from "./noor/Noor";
 
 const donate = "https://ipn.eg/S/mansi1000/instapay/3NLNDc";
@@ -87,6 +88,7 @@ export function Settings() {
         ))}
       </div>
     </article>
+    {!!import.meta.env.VITE_SUPABASE_URL && <PushCard />}
     <OfflineCard />
     <BackupCard />
     {!!import.meta.env.VITE_SUPABASE_URL && <SyncCard />}

@@ -5,7 +5,7 @@ export type LabStart = { ms: number; session: StudySession };
 /** The study room tells the lab machine what its own timer does, so the two stay together. */
 export const labSync = "medquest:lab-sync";
 export type LabSync = { action: "pause" | "break" | "stop"; ms?: number };
-export const labRunKey = "medquest.lab.run.v1";
+export const labRunKey = "medquest.lab.run.v1", LAB_RUN = "medquest:lab-run"; // the event: it was started, paused or stopped
 /** A running session ends at `end`; a paused one keeps `left` milliseconds. */
 export type LabRun = { session: StudySession; end?: number; left?: number };
 export function readLabRun(storage: Storage): LabRun | null {

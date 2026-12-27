@@ -39,6 +39,7 @@ import { FriendNews, Notices } from "./cloud/Notices";
 import { Arrival } from "./notify/Arrival";
 import { Toasts, toast } from "./notify/toast";
 import { useMore, usePlanDue, useReady } from "./notify/useNotify";
+import { usePush } from "./notify/push";
 import { useCardReminder } from "./practice/useCardReminder";
 import { Profile } from "./avatar/Profile";
 import { RoomShop } from "./shop/Shop";
@@ -108,6 +109,7 @@ function OfflineNote({ page }: { page: string }) {
 
 function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
+  usePush();
   const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext);
   const [ring, setRing] = useState(false), ringBell = () => { setRing(true); setTimeout(() => setRing(false), 1200); };
   useMore("friend", friendRequests + invites.length + duels.length + rooms.length, loaded, () => { ringBell(); toast({ kind: "friend", title: friendRequests ? tr("New friend request") : invites.length ? tr("Team invitation") : duels.length ? tr("New challenge") : tr("Study room invitation"), body: tr("Open the bell to answer."), href: href(friendRequests || invites.length || duels.length ? "Friends" : "Study Room") }); });

@@ -17,6 +17,7 @@ import { duelNews, rankNews, readSocial, teamNews, writeSocial, type Duel, type 
 import { newsText, rankText } from "../notify/words";
 import { toast } from "../notify/toast";
 import { dayKey, weekStart } from "../missions/missions";
+import { dropPush } from "../notify/push";
 import { RequestsContext, roomStatusKey, SESSION_DONE, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import { applyReset, isResetKey, resetApplied } from "./progressReset";
@@ -61,6 +62,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }, navigator.onLine ? 5000 : 0);
     supabase.auth.getSession().then(({ data }) => { clearTimeout(wait); open(data.session ?? keptSession()); });
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === "SIGNED_OUT") void dropPush(); // the next student on this device must not get these reminders
       setSession(event === "SIGNED_OUT" ? null : next ?? keptSession());
       if (event === "PASSWORD_RECOVERY") setMode("new-password");
     });

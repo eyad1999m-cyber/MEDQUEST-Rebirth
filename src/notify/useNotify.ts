@@ -9,6 +9,8 @@ import { monsters } from "../battle/fight";
 import { playNotice } from "./sounds";
 import { planDue, readRemind, REMIND_EVENT, remindReached, type PlanDue } from "./plan";
 import { showNote } from "./system";
+import { planBody } from "./jobs";
+import { tr } from "../i18n";
 
 // What was already told, so a reload stays quiet: the day of the plan sound, and how many requests were waiting.
 const KEY = "medquest.notified.v1";
@@ -52,7 +54,7 @@ export function usePlanDue(ring: () => void): PlanDue[] {
     if (!due.length || readTold().plan === today()) return;
     writeTold({ plan: today() });
     playNotice(due.some((p) => p.missed || p.moved) ? "missed" : "plan");
-    void showNote("MEDQUEST: " + due[0].exam, due.map((p) => p.tasks.length + " tasks today").join(", "));
+    void showNote(tr("Study Plan") + ": " + due[0].exam, planBody(due, tr), "plan", "#study-plan");
     ring();
   }, [due]); // eslint-disable-line react-hooks/exhaustive-deps
   return due;
