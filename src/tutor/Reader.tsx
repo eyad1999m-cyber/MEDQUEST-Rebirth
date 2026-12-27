@@ -1905,8 +1905,8 @@ export default function Reader({
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
             return (
               <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
-                {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b>{l.title}</b></span></div>)}
-                {lectures.map((l, k) => l.to === n && <div key={"f" + k} className="race-line finish" aria-hidden="true"><span><Flag /><small>{i18n("Finish")}</small><b>{l.title}</b></span></div>)}
+                {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
+                {lectures.map((l, k) => l.to === n && <div key={"f" + k} className="race-line finish" aria-hidden="true"><span><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></span></div>)}
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
