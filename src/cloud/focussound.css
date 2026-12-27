@@ -34,3 +34,8 @@
 
 /* Phone: the speaker button is not at the edge, so the panel takes the full width instead of hanging off one side. */
 @media (max-width: 740px) { .snd-pop.open { position: fixed; top: 56px; inset-inline: 12px; width: auto; } }
+
+/* Right-to-left: the native slider runs from the right, so the fill and the switch knob must too. */
+:root[dir="rtl"] .snd-vol input[type="range"] { background: linear-gradient(270deg, var(--cyan) var(--fill), rgb(var(--s2)) var(--fill)); }
+:root[dir="rtl"] .snd-row input[type="checkbox"]::after { left: auto; right: 3px; }
+:root[dir="rtl"] .snd-row input[type="checkbox"]:checked::after { translate: -18px 0; }

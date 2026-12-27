@@ -1208,3 +1208,4 @@ main:has(.benchlab) > .heading {
 .fl-help { margin: .3rem 0 0; color: var(--gold); font-size: .78rem; line-height: 1.5; }
 .fl-panel .fl-check input { flex-shrink: 0; }
 .fl-panel .fl-check small { display: block; margin-top: 2px; color: var(--text-2); font-size: .72rem; line-height: 1.45; }
+:root[dir="rtl"] .cab-pagination button i { background: linear-gradient(270deg, currentColor calc(var(--fill) * 100%), rgb(var(--veil) / .13) 0); }
