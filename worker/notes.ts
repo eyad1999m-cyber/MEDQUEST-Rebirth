@@ -1,7 +1,7 @@
 // Notifications that reach a phone or tablet while MEDQUEST is closed (Web Push).
 // The device sends its next reminders here; one Durable Object per student keeps them and wakes up at each one's time.
 // A single extra object ("keys") makes the site's signing key once and keeps it, so there is no secret to set by hand.
-export type Job = { at: number; tag: string; title: string; body: string; hash: string };
+export type Job = { at: number; tag: string; title: string; body: string; hash: string; shared?: boolean }; // shared: the other devices already have it
 export type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
 type Device = { sub: Sub; jobs: Job[] };
 type KeyPair = { publicKey: string; jwk: JsonWebKey };
@@ -17,6 +17,9 @@ export interface Namespace { idFromName(name: string): unknown; get(id: unknown)
 const DEVICES = 5, JOBS = 30, LATE = 15 * 60_000, AHEAD = 9 * 86_400_000;
 // Only real push services: the address comes from the browser, and this server sends to it.
 const HOSTS = /(^|\.)(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+
+// The student's own reminders reach all their devices, so a plan made on the tablet also rings on the phone. A timer belongs to the device it runs on.
+const SHARED = ["plan", "cards"], NEAR = 12 * 3_600_000;
 
 const enc = new TextEncoder();
 export const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
@@ -74,17 +77,26 @@ export class Notes {
   }
 
   async alarm() {
-    const now = Date.now(), devices = await this.devices(), done = new Set<string>(), gone = new Set<string>(), id = (d: Device, j: Job) => d.sub.endpoint + " " + j.at + " " + j.tag;
+    const now = Date.now(), devices = await this.devices(), done = new Set<string>(), shared = new Set<string>(), gone = new Set<string>(), id = (d: Device, j: Job) => d.sub.endpoint + " " + j.at + " " + j.tag;
+    // A device with a reminder of its own of that kind around that time gets only that one, so nothing arrives twice.
+    const others = (d: Device, j: Job) => (SHARED.includes(j.tag) ? devices.filter((o) => o !== d && !o.jobs.some((x) => x.tag === j.tag && Math.abs(x.at - j.at) < NEAR)) : []);
+    const told = new Set<string>();
     const pair = (await (await this.env.NOTES.get(this.env.NOTES.idFromName("keys")).fetch("https://notes/")).json()) as KeyPair;
     await Promise.all(devices.flatMap((d) => d.jobs.filter((j) => j.at <= now).map(async (j) => {
+      // shortcut: the other devices get one try, without the retries below; keep a list per device if students miss some.
+      const more = others(d, j).filter((o) => !j.shared && !told.has(o.sub.endpoint + j.tag));
+      more.forEach((o) => told.add(o.sub.endpoint + j.tag));
+      const copies = Promise.all(more.map(async (o) => { const s = await this.send(o.sub, j, pair).catch(() => 0); if (s === 404 || s === 410) gone.add(o.sub.endpoint); }));
       const status = await this.send(d.sub, j, pair).catch(() => 0);
       if (status === 404 || status === 410) gone.add(d.sub.endpoint); // the student removed the app or its permission
       // Busy or unreachable: again in a minute, for a quarter of an hour. Any other refusal would only repeat.
       else if (!(status === 0 || status === 429 || status >= 500) || now - j.at > LATE) done.add(id(d, j));
+      if (!done.has(id(d, j))) shared.add(id(d, j)); // tried again for this device only
+      await copies;
       if (status < 200 || status > 299) console.warn("push refused", new URL(d.sub.endpoint).hostname, status);
     })));
     // Read again: the device may have sent a new list meanwhile.
-    await this.save((await this.devices()).filter((d) => !gone.has(d.sub.endpoint)).map((d) => ({ ...d, jobs: d.jobs.filter((j) => !done.has(id(d, j))) })), now + 60_000);
+    await this.save((await this.devices()).filter((d) => !gone.has(d.sub.endpoint)).map((d) => ({ ...d, jobs: d.jobs.filter((j) => !done.has(id(d, j))).map((j) => (shared.has(id(d, j)) ? { ...j, shared: true } : j)) })), now + 60_000);
   }
 
   async send(sub: Sub, { tag, title, body, hash }: Job, pair: KeyPair) {
