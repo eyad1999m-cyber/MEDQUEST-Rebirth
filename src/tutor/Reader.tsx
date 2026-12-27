@@ -277,6 +277,10 @@ function startSelect(e: React.PointerEvent, layer = e.currentTarget as HTMLEleme
   for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => removeEventListener("pointermove", move), { once: true });
 }
 
+// Measuring a page's words for its text layer stalls a phone for a moment, so it waits until the book stops moving.
+let scrolledAt = -1000;
+const calm = async () => { while (performance.now() - scrolledAt < 200) await new Promise(r => setTimeout(r, 100)); };
+
 /** One page's picture and text, drawn only while it is near the screen. */
 function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), text = useRef<HTMLDivElement>(null);
@@ -308,12 +312,14 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
       fresh.height = Math.floor(viewport.height * ratio);
       task = p.render({ canvas: fresh, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
       t.replaceChildren();
+      await task.promise;
+      if (!cancelled) { c.width = fresh.width; c.height = fresh.height; c.getContext("2d")!.drawImage(fresh, 0, 0); }
+      fresh.width = fresh.height = 0;
+      await calm();
+      if (cancelled) return;
       const tl = new pdf.TextLayer({ textContentSource: p.streamTextContent(), container: t, viewport });
       layer = tl;
-      await Promise.all([task.promise.then(() => {
-        if (!cancelled) { c.width = fresh.width; c.height = fresh.height; c.getContext("2d")!.drawImage(fresh, 0, 0); }
-        fresh.width = fresh.height = 0;
-      }), tl.render()]);
+      await tl.render();
       if (!cancelled) cb.current.drawn();
       // A scanned page has no text: read it on this device (once, then it is kept) and lay invisible words over the picture.
       const own = (t.textContent ?? "").trim();
@@ -558,6 +564,7 @@ export default function Reader({
     if (!el || !file) return;
     let raf = 0;
     const onScroll = () => {
+      scrolledAt = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         if (pendingGo.current !== null) return;
