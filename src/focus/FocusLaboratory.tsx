@@ -246,7 +246,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   // Keep the running session in storage and pick it up again after a refresh; the study room can start one too.
   useEffect(() => {
     if (!session || timer.phase !== 0) localStorage.removeItem(labRunKey);
-    else localStorage.setItem(labRunKey, JSON.stringify(timer.running ? { session, end: Date.now() + timer.remaining } : { session, left: timer.remaining }));
+    else localStorage.setItem(labRunKey, JSON.stringify({ session, open: openRef.current, done: openBase.current + timer.total, ...(timer.running ? { end: Date.now() + timer.remaining } : { left: timer.remaining }) }));
     dispatchEvent(new Event(LAB_RUN)); // the device's notification moves with it (src/notify/push.ts)
   }, [session, timer.running, timer.phase]);
   // shortcut: a session paused before the refresh comes back running; keep the pause state if students complain.
@@ -261,7 +261,11 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     const saved = savedRun.current;
     if (saved && !sessionRef.current) {
       const left = saved.end !== undefined ? saved.end - Date.now() : saved.left!;
-      if (left > 0) resume(saved.session, left);
+      if (left > 0) { // the minutes before the refresh still count, and a count-up session stays one
+        openRef.current = !!saved.open; keepGoingSet(!!saved.open);
+        openBase.current = Math.max(0, (saved.done ?? saved.session.minutes * 60000) - left);
+        resume(saved.session, left);
+      }
       else if (saved.end !== undefined) {
         // It finished while the page was closed: store the sample with its real finishing time.
         const sample: Sample = { ...saved.session, completedAt: saved.end };
@@ -370,6 +374,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     }
   }
   function stop() {
+    // Counting up, Stop is how the student finishes: the time is stored. Under 3 minutes it was a wrong start.
+    if (openRef.current && timer.phase === 0 && studiedMs >= 180_000) { finishNow(); return; }
     clearTimeout(transition.current);
     stageSet("braking");
 
@@ -385,13 +391,14 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     if (!session || timer.phase !== 0) return;
     const done = Math.max(1, Math.round((openBase.current + timer.total - timer.remaining) / 60000));
     openRef.current = false;
+    stageSet("braking"); // Stop is off until the sample is stored, so a second press cannot throw it away
     setSession({ ...session, minutes: done });
     setTimeout(() => timer.start(1, 0), 150); // the timer ends and the normal finish stores the sample
   }
   // Finish opens after 3 real minutes for every page of the lecture (a typed topic: 3 minutes), so a quick "done" cannot be stored.
   const needMs = (chosenTopic?.from && chosenTopic.to ? (chosenTopic.to - chosenTopic.from + 1) * 3 : 3) * 60000;
   const studiedMs = openBase.current + timer.total - timer.remaining;
-  const overPlan = !!session && openRef.current && timer.phase === 0 && openBase.current > 0;
+  const overPlan = !!session && openRef.current && timer.phase === 0 && studiedMs > session.minutes * 60000;
   const time =
     session && openRef.current && timer.phase === 0
       ? [Math.floor(studiedMs / 3600000), Math.floor(studiedMs / 60000) % 60, Math.floor(studiedMs / 1000) % 60].map((x) => String(x).padStart(2, "0")).join(":")
@@ -875,7 +882,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                             ? locked || resting || !!pending || !valid
                             : i === 1
                               ? stage !== "running" && stage !== "paused"
-                              : !active
+                              : !active || stage === "braking"
                         }
                         onClick={[askStart, pauseOrResume, stop][i]}
                       ><img decoding="async" src={art(["key-start", "key-pause", "key-stop"][i])} alt="" /></button>
