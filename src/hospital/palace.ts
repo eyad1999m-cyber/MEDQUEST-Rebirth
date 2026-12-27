@@ -1,5 +1,14 @@
 // Memory palaces: a hospital room with one fact on each thing in it. Made to order and kept on the account (migration 0046).
-import { nextInterval, type Grade } from "../practice/cards.ts";
+import type { Grade } from "../practice/cards.ts";
+
+/** A palace stop's next gap in minutes: fixed steps, simpler than the flashcards' Anki scheduler. */
+function nextInterval(c: { interval: number }, g: Grade) {
+  const DAY = 1440, days = (x: number) => Math.max(1, Math.round(x / DAY)) * DAY;
+  if (g === "again") return 1;
+  if (g === "hard") return c.interval < DAY ? 10 : days(c.interval * 1.2);
+  if (g === "good") return c.interval < DAY ? DAY : days(c.interval * 2);
+  return c.interval < DAY ? 3 * DAY : Math.max(3 * DAY, days(c.interval * 3));
+}
 import type { DepartmentId } from "./departments.ts";
 
 /** A picture standing on a thing: its middle and width, in the room's own units (1479 × 1352). */
@@ -22,7 +31,7 @@ export function choices(all: Station[], stop: Station, sections: Section[], rand
   const others = shuffle(all.filter(s => s.n !== stop.n));
   return shuffle([stop, ...[...others.filter(near), ...others.filter(s => !near(s))].slice(0, 3)]);
 }
-/** The review dates after one answer, on the same steps as the flashcards. */
+/** The review dates after one answer, on fixed growing steps. */
 export function rateStation(review: Review, n: number, g: Grade, now: number): Review {
   const interval = nextInterval({ interval: review[n]?.interval ?? 0 }, g);
   return { ...review, [n]: { interval, due: now + interval * 60_000 } };
