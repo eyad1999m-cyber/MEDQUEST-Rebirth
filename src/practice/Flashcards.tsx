@@ -2,7 +2,9 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, FolderInput, FolderPlus, GripVertical, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { readReminder, writeReminder, type Reminder } from "./reminders";
-import { addDeck, CARDS_EVENT, cleanCard, counts, deckTree, deleteDeck, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, nextInterval, pick, putCard, putCards, rate, readCards, readDeckNames, removeCard, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
+import { addDeck, CARDS_EVENT, cleanCard, counts, deckTree, deleteDeck, emptyBin, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, nextInterval, pick, putCard, putCards, rate, readBin, readCards, readDeckNames, removeCard, restoreBin, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
+import { trf } from "../hospital/words";
+import { Twice } from "../Twice";
 import { shrinkImage } from "./cardImage";
 import { COLORS, paint, paintWith, removes, type Color } from "./cardHl";
 import { OPEN_CARDS, OPEN_DECK_KEY } from "./reminders";
@@ -191,6 +193,7 @@ export default function Flashcards() {
     },
     onPointerCancel: () => setDrag(null),
   });
+  const [binOpen, setBinOpen] = useState(false);
   const del = (path: string) => { if (confirm(`Delete "${path}", its subdecks and their ${pick(cards, path, "").length} cards?`)) { deleteDeck(localStorage, path); setOpened(false); setMoving(""); } };
   function name(e: React.FormEvent) {
     e.preventDefault();
@@ -242,9 +245,18 @@ export default function Flashcards() {
                 <button className="pr-ghost" onClick={() => { setNaming("new"); setDraft(""); }}><Plus /> {tr("New deck")}</button>
                 <button className="pr-ghost" onClick={() => setNaming("group")}><FolderPlus /> {tr("New group")}</button>
                 {cards.length > 0 && <button className="pr-ghost" onClick={() => open("")}><Layers /> {tr("Study every deck")}</button>}
+                <button className="pr-ghost" aria-expanded={binOpen} onClick={() => setBinOpen(!binOpen)}><Trash2 /> {tr("Bin")} ({readBin(localStorage).length})</button>
               </>
             )}
           </div>
+          {binOpen && <ul className="fc-bin" aria-label={tr("Bin")}>
+            {!readBin(localStorage).length && <li>{tr("The bin is empty.")}</li>}
+            {readBin(localStorage).map(e => <li key={e.at}>
+              <span><b data-own dir="auto">{e.name}</b><small>{trf("{n} cards", { n: e.cards.length })} · {new Date(e.at).toLocaleDateString()}</small></span>
+              <button className="pr-ghost" onClick={() => restoreBin(localStorage, e.at)}><RotateCcw /> {tr("Restore")}</button>
+              <Twice className="pr-ghost" onSure={() => emptyBin(localStorage, e.at)}><X /> {tr("Delete forever")}</Twice>
+            </li>)}
+          </ul>}
         </section>
       ) : (
         <>

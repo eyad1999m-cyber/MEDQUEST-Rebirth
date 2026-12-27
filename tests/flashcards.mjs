@@ -116,3 +116,22 @@ assert.deepEqual(parseCards("a | b\n\nc\td | e"), [{ front: "a", back: "b" }, { 
 assert.equal(parseCards("only a front"), null);
 assert.equal(parseCards('[{"front":"a"}]'), null);
 assert.equal(parseCards("[broken"), null);
+
+{ // a deleted deck waits in the bin and comes back whole
+  const { addDeck, deleteDeck, putCard, readBin, readCards, readDeckNames, restoreBin, emptyBin, removeCard } = await import("../src/practice/cards.ts");
+  const { readGone } = await import("../src/cloud/syncGone.ts");
+  const m = new Map(), s = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) };
+  addDeck(s, "OBG");
+  putCard(s, { id: "C-1", subject: "OBG::PROM", lecture: "", front: "q", back: "a", highlights: [], created: 1, due: 1, interval: 0, reps: 0 });
+  deleteDeck(s, "OBG");
+  assert.equal(readCards(s).length, 0);
+  assert.equal(readBin(s)[0].cards.length, 1);
+  assert.ok(restoreBin(s, readBin(s)[0].at));
+  assert.equal(readCards(s)[0].front, "q");
+  assert.deepEqual(readDeckNames(s), ["OBG"]);
+  assert.deepEqual(readGone(s), []);
+  removeCard(s, "C-1");
+  emptyBin(s, readBin(s)[0].at);
+  assert.equal(readBin(s).length, 0);
+  console.log("bin ok");
+}
