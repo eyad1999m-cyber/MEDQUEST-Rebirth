@@ -261,7 +261,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     const saved = savedRun.current;
     if (saved && !sessionRef.current) {
       const left = saved.end !== undefined ? saved.end - Date.now() : saved.left!;
-      if (left > 0) resume(saved.session, left);
+      if (left > 0) { openBase.current = Math.max(0, saved.session.minutes * 60000 - left); resume(saved.session, left); } // the minutes before the refresh still count
       else if (saved.end !== undefined) {
         // It finished while the page was closed: store the sample with its real finishing time.
         const sample: Sample = { ...saved.session, completedAt: saved.end };
@@ -392,6 +392,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const needMs = (chosenTopic?.from && chosenTopic.to ? (chosenTopic.to - chosenTopic.from + 1) * 3 : 3) * 60000;
   const studiedMs = openBase.current + timer.total - timer.remaining;
   const overPlan = !!session && openRef.current && timer.phase === 0 && openBase.current > 0;
+  // Stop throws the session away, so it is there only for a wrong start (first 3 minutes); after that the time cannot be lost by a press.
+  const canStop = !(session && timer.phase === 0 && studiedMs >= 180_000);
   const time =
     session && openRef.current && timer.phase === 0
       ? [Math.floor(studiedMs / 3600000), Math.floor(studiedMs / 60000) % 60, Math.floor(studiedMs / 1000) % 60].map((x) => String(x).padStart(2, "0")).join(":")
@@ -693,13 +695,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
         >
           {timer.running ? <Pause /> : <Play />}
         </button>
-        <button
+        {canStop && <button
           aria-label={tr("Reset timer")}
           disabled={stage === "transfer" || stage === "braking"}
           onClick={stop}
         >
           <Square />
-        </button>
+        </button>}
         <PetBuddy sleeping={timer.phase === 1} happyAt={petHappy} />
       </div>
       {target &&
@@ -869,6 +871,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
                       <button
                         key={n}
                         title={n}
+                        style={i === 2 && !canStop ? { visibility: "hidden" } : undefined}
                         aria-label={n}
                         disabled={
                           i === 0
