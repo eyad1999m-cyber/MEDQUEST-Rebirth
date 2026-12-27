@@ -420,6 +420,7 @@ html:has(.reader.full) { overflow: hidden; overscroll-behavior: none; } /* a dra
 .nb-top b { min-width: 44px; text-align: center; }
 .nb-tools button[aria-pressed="true"] { background-color: #4f7bff; color: #fff; }
 .nb-tools button small { font-size: 12px; }
+.nb-tools .nb-pic { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; padding: 4px 8px; }
 .nb-title { min-height: 38px; font-weight: 700; }
 .nb-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 10px; }
 .nb-paper { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }

@@ -1579,7 +1579,7 @@ export default function Reader({
             </form>
           ) : (
             a.kind === "note" && a.ink ? <button className="nb-thumb" title={i18n("Open the notebook")} onClick={() => openBook(a)}>
-              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} draw={noteLine} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
+              <svg viewBox="0 0 1000 1400" aria-hidden="true"><NotePaper ink={a.ink} pics={a.pics} draw={noteLine} id={"th" + a.id} /></svg><span dir="auto" data-own={a.body ? "" : undefined}>{a.body || i18n("Notebook page")}</span></button> :
             <p dir="auto" data-own={a.kind === "drawing" && !a.text ? undefined : ""} onClick={() => (a.kind === "note" || a.kind === "bookmark") && setEditing({ id: a.id, value: label(a) })}>
               {label(a) || <em>{i18n("Empty note. Click to write.")}</em>}
             </p>

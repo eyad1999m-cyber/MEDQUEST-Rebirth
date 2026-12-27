@@ -18,6 +18,7 @@ export const ar5: Record<string, string> = {
   "Add a picture to the back": "ضيف صورة للوش الخلفي",
   "Add a picture to the front": "ضيف صورة للوش الأمامي",
   "Add a picture to the page": "ضيف صورة للصفحة",
+  "Move pictures": "حرّك الصور", "Delete picture": "امسح الصورة",
   "Add at least one topic.": "ضيف موضوع واحد على الأقل.",
   "Adding…": "بيضيف…",
   "Advanced settings": "إعدادات متقدمة",

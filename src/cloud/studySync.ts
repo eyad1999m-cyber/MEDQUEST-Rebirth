@@ -39,7 +39,10 @@ async function read() {
   const notes = await allAnnotations(), cards = readCards(localStorage), local = new Map<string, unknown>();
   for (const c of cards) { const { frontImage, backImage, ...text } = c; if (text.front && text.back) local.set(keyOf("card", c.id), text); }
   for (const d of readDeckNames(localStorage)) local.set(keyOf("deck", d), { name: d });
-  for (const a of notes) if (!(a.kind === "drawing" && a.src)) local.set(keyOf("note", a.id), { ...a, fileId: bookKey(a.fileId) });
+  for (const a of notes) if (!(a.kind === "drawing" && a.src)) {
+    const sent = { ...a, fileId: bookKey(a.fileId) }; if (sent.kind === "note") delete sent.pics; // pictures stay on the device
+    local.set(keyOf("note", a.id), sent);
+  }
   for (const q of readBank(localStorage)) local.set(keyOf("question", q.id), q);
   for (const id of readWallet().solved ?? []) local.set(keyOf("solved", id), { id });
   for (const id of readMisses(localStorage)) local.set(keyOf("miss", id), { id });
@@ -90,7 +93,10 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
       dispatchEvent(new Event(SETTINGS[r.id]));
     } else if (r.kind === "note") {
       if (r.deleted) await deleteAnnotation(r.id);
-      else { const a = r.data as Annotation; if (a?.id === r.id && typeof a.fileId === "string") await putAnnotation({ ...a, fileId: here(a.fileId) }); }
+      else { const a = r.data as Annotation; if (a?.id === r.id && typeof a.fileId === "string") {
+        const mine = have.notes.find(n => n.id === a.id), pics = mine?.kind === "note" ? mine.pics : undefined;
+        await putAnnotation({ ...a, fileId: here(a.fileId), ...(pics && { pics }) });
+      } }
     } else if (r.kind === "card") {
       cardsChanged = true;
       const old = cards.find(c => c.id === r.id);

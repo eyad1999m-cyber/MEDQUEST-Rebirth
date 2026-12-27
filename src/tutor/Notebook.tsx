@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Eraser, Highlighter, PenLine, Plus, Trash2, Undo2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eraser, Highlighter, ImagePlus, Move, PenLine, Plus, Trash2, Undo2, X } from "lucide-react";
 import { Twice } from "../Twice";
 import { trf } from "../hospital/words";
 import { tr } from "../i18n";
-import type { InkLine, Note } from "./annotations";
+import { shrinkImage } from "../practice/cardImage";
+import type { InkLine, Note, Pic } from "./annotations";
 import { pressed, ruled, smoothing, steady, type Pt } from "./inkPath";
 
 // The study notebook: lined pages written with the pen beside the book. Every book page has a notebook of its own; each sheet in it is a note.
@@ -18,11 +19,12 @@ function near(q: Pt, a: Pt, b: Pt) {
 const lineEl = (draw: Draw, key: string, l: InkLine) => draw(key, l.points.map(([x, y]): Pt => [x * W, y * H]), l.color, l.width * W, l.style, l.opacity ?? 1, undefined, l.press, l.tool);
 
 /** A page as a picture: its lines, its margin and what was written. */
-export function NotePaper({ ink, draw, id }: { ink: InkLine[]; draw: Draw; id: string }) {
+export function NotePaper({ ink, pics, draw, id }: { ink: InkLine[]; pics?: Pic[]; draw: Draw; id: string }) {
   return <>
     <rect width={W} height={H} fill="#fffdf5" />
     <path d={Array.from({ length: 25 }, (_, i) => `M0 ${120 + i * 50}H${W}`).join("")} stroke="#a9c4ea" strokeWidth={1.5} />
     <path d={`M90 0V${H}`} stroke="#f0a3ad" strokeWidth={2} />
+    {pics?.map((p, i) => <image key={i} href={p.src} x={p.x * W} y={p.y * H} width={p.w * W} height={p.h * H} preserveAspectRatio="none" />)}
     {ink.map((l, i) => lineEl(draw, `${id}-${i}`, l))}
   </>;
 }
@@ -35,10 +37,13 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
 }) {
   const [note, setNote] = useState(start), [live, setLive] = useState<InkLine | null>(null);
   const erase = using.tool === "erase", marking = using.tool === "marker";
+  const [arranging, setArranging] = useState(false), [chosen, setChosen] = useState(0);
+  const drag = useRef<{ i: number; from: Pt; was: Pic; size: boolean } | null>(null);
+  const pics = note.pics ?? [], sel = arranging ? pics[chosen] : undefined;
   const paper = useRef<SVGSVGElement>(null), now = useRef(note), line = useRef<InkLine | null>(null), hand = useRef<{ id: number; pen: boolean } | null>(null), stylus = useRef(false);
   const past = useRef<InkLine[][]>([]), rubbed = useRef(false);
   const ink = note.ink ?? [], at = pages.findIndex((p) => p.id === note.id), total = pages.length + (at < 0 ? 1 : 0), here = at < 0 ? pages.length : at;
-  const show = (n: Note) => { now.current = n; past.current = []; setNote(n); };
+  const show = (n: Note) => { now.current = n; past.current = []; setArranging(false); setNote(n); };
   // A blank page is kept only once something is on it.
   const put = (n: Note) => { now.current = n; setNote(n); save(n); };
   const turn = (to: number) => pages[to] && show(pages[to]);
@@ -58,7 +63,34 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
     if (!rubbed.current) { rubbed.current = true; past.current.push(all); }
     now.current = { ...now.current, ink: left }; setNote(now.current);
   }
+  async function addPicture(file: File) {
+    try {
+      const src = await shrinkImage(file, 1200, 0.85), img = new Image();
+      await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("Not a picture")); img.src = src; });
+      let w = 0.6, h = (w * img.height) / img.width / K;
+      if (h > 0.5) { w *= 0.5 / h; h = 0.5; }
+      const all = now.current.pics ?? [], top = Math.min(0.1 + all.length * 0.05, 1 - h); // each new one a little lower, so none hides the last
+      put({ ...now.current, pics: [...all, { src, x: (1 - w) / 2, y: top, w, h }] });
+      setChosen(all.length); setArranging(true);
+    } catch { alert(tr("That file is not a picture the browser can open.")); }
+  }
+  /** Moves or resizes (from its bottom corner) the picture being dragged. */
+  function place([x, y]: Pt) {
+    const d = drag.current; if (!d) return;
+    const { was } = d, dx = x - d.from[0], dy = y - d.from[1];
+    const k = d.size ? Math.max(0.1 / was.w, Math.min((1 - was.x) / was.w, (1 - was.y) / was.h, (was.w + dx) / was.w)) : 1;
+    const next = d.size ? { ...was, w: was.w * k, h: was.h * k } : { ...was, x: Math.max(0, Math.min(1 - was.w, was.x + dx)), y: Math.max(0, Math.min(1 - was.h, was.y + dy)) };
+    now.current = { ...now.current, pics: now.current.pics!.map((p, i) => i === d.i ? next : p) }; setNote(now.current);
+  }
   function down(e: React.PointerEvent) {
+    if (arranging) {
+      const q = spot(e), all = now.current.pics ?? [], corner = (p: Pic) => Math.hypot(q[0] - p.x - p.w, (q[1] - p.y - p.h) * K) < 0.07;
+      const i = sel && corner(sel) ? chosen : all.reduce((found, p, at) => (q[0] >= p.x && q[0] <= p.x + p.w && q[1] >= p.y && q[1] <= p.y + p.h ? at : found), -1);
+      if (i < 0 || drag.current) return;
+      setChosen(i); drag.current = { i, from: q, was: all[i], size: corner(all[i]) };
+      paper.current!.setPointerCapture(e.pointerId);
+      return;
+    }
     const isPen = e.pointerType === "pen";
     if (e.button > 0 || (e.pointerType === "touch" && (!pen.finger || stylus.current || hand.current))) return;
     if (isPen) stylus.current = true;
@@ -73,6 +105,7 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
     setLive(line.current);
   }
   function move(e: React.PointerEvent) {
+    if (drag.current) { place(spot(e)); return; }
     if (hand.current?.id !== e.pointerId) return;
     if (erase) { rub(spot(e)); return; }
     const l = line.current; if (!l) return;
@@ -94,9 +127,10 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
     past.current.push(all);
     put({ ...now.current, ink: [...all, { ...l, points: dot ? [l.points[0], l.points[0]] : settle(l.points), ...(l.press ? { press: dot ? [l.press[0], l.press[0]] : l.press } : {}) }] });
   }
-  const up = (e: React.PointerEvent) => { if (hand.current?.id === e.pointerId) finish(); };
-  const cancel = (e: React.PointerEvent) => { if (hand.current?.id !== e.pointerId) return; if (!hand.current.pen) line.current = null; finish(); }; // a cancelled touch was a palm
-  const written = useMemo(() => <NotePaper ink={ink} draw={draw} id={note.id} />, [note.ink, note.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drop = () => { if (drag.current) { drag.current = null; save(now.current); } };
+  const up = (e: React.PointerEvent) => { drop(); if (hand.current?.id === e.pointerId) finish(); };
+  const cancel = (e: React.PointerEvent) => { drop(); if (hand.current?.id !== e.pointerId) return; if (!hand.current.pen) line.current = null; finish(); }; // a cancelled touch was a palm
+  const written = useMemo(() => <NotePaper ink={ink} pics={note.pics} draw={draw} id={note.id} />, [note.ink, note.pics, note.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <aside className="notebook" aria-label={tr("Study notebook")}>
@@ -113,14 +147,18 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
       <div className="nb-tools">
         {/* a press takes the tool, a second one opens its settings: the same as the top bar */}
         {([["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser]] as const).map(([t, l, Icon]) =>
-          <button key={t} aria-label={tr(l)} title={tr(l)} aria-pressed={t === "pen" ? !erase && !marking : using.tool === t} onClick={() => take(t)}><Icon /> <small>{tr(l)}</small></button>)}
+          <button key={t} aria-label={tr(l)} title={tr(l)} aria-pressed={!arranging && (t === "pen" ? !erase && !marking : using.tool === t)} onClick={() => { setArranging(false); take(t); }}><Icon /> <small>{tr(l)}</small></button>)}
         <button aria-label={tr("Undo")} title={tr("Undo")} disabled={!past.current.length} onClick={() => { const was = past.current.pop(); if (was) put({ ...now.current, ink: was }); }}><Undo2 /></button>
+        <label className="nb-pic" title={tr("Add a picture to the page")}><ImagePlus /> <small>{tr("Picture")}</small><input type="file" accept="image/*" hidden aria-label={tr("Add a picture to the page")} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addPicture(f); }} /></label>
+        {pics.length > 0 && <button aria-pressed={arranging} onClick={() => setArranging(!arranging)}><Move /> <small>{tr("Move pictures")}</small></button>}
+        {sel && <Twice key={note.id + chosen} aria-label={tr("Delete picture")} title={tr("Delete picture")} onSure={() => { put({ ...now.current, pics: pics.filter((_, i) => i !== chosen) }); setChosen(0); setArranging(pics.length > 1); }}><Trash2 /></Twice>}
       </div>
       <input className="nb-title" dir="auto" maxLength={120} aria-label={tr("Page title")} placeholder={tr("Page title")} value={note.body} onChange={(e) => put({ ...now.current, body: e.target.value })} />
       <div className="nb-scroll">
-        <svg ref={paper} className={"nb-paper" + (erase ? " erase" : "") + (pen.finger ? " finger" : "")} viewBox={`0 0 ${W} ${H}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
+        <svg ref={paper} className={"nb-paper" + (erase ? " erase" : "") + (pen.finger || arranging ? " finger" : "")} viewBox={`0 0 ${W} ${H}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
           {written}
           {live && live.points.length > 1 && lineEl(draw, "nb-live", live)}
+          {sel && <><rect x={sel.x * W} y={sel.y * H} width={sel.w * W} height={sel.h * H} fill="none" stroke="#4f7bff" strokeWidth={4} strokeDasharray="14 8" /><circle cx={(sel.x + sel.w) * W} cy={(sel.y + sel.h) * H} r={28} fill="#4f7bff" stroke="#fff" strokeWidth={6} /></>}
         </svg>
       </div>
     </aside>
