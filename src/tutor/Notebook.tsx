@@ -65,7 +65,7 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
   }
   async function addPicture(file: File) {
     try {
-      const src = await shrinkImage(file, 1200, 0.85), img = new Image();
+      const src = await shrinkImage(file, 1000, 0.75), img = new Image();
       await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("Not a picture")); img.src = src; });
       let w = 0.6, h = (w * img.height) / img.width / K;
       if (h > 0.5) { w *= 0.5 / h; h = 0.5; }
