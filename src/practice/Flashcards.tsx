@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, FolderInput, FolderPlus, GripVertical, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, FolderInput, FolderOutput, FolderPlus, GripVertical, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { readReminder, writeReminder, type Reminder } from "./reminders";
-import { addDeck, CARDS_EVENT, cleanCard, counts, deckTree, deleteDeck, emptyBin, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, nextInterval, pick, putCard, putCards, rate, readBin, readCards, readDeckNames, removeCard, restoreBin, renameDeck, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
+import { addDeck, CARDS_EVENT, cleanCard, counts, deckTree, deleteDeck, emptyBin, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, nextInterval, pick, putCard, putCards, rate, readBin, readCards, readDeckNames, removeCard, restoreBin, renameDeck, ungroup, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
 import { trf } from "../hospital/words";
 import { Twice } from "../Twice";
 import { shrinkImage } from "./cardImage";
@@ -40,7 +40,7 @@ function Face({ text, image, highlights }: { text: string; image?: string; highl
   );
 }
 
-function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, del, groups, over, grip }: { nodes: DeckNode[]; depth: number; collapsed: Set<string>; toggle: (p: string) => void; open: (p: string) => void; moving: string; move: (p: string) => void; del: (p: string) => void; groups: string[]; over: string; grip: (n: DeckNode) => React.HTMLAttributes<HTMLElement> }) {
+function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, del, dissolve, groups, over, grip }: { nodes: DeckNode[]; depth: number; collapsed: Set<string>; toggle: (p: string) => void; open: (p: string) => void; moving: string; move: (p: string) => void; del: (p: string) => void; dissolve: (p: string) => void; groups: string[]; over: string; grip: (n: DeckNode) => React.HTMLAttributes<HTMLElement> }) {
   return (
     <>
       {nodes.map(n => (
@@ -55,12 +55,13 @@ function DeckRows({ nodes, depth, collapsed, toggle, open, moving, move, del, gr
               ) : <span className="fc-caret" />}
               <button className="fc-deck-name" data-own dir="auto" onClick={() => open(n.path)}>{n.name}</button>
               <button className="fc-caret fc-move" title={tr("Move to a group")} aria-label={`${tr("Move to a group")}: ${n.name}`} aria-expanded={moving === n.path} onClick={() => move(moving === n.path ? "" : n.path)}><FolderInput /></button>
+              {n.children.length > 0 && <button className="fc-caret" title={tr("Remove the group, keep what is inside")} aria-label={`${tr("Remove the group, keep what is inside")}: ${n.name}`} onClick={() => dissolve(n.path)}><FolderOutput /></button>}
               <button className="fc-caret fc-del" title={tr("Delete deck")} aria-label={`${tr("Delete deck")}: ${n.name}`} onClick={() => del(n.path)}><Trash2 /></button>
             </th>
             {num(n.counts.new, "new")}{num(n.counts.learn, "learn")}{num(n.counts.due, "due")}
           </tr>
           {moving === n.path && <tr><td colSpan={4} className="fc-moving"><MoveDeck path={n.path} groups={groups} close={() => move("")} /></td></tr>}
-          {!collapsed.has(n.path) && <DeckRows nodes={n.children} depth={depth + 1} {...{ collapsed, toggle, open, moving, move, del, groups, over, grip }} />}
+          {!collapsed.has(n.path) && <DeckRows nodes={n.children} depth={depth + 1} {...{ collapsed, toggle, open, moving, move, del, dissolve, groups, over, grip }} />}
         </Fragment>
       ))}
     </>
@@ -194,6 +195,7 @@ export default function Flashcards() {
     onPointerCancel: () => setDrag(null),
   });
   const [binOpen, setBinOpen] = useState(false);
+  const dissolve = (path: string) => { if (confirm(`Remove the group "${path}" only? What is inside it moves out.`)) { ungroup(localStorage, path); setMoving(""); } };
   const del = (path: string) => { if (confirm(`Delete "${path}", its subdecks and their ${pick(cards, path, "").length} cards?`)) { deleteDeck(localStorage, path); setOpened(false); setMoving(""); } };
   function name(e: React.FormEvent) {
     e.preventDefault();
@@ -225,7 +227,7 @@ export default function Flashcards() {
           <table className="fc-table">
             <thead><tr data-deck="" className={drag?.over === "" ? "over" : undefined}><th scope="col">{tr(drag && groupOf(drag.path) ? "Drop here to take it out" : "Deck")}</th><th scope="col">{tr("New")}</th><th scope="col">{tr("Learn")}</th><th scope="col">{tr("Due")}</th></tr></thead>
             <tbody>
-              <DeckRows nodes={tree} depth={0} collapsed={collapsed} open={open} moving={moving} move={setMoving} del={del} groups={flat(tree)} over={drag?.over ?? ""} grip={grip}
+              <DeckRows nodes={tree} depth={0} collapsed={collapsed} open={open} moving={moving} move={setMoving} del={del} dissolve={dissolve} groups={flat(tree)} over={drag?.over ?? ""} grip={grip}
                 toggle={p => { const n = new Set(collapsed); if (!n.delete(p)) n.add(p); fold(n); }} />
               {!tree.length && <tr><td colSpan={4} className="fc-none">{tr("No decks yet. Make cards from a book, or create a deck.")}</td></tr>}
             </tbody>

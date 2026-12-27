@@ -122,6 +122,16 @@ export function renameDeck(storage: Store, from: string, to: string) {
   if (ok && last && inDeck(last, from)) try { storage.setItem(LAST_DECK, move(last)); } catch { /* full: the Reader asks again */ }
   return ok && saveDecks(storage, names);
 }
+/** Removes a group's name only: what is inside moves up one level (cards lying directly in a top group go to Unsorted). */
+export function ungroup(storage: Store, path: string) {
+  const up = groupOf(path), names = readDeckNames(storage);
+  const move = (x: string) => sameName(x, path) ? up || "Unsorted" : inDeck(x, path) ? (up ? up + SEP : "") + x.slice(path.length + SEP.length) : x;
+  markGone(storage, "deck", names.filter(x => inDeck(x, path)));
+  const ok = save(storage, readCards(storage).map(c => ({ ...c, subject: move(c.subject) })));
+  const last = storage.getItem(LAST_DECK);
+  if (ok && last && inDeck(last, path)) try { storage.setItem(LAST_DECK, move(last)); } catch { /* full: the Reader asks again */ }
+  return ok && saveDecks(storage, [...new Set(names.filter(x => !sameName(x, path)).map(move))]);
+}
 /** A deck's last name and the group it sits in ("" = none). */
 export const leafOf = (path: string) => path.split(SEP).at(-1)!;
 export const groupOf = (path: string) => path.split(SEP).slice(0, -1).join(SEP);

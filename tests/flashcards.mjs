@@ -133,5 +133,11 @@ assert.equal(parseCards("[broken"), null);
   removeCard(s, "C-1");
   emptyBin(s, readBin(s)[0].at);
   assert.equal(readBin(s).length, 0);
+  addDeck(s, "Nh::OBG");
+  putCard(s, { id: "C-2", subject: "Nh::OBG::PROM", lecture: "", front: "q2", back: "a", highlights: [], created: 1, due: 1, interval: 0, reps: 0 });
+  const { ungroup } = await import("../src/practice/cards.ts");
+  assert.ok(ungroup(s, "Nh"));
+  assert.equal(readCards(s)[0].subject, "OBG::PROM");
+  assert.ok(readDeckNames(s).includes("OBG"));
   console.log("bin ok");
 }
