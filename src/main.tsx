@@ -32,7 +32,7 @@ import { XP, Coins, Modal, Empty, Action, Skeleton } from "./ui";
 import Dashboard from "./Dashboard";
 import { LevelJourney, LevelUp } from "./LevelTrack";
 import { Prizes } from "./Prize";
-import { RequestsContext } from "./cloud/requests";
+import { openFriendsTab, RequestsContext } from "./cloud/requests";
 import { today } from "./planner/plan";
 import { friendKeys, studyKeys, useHidden } from "./notify/hidden";
 import { FriendNews, Notices } from "./cloud/Notices";
@@ -112,7 +112,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
   usePush();
   const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext);
   const [ring, setRing] = useState(false), ringBell = () => { setRing(true); setTimeout(() => setRing(false), 1200); };
-  useMore("friend", friendRequests + invites.length + duels.length + rooms.length, loaded, () => { ringBell(); toast({ kind: "friend", title: friendRequests ? tr("New friend request") : invites.length ? tr("Team invitation") : duels.length ? tr("New challenge") : tr("Study room invitation"), body: tr("Open the bell to answer."), href: href(friendRequests || invites.length || duels.length ? "Friends" : "Study Room") }); });
+  useMore("friend", friendRequests + invites.length + duels.length + rooms.length, loaded, () => { ringBell(); toast({ kind: "friend", title: friendRequests ? tr("New friend request") : invites.length ? tr("Team invitation") : duels.length ? tr("New challenge") : tr("Study room invitation"), body: tr("Open the bell to answer."), href: href(friendRequests || invites.length || duels.length ? "Friends" : "Study Room"), before: () => { if (friendRequests || invites.length || duels.length) openFriendsTab(friendRequests ? "add" : invites.length ? "ranking" : "duels"); } }); });
   useMore("cards", decks.length, loaded, () => { ringBell(); toast({ kind: "cards", title: tr("A friend sent you a deck"), body: tr("Open the bell to see it."), href: href("Practice") }); });
   const cardsDue = useCardReminder(ringBell), plans = usePlanDue(ringBell), waiting = useReady(), [rankNew, setRankNew] = useState(false);
   const friendLines = friendKeys({ requests: friendRequests, invites, duels, rooms, decks, news }), { hidden, hide } = useHidden(Object.values(friendLines).flat(), loaded, today());

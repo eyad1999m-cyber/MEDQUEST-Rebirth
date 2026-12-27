@@ -3,7 +3,7 @@ import { CalendarDays, ChartNoAxesColumn, Layers, Swords, Timer, UserPlus, X, ty
 import { tr } from "../i18n";
 import { playNotice, type NoticeSound } from "./sounds";
 
-export type Toast = { kind: NoticeSound; title: string; body: string; href?: string; silent?: boolean };
+export type Toast = { kind: NoticeSound; title: string; body: string; href?: string; before?: () => void; silent?: boolean };
 const TOAST = "medquest:toast";
 /** Shows a message at the bottom of the screen with the sound of its kind. */
 export const toast = (detail: Toast) => { if (!detail.silent) playNotice(detail.kind); window.dispatchEvent(new CustomEvent(TOAST, { detail })); };
@@ -26,7 +26,7 @@ export function Toasts({ onShow }: { onShow: (t: Toast) => void }) {
     <div className="toast-area" role="status">
       {now && Icon && (
         <div key={now.title + now.body} className={`notice toast ${now.kind === "friend" ? "request" : now.kind}`} /* .friend is a card on the Friends page */>
-          <a className="toast-link" href={now.href} onClick={next}>
+          <a className="toast-link" href={now.href} onClick={() => { now.before?.(); next(); }}>
             <span className="notice-icon"><Icon /></span>
             <span className="notice-text"><b>{now.title}</b><small>{now.body}</small></span>
           </a>

@@ -7,7 +7,7 @@ import { trf } from "../hospital/words";
 import { newsText } from "../notify/words";
 import type { News } from "../notify/social";
 import type { PlanDue } from "../notify/plan";
-import { friendsTabKey, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
+import { openFriendsTab, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { tr } from "../i18n";
 import { cardKey, friendKeys, missedKey, movedKey, planKey } from "../notify/hidden";
 
@@ -27,7 +27,7 @@ export function Notices({ requests, invites, duels, rooms, decks, news, cards, p
     </li>,
   ];
   const friendKey = friendKeys({ requests, invites, duels, rooms, decks, news });
-  const friendsTab = (tab: string) => () => sessionStorage.setItem(friendsTabKey, tab);
+  const friendsTab = (tab: Parameters<typeof openFriendsTab>[0]) => () => openFriendsTab(tab);
   const social = [
     ...(requests ? line(friendKey.requests[0], "request", UserPlus, "Friends", requests === 1 ? tr("New friend request") : trf("New friend requests: {n}", { n: requests }), tr("A classmate wants to add you"), tr("View"), friendsTab("add")) : []),
     ...invites.flatMap((t, i) => line(friendKey.invites[i], "team", Users, "Friends", tr("Team invitation"), trf("{who} invited you to {name}", { who: t.invited_by ?? tr("A friend"), name: t.name }), tr("Open"), friendsTab("ranking"))),

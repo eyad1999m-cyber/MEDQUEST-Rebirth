@@ -63,14 +63,15 @@ const toCard = (s: Student): Card => ({ ...s, created_at: s.member_since, is_adm
 const lookOf = (s: Student) => studentLook(s.avatar, s.gender);
 const details = (s: Student) => [`Year ${s.academic_year}`, s.university].filter(Boolean).join(" · ");
 
+const askedTab = () => {
+  const t = sessionStorage.getItem(friendsTabKey);
+  return t === "add" || t === "ranking" || t === "duels" ? t : null;
+};
+
 export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }) {
   const account = useContext(CardContext),
     requests = useContext(RequestsContext),
-    [tab, setTab] = useState<"friends" | "add" | "feed" | "duels" | "ranking" | "privacy">(() => {
-      const t = sessionStorage.getItem(friendsTabKey);
-      sessionStorage.removeItem(friendsTabKey);
-      return t === "ranking" || t === "duels" ? t : start;
-    }),
+    [tab, setTab] = useState<"friends" | "add" | "feed" | "duels" | "ranking" | "privacy">(() => askedTab() ?? start),
     [list, setList] = useState<Friend[] | null>(null),
     [found, setFound] = useState<Found | null>(null),
     [open, setOpen] = useState<Friend | null>(null),
@@ -95,6 +96,14 @@ export function Friends({ start = "friends" }: { start?: "friends" | "ranking" }
     addEventListener(SOCIAL_EVENT, again);
     return () => removeEventListener(SOCIAL_EVENT, again);
   }, [load]);
+
+  useEffect(() => {
+    // Cleared here, not while rendering: React can throw a first render away and would then lose the tab.
+    const go = () => { const t = askedTab(); if (t) setTab(t); sessionStorage.removeItem(friendsTabKey); };
+    go();
+    addEventListener(friendsTabKey, go);
+    return () => removeEventListener(friendsTabKey, go);
+  }, []);
 
   const duels = useContext(RequestsContext).duels.length;
   const titles = useTitles((list ?? []).filter((f) => f.state === "friend").map((f) => f.id));

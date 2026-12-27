@@ -18,6 +18,8 @@ export const SESSION_DONE = "medquest:session-done";
 export const roomStatusKey = "medquest.room.status";
 // The Friends page opens on this tab once, when a notification sends the student there.
 export const friendsTabKey = "medquest.friends.tab";
+/** Call when a notification that leads to Friends is pressed. The event reaches a Friends page that is already open. */
+export const openFriendsTab = (tab: "add" | "duels" | "ranking") => { sessionStorage.setItem(friendsTabKey, tab); dispatchEvent(new Event(friendsTabKey)); };
 
 // Soft two-note chime for a new notification, made with Web Audio so no sound file ships.
 export function playChime(base = 880) {

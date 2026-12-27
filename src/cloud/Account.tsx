@@ -18,7 +18,7 @@ import { newsText, rankText } from "../notify/words";
 import { toast } from "../notify/toast";
 import { dayKey, weekStart } from "../missions/missions";
 import { dropPush } from "../notify/push";
-import { RequestsContext, roomStatusKey, SESSION_DONE, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
+import { openFriendsTab, RequestsContext, roomStatusKey, SESSION_DONE, type DeckShare, type RoomInvite, type TeamInvite } from "./requests";
 import { snapshot } from "./statsSync";
 import { applyReset, isResetKey, resetApplied } from "./progressReset";
 import { packBooks, SHARE_BOOKS } from "./sharedBooks";
@@ -110,7 +110,7 @@ function Requests({ userId, children }: { userId: string; children: ReactNode })
     const before = readSocial(localStorage, userId), after = next(before), old = new Set(before.news.map((n) => n.id));
     writeSocial(localStorage, userId, after);
     setNews(after.news);
-    after.news.filter((n) => !old.has(n.id)).slice(0, 3).forEach((n) => { const [title, body] = newsText(n); toast({ kind: "race", title, body, href: "#friends" }); });
+    after.news.filter((n) => !old.has(n.id)).slice(0, 3).forEach((n) => { const [title, body] = newsText(n); toast({ kind: "race", title, body, href: "#friends", before: () => openFriendsTab(n.team ? "ranking" : "duels") }); });
   }, [userId]);
   const seen = useCallback(() => {
     writeSocial(localStorage, userId, { ...readSocial(localStorage, userId), news: [] });
