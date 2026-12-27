@@ -366,3 +366,11 @@ PDF(133-135)`);
   assert.deepEqual(p.moved, { day: "2027-01-03", n: 1 });
   assert.equal(autoSpreadPlans([p], [], "2027-01-03"), null); // nothing left over: a second run changes nothing
 }
+
+{
+  const { placeNew } = await import("../src/planner/plan.ts");
+  const plan = { id: "P", exam: "E", examDate: "2027-01-20", start: "2027-01-01", dailyMinutes: 60, offDays: [], revisionShare: 0, mode: "manual", topics: [{ id: "A", title: "A", minutes: 40 }, { id: "N", title: "N", minutes: 50 }], tasks: [{ id: "a", topicId: "A", day: "2027-01-02", kind: "study", minutes: 40 }] };
+  const r = placeNew(plan, ["N"], "2027-01-02");
+  assert.equal(r.tasks.filter((t) => t.topicId === "N").map((t) => t.day + ":" + t.minutes).join(), "2027-01-02:20,2027-01-03:30"); // 20 min fit on day 1, the rest goes on
+  assert.equal(placeNew(r, ["N"], "2027-01-02").tasks.length, r.tasks.length); // nothing left to place
+}

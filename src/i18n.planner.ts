@@ -27,5 +27,6 @@ export const arPlanner: Record<string, string> = {
   "Not measured yet. Read 3 pages in the reader (30 seconds or more each); the reader times every page.": "لسه ما اتقاسش. اقرأ 3 صفحات في القارئ (30 ثانية أو أكتر لكل صفحة)، والقارئ بيحسب وقت كل صفحة.",
   "Start a test in the reader": "ابدأ اختبار في القارئ", "Use my speed (×{p})": "استخدم سرعتي (×{p})",
   "Move unfinished tasks for me": "انقل لي المهام اللي ما خلصتش", "When a day ends with tasks left, the plan moves them into the coming days by itself and tells you in the bell. Off: press Spread it for me yourself.": "لما اليوم يخلص وفيه مهام متبقية، الخطة بتنقلها للأيام الجاية لوحدها وتبلغك في الجرس. لو مقفول: اضغط وزّعها لي بإيدك.", "Moved {n} unfinished tasks to the coming days": "اتنقل {n} مهام ما خلصتش للأيام الجاية",
+  "{topic} was put on {day}": "{topic} اتحطت يوم {day}", "Drag to a day": "اسحبها على يوم",
   "Shift-click to pick a range.": "اضغط Shift وانت بتحدد عشان تختار مجموعة ورا بعض.", "No topic matches.": "مفيش موضوع مطابق.",
 };

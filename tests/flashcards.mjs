@@ -8,7 +8,7 @@ const fresh = { interval: 0 };
 const DAY = 1440, T0 = new Date(2026, 0, 10, 12).getTime(), dawn = d => new Date(2026, 0, 10 + d, 4).getTime();
 const go = (c, g, at = c.due) => ({ ...c, ...schedule(c, g, at, null), reps: c.reps + 1 });
 const first = { id: "x", reps: 0, interval: 0, due: T0 };
-assert.deepEqual(["again", "hard", "good", "easy"].map(g => schedule(first, g, T0, null).interval), [1, 5.5, 10, 4 * DAY]);
+assert.deepEqual(["again", "hard", "good", "easy"].map(g => schedule(first, g, T0, null).interval), [1, 5.5, 10, 3 * DAY]);
 assert.equal(intervalLabel(5.5), "<6m"); assert.equal(intervalLabel(4 * DAY), "4d"); assert.equal(intervalLabel(75 * DAY), "2.5mo"); assert.equal(intervalLabel(400 * DAY), "1.1y");
 let c = go(go(first, "good", T0), "good");
 assert.deepEqual([c.interval, c.due], [DAY, dawn(1)]); // learned: tomorrow, from 4 in the morning

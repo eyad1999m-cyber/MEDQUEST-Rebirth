@@ -158,6 +158,23 @@ export function placeTopic(plan: Plan, topicId: string, day: string): Plan {
   return { ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId, day, kind: "study" as const, minutes, pinned: true }].sort((a, b) => a.day.localeCompare(b.day)) };
 }
 
+/** Puts the study time of new topics on the first days with room (not before `from`), splitting across days when needed. */
+export function placeNew(plan: Plan, topicIds: string[], from: string): Plan {
+  const days = studyDays(from > plan.start ? from : plan.start, plan.examDate, plan.offDays), tasks = [...plan.tasks], work = { ...plan, tasks };
+  for (const topicId of topicIds) {
+    let left = unplaced(work, topicId);
+    for (const d of days) {
+      if (left <= 0) break;
+      const room = plan.dailyMinutes - tasks.filter((t) => t.day === d).reduce((a, t) => a + t.minutes, 0);
+      if (room < Math.min(15, left)) continue;
+      const m = Math.min(left, room);
+      tasks.push({ id: newId("K-"), topicId, day: d, kind: "study", minutes: m, ...(plan.mode === "manual" ? { pinned: true } : {}) });
+      left -= m;
+    }
+  }
+  return { ...plan, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
+}
+
 export type Move = { taskId: string; day: string; minutes: number };
 /** Proposes where the backlog could go: free time on study days from `from` to the exam, never past the daily time.
  *  A task is split across days when needed, in parts of at least 15 minutes. `left` is what found no room. */
