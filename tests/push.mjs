@@ -102,3 +102,24 @@ test("sent on time, kept while the service is busy, forgotten when the device is
   assert.equal((await worker.fetch(new Request("https://x.workers.dev/api/notes"), { ...full, NOTES: undefined })).status, 501);
   globalThis.fetch = real;
 });
+
+test("a plan made on one device rings on the others too, once each", async () => {
+  const { env, objects } = space(), sent = [], real = globalThis.fetch, now = Date.now();
+  let busy = "";
+  globalThis.fetch = async (u) => { const n = String(u).split("/").pop(); sent.push(n); return new Response(null, { status: n === busy ? 503 : n === "old" ? 410 : 201 }); };
+  const post = (n, jobs) => env.NOTES.get("student S").fetch("https://notes/", { method: "POST", body: device(n, jobs) });
+  const ring = async () => { sent.length = 0; await objects.get("student S").notes.alarm(); return sent.toSorted(); };
+  await post("ipad", [job(now - 1000)]); await post("phone", []);
+  assert.deepEqual(await ring(), ["ipad", "phone"]);
+  await post("ipad", [job(now - 1000)]); await post("phone", [job(now - 1000)]); // both already know the plan
+  assert.deepEqual(await ring(), ["ipad", "phone"]);
+  await post("ipad", [job(now - 1000)]); await post("phone", [job(now + 3_600_000)]); // the phone has its own, a bit later
+  assert.deepEqual(await ring(), ["ipad"]);
+  await post("phone", []); await post("ipad", [job(now - 1000, "lab-timer")]);
+  assert.deepEqual(await ring(), ["ipad"]);
+  busy = "ipad"; await post("ipad", [job(now - 1000)]); await post("old", []);
+  assert.deepEqual(await ring(), ["ipad", "old", "phone"]);
+  busy = ""; assert.deepEqual(await ring(), ["ipad"]); // the retry does not ring the phone again
+  assert.deepEqual((await objects.get("student S").storage.get("devices")).map((d) => d.sub.endpoint.split("/").pop()).toSorted(), ["ipad", "phone"]); // the removed one is forgotten
+  globalThis.fetch = real;
+});
