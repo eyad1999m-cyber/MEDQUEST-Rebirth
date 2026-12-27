@@ -1,6 +1,6 @@
 import { markGone, unmarkGone } from "../cloud/syncGone.ts";
 // Flashcards, saved on this device. Cards come from the Reader (select text, "Card front" / "Card back") or are typed in Practice.
-// Scheduling is Anki-like with four fixed answers; Practice gives no XP or coins.
+// Scheduling is Anki's, with its four answers; Practice gives no XP or coins.
 export type Card = {
   id: string; subject: string; lecture: string; front: string; back: string;
   /** Pictures (small JPEG data URLs) and the passages highlighted in the text, like Practice questions. */
@@ -9,6 +9,8 @@ export type Card = {
   file?: string; page?: number;
   /** When it is next due (ms) and the gap that was just scheduled (minutes). */
   due: number; interval: number; reps: number; created: number;
+  /** As in Anki: how fast the gaps grow (2.5 at first), the learning step, and the days a forgotten card returns to. */
+  ease?: number; step?: number; relearn?: number;
 };
 export type Grade = "again" | "hard" | "good" | "easy";
 export const grades: Grade[] = ["again", "hard", "good", "easy"];
@@ -33,6 +35,7 @@ export function cleanCard(c: Partial<Card>, now = Date.now()): Card | null {
     ...(frontImage ? { frontImage } : {}), ...(backImage ? { backImage } : {}),
     ...(text(c.file, 200) ? { file: text(c.file, 200) } : {}), ...(Number.isInteger(c.page) && c.page! > 0 ? { page: c.page } : {}),
     created: num(c.created, now), due: num(c.due, now), interval: num(c.interval, 0), reps: Math.floor(num(c.reps, 0)),
+    ...(num(c.ease, 0) ? { ease: c.ease } : {}), ...(num(c.step, 0) ? { step: c.step } : {}), ...(num(c.relearn, 0) ? { relearn: c.relearn } : {}),
   };
 }
 export function readCards(storage: Pick<Storage, "getItem">): Card[] {
@@ -166,22 +169,50 @@ export function deleteDeck(storage: Store, name: string) {
   return done;
 }
 
-/** Minutes until the card is due again after this answer. A card still in its first steps has interval below one day. */
-export function nextInterval(c: Pick<Card, "interval">, g: Grade): number {
-  const days = (x: number) => Math.max(1, Math.round(x / DAY)) * DAY;
-  if (g === "again") return 1;
-  if (g === "hard") return c.interval < DAY ? 10 : days(c.interval * 1.2);
-  if (g === "good") return c.interval < DAY ? DAY : days(c.interval * 2);
-  return c.interval < DAY ? 3 * DAY : Math.max(3 * DAY, days(c.interval * 3));
+// Anki's default scheduler (SM-2, FSRS off), with its default deck options: learning steps 1m and 10m, one relearning
+// step of 10m, graduating 1d, easy 4d, ease 250%, hard 120%, easy bonus 130%, a lapse starts again from 1d.
+const START_EASE = 2.5, MIN_EASE = 1.3, MAX_DAYS = 36_500;
+/** A day starts at 4 in the morning, as in Anki. */
+const dayStart = (t: number) => { const d = new Date(t - 4 * 3_600_000); d.setHours(4, 0, 0, 0); return d.getTime(); };
+/** Anki's fuzz: a long gap moves a little, so cards answered together do not all come back together. `r` null = none. */
+function fuzzed(x: number, min: number, r: number | null) {
+  const clamp = (n: number) => Math.min(MAX_DAYS, Math.max(min, n));
+  if (r === null) return clamp(Math.round(x));
+  const span = (from: number, to: number) => Math.max(0, Math.min(clamp(x), to) - from);
+  const delta = clamp(x) < 2.5 ? 0 : 1 + 0.15 * span(2.5, 7) + 0.1 * span(7, 20) + 0.05 * span(20, Infinity);
+  const low = clamp(Math.round(clamp(x) - delta));
+  let high = clamp(Math.round(clamp(x) + delta));
+  if (high === low && high > 2 && high < MAX_DAYS) high = low + 1;
+  return Math.floor(low + r * (1 + high - low));
 }
-export function rate(c: Card, g: Grade, now = Date.now()): Card {
-  const interval = nextInterval(c, g);
-  return { ...c, interval, due: now + interval * 60_000, reps: c.reps + 1 };
+/** The same number for the same card at the same answer, so the button shows exactly what pressing it does. */
+const fuzzOf = (c: Card) => { let h = 2166136261; for (const ch of c.id + ":" + c.reps) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 2 ** 32; };
+
+/** What this answer does to the card: the gap (minutes), when it is due, its ease and where it is in the steps. */
+export function schedule(c: Card, g: Grade, now = Date.now(), r: number | null = fuzzOf(c)) {
+  const ease = c.ease ?? START_EASE;
+  const step = (minutes: number, more: Partial<Card>) => ({ ease, step: 0, relearn: 0, ...more, interval: minutes, due: now + minutes * 60_000 });
+  const review = (days: number, e = ease) => ({ ease: e, step: 0, relearn: 0, interval: days * DAY, due: dayStart(now) + days * DAY * 60_000 });
+  if (c.reps > 0 && c.interval >= DAY) {
+    const iv = Math.round(c.interval / DAY), late = Math.max(0, Math.round((dayStart(now) - dayStart(c.due)) / (DAY * 60_000)));
+    if (g === "again") return step(10, { ease: Math.max(MIN_EASE, ease - 0.2), relearn: 1 });
+    const hard = fuzzed(iv * 1.2, iv + 1, r), good = fuzzed((iv + late / 2) * ease, hard + 1, r);
+    return g === "hard" ? review(hard, Math.max(MIN_EASE, ease - 0.15)) : g === "good" ? review(good) : review(fuzzed((iv + late) * ease * 1.3, good + 1, r), ease + 0.15);
+  }
+  if (c.relearn) return g === "again" ? step(10, { relearn: c.relearn }) : g === "hard" ? step(15, { relearn: c.relearn }) : review(c.relearn + (g === "easy" ? 1 : 0));
+  const at = c.reps === 0 ? 0 : c.step ?? (c.interval >= 10 ? 1 : 0);
+  if (g === "again") return step(1, {});
+  if (g === "hard") return step(at ? 10 : 5.5, { step: at });
+  if (g === "good") return at ? review(fuzzed(1, 1, r), START_EASE) : step(10, { step: 1 });
+  return review(fuzzed(4, 1, r), START_EASE);
 }
+export const rate = (c: Card, g: Grade, now = Date.now()): Card => ({ ...c, ...schedule(c, g, now), reps: c.reps + 1 });
+/** As on Anki's buttons: "<10m", "4d", "2.3mo", "1.1y". */
 export function intervalLabel(minutes: number) {
-  if (minutes < 60) return minutes + "m";
+  if (minutes < 60) return "<" + Math.ceil(minutes) + "m";
   if (minutes < DAY) return Math.round(minutes / 60) + "h";
-  return Math.round(minutes / DAY) + "d";
+  const days = Math.round(minutes / DAY), one = (x: number) => Math.round(x * 10) / 10;
+  return days < 30 ? days + "d" : days < 365 ? one(days / 30) + "mo" : one(days / 365) + "y";
 }
 export const isDue = (c: Card, now = Date.now()) => c.due <= now;
 export const isNew = (c: Card) => c.reps === 0;
@@ -205,9 +236,11 @@ const same = sameName;
 export const pick = (cards: Card[], subject: string, lecture = "") =>
   cards.filter(c => (!subject || inDeck(c.subject, subject)) && (!lecture || (lecture === "-" ? !c.lecture : same(c.lecture, lecture))));
 
+/** As in Anki, a card still in its steps may be shown this early when there is nothing else. */
+export const LEARN_AHEAD = 20 * 60_000;
 /** Anki's three counts: New (never answered), Learn (answered, still under a day) and Due (reviews that are due). */
 export const kindOf = (c: Card, now = Date.now()): "new" | "learn" | "due" | "later" =>
-  c.reps === 0 ? "new" : c.due > now ? "later" : c.interval < DAY ? "learn" : "due";
+  c.reps === 0 ? "new" : c.interval < DAY ? (c.due > now + LEARN_AHEAD ? "later" : "learn") : c.due > now ? "later" : "due";
 export const counts = (cards: Card[], now = Date.now()) => {
   const n = { new: 0, learn: 0, due: 0, total: cards.length };
   for (const c of cards) { const k = kindOf(c, now); if (k !== "later") n[k]++; }
@@ -228,6 +261,8 @@ export function deckTree(cards: Card[], now = Date.now(), empty: string[] = []):
       .map(path => ({ name: path.split(SEP).at(-1)!, path, counts: counts(pick(cards, path), now), children: build(path) }));
   return build("");
 }
-/** The cards to study now, in Anki's order: learning, then reviews, then new. */
-export const studyQueue = (cards: Card[], now = Date.now()) =>
-  cards.filter(c => kindOf(c, now) !== "later").sort((a, b) => "learn due new".indexOf(kindOf(a, now)) - "learn due new".indexOf(kindOf(b, now)) || a.due - b.due);
+/** The cards to study now, in Anki's order: learning, then reviews, then new; learning cards not due yet come last. */
+export const studyQueue = (cards: Card[], now = Date.now()) => {
+  const rank = (c: Card) => (c.due > now && c.reps ? 3 : "learn due new".indexOf(kindOf(c, now)));
+  return cards.filter(c => kindOf(c, now) !== "later").sort((a, b) => rank(a) - rank(b) || a.due - b.due);
+};

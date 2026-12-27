@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bell, Send, ChevronDown, ChevronRight, FolderInput, FolderOutput, FolderPlus, GripVertical, ImagePlus, Layers, Pencil, PenLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { readReminder, writeReminder, type Reminder } from "./reminders";
-import { addDeck, CARDS_EVENT, cleanCard, counts, deckTree, deleteDeck, emptyBin, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, nextInterval, pick, putCard, putCards, rate, readBin, readCards, readDeckNames, removeCard, restoreBin, renameDeck, ungroup, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
+import { addDeck, CARDS_EVENT, cleanCard, counts, LEARN_AHEAD, deckTree, deleteDeck, emptyBin, findDeck, grades, groupOf, intervalLabel, kindOf, leafOf, moveDeck, newCardId, pick, putCard, putCards, rate, readBin, readCards, readDeckNames, removeCard, restoreBin, renameDeck, schedule, ungroup, SEP, studyQueue, type Card, type DeckNode, type Grade } from "./cards";
 import { trf } from "../hospital/words";
 import { Twice } from "../Twice";
 import { shrinkImage } from "./cardImage";
@@ -420,8 +420,8 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
     setDone(n => n + 1);
     setShown(false);
     setPickd(null);
-    // A card due again within 15 minutes comes back at the end of this session.
-    setQueue(q => (next.due - Date.now() < 15 * 60_000 ? [...q.slice(1), next] : q.slice(1)));
+    // A card due again within Anki's learn-ahead time comes back at the end of this session.
+    setQueue(q => (next.due - Date.now() < LEARN_AHEAD ? [...q.slice(1), next] : q.slice(1)));
   }
   function check() {
     if (from.current) return; // a pencil stroke marks on its own
@@ -476,7 +476,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
       {shown ? (
         <div className="fc-grades">
           {grades.map(g => (
-            <button key={g} className={"fc-" + g} onClick={() => answer(g)}><small>{intervalLabel(nextInterval(card, g))}</small>{gradeName[g]}</button>
+            <button key={g} className={"fc-" + g} onClick={() => answer(g)}><small>{intervalLabel(schedule(card, g).interval)}</small>{gradeName[g]}</button>
           ))}
         </div>
       ) : <button className="pr-main fc-show" onClick={() => setShown(true)}>{tr("Show answer")}</button>}

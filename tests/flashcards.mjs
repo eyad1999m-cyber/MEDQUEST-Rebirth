@@ -1,17 +1,25 @@
 import assert from "node:assert/strict";
-import { cleanCard, decks, intervalLabel, nextInterval, pick, putCard, rate, readCards, removeCard } from "../src/practice/cards.ts";
+import { cleanCard, decks, intervalLabel, schedule, pick, putCard, rate, readCards, removeCard } from "../src/practice/cards.ts";
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const fresh = { interval: 0 };
 
-// Anki-like steps for a new card, as the owner described them.
-assert.deepEqual(["again", "hard", "good", "easy"].map(g => nextInterval(fresh, g)), [1, 10, 1440, 4320]);
-assert.equal(intervalLabel(10), "10m"); assert.equal(intervalLabel(1440), "1d"); assert.equal(intervalLabel(4320), "3d");
-// A card that is already a day old grows.
-assert.equal(nextInterval({ interval: 1440 }, "good"), 2880);
-assert.equal(nextInterval({ interval: 1440 }, "easy"), 4320);
-assert.equal(nextInterval({ interval: 4320 }, "easy"), 12960);
-assert.equal(nextInterval({ interval: 4320 }, "hard"), 5760);
+// Anki's default scheduler, without the random fuzz.
+const DAY = 1440, T0 = new Date(2026, 0, 10, 12).getTime(), dawn = d => new Date(2026, 0, 10 + d, 4).getTime();
+const go = (c, g, at = c.due) => ({ ...c, ...schedule(c, g, at, null), reps: c.reps + 1 });
+const first = { id: "x", reps: 0, interval: 0, due: T0 };
+assert.deepEqual(["again", "hard", "good", "easy"].map(g => schedule(first, g, T0, null).interval), [1, 5.5, 10, 4 * DAY]);
+assert.equal(intervalLabel(5.5), "<6m"); assert.equal(intervalLabel(4 * DAY), "4d"); assert.equal(intervalLabel(75 * DAY), "2.5mo"); assert.equal(intervalLabel(400 * DAY), "1.1y");
+let c = go(go(first, "good", T0), "good");
+assert.deepEqual([c.interval, c.due], [DAY, dawn(1)]); // learned: tomorrow, from 4 in the morning
+c = go(c, "good"); assert.equal(c.interval, 3 * DAY); // 1 x 2.5, rounded
+c = go(c, "good"); assert.equal(c.interval, 8 * DAY); // 3 x 2.5
+assert.deepEqual(["hard", "good", "easy"].map(g => schedule(c, g, c.due, null).interval / DAY), [10, 20, 26]);
+assert.equal(schedule(c, "good", c.due + 4 * DAY * 60_000, null).interval, 25 * DAY); // half of the 4 late days counts
+const lapsed = go(c, "again");
+assert.deepEqual([lapsed.interval, lapsed.ease, lapsed.relearn], [10, 2.3, 1]);
+assert.equal(go(lapsed, "hard").interval, 15);
+assert.deepEqual([go(lapsed, "good").interval, go(lapsed, "good").ease, go(lapsed, "easy").interval], [DAY, 2.3, 2 * DAY]);
 
 // Storage: invalid cards are refused, edits keep their place, decks count due cards.
 const s = mem(), now = 1_000_000;
@@ -26,7 +34,7 @@ const d = decks(cards, now + 10);
 assert.equal(d.length, 1); assert.equal(d[0].total, 2); assert.equal(d[0].lectures.length, 2);
 assert.equal(pick(cards, "OBG", "-").length, 1); assert.equal(pick(cards, "", "embryology").length, 1);
 const r = rate(cleanCard({ subject: "S", front: "f", back: "b" }, now), "good", now);
-assert.equal(r.reps, 1); assert.equal(r.due, now + 1440 * 60_000);
+assert.equal(r.reps, 1); assert.equal(r.due, now + 10 * 60_000);
 removeCard(s, "a"); assert.equal(readCards(s).length, 1);
 console.log("flashcards ok");
 
