@@ -518,7 +518,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
         </label>
         <label className="pl-review-days">{tr("Remind me at")}
           <input type="time" value={remind} onChange={e => { setRemind(e.target.value); writeRemind(e.target.value); if (e.target.value && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission(); }} />
-          <small>{tr("The bell tells you about the day's tasks at this time, while the site is open.")}</small>
+          <small>{tr("Tells you about the day's tasks at this time. To get it with MEDQUEST closed, turn on notifications in Settings.")}</small>
         </label>
         <label className="pl-review-days">Hours a day (most)
           <input type="number" min="0.25" max="16" step="0.25" defaultValue={plan.dailyMinutes / 60}

@@ -20,10 +20,11 @@ import {
 } from "./samples";
 import { machineLayers } from "./calibration";
 import { listBooks, PAGE_READ, type Book } from "../bookTopics";
-import { labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
-import { playChime, roomStatusKey, SESSION_DONE } from "../cloud/requests";
+import { LAB_RUN, labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
+import { roomStatusKey, SESSION_DONE } from "../cloud/requests";
 import { readSound, soundChanged, startAlarm, writeSound } from "../cloud/roomSound";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
+import { playNotice } from "../notify/sounds";
 import { askNotes, closeNote, showNote } from "../notify/system";
 import { openBook } from "../library/shelf";
 import "./focus.css";
@@ -157,8 +158,8 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       if (sample.friends) { holdSample(localStorage, sample); notify("Studied with friends: store this sample from the study room."); } else save(sample);
       // The study room page rings by itself (its sound depends on the timer), so the lab stays quiet while it is open.
       if (!document.querySelector("[data-study-room]")) {
-        playChime();
-        void showNote(tr("Focus session finished"), `${sample.subject} · ${sample.topic}`, "lab-timer");
+        playNotice("timer");
+        void showNote(tr("Focus session finished"), `${sample.subject} · ${sample.topic}`, "lab-timer", "#focus-lab");
       }
       doorTouched.current = false;
       stageSet("braking");
@@ -244,8 +245,9 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   }, [!!session, timer.running, timer.phase, awayNote]);
   // Keep the running session in storage and pick it up again after a refresh; the study room can start one too.
   useEffect(() => {
-    if (!session || timer.phase !== 0) { localStorage.removeItem(labRunKey); return; }
-    localStorage.setItem(labRunKey, JSON.stringify(timer.running ? { session, end: Date.now() + timer.remaining } : { session, left: timer.remaining }));
+    if (!session || timer.phase !== 0) localStorage.removeItem(labRunKey);
+    else localStorage.setItem(labRunKey, JSON.stringify(timer.running ? { session, end: Date.now() + timer.remaining } : { session, left: timer.remaining }));
+    dispatchEvent(new Event(LAB_RUN)); // the device's notification moves with it (src/notify/push.ts)
   }, [session, timer.running, timer.phase]);
   // shortcut: a session paused before the refresh comes back running; keep the pause state if students complain.
   const savedRun = useRef(readLabRun(localStorage)); // read before the effects below clear the key
