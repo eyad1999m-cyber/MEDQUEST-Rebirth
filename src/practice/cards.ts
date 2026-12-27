@@ -1,4 +1,4 @@
-import { markGone } from "../cloud/syncGone.ts";
+import { markGone, unmarkGone } from "../cloud/syncGone.ts";
 // Flashcards, saved on this device. Cards come from the Reader (select text, "Card front" / "Card back") or are typed in Practice.
 // Scheduling is Anki-like with four fixed answers; Practice gives no XP or coins.
 export type Card = {
@@ -56,7 +56,38 @@ export function putCard(storage: Store, c: Partial<Card>) {
 }
 /** Adds many cards with one save (a received deck). False when storage is full. */
 export const putCards = (storage: Store, list: Card[]) => save(storage, [...readCards(storage), ...list]);
-export const removeCard = (storage: Store, id: string) => { markGone(storage, "card", [id]); return save(storage, readCards(storage).filter(c => c.id !== id)); };
+export function removeCard(storage: Store, id: string) {
+  const cards = readCards(storage), gone = cards.filter(c => c.id === id);
+  markGone(storage, "card", [id]);
+  const ok = save(storage, cards.filter(c => c.id !== id));
+  if (ok && gone.length) toBin(storage, gone[0].front, gone, []);
+  return ok;
+}
+
+// What was deleted waits in the bin, on this device, until it is restored or deleted for good.
+const BIN = "medquest.flashcards.bin.v1";
+export type Binned = { at: number; name: string; cards: Card[]; decks: string[] };
+export function readBin(storage: Pick<Storage, "getItem">): Binned[] {
+  try { const raw = JSON.parse(storage.getItem(BIN) ?? "[]"); return Array.isArray(raw) ? raw.filter(e => e && Array.isArray(e.cards) && Array.isArray(e.decks)) : []; } catch { return []; }
+}
+function writeBin(storage: Store, bin: Binned[]) {
+  try { storage.setItem(BIN, JSON.stringify(bin)); } catch { return false; } // full: the delete still happened, there is just no copy
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CARDS_EVENT));
+  return true;
+}
+const toBin = (storage: Store, name: string, cards: Card[], decks: string[]) => writeBin(storage, [{ at: Date.now(), name: name.slice(0, 80), cards, decks }, ...readBin(storage)]);
+/** Deletes one bin entry for good. */
+export const emptyBin = (storage: Store, at: number) => writeBin(storage, readBin(storage).filter(e => e.at !== at));
+export function restoreBin(storage: Store, at: number) {
+  const entry = readBin(storage).find(e => e.at === at);
+  if (!entry) return false;
+  const cards = readCards(storage), have = new Set(cards.map(c => c.id)), names = readDeckNames(storage);
+  if (!save(storage, [...cards, ...entry.cards.filter(c => !have.has(c.id))])) return false;
+  if (!saveDecks(storage, [...names, ...entry.decks.filter(d => !names.some(n => sameName(n, d)))])) return false;
+  unmarkGone(storage, "card", entry.cards.map(c => c.id));
+  unmarkGone(storage, "deck", entry.decks);
+  return emptyBin(storage, at);
+}
 
 // A deck is a card's "subject" under a name the student picks. Empty decks are remembered here; decks with cards need no entry.
 const DECKS = "medquest.flashcards.decks.v1", LAST_DECK = "medquest.flashcards.lastdeck";
@@ -91,6 +122,16 @@ export function renameDeck(storage: Store, from: string, to: string) {
   if (ok && last && inDeck(last, from)) try { storage.setItem(LAST_DECK, move(last)); } catch { /* full: the Reader asks again */ }
   return ok && saveDecks(storage, names);
 }
+/** Removes a group's name only: what is inside moves up one level (cards lying directly in a top group go to Unsorted). */
+export function ungroup(storage: Store, path: string) {
+  const up = groupOf(path), names = readDeckNames(storage);
+  const move = (x: string) => sameName(x, path) ? up || "Unsorted" : inDeck(x, path) ? (up ? up + SEP : "") + x.slice(path.length + SEP.length) : x;
+  markGone(storage, "deck", names.filter(x => inDeck(x, path)));
+  const ok = save(storage, readCards(storage).map(c => ({ ...c, subject: move(c.subject) })));
+  const last = storage.getItem(LAST_DECK);
+  if (ok && last && inDeck(last, path)) try { storage.setItem(LAST_DECK, move(last)); } catch { /* full: the Reader asks again */ }
+  return ok && saveDecks(storage, [...new Set(names.filter(x => !sameName(x, path)).map(move))]);
+}
 /** A deck's last name and the group it sits in ("" = none). */
 export const leafOf = (path: string) => path.split(SEP).at(-1)!;
 export const groupOf = (path: string) => path.split(SEP).slice(0, -1).join(SEP);
@@ -116,10 +157,13 @@ export function findDeck(storage: Pick<Storage, "getItem">, name: string) {
 }
 /** Deletes a deck, its subdecks and their cards. */
 export function deleteDeck(storage: Store, name: string) {
-  markGone(storage, "card", readCards(storage).filter(c => inDeck(c.subject, name)).map(c => c.id));
-  markGone(storage, "deck", readDeckNames(storage).filter(x => inDeck(x, name)));
+  const cards = readCards(storage).filter(c => inDeck(c.subject, name)), decks = readDeckNames(storage).filter(x => inDeck(x, name));
+  markGone(storage, "card", cards.map(c => c.id));
+  markGone(storage, "deck", decks);
   const ok = save(storage, readCards(storage).filter(c => !inDeck(c.subject, name)));
-  return ok && saveDecks(storage, readDeckNames(storage).filter(x => !inDeck(x, name)));
+  const done = ok && saveDecks(storage, readDeckNames(storage).filter(x => !inDeck(x, name)));
+  if (done) toBin(storage, name, cards, decks.length ? decks : [name]);
+  return done;
 }
 
 /** Minutes until the card is due again after this answer. A card still in its first steps has interval below one day. */

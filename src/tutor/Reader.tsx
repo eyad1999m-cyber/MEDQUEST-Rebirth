@@ -1464,7 +1464,7 @@ export default function Reader({
   async function addPicture(file: File) {
     if (!file || !file.type.startsWith("image/") || !file.size || !fileRef()) return;
     try {
-      const src = await shrinkImage(file, 1200, 0.85), img = new Image();
+      const src = await shrinkImage(file, 1000, 0.75), img = new Image();
       await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("Not a picture")); img.src = src; });
       const k = aspect(page), w = 0.4, h = Math.min(0.6 / k, (w * img.height) / img.width / k); // as page shares
       // centre it in the part of the page that is on screen
