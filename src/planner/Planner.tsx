@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, readPageSeen, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
+import { markGone } from "../cloud/syncGone";
+import { SYNC_EVENT } from "../cloud/studySync";
 import { OPEN_BOOK, openBook as openInReader, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
 import { pageCount, pagesLabel, pageWeights, topicRanges, topicWeight } from "./scanTopics";
@@ -62,6 +64,7 @@ export default function Planner() {
     sync();
     addEventListener("hashchange", sync);
     addEventListener("storage", sync);
+    addEventListener(SYNC_EVENT, sync); // plans that came from the account
     return () => { removeEventListener("hashchange", sync); removeEventListener("storage", sync); };
   }, []);
 
@@ -78,7 +81,7 @@ export default function Planner() {
         <Setup key={plan.id} initial={plan} create={p => { update(p); setEditing(false); }} cancel={() => setEditing(false)} />
       ) : plan ? (
         <PlanView key={plan.id} plan={plan} sessions={sessions} update={update} edit={() => setEditing(true)}
-          remove={() => { if (confirm(`Delete the plan for ${plan.exam}?`)) { save(plans.filter(p => p.id !== plan.id)); setOpenId(""); } }} />
+          remove={() => { if (confirm(`Delete the plan for ${plan.exam}?`)) { markGone(localStorage, "plan", [plan.id]); save(plans.filter(p => p.id !== plan.id)); setOpenId(""); } }} />
       ) : (
         <Setup create={p => { save([...plans, p]); setOpenId(p.id); }} />
       )}

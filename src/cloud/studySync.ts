@@ -6,6 +6,7 @@ import { readBank, writeBank, type Question } from "../practice/bank";
 import { readAnswers, readMisses } from "../stats";
 import { FOREIGN, foreign, OTHERS } from "../others";
 import { ownXP } from "../wallet";
+import { readPlans, writePlans, type Plan } from "../planner/plan";
 import { readSamples, readUsed, type Sample } from "../focus/samples";
 import { readCosmetics } from "../shop/cosmetics";
 import { supabase } from "./client";
@@ -41,6 +42,7 @@ async function read() {
   for (const s of readSamples(localStorage)) local.set(keyOf("session", s.id), s);
   for (const [id, u] of Object.entries(readUsed(localStorage))) local.set(keyOf("used", id), { id, ...u });
   for (const id of readCosmetics(localStorage).owned) local.set(keyOf("owned", id), { id });
+  for (const p of readPlans(localStorage)) local.set(keyOf("plan", p.id), { ...p, topics: p.topics.map(t => t.fileId ? { ...t, fileId: bookKey(t.fileId) } : t) });
   const { total, correct } = readAnswers(localStorage), counted = { xp: ownXP(localStorage), total, correct };
   if (counted.xp || total) local.set(keyOf("total", deviceId()), counted); // one row per device: they are added up, never overwritten
   return { local, notes, cards };
@@ -53,6 +55,7 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
   const solved = new Set(readWallet().solved ?? []), before = solved.size;
   const used = readUsed(localStorage), away = new Set(foreign(localStorage)), owned = new Set(readCosmetics(localStorage).owned);
   const rest = JSON.parse(localStorage.getItem(OTHERS) ?? "{}"), had = owned.size;
+  let plans = readPlans(localStorage), plansChanged = false;
   for (const r of take) {
     if (r.kind === "session") {
       const s = r.data as Sample;
@@ -60,6 +63,14 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
       if (localStorage.getItem(SAMPLE + r.id) === null) away.add(r.id); // marked first: it must never earn coins here
       localStorage.setItem(FOREIGN, JSON.stringify([...away]));
       localStorage.setItem(SAMPLE + r.id, JSON.stringify(s)); // no XP paid: it comes with the other device's total
+    } else if (r.kind === "plan") {
+      plansChanged = true;
+      const p = r.data as Plan, at = plans.findIndex(x => x.id === r.id);
+      if (r.deleted) plans = plans.filter(x => x.id !== r.id);
+      else if (p?.id === r.id && Array.isArray(p.topics)) {
+        const next = { ...p, topics: p.topics.map(t => t.fileId ? { ...t, fileId: here(t.fileId) } : t) };
+        plans = at < 0 ? [...plans, next] : plans.map((x, i) => i === at ? next : x);
+      }
     } else if (r.kind === "used") {
       const u = r.data as { at: number; patient: string };
       if (!r.deleted) used[r.id] = { at: u.at, patient: u.patient };
@@ -91,6 +102,7 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
       if (!r.deleted) names.push(r.id);
     }
   }
+  if (plansChanged && !writePlans(plans, localStorage)) throw new Error("full device");
   if (take.some(r => r.kind === "used")) localStorage.setItem(USED, JSON.stringify(used));
   if (take.some(r => r.kind === "total")) localStorage.setItem(OTHERS, JSON.stringify(rest));
   if (owned.size !== had) {
