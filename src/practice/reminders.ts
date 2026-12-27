@@ -3,8 +3,8 @@ import { isDue, type Card } from "./cards.ts";
 export type Reminder = { on: boolean; time: string; sound: boolean }; // time "HH:MM", or "" = as soon as cards are due
 export const defaults: Reminder = { on: true, time: "", sound: true };
 export type Memory = { day: string; count: number; at: number }; // the last notice: local day, cards due then, when
-const KEY = "medquest.flashcards.reminder.v1", MEM = "medquest.flashcards.notified.v1";
-export const REMINDER_EVENT = "medquest:reminder";
+const MEM = "medquest.flashcards.notified.v1";
+export const reminderKey = "medquest.flashcards.reminder.v1", REMINDER_EVENT = "medquest:reminder";
 /** The bell's "Review" button sends the student to Practice › Flashcards through this. */
 export const OPEN_CARDS = "medquest:open-cards", OPEN_CARDS_KEY = "medquest.practice.mode";
 /** The Study Plan asks Flashcards to open one deck/lecture ({subject, lecture, tab}). */
@@ -14,12 +14,12 @@ const MIN_GAP = 10 * 60_000;
 export const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 export function readReminder(storage: Pick<Storage, "getItem"> = localStorage): Reminder {
   try {
-    const r = JSON.parse(storage.getItem(KEY) ?? "{}");
+    const r = JSON.parse(storage.getItem(reminderKey) ?? "{}");
     return { on: r.on !== false, sound: r.sound !== false, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time) ? r.time : "" };
   } catch { return defaults; }
 }
 export function writeReminder(r: Reminder, storage: Pick<Storage, "setItem"> = localStorage) {
-  try { storage.setItem(KEY, JSON.stringify(r)); } catch { /* storage full: keep the old setting */ }
+  try { storage.setItem(reminderKey, JSON.stringify(r)); } catch { /* storage full: keep the old setting */ }
   window.dispatchEvent(new Event(REMINDER_EVENT));
 }
 export function readMemory(storage: Pick<Storage, "getItem"> = localStorage): Memory | null {

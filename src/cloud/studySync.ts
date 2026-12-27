@@ -2,6 +2,8 @@
 import { allAnnotations, deleteAnnotation, listFiles, putAnnotation } from "../tutor/readerStore";
 import type { Annotation } from "../tutor/annotations";
 import { CARDS_EVENT, readCards, readDeckNames, writeCards, writeDeckNames, type Card } from "../practice/cards";
+import { reminderKey, REMINDER_EVENT } from "../practice/reminders";
+import { REMIND_EVENT, remindKey } from "../notify/plan";
 import { readBank, writeBank, type Question } from "../practice/bank";
 import { readAnswers, readMisses } from "../stats";
 import { FOREIGN, foreign, OTHERS } from "../others";
@@ -22,6 +24,8 @@ const say = (s: SyncState) => { localStorage.setItem(STATE, JSON.stringify(s)); 
 
 const WALLET = "medquest.rewards.v1", MISSES = "medquest.revenge.v1", COSMETICS = "medquest.cosmetics.v1";
 const SAMPLE = "medquest.focus.sample.v1.", USED = "medquest.focus.used.v1", DEVICE = "medquest.sync.device.v1";
+// When to remind the student. The permission itself belongs to each device.
+const SETTINGS: Record<string, string> = { [remindKey]: REMIND_EVENT, [reminderKey]: REMINDER_EVENT }; // storage key -> the event that says it changed
 function deviceId() {
   const id = localStorage.getItem(DEVICE) ?? crypto.randomUUID();
   localStorage.setItem(DEVICE, id);
@@ -43,6 +47,7 @@ async function read() {
   for (const [id, u] of Object.entries(readUsed(localStorage))) local.set(keyOf("used", id), { id, ...u });
   for (const id of readCosmetics(localStorage).owned) local.set(keyOf("owned", id), { id });
   for (const p of readPlans(localStorage)) local.set(keyOf("plan", p.id), { ...p, topics: p.topics.map(t => t.fileId ? { ...t, fileId: bookKey(t.fileId) } : t) });
+  for (const k of Object.keys(SETTINGS)) { const value = localStorage.getItem(k); if (value !== null) local.set(keyOf("setting", k), { value }); }
   const { total, correct } = readAnswers(localStorage), counted = { xp: ownXP(localStorage), total, correct };
   if (counted.xp || total) local.set(keyOf("total", deviceId()), counted); // one row per device: they are added up, never overwritten
   return { local, notes, cards };
@@ -78,6 +83,11 @@ async function apply(take: Row[], have: Awaited<ReturnType<typeof read>>) {
       if (!r.deleted) owned.add(r.id);
     } else if (r.kind === "total") {
       if (!r.deleted && r.id !== deviceId()) rest[r.id] = r.data;
+    } else if (r.kind === "setting") {
+      const value = (r.data as { value?: unknown } | null)?.value;
+      if (r.deleted || !Object.hasOwn(SETTINGS, r.id) || typeof value !== "string") continue; // only these keys: a row must not write anything else here
+      localStorage.setItem(r.id, value);
+      dispatchEvent(new Event(SETTINGS[r.id]));
     } else if (r.kind === "note") {
       if (r.deleted) await deleteAnnotation(r.id);
       else { const a = r.data as Annotation; if (a?.id === r.id && typeof a.fileId === "string") await putAnnotation({ ...a, fileId: here(a.fileId) }); }
