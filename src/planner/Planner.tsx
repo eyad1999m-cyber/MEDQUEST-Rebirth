@@ -122,8 +122,16 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
   // Every book saved in this browser (Library, Professor AI or here), with its Library subject.
   const refreshBooks = () => listFiles().then(fs => {
     const shelf = readShelf(localStorage);
-    setBooks(fs.map(f => ({ id: f.id, name: f.name.replace(/\.pdf$/i, ""), subject: shelf[f.id]?.subject ?? tr("Unsorted"), shelf: shelf[f.id]?.shelf ?? tr("study") })));
+    const all = fs.map(f => ({ id: f.id, name: f.name.replace(/\.pdf$/i, ""), subject: shelf[f.id]?.subject ?? tr("Unsorted"), shelf: shelf[f.id]?.shelf ?? tr("study") }));
+    setBooks(all);
+    // The book picker starts on the student's study book: the one this plan already uses, else the newest in the Library.
+    if (!autoPicked.current && !bookId) {
+      const study = all.filter(b => b.shelf === "study"), mine = study.find(b => topics.some(t => t.fileId === b.id)) ?? study[study.length - 1];
+      autoPicked.current = true;
+      if (mine) void choose(mine.id);
+    }
   }, () => setBooks([]));
+  const autoPicked = useRef(false);
   useEffect(() => { refreshBooks(); }, []);
   /** Picks a book and reads its topics: contents or index, then chapter headings; question books by their chapters' questions. */
   async function choose(id: string, as: Shelf = kind) {
