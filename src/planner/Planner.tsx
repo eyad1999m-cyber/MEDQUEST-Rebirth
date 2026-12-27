@@ -13,7 +13,7 @@ import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, moveTask, taskPages, autoSpreadPlans, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, moveTask, taskPages, autoSpreadPlans, placeNew, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import { addReviews, reviewIdeas, topicReading, type Idea } from "./plan";
 import { cleanTitle, markKey, readMarks } from "../studies/progress";
@@ -46,6 +46,14 @@ export default function Planner() {
     [editing, setEditing] = useState(false),
     [sessions, setSessions] = useState<Sample[]>([]);
   const plan = plans.find(p => p.id === openId);
+  /** Says where new topics landed in the plan. */
+  function told(p: Plan, ids: string[]) {
+    const lines = ids.flatMap(id => {
+      const t = p.topics.find(x => x.id === id), mine = p.tasks.filter(x => x.topicId === id && x.kind === "study").map(x => x.day).sort();
+      return t && mine.length ? [trf("{topic} was put on {day}", { topic: t.title, day: label(mine[0]) + (mine.at(-1) !== mine[0] ? " – " + label(mine.at(-1)!) : "") })] : [];
+    });
+    if (lines.length) setNotice(lines.join(" · "));
+  }
   function save(next: Plan[]) {
     setPlans(next);
     if (!writePlans(next)) setNotice("Could not save: this browser's storage is full or blocked.");
@@ -78,9 +86,9 @@ export default function Planner() {
       </div>
       <p role="status" className="pl-notice">{notice}</p>
       {plan && editing ? (
-        <Setup key={plan.id} initial={plan} create={p => { update(p); setEditing(false); }} cancel={() => setEditing(false)} />
+        <Setup key={plan.id} initial={plan} create={p => { const ids = p.topics.filter(x => !plan.topics.some(o => o.id === x.id)).map(x => x.id), placed = placeNew(p, ids, today()); update(placed); told(placed, ids); setEditing(false); }} cancel={() => setEditing(false)} />
       ) : plan ? (
-        <PlanView key={plan.id} plan={plan} sessions={sessions} update={update} edit={() => setEditing(true)}
+        <PlanView key={plan.id} plan={plan} sessions={sessions} update={update} told={told} edit={() => setEditing(true)}
           remove={() => { if (confirm(`Delete the plan for ${plan.exam}?`)) { markGone(localStorage, "plan", [plan.id]); save(plans.filter(p => p.id !== plan.id)); setOpenId(""); } }} />
       ) : (
         <Setup create={p => { save([...plans, p]); setOpenId(p.id); }} />
@@ -406,7 +414,7 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
   );
 }
 
-function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessions: Sample[]; update: (p: Plan) => void; remove: () => void; edit: () => void }) {
+function PlanView({ plan, sessions, update, told, remove, edit }: { plan: Plan; sessions: Sample[]; update: (p: Plan) => void; told: (p: Plan, ids: string[]) => void; remove: () => void; edit: () => void }) {
   const fx = focused(plan, sessions), focusTotal = Object.values(fx.byTopic).reduce((a, m) => a + m, 0);
   const studyTotal = plan.topics.reduce((a, t) => a + t.minutes, 0), span = Math.max(1, daysBetween(plan.start, plan.examDate));
   const now = today(), [dragging, setDragging] = useState(""), [dragTopic, setDragTopic] = useState(""), [over, setOver] = useState(""), [adding, setAdding] = useState(""), [newTopic, setNewTopic] = useState({ title: "", minutes: "60" }), [draft, setDraft] = useState({ topicId: plan.topics[0]?.id ?? "", minutes: "60" });
@@ -450,16 +458,38 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
     update({ ...plan, tasks: [...plan.tasks, { id: newId("K-"), topicId: draft.topicId, day, kind: "study" as const, minutes: Math.round(+draft.minutes), pinned: true }].sort((a, b) => a.day.localeCompare(b.day)) });
     setAdding("");
   }
+  /** Touch and pen: the ⠿ handle follows the finger and the item drops on the day under it (a mouse uses the browser's own drag). */
+  const touchDrag = (kind: "task" | "topic", id: string) => (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType === "mouse") return;
+    e.preventDefault();
+    const el = e.currentTarget, dayAt = (x: number, y: number) => { const d = document.elementFromPoint(x, y)?.closest<HTMLElement>(".pl-day")?.id.replace("pl-day-", ""); return d && d >= now ? d : ""; };
+    let box: HTMLElement | null = el.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    const scroller: Element = box ?? document.scrollingElement ?? document.documentElement;
+    try { el.setPointerCapture(e.pointerId); } catch { /* no active pointer: the listeners still get the events */ }
+    if (kind === "task") setDragging(id); else setDragTopic(id);
+    const move = (ev: PointerEvent) => { setOver(dayAt(ev.clientX, ev.clientY)); if (ev.clientY < 90) scroller.scrollBy(0, -16); else if (ev.clientY > innerHeight - 90) scroller.scrollBy(0, 16); };
+    const stop = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", end); el.removeEventListener("pointercancel", cancel); setDragging(""); setDragTopic(""); setOver(""); };
+    const cancel = () => stop();
+    const end = (ev: PointerEvent) => {
+      const d = dayAt(ev.clientX, ev.clientY);
+      stop();
+      if (!d) return;
+      if (kind === "topic") update(placeTopic(plan, id, d));
+      else if (plan.tasks.find(t => t.id === id)?.day !== d) setTask(id, { day: d });
+    };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", end); el.addEventListener("pointercancel", cancel);
+  };
   const row = (t: Task) => (
     <tr key={t.id} className={(t.done ? "done" : "") + (dragging === t.id ? " dragging" : "")} draggable
       onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.id); setDragging(t.id); }} onDragEnd={() => { setDragging(""); setOver(""); }}>
-      <td><span className="pl-grip" title={tr("Drag to another day")} aria-hidden="true"><GripVertical /></span><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
-      <td>{t.kind === "review" ? <button className="pl-kind pl-review pl-kind-link" title={tr("Open this lecture's flashcards, or its pages if it has none")} onClick={() => cards(t)}>{kinds[t.kind]}</button> : <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>}</td>
-      <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}{(() => { const pg = taskPages(plan, t); return pg.length ? <small className="pl-pages"> · p. {pagesLabel(pg)}</small> : null; })()}{t.pinned && <Pin className="pl-pin" aria-label="Your change: Replan keeps it" />}</td>
+      <td><span className="pl-grip" title={tr("Drag to another day")} aria-hidden="true" onPointerDown={touchDrag("task", t.id)}><GripVertical /></span><input type="checkbox" aria-label={`Done: ${name(t.topicId)}`} checked={!!t.done} onChange={e => setTask(t.id, { done: e.target.checked })} /></td>
+      <td>{t.kind === "review" ? <button className="pl-kind pl-review pl-kind-link" title={tr("Open this lecture's flashcards, or its pages if it has none")} onClick={() => cards(t)}>{kinds[t.kind]}</button> : <b className={"pl-kind pl-" + t.kind}>{kinds[t.kind]}</b>}{(() => { const pg = taskPages(plan, t); return pg.length ? <button type="button" className="pl-pagechip" title={tr("Open the book at these pages")} onClick={() => fileOf(t) && openBook(fileOf(t)!, pg[0][0])}>p. {pagesLabel(pg)}</button> : null; })()}</td>
+      <td className="pl-topic" title={name(t.topicId)}>{name(t.topicId)}{t.pinned && <Pin className="pl-pin" aria-label="Your change: Replan keeps it" />}</td>
       <td className="pl-min"><input type="number" min="1" max="960" aria-label={`Minutes for ${name(t.topicId)}`} value={t.minutes}
         onChange={e => { const m = Math.round(+e.target.value); if (m >= 1 && m <= 960) setTask(t.id, { minutes: m }); }} /><small>{tr("min")}</small></td>
       <td className="pl-acts">
-        {fileOf(t) && <button title={tr("Open the book in Professor AI")} aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!, plan.topics.find(x => x.id === t.topicId)?.from)}><BookOpen /></button>}
+        {fileOf(t) && <button title={tr("Open the book in Professor AI")} aria-label={`Open ${name(t.topicId)} in Professor AI`} onClick={() => openBook(fileOf(t)!, taskPages(plan, t)[0]?.[0] ?? plan.topics.find(x => x.id === t.topicId)?.from)}><BookOpen /></button>}
         {t.kind !== "revision" && <button title={t.kind === "study" ? "Make flashcards for this lecture" : "Review this lecture (its flashcards, or its pages if it has none)"} aria-label={`Flashcards for ${name(t.topicId)}`} onClick={() => cards(t)}><Layers /></button>}
         {!t.done && <button title={tr("Start in Focus Lab")} aria-label={`Start ${name(t.topicId)} in Focus Lab`} onClick={() => start(t)}><Play /></button>}
         <input type="date" aria-label={tr("Move to day")} value={t.day} min={plan.start} max={plan.examDate} onChange={e => e.target.value && setTask(t.id, { day: e.target.value })} />
@@ -575,8 +605,9 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
             e.preventDefault();
             const m = Math.round(+newTopic.minutes), title = newTopic.title.trim();
             if (!title || !(m >= 5)) return;
-            const p = { ...plan, topics: [...plan.topics, { id: newId("P-"), title, minutes: m }] };
-            update(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p);
+            const id = newId("P-"), p = { ...plan, topics: [...plan.topics, { id, title, minutes: m }] };
+            const placed = placeNew(plan.mode === "auto" ? { ...p, tasks: replan(p, now).tasks } : p, [id], now);
+            update(placed); told(placed, [id]);
             setNewTopic({ title: "", minutes: newTopic.minutes });
           }}>
             <input aria-label={tr("Topic")} maxLength={120} value={newTopic.title} placeholder={tr("Forgot a topic? Add it")} onChange={e => setNewTopic({ ...newTopic, title: e.target.value })} />
@@ -591,7 +622,7 @@ function PlanView({ plan, sessions, update, remove, edit }: { plan: Plan; sessio
               return (
                 <li key={t.id} className={unplaced(plan, t.id) ? "pl-drag-topic" : ""} draggable={!!unplaced(plan, t.id)}
                   onDragStart={e => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", t.id); setDragTopic(t.id); }} onDragEnd={() => { setDragTopic(""); setOver(""); }}>
-                  <span title={t.title}>{t.title}</span>
+                  <span title={t.title}>{unplaced(plan, t.id) > 0 && <span className="pl-grip" title={tr("Drag to a day")} aria-hidden="true" onPointerDown={touchDrag("topic", t.id)}><GripVertical /></span>}{t.title}</span>
                   <progress max={t.minutes} value={Math.min(spent, t.minutes)} aria-label={`${t.title}: focus minutes of planned`} />
                   <button className="pl-delete" aria-label={`Remove topic ${t.title}`} title={tr("Remove this topic and its tasks")}
                     onClick={() => { if (confirm(`Remove "${t.title}" and its tasks from this plan?`)) update({ ...plan, topics: plan.topics.filter(x => x.id !== t.id), tasks: plan.tasks.filter(x => x.topicId !== t.id) }); }}><Trash2 /></button>
