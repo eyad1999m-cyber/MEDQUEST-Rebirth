@@ -213,12 +213,16 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
       const topics = matchTopics(wanted, texts), hit = topics.filter(t => t.from), miss = topics.filter(t => !t.from);
       const have = new Set(plannedTitles);
       const weights = pageWeights(texts); // dense pages take longer, light ones less
+      // A topic already in the plan takes the pages of the pasted list (its tasks and minutes stay).
+      const same = (a: { title: string; fileId?: string }, b: { title: string }) => a.fileId === bookId && a.title.trim().toLowerCase() === b.title.trim().toLowerCase();
+      const fixed = hit.filter(t => have.has(t.title.trim().toLowerCase()));
+      if (fixed.length) setTopics(cur => cur.map(c => { const t = fixed.find(x => same(c, x)); return t ? { ...c, from: t.from, to: t.to, ranges: t.ranges } : c; }));
       add(hit.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
         id: newId("P-"), title: t.title.trim(), fileId: bookId, from: t.from, to: t.to, ...(t.ranges ? { ranges: t.ranges } : {}), minutes: Math.max(1, Math.round(pageCount(t) * mpp * topicWeight(t, weights))),
       })));
       setList(miss.map(t => t.title).join("\n"));
       setListNote(hit.length
-        ? tr("Added {n} topics with their pages to the plan below. Time follows how dense their pages are.").replace("{n}", String(hit.length)) + (miss.length ? " " + tr("Not found in your book (kept here): {names}").replace("{names}", miss.map(t => t.title).join(" | ")) : "")
+        ? tr("Added {n} topics with their pages to the plan below. Time follows how dense their pages are.").replace("{n}", String(hit.length)) + (fixed.length ? " " + tr("Pages updated for {n} topics already in the plan.").replace("{n}", String(fixed.length)) : "") + (miss.length ? " " + tr("Not found in your book (kept here): {names}").replace("{names}", miss.map(t => t.title).join(" | ")) : "")
         : tr("None of these topics were found in this book."));
     } catch { setListNote(tr("Could not read this book.")); }
   }

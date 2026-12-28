@@ -28,5 +28,6 @@ export const arPlanner: Record<string, string> = {
   "Start a test in the reader": "ابدأ اختبار في القارئ", "Use my speed (×{p})": "استخدم سرعتي (×{p})",
   "Move unfinished tasks for me": "انقل لي المهام اللي ما خلصتش", "When a day ends with tasks left, the plan moves them into the coming days by itself and tells you in the bell. Off: press Spread it for me yourself.": "لما اليوم يخلص وفيه مهام متبقية، الخطة بتنقلها للأيام الجاية لوحدها وتبلغك في الجرس. لو مقفول: اضغط وزّعها لي بإيدك.", "Moved {n} unfinished tasks to the coming days": "اتنقل {n} مهام ما خلصتش للأيام الجاية",
   "{topic} was put on {day}": "{topic} اتحطت يوم {day}", "Drag to a day": "اسحبها على يوم",
+  "Pages updated for {n} topics already in the plan.": "اتحدّثت صفحات {n} مواضيع موجودة في الخطة.",
   "Shift-click to pick a range.": "اضغط Shift وانت بتحدد عشان تختار مجموعة ورا بعض.", "No topic matches.": "مفيش موضوع مطابق.",
 };

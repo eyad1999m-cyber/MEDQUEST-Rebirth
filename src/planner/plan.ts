@@ -314,16 +314,28 @@ export function moveTask(plan: Plan, taskId: string, day: string): Plan {
   return followReviews(plan, { ...plan, tasks: plan.tasks.map((x) => (x.id === taskId ? { ...x, day, pinned: true } : x)) });
 }
 
-/** The pages a study task covers: the lecture's pages are shared out over its study tasks in day order, by their minutes. [] when the lecture has no pages. */
+/** The pages a study task covers: the lecture's pages are shared over its study tasks in day order. Parts end where one of the lecture's page ranges ends
+ *  when they can (so each part is whole ranges, in the order the student listed them); otherwise the pages are shared by minutes, each part getting at least one page. [] when the lecture has no pages. */
 export function taskPages(plan: Plan, task: Task): [number, number][] {
   const topic = plan.topics.find((x) => x.id === task.topicId);
   const ranges = topic?.ranges?.length ? topic.ranges : topic?.from && topic.to ? [[topic.from, topic.to] as [number, number]] : [];
-  const pages = ranges.flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.min(b - a + 1, 2000)) }, (_, i) => a + i));
+  const lens = ranges.map(([a, b]) => Math.max(0, Math.min(b - a + 1, 2000)));
+  const pages = ranges.flatMap(([a], k) => Array.from({ length: lens[k] }, (_, i) => a + i));
   const mine = plan.tasks.filter((x) => x.topicId === task.topicId && x.kind === "study").sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id));
-  const total = mine.reduce((n, x) => n + x.minutes, 0), i = mine.findIndex((x) => x.id === task.id);
-  if (task.kind !== "study" || !pages.length || !(total > 0) || i < 0) return [];
-  const before = mine.slice(0, i).reduce((n, x) => n + x.minutes, 0);
-  const part = pages.slice(Math.round((pages.length * before) / total), Math.round((pages.length * (before + task.minutes)) / total));
+  const total = mine.reduce((n, x) => n + x.minutes, 0), i = mine.findIndex((x) => x.id === task.id), m = mine.length, P = pages.length;
+  if (task.kind !== "study" || !P || !(total > 0) || i < 0) return [];
+  // cut[k] = how many pages the first k+1 parts hold
+  const ends: number[] = []; // page counts where a range ends (not the last one)
+  lens.reduce((n, l, k) => { n += l; if (k < lens.length - 1) ends.push(n); return n; }, 0);
+  const cuts: number[] = [];
+  let before = 0;
+  for (let k = 0; k < m - 1; k++) {
+    before += mine[k].minutes;
+    const ideal = (P * before) / total, prev = cuts[k - 1] ?? 0, max = P - (m - 1 - k);
+    const room = ends.filter((e) => e > prev && e <= max);
+    cuts.push(P >= m ? (room.length ? room.reduce((b, e) => (Math.abs(e - ideal) < Math.abs(b - ideal) ? e : b)) : Math.min(max, Math.max(prev + 1, Math.round(ideal)))) : Math.round(ideal));
+  }
+  const part = pages.slice(i ? cuts[i - 1] : 0, i < m - 1 ? cuts[i] : P);
   const out: [number, number][] = [];
   for (const p of part) { const l = out[out.length - 1]; if (l && p === l[1] + 1) l[1] = p; else out.push([p, p]); }
   return out;

@@ -392,3 +392,20 @@ PDF(133-135)`);
   assert.deepEqual(all.tasks.map((t) => !!t.done), [true, true, true]);
   assert.equal(tickFromSessions(plan, [], () => ({ 105: 10, 106: 10 })).tasks.some((t) => t.done), false); // under 30 s is a skim
 }
+
+{
+  const { taskPages } = await import("../src/planner/plan.ts");
+  const mk = (id, minutes, day) => ({ id, topicId: "T", day, kind: "study", minutes });
+  const lab = (plan, t) => taskPages(plan, t).map(([a, b]) => a + "-" + b).join(",");
+  const base = { id: "P", exam: "E", examDate: "2999-01-01", start: "2027-01-01", dailyMinutes: 240, offDays: [], revisionShare: 0, mode: "manual" };
+  // the owner's L34: three ranges, three parts of 1, 11 and 11 minutes: each part is one range, in the order he listed them
+  const l34 = { ...base, topics: [{ id: "T", title: "L34", minutes: 23, from: 84, to: 135, ranges: [[84, 87], [130, 131], [133, 135]] }], tasks: [mk("a", 1, "2027-01-02"), mk("b", 11, "2027-01-02"), mk("c", 11, "2027-01-02")] };
+  assert.deepEqual(l34.tasks.map((t) => lab(l34, t)), ["84-87", "130-131", "133-135"]);
+  // L33: 3, 11 and 6 minutes
+  const l33 = { ...base, topics: [{ id: "T", title: "L33", minutes: 20, from: 105, to: 132, ranges: [[105, 106], [124, 127], [132, 132]] }], tasks: [mk("a", 3, "2027-01-02"), mk("b", 11, "2027-01-03"), mk("c", 6, "2027-01-04")] };
+  assert.deepEqual(l33.tasks.map((t) => lab(l33, t)), ["105-106", "124-127", "132-132"]);
+  // more parts than ranges: shared by minutes, every part gets a page
+  const one = { ...base, topics: [{ id: "T", title: "X", minutes: 30, from: 10, to: 19, ranges: [[10, 19]] }], tasks: [mk("a", 1, "2027-01-02"), mk("b", 14, "2027-01-03"), mk("c", 15, "2027-01-04")] };
+  const parts = one.tasks.map((t) => lab(one, t));
+  assert.equal(parts[0].split("-")[0], "10"); assert.ok(parts.every((p) => p)); assert.equal(parts[2].split("-")[1], "19");
+}
