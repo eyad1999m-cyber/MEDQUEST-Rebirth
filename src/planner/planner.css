@@ -165,7 +165,7 @@
 .planner .pl-cta:hover svg { translate: 4px 0; }
 .pl-next { display: inline-flex; align-items: center; gap: 6px; width: fit-content; margin-top: 6px; padding: 4px 10px; border-radius: 99px;
   background: #5ee6a51a; border: 1px solid #5ee6a555; color: var(--text, #e8eef8) !important; font-size: 13px; }
-.pl-next { max-width: 100%; white-space: nowrap; overflow: hidden; }
+.pl-next { max-width: 100%; width: auto; justify-self: start; box-sizing: border-box; white-space: nowrap; overflow: hidden; }
 .pl-next b { color: var(--mint); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pl-next em { font-style: normal; color: var(--muted); }
 .grid .pl-dash .pl-overview { border-color: #2f4a72; box-shadow: 0 18px 50px #00000040, inset 0 1px 0 #38dfef33; }
