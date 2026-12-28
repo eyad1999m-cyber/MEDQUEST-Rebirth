@@ -10,8 +10,7 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
-  Flag, FlagTriangleRight,
-} from "lucide-react";
+  Flag, FlagTriangleRight, Trophy } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
@@ -563,13 +562,14 @@ export default function Reader({
   // A tapped finish line is celebrated once, then stays away on this device.
   const [crossed, setCrossed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(CROSSED) || "[]"); } catch { return []; } });
   const [party, setParty] = useState<{ key: string; title: string }>();
-  const nowhere = useRef<HTMLElement>(null);
+  // Where the finished page ends: the decorations come to rest there, and move with the page.
+  const floor = useRef<Pick<HTMLElement, "getBoundingClientRect">>(null);
   const [falling, setFalling] = useState(false); // the line fades away first, then the decorations fall
   useEffect(() => {
     setFalling(false);
     if (!party) return;
     const fall = setTimeout(() => { setFalling(true); setCrossed(c => { const next = [...c, party.key]; try { localStorage.setItem(CROSSED, JSON.stringify(next)); } catch { /* storage full or blocked: it returns next visit */ } return next; }); }, 2100);
-    const end = setTimeout(() => setParty(undefined), 7100);
+    const end = setTimeout(() => setParty(undefined), 12100);
     return () => { clearTimeout(fall); clearTimeout(end); };
   }, [party]);
   const started = useRef(false);
@@ -1985,8 +1985,14 @@ export default function Reader({
             </div>
           )}
           {party && falling && <>
-            <Confetti key={party.key} target={nowhere} className="race" />
-            <div className="race-done" role="status"><i aria-hidden="true" /><div><Flag aria-hidden="true" /><strong>{i18n("Finish line crossed!")}</strong><b dir="auto">{party.title}</b></div></div>
+            <Confetti key={party.key} target={floor} count={220} race />
+            <div className="race-done" role="status">
+              <svg className="garland" viewBox="0 0 400 60" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+                <path d="M0 4 Q100 34 200 6 T400 4" />
+                {Array.from({ length: 16 }, (_, i) => { const t = (i % 8 + 0.5) / 8, y = i < 8 ? 4 * (1 - t) ** 2 + 68 * t * (1 - t) + 6 * t * t : 6 * (1 - t) ** 2 - 44 * t * (1 - t) + 4 * t * t; return <polygon key={i} points="-9,0 9,0 0,22" transform={`translate(${(i < 8 ? 0 : 200) + t * 200} ${y})`} style={{ animationDelay: -i * 0.13 + "s" }} />; })}
+              </svg>
+              <div><span><Trophy aria-hidden="true" /></span><strong>{i18n("Finish line crossed!")}</strong><b dir="auto">{party.title}</b></div>
+            </div>
           </>}
           {Array.from({ length: pages }, (_, i) => i + 1).map(n => {
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom;
@@ -1997,7 +2003,11 @@ export default function Reader({
             return (
               <div {...sheet} key={n}>
                 {lectures.map((l, k) => markPage("s", l) === n && <div key={"s" + k} className="race-line start" style={atLine(markKey("s", l))} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
-                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !crossed.includes(key) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 62 : 22)}><button type="button" onClick={() => setParty({ key, title: l.title })}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button>{party?.key === key && dust}</div>; })}
+                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !crossed.includes(key) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 62 : 22)}><button type="button" onClick={e => {
+                  const sheet = e.currentTarget.closest<HTMLElement>(".sheet")!, a = e.currentTarget.getBoundingClientRect(), b = sheet.getBoundingClientRect(), down = (a.bottom - b.top) / b.height;
+                  floor.current = { getBoundingClientRect: () => { const r = sheet.getBoundingClientRect(); return new DOMRect(r.left, r.top + down * r.height, r.width, 0); } };
+                  setParty({ key, title: l.title });
+                }}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button>{party?.key === key && dust}</div>; })}
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
