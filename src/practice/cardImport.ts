@@ -1,4 +1,4 @@
-export type Pair = { front: string; back: string; lecture?: string };
+export type Pair = { front: string; back: string; lecture?: string; page?: number };
 const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).trim() : "");
 
 /** Every card in the JSON, however it is nested (a "cards" or "flashcards" list, decks, lectures). */
@@ -6,7 +6,8 @@ function found(x: unknown, lecture = ""): Pair[] {
   if (Array.isArray(x)) return x.length === 2 && x.every(v => typeof v === "string") ? [{ front: str(x[0]), back: str(x[1]) }] : x.flatMap(v => found(v, lecture));
   if (!x || typeof x !== "object") return [];
   const c = x as Record<string, unknown>, front = str(c.front ?? c.question ?? c.q), back = str(c.back ?? c.answer ?? c.a), own = str(c.lecture) || lecture;
-  if (front || back) return [{ front, back, ...(own ? { lecture: own } : {}) }];
+  const page = Math.floor(Number(c.page)); // the book page it was made from, when the JSON says it
+  if (front || back) return [{ front, back, ...(own ? { lecture: own } : {}), ...(page > 0 ? { page } : {}) }];
   return Object.values(c).flatMap(v => (v && typeof v === "object" ? found(v, own) : []));
 }
 

@@ -8,7 +8,7 @@ import { Twice } from "../Twice";
 import { shrinkImage } from "./cardImage";
 import { COLORS, paint, paintWith, removes, type Color } from "./cardHl";
 import { OPEN_CARDS, OPEN_DECK_KEY } from "./reminders";
-import { parseCards } from "./cardImport";
+import { parseCards, type Pair } from "./cardImport";
 import LecturePick, { lastLecture } from "./LecturePick";
 import { bump } from "../achievements/engine";
 import { LazyBoundary, lazyFeature } from "../LazyBoundary";
@@ -306,7 +306,7 @@ export default function Flashcards() {
                   const k = kindOf(c);
                   return (
                     <li key={c.id} className="pr-card">
-                      <div className="row"><span className="pr-tag">{c.subject}{c.lecture ? " · " + c.lecture : ""}</span><small>{k === "new" ? "New" : k === "later" ? "Due in " + intervalLabel(Math.ceil((c.due - Date.now()) / 60_000)) : k === "learn" ? "Learning" : "Due now"}</small></div>
+                      <div className="row"><span className="pr-tag">{c.subject}{c.lecture ? " · " + c.lecture : ""}{c.page ? " · p. " + c.page : ""}</span><small>{k === "new" ? "New" : k === "later" ? "Due in " + intervalLabel(Math.ceil((c.due - Date.now()) / 60_000)) : k === "learn" ? "Learning" : "Due now"}</small></div>
                       <div className="fc-text"><b>{tr("Front")}</b><Face text={c.front} image={c.frontImage} highlights={c.highlights} /></div>
                       <div className="fc-text"><b>{tr("Back")}</b><Face text={c.back} image={c.backImage} highlights={c.highlights} /></div>
                       <div className="row">
@@ -456,7 +456,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
       {unsaved && <p className="pr-empty" role="alert" dir="ltr">Your answer was NOT saved on this device. Please send a photo of this line. {unsaved}</p>}
       <div className="fc-meta">
         <span className="pr-tag">{card.subject.split(SEP).join(" › ")}{card.lecture ? " · " + card.lecture : ""}</span>
-        <small>{queue.length} left · <span className={"fc-kind " + k}>{k === "new" ? "New" : k === "learn" ? "Learn" : "Due"}</span>{card.file ? ` · ${card.file}${card.page ? " p. " + card.page : ""}` : ""}</small>
+        <small>{queue.length} left · <span className={"fc-kind " + k}>{k === "new" ? "New" : k === "learn" ? "Learn" : "Due"}</span>{card.file ? ` · ${card.file}` : ""}{card.page ? ` · p. ${card.page}` : ""}</small>
         <button className="fc-edit" onClick={() => edit(card)}><Pencil /> {tr("Edit")}</button>
       </div>
       <div className="fc-inks" role="group" aria-label={tr("Pencil colour")}>
@@ -516,6 +516,7 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
     [img, setImg] = useState<{ front?: string; back?: string }>({ front: card?.frontImage, back: card?.backImage }),
     [hl, setHl] = useState<string[]>(card?.highlights ?? []),
     [sel, setSel] = useState(""),
+    [page, setPage] = useState(card?.page ? String(card.page) : ""),
     [error, setError] = useState("");
   const subjects = useMemo(() => [...new Set([...cards.map(c => c.subject), ...names])].sort(), [cards, names]);
   const lectures = useMemo(() => [...new Set(cards.filter(c => c.subject.toLowerCase() === f.subject.trim().toLowerCase()).map(c => c.lecture).filter(Boolean))].sort(), [cards, f.subject]);
@@ -531,7 +532,7 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
   }, []);
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const ok = putCard(localStorage, { ...(card ?? { id: newCardId() }), ...f, frontImage: img.front, backImage: img.back, highlights: hl });
+    const ok = putCard(localStorage, { ...(card ?? { id: newCardId() }), ...f, frontImage: img.front, backImage: img.back, highlights: hl, page: Number(page) || undefined });
     if (!ok) { setError("Fill in the deck, and the front and back (text or a picture). If it has pictures, the browser storage may be full."); return; }
     done();
   }
@@ -540,6 +541,7 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
       <div className="pr-pick">
         <label>{tr("Deck")}<input list="fc-subjects" value={f.subject} onChange={set("subject")} placeholder={`Pick a deck or type a new one (${SEP} makes a subdeck)`} required /></label>
         <LecturePick list="fc-lectures" value={f.lecture} set={v => setF(x => ({ ...x, lecture: v }))} />
+        <label>{tr("Book page (optional)")}<input type="number" inputMode="numeric" min={1} value={page} onChange={e => setPage(e.target.value)} /></label>
       </div>
       <datalist id="fc-subjects">{subjects.map(s => <option key={s} value={s} />)}</datalist>
       <datalist id="fc-lectures">{lectures.map(s => <option key={s} value={s} />)}</datalist>
@@ -571,8 +573,8 @@ function CardForm({ cards, names, card, subject, lecture, done }: { cards: Card[
 /** Several cards in one go: typed rows, or pasted text / JSON / a file that fills the rows. */
 function BulkForm({ subject, lecture, done }: { subject: string; lecture: string; done: () => void }) {
   const blank = () => ({ front: "", back: "" });
-  const [deck, setDeck] = useState(subject), [lec, setLec] = useState(() => lecture || lastLecture()), [rows, setRows] = useState<{ front: string; back: string; lecture?: string }[]>([blank(), blank()]),
-    [paste, setPaste] = useState(""), [error, setError] = useState("");
+  const [deck, setDeck] = useState(subject), [lec, setLec] = useState(() => lecture || lastLecture()), [rows, setRows] = useState<Pair[]>([blank(), blank()]),
+    [paste, setPaste] = useState(""), [error, setError] = useState(""), [page, setPage] = useState("");
   const filled = rows.filter(r => r.front.trim() || r.back.trim());
   const edit = (i: number, k: "front" | "back", v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   function read(text: string) {
@@ -583,7 +585,7 @@ function BulkForm({ subject, lecture, done }: { subject: string; lecture: string
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!deck.trim() || !filled.length || filled.some(r => !r.front.trim() || !r.back.trim())) return setError(tr("Fill in the deck, and a front and back for every card."));
-    const list = filled.flatMap(r => cleanCard({ id: newCardId(), subject: deck, lecture: r.lecture ?? lec, front: r.front, back: r.back, highlights: [] }) ?? []);
+    const list = filled.flatMap(r => cleanCard({ id: newCardId(), subject: deck, lecture: r.lecture ?? lec, front: r.front, back: r.back, highlights: [], page: r.page ?? (Number(page) || undefined) }) ?? []);
     if (list.length !== filled.length || !putCards(localStorage, list)) return setError(tr("The cards could not be saved. The browser storage may be full."));
     done();
   }
@@ -592,6 +594,7 @@ function BulkForm({ subject, lecture, done }: { subject: string; lecture: string
       <div className="pr-pick">
         <label>{tr("Deck")}<input value={deck} onChange={e => setDeck(e.target.value)} required /></label>
         <LecturePick value={lec} set={setLec} />
+        <label>{tr("Book page (optional)")}<input type="number" inputMode="numeric" min={1} value={page} onChange={e => setPage(e.target.value)} /></label>
       </div>
       <label>{tr("Paste text or JSON")}<textarea rows={4} dir="auto" value={paste} onChange={e => setPaste(e.target.value)} onPaste={e => { const t = e.clipboardData.getData("text"); if (!paste.trim() && parseCards(t)) { e.preventDefault(); read(t); } }} placeholder={'front | back\nfront | back\n\n[{"front": "…", "back": "…"}]'} /></label>
       <div className="row">
