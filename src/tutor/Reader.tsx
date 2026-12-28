@@ -1969,9 +1969,13 @@ export default function Reader({
             <div className="race-done" role="status"><i aria-hidden="true" /><div><Flag aria-hidden="true" /><strong>{i18n("Finish line crossed!")}</strong><b dir="auto">{party.title}</b></div></div>
           </>}
           {Array.from({ length: pages }, (_, i) => i + 1).map(n => {
-            const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
+            const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom;
+            const sheet = { "data-page": n, className: "sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : ""), style: { width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties };
+            // A long book has hundreds of sheets: far ones stay empty boxes, or every page change would redraw them all and the scroll would stutter.
+            if (Math.abs(n - page) > 8 && typing?.page !== n) return <div {...sheet} key={n} />;
+            const here = onSheet(n);
             return (
-              <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
+              <div {...sheet} key={n}>
                 {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" style={atLine("s" + n + l.title)} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
                 {lectures.map((l, k) => { const key = `${file?.id}|${n}|${l.title}`; return l.to === n && !crossed.includes(key) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine("f" + n + l.title, clash(n, "f" + n + l.title) ? 62 : 22)}><button type="button" onClick={() => setParty({ key, title: l.title })}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button></div>; })}
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
