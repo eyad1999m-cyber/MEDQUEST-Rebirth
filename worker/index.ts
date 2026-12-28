@@ -53,6 +53,17 @@ async function notes(req: Request, env: Env): Promise<Response> {
   return box("student " + id).fetch("https://notes/", { method: "POST", body });
 }
 
+// The reader's natural voice (src/tutor/piper.ts), served from our own site: fetching it from Hugging Face failed on iPad.
+// Only these two files; the body is streamed through, never held here.
+const VOICE = "en_US-hfc_female-medium.onnx";
+async function voice(name: string) {
+  if (name !== VOICE && name !== VOICE + ".json") return new Response("Not found", { status: 404 });
+  const r = await fetch("https://huggingface.co/diffusionstudio/piper-voices/resolve/main/en/en_US/hfc_female/medium/" + name, { headers: { "Accept-Encoding": "identity" } });
+  if (!r.ok) return new Response("The voice file is not available", { status: 502 });
+  const size = r.headers.get("Content-Length");
+  return new Response(r.body, { headers: { "Content-Type": name.endsWith(".json") ? "application/json" : "application/octet-stream", "Cache-Control": "public, max-age=31536000", ...(size && { "Content-Length": size }), "X-Content-Type-Options": "nosniff" } });
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -62,6 +73,7 @@ export default {
       return Response.redirect(url.href, 301);
     }
     if (url.pathname === "/api/notes") return notes(req, env);
+    if (url.pathname.startsWith("/api/voice/") && req.method === "GET") return voice(url.pathname.slice("/api/voice/".length));
     if (url.pathname !== "/api/professor") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return json(405, { error: "POST only" });
     if (!env.GEMINI_API_KEY) return json(501, { error: "No GEMINI_API_KEY secret on the Worker." });
