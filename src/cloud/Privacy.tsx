@@ -88,7 +88,7 @@ export function Privacy({ changed }: { changed: () => void }) {
         </div>
       </fieldset>
       <fieldset className="privacy-row">
-        <legend><b>{tr("Global leaderboard")}</b><small>{tr("Every student is on the board. Hidden, you show as a black Doctor with no name or Player ID")}</small></legend>
+        <legend><b>{tr("Global leaderboard")}</b><small>{tr("Every student who studied is on the board. Hidden, you show as a black Doctor with no name or Player ID")}</small></legend>
         <div className="privacy-choices">
           <button type="button" aria-pressed={settings.show_ranking} onClick={() => save({ show_ranking: true })}>{tr("Show me")}</button>
           <button type="button" aria-pressed={!settings.show_ranking} onClick={() => save({ show_ranking: false })}>{tr("Hide me")}</button>

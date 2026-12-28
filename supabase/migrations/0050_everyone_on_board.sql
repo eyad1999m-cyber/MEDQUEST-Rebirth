@@ -1,4 +1,4 @@
--- Every student is on the global leaderboard. Who hides their name (hide_name) or hides from the ranking
+-- Every student with at least 1 minute of study in the period is on the global leaderboard (I always see myself). Who hides their name (hide_name) or hides from the ranking
 -- (show_ranking off) shows as "Doctor": no name, Player ID, look or id reach other students.
 -- Apply after 0049. Rollback: supabase/rollback/0050_everyone_on_board.sql (back to 0040).
 create or replace function public.global_leaderboard(period text)
@@ -21,6 +21,7 @@ language sql stable security definer set search_path = '' as $$
     where p.full_name is not null and not public.is_blocked(auth.uid(), p.id)
   ), ranked as (
     select s.*, rank() over (order by s.value desc, s.study_minutes desc) as rank from scored s
+    where s.study_minutes >= 1 or s.id = auth.uid()
   )
   select case when masked then null else r.id end,
     case when masked then null else r.student_no end,
