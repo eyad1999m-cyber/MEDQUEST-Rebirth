@@ -214,11 +214,11 @@ function followReviews(before: Plan, after: Plan): Plan {
   return { ...after, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
 }
 /** For plans with autoSpread: moves what is left over from earlier days into the coming days, once. Null when nothing changed. */
-export function autoSpreadPlans(plans: Plan[], sessions: { topic: string; completedAt: number }[], day: string): Plan[] | null {
+export function autoSpreadPlans(plans: Plan[], sessions: { topic: string; completedAt: number }[], day: string, seen?: PageSeen): Plan[] | null {
   let changed = false;
   const out = plans.map((raw) => {
     if (!raw.autoSpread || raw.examDate < day) return raw;
-    const p = tickFromSessions(raw, sessions), offer = spreadBacklog(p, day);
+    const p = tickFromSessions(raw, sessions, seen), offer = spreadBacklog(p, day);
     if (!offer.moves.length) return raw;
     changed = true;
     return { ...applyMoves(p, offer.moves), moved: { day, n: new Set(offer.moves.map((m) => m.taskId)).size } };
@@ -260,13 +260,25 @@ export function writePlans(plans: Plan[], storage: Pick<Storage, "setItem"> = lo
   try { storage.setItem(KEY, JSON.stringify(plans)); return true; } catch { return false; }
 }
 
-/** Ticks the first open task of the same topic on the day a Focus Lab session on that topic was finished. */
-export function tickFromSessions(plan: Plan, sessions: { topic: string; completedAt: number }[]): Plan {
-  const tasks = plan.tasks.map(t => ({ ...t }));
+/** Seconds kept per page of a book (fileId -> page -> seconds). */
+export type PageSeen = (fileId: string) => Record<number, number>;
+const READ_SECONDS = 30; // a page counts as read after 30 seconds, as in the reader
+/** Ticks work that was really done. A study task of a lecture with pages is done when the reader kept 30 seconds on every one of its pages
+ *  (never ahead of today). A finished Focus Lab session on the lecture ticks the first open task of that day that is not a paged study task
+ *  (a lecture with no pages has no tracker, so its session still ticks its first open task). */
+export function tickFromSessions(plan: Plan, sessions: { topic: string; completedAt: number }[], seen?: PageSeen): Plan {
+  const tasks = plan.tasks.map(t => ({ ...t })), now = dayKey(new Date());
   let changed = false;
+  const pagesRead = (t: Task): boolean | null => {
+    const topic = plan.topics.find(x => x.id === t.topicId), pg = taskPages(plan, t);
+    if (!seen || !topic?.fileId || !pg.length) return null;
+    const secs = seen(topic.fileId);
+    return pg.every(([a, b]) => { for (let n = a; n <= b; n++) if (!((secs[n] ?? 0) >= READ_SECONDS)) return false; return true; });
+  };
+  for (const t of tasks) if (!t.done && t.day <= now && pagesRead(t) === true) { t.done = true; changed = true; }
   for (const s of sessions) {
     const day = dayKey(new Date(s.completedAt)), ids = plan.topics.filter(t => t.title.trim().toLowerCase() === s.topic.trim().toLowerCase()).map(t => t.id);
-    const task = tasks.find(t => !t.done && t.day === day && ids.includes(t.topicId));
+    const task = tasks.find(t => !t.done && t.day === day && ids.includes(t.topicId) && pagesRead(t) === null);
     if (task) { task.done = true; changed = true; }
   }
   return changed ? { ...plan, tasks } : plan;

@@ -1,5 +1,6 @@
 // The notes a device should show in the coming days, worked out here and kept by the server (worker/notes.ts), which can reach a closed app.
 import type { LabRun } from "../focus/labRun.ts";
+import { readPageTimes } from "../bookTopics.ts";
 import { dayKey, type Plan } from "../planner/plan.ts";
 import type { Card } from "../practice/cards.ts";
 import { dueSummary, type Reminder } from "../practice/reminders.ts";
@@ -28,7 +29,7 @@ export function upcoming({ plans, samples, planAt, cards, reminder, run }: Now, 
   if (run?.end && run.end > now.getTime()) jobs.push({ at: Math.round(run.end / 1000) * 1000, tag: "lab-timer", title: tr("Focus session finished"), body: `${run.session.subject} · ${run.session.topic}`.slice(0, 300), hash: "#focus-lab" });
   for (let d = 0; d < DAYS; d++) {
     if (/^\d\d:\d\d$/.test(planAt) && at(d, planAt) > now) {
-      const due = planDue(plans, samples, dayKey(at(d, planAt))).filter((p) => p.tasks.length || (!d && p.missed));
+      const due = planDue(plans, samples, dayKey(at(d, planAt)), readPageTimes).filter((p) => p.tasks.length || (!d && p.missed));
       if (due.length) jobs.push({ at: +at(d, planAt), tag: "plan", title: `${tr("Study Plan")}: ${due[0].exam}`.slice(0, 150), body: planBody(due, tr), hash: "#study-plan" });
     }
     const when = at(d, reminder.time || CARDS_AT);

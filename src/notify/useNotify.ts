@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { readSamples } from "../focus/samples";
+import { readPageTimes } from "../bookTopics";
 import { autoSpreadPlans, readPlans, today, writePlans } from "../planner/plan";
 import { readLog } from "../stats";
 import { bonusId, missions, readClaimed } from "../missions/missions";
@@ -46,9 +47,9 @@ function useWatch<T>(read: () => T, start: T, events: string[]) {
 export function usePlanDue(ring: () => void): PlanDue[] {
   // Nothing is told before the student's reminder time of the day (none set: as soon as the site is open).
   const due = useWatch(() => {
-    const plans = readPlans(), samples = readSamples(localStorage), moved = autoSpreadPlans(plans, samples, today());
+    const plans = readPlans(), samples = readSamples(localStorage), moved = autoSpreadPlans(plans, samples, today(), readPageTimes);
     if (moved) writePlans(moved);
-    return remindReached(readRemind()) ? planDue(moved ?? plans, samples, today()) : [];
+    return remindReached(readRemind()) ? planDue(moved ?? plans, samples, today(), readPageTimes) : [];
   }, [], [REMIND_EVENT]);
   useEffect(() => {
     if (!due.length || readTold().plan === today()) return;

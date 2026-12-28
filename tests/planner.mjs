@@ -378,3 +378,17 @@ PDF(133-135)`);
   assert.equal(r.tasks.filter((t) => t.topicId === "N").map((t) => t.day + ":" + t.minutes).join(), "2027-01-02:20,2027-01-03:30"); // 20 min fit on day 1, the rest goes on
   assert.equal(placeNew(r, ["N"], "2027-01-02").tasks.length, r.tasks.length); // nothing left to place
 }
+{
+  const { tickFromSessions, dayKey } = await import("../src/planner/plan.ts");
+  const day = dayKey(new Date()), at = Date.now();
+  const mk = (id, minutes) => ({ id, topicId: "T", day, kind: "study", minutes });
+  const plan = { id: "P", exam: "E", examDate: "2999-01-01", start: day, dailyMinutes: 240, offDays: [], revisionShare: 0, mode: "manual",
+    topics: [{ id: "T", title: "L33", minutes: 20, fileId: "f", from: 105, to: 132, ranges: [[105, 106], [124, 127], [132, 132]] }], tasks: [mk("a", 3), mk("b", 11), mk("c", 6)] };
+  // pages 105 and 106 read for 40 s each: only part a (p.105) is done; three Focus Lab sessions tick nothing more
+  const seen = () => ({ 105: 40, 106: 40 });
+  const out = tickFromSessions(plan, [{ topic: "L33", completedAt: at }, { topic: "L33", completedAt: at }, { topic: "L33", completedAt: at }], seen);
+  assert.deepEqual(out.tasks.map((t) => !!t.done), [true, false, false]);
+  const all = tickFromSessions(plan, [], () => Object.fromEntries([105, 106, 124, 125, 126, 127, 132].map((n) => [n, 31])));
+  assert.deepEqual(all.tasks.map((t) => !!t.done), [true, true, true]);
+  assert.equal(tickFromSessions(plan, [], () => ({ 105: 10, 106: 10 })).tasks.some((t) => t.done), false); // under 30 s is a skim
+}

@@ -1,5 +1,5 @@
 // What the Study Plan has to say in the bell: today's open tasks and the days that were left unfinished.
-import { backlog, daysBetween, tickFromSessions, type Plan, type TaskKind } from "../planner/plan.ts";
+import { backlog, daysBetween, tickFromSessions, type PageSeen, type Plan, type TaskKind } from "../planner/plan.ts";
 
 /** The time of day ("HH:MM") the student wants the plan reminder; "" = as soon as the site is open. */
 export const remindKey = "medquest.planner.remind.v1", REMIND_EVENT = "medquest:plan-remind";
@@ -9,9 +9,9 @@ export const remindReached = (t: string, now = new Date()) => !/^\d\d:\d\d$/.tes
 
 export type PlanDue = { id: string; exam: string; daysLeft: number; tasks: { title: string; kind: TaskKind; minutes: number }[]; minutes: number; missed: number; missedDays: number; moved: number };
 /** Plans whose exam has not passed and that have something open. Finished Focus Lab sessions count as done, as on the Study Plan page. */
-export function planDue(plans: Plan[], sessions: { topic: string; completedAt: number }[], today: string): PlanDue[] {
+export function planDue(plans: Plan[], sessions: { topic: string; completedAt: number }[], today: string, seen?: PageSeen): PlanDue[] {
   return plans.filter((p) => p.examDate >= today).flatMap((raw) => {
-    const p = tickFromSessions(raw, sessions), late = backlog(p, today), open = p.tasks.filter((t) => t.day === today && !t.done);
+    const p = tickFromSessions(raw, sessions, seen), late = backlog(p, today), open = p.tasks.filter((t) => t.day === today && !t.done);
     const moved = p.moved?.day === today ? p.moved.n : 0;
     if (!open.length && !late.length && !moved) return [];
     return [{

@@ -65,7 +65,7 @@ export default function Planner() {
       let samples: Sample[] = [];
       try { samples = readSamples(localStorage); } catch { return; }
       setSessions(samples);
-      const current = readPlans(), ticked = current.map(p => tickFromSessions(p, samples)), next = autoSpreadPlans(ticked, samples, today()) ?? ticked;
+      const current = readPlans(), ticked = current.map(p => tickFromSessions(p, samples, readPageTimes)), next = autoSpreadPlans(ticked, samples, today(), readPageTimes) ?? ticked;
       if (next.some((p, i) => p !== current[i])) writePlans(next);
       setPlans(next);
     };
