@@ -827,9 +827,13 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 .race-line.finish span small { color: #f5d77a; }
 .race-line :is(span, button) b { font-size: 10px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .race-line button { pointer-events: auto; min-height: 0; cursor: pointer; touch-action: manipulation; }
-.race-line.crossed { animation: race-cross .7s ease-in forwards; }
-.race-line.crossed button { pointer-events: none; }
-@keyframes race-cross { 35% { transform: scale(1.18); filter: brightness(1.6); } 100% { transform: scale(.2); opacity: 0; } }
+/* Crossed: the line dissolves from one side to the other and leaves as dust. */
+.race-line.crossed::before, .race-line.crossed::after { animation: race-fade 1.2s ease forwards; }
+.race-line.crossed button { pointer-events: none; -webkit-mask: linear-gradient(90deg, transparent 33%, #000 66%) 100% 0 / 300% 100%; mask: linear-gradient(90deg, transparent 33%, #000 66%) 100% 0 / 300% 100%; animation: race-dissolve 1.4s linear forwards; }
+.race-line > i { position: absolute; border-radius: 50%; opacity: 0; animation: race-dust .9s ease-out forwards; }
+@keyframes race-fade { to { opacity: 0; } }
+@keyframes race-dissolve { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes race-dust { 10% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.3); } }
 /* The end of the race: bunting across the top and a chequered card in the middle. */
 .race-done { position: fixed; inset: 0; z-index: 81; pointer-events: none; display: grid; place-items: center; padding: 24px; animation: race-leave 5s forwards; }
 .race-done > i { position: absolute; top: 84px; left: 0; right: 0; height: 34px; background: linear-gradient(135deg, #ffcf5e 25%, transparent 25%) 0 0 / 34px 68px, linear-gradient(225deg, #38dfef 25%, transparent 25%) 0 0 / 34px 68px, linear-gradient(135deg, #3ee6a0 25%, transparent 25%) 17px 0 / 34px 68px, linear-gradient(225deg, #ff7a8a 25%, transparent 25%) 17px 0 / 34px 68px; border-top: 3px solid #f4efe2; animation: race-drop .6s ease-out; }
@@ -843,4 +847,4 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 @keyframes race-drop { from { transform: translateY(-100%); } }
 @keyframes race-pop { from { transform: scale(.3); opacity: 0; } }
 @keyframes race-leave { 85% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .race-line.crossed, .race-done > i, .race-done > div { animation: none; } .race-line.crossed { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .race-line.crossed *, .race-line.crossed::before, .race-line.crossed::after, .race-done > i, .race-done > div { animation: none; } .race-line.crossed { opacity: 0; } }

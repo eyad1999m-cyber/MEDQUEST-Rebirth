@@ -157,6 +157,8 @@ const copyLater = (type: string, data: Promise<Blob>) => navigator.clipboard.wri
 /** The list's sections: covers are drawings with their own section, and highlighter strokes belong with the highlights. */
 type Chip = Kind | "cover";
 const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool === "cover" ? "cover" : a.tool === "marker" ? "highlight" : "drawing");
+/** The specks a dissolving finish line breaks into, swept left to right with it. */
+const dust = Array.from({ length: 90 }, (_, i) => { const x = i / 90, r = (i * 37 % 17) / 17, q = (i * 53 % 23) / 23; return <i key={i} style={{ left: 8 + x * 84 + "%", top: `calc(50% + ${(q - 0.5) * 24}px)`, width: 2 + r * 4, height: 2 + r * 4, background: ["#f5d77a", "#2dd4bf", "#a78bfa", "#0c1424"][i % 4], animationDelay: x * 1.1 + r * 0.15 + "s", "--dx": 10 + q * 40 + "px", "--dy": -(14 + r * 46) + "px" } as React.CSSProperties} />; });
 const CROSSED = "medquest.finish.crossed.v1";
 const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
 
@@ -546,11 +548,13 @@ export default function Reader({
   const [crossed, setCrossed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(CROSSED) || "[]"); } catch { return []; } });
   const [party, setParty] = useState<{ key: string; title: string }>();
   const nowhere = useRef<HTMLElement>(null);
+  const [falling, setFalling] = useState(false); // the line fades away first, then the decorations fall
   useEffect(() => {
+    setFalling(false);
     if (!party) return;
-    const done = setTimeout(() => setCrossed(c => { const next = [...c, party.key]; try { localStorage.setItem(CROSSED, JSON.stringify(next)); } catch { /* storage full or blocked: it returns next visit */ } return next; }), 700);
-    const end = setTimeout(() => setParty(undefined), 5000);
-    return () => { clearTimeout(done); clearTimeout(end); };
+    const fall = setTimeout(() => { setFalling(true); setCrossed(c => { const next = [...c, party.key]; try { localStorage.setItem(CROSSED, JSON.stringify(next)); } catch { /* storage full or blocked: it returns next visit */ } return next; }); }, 2100);
+    const end = setTimeout(() => setParty(undefined), 7100);
+    return () => { clearTimeout(fall); clearTimeout(end); };
   }, [party]);
   const started = useRef(false);
   useEffect(() => {
@@ -1964,7 +1968,7 @@ export default function Reader({
               </div>
             </div>
           )}
-          {party && <>
+          {party && falling && <>
             <Confetti key={party.key} target={nowhere} className="race" />
             <div className="race-done" role="status"><i aria-hidden="true" /><div><Flag aria-hidden="true" /><strong>{i18n("Finish line crossed!")}</strong><b dir="auto">{party.title}</b></div></div>
           </>}
@@ -1977,7 +1981,7 @@ export default function Reader({
             return (
               <div {...sheet} key={n}>
                 {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" style={atLine("s" + n + l.title)} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
-                {lectures.map((l, k) => { const key = `${file?.id}|${n}|${l.title}`; return l.to === n && !crossed.includes(key) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine("f" + n + l.title, clash(n, "f" + n + l.title) ? 62 : 22)}><button type="button" onClick={() => setParty({ key, title: l.title })}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button></div>; })}
+                {lectures.map((l, k) => { const key = `${file?.id}|${n}|${l.title}`; return l.to === n && !crossed.includes(key) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine("f" + n + l.title, clash(n, "f" + n + l.title) ? 62 : 22)}><button type="button" onClick={() => setParty({ key, title: l.title })}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button>{party?.key === key && dust}</div>; })}
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
