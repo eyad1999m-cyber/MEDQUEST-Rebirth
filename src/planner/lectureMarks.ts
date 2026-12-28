@@ -15,3 +15,14 @@ export function lectureMarks(fileId?: string): LectureMark[] {
     return out;
   } catch { return []; }
 }
+
+/** A line of a page's text and how far down the page it sits (0 top, 1 bottom). */
+export type PageLine = { text: string; y: number };
+const plain = (s: string) => s.toLowerCase().replace(/y/g, "i").replace(/[^\p{L}]+/gu, " ").trim(); // books and titles differ on "dystocia" / "distocia"
+const names = (title: string) => title.replace(/^\s*L\s*\d+\s*[.:)-]?/i, "").split(/[,&;\/]|\band\b/i).map(plain).filter(x => x.length >= 4);
+/** Where on the page a lecture's own heading is: a short line in capitals that says one of the names in its title. */
+export function headingAt(lines: PageLine[], title: string): number | undefined {
+  const own = names(title);
+  const hit = lines.filter(l => l.text === l.text.toUpperCase() && own.some(n => (" " + plain(l.text) + " ").includes(" " + n + " ") && plain(l.text).length <= n.length + 12));
+  return hit.length ? Math.min(...hit.map(l => l.y)) : undefined;
+}
