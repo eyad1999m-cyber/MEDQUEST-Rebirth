@@ -6,7 +6,7 @@ type Piece = { x: number; y: number; vx: number; vy: number; a: number; va: numb
 const colors = ["#ffcf5e", "#38dfef", "#3ee6a0", "#7c5cff", "#ff7a8a"], flat = 3, gravity = 1500;
 
 /** Falls over the whole page, but lets every click through. target is the card the pieces land on. */
-export function Confetti({ target, count = 170 }: { target: RefObject<HTMLElement | null>; count?: number }) {
+export function Confetti({ target, count = 170, className = "" }: { target: RefObject<HTMLElement | null>; count?: number; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = canvas.current!, ctx = cv.getContext("2d")!;
@@ -70,5 +70,5 @@ export function Confetti({ target, count = 170 }: { target: RefObject<HTMLElemen
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); removeEventListener("pointermove", move); };
   }, [target, count]);
-  return <canvas ref={canvas} className="confetti-fall" aria-hidden="true" />;
+  return <canvas ref={canvas} className={"confetti-fall " + className} aria-hidden="true" />;
 }

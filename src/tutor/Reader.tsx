@@ -2,6 +2,7 @@ import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNa
 import { HomeSteps } from "../guide/HomeScreen";
 import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
+import { Confetti } from "../Confetti";
 import { headingAt, lectureMarks, type PageLine } from "../planner/lectureMarks";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -156,6 +157,7 @@ const copyLater = (type: string, data: Promise<Blob>) => navigator.clipboard.wri
 /** The list's sections: covers are drawings with their own section, and highlighter strokes belong with the highlights. */
 type Chip = Kind | "cover";
 const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool === "cover" ? "cover" : a.tool === "marker" ? "highlight" : "drawing");
+const CROSSED = "medquest.finish.crossed.v1";
 const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
@@ -537,7 +539,19 @@ export default function Reader({
     })().catch(() => {});
     return () => { live = false; };
   }, [file, lectures]);
-  const atLine = (key: string) => (key in lineAt ? { top: `max(2px, calc(${(lineAt[key] * 100).toFixed(2)}% - 22px))`, bottom: "auto" } : undefined);
+  const atLine = (key: string, up = 22) => (key in lineAt ? { top: `max(2px, calc(${(lineAt[key] * 100).toFixed(2)}% - ${up}px))`, bottom: "auto" } : undefined);
+  // A finish that shares its spot with the next lecture's start moves up, so both pills show.
+  const clash = (n: number, key: string) => key in lineAt && lectures.some(o => o.from === n && Math.abs((lineAt["s" + n + o.title] ?? -1) - lineAt[key]) < 0.03);
+  // A tapped finish line is celebrated once, then stays away on this device.
+  const [crossed, setCrossed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(CROSSED) || "[]"); } catch { return []; } });
+  const [party, setParty] = useState<{ key: string; title: string }>();
+  const nowhere = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!party) return;
+    const done = setTimeout(() => setCrossed(c => { const next = [...c, party.key]; try { localStorage.setItem(CROSSED, JSON.stringify(next)); } catch { /* storage full or blocked: it returns next visit */ } return next; }), 700);
+    const end = setTimeout(() => setParty(undefined), 5000);
+    return () => { clearTimeout(done); clearTimeout(end); };
+  }, [party]);
   const started = useRef(false);
   useEffect(() => {
     refreshFiles();
@@ -1950,12 +1964,16 @@ export default function Reader({
               </div>
             </div>
           )}
+          {party && <>
+            <Confetti key={party.key} target={nowhere} className="race" />
+            <div className="race-done" role="status"><i aria-hidden="true" /><div><Flag aria-hidden="true" /><strong>{i18n("Finish line crossed!")}</strong><b dir="auto">{party.title}</b></div></div>
+          </>}
           {Array.from({ length: pages }, (_, i) => i + 1).map(n => {
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
             return (
               <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
                 {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" style={atLine("s" + n + l.title)} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
-                {lectures.map((l, k) => l.to === n && <div key={"f" + k} className="race-line finish" style={atLine("f" + n + l.title)} aria-hidden="true"><span><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></span></div>)}
+                {lectures.map((l, k) => { const key = `${file?.id}|${n}|${l.title}`; return l.to === n && !crossed.includes(key) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine("f" + n + l.title, clash(n, "f" + n + l.title) ? 62 : 22)}><button type="button" onClick={() => setParty({ key, title: l.title })}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button></div>; })}
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
