@@ -70,6 +70,7 @@
 .pl-table .pl-topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-table .pl-min { width: 92px; text-align: right; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pl-table .pl-acts { width: 240px; text-align: right; white-space: nowrap; }
+@media (pointer: coarse) { .pl-table .pl-acts { width: 320px; } }
 .pl-table tr.done .pl-topic { text-decoration: line-through; color: var(--muted); }
 .pl-table button { padding: 4px; border: 0; vertical-align: middle; }
 .pl-table input[type="date"] { padding: 2px 4px; font-size: 12px; vertical-align: middle; }
@@ -319,7 +320,7 @@
 
 /* Task rows stack (topic on its own line) when the agenda column is narrow, whatever the screen width. */
 .pl-agenda { container-type: inline-size; }
-@container (max-width: 640px) {
+@container (max-width: 800px) {
   .pl-table, .pl-table tbody { display: block; }
   .pl-table tr { display: grid; grid-template-columns: 58px auto 1fr auto; align-items: center; border-top: 1px solid var(--line); padding: 4px 0; }
   .pl-table td { border: 0; width: auto !important; }
