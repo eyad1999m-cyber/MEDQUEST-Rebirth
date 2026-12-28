@@ -13,7 +13,7 @@ import { FREE_DAILY, freeUsed } from "../tutor/aiAccount";
 import { readSamples, type Sample } from "../focus/samples";
 import {
   addDays, buildPlan, covered, daysBetween, MINUTES_PER_PAGE, newId, parseDay, readPlans, replan, studyDays, tickFromSessions, today, writePlans,
-  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, moveTask, taskPages, autoSpreadPlans, placeNew, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
+  PLAN_FOCUS, focused, learnedPace, measuredPace, parseReviewDays, REVIEW_AFTER, backlog, spreadBacklog, applyMoves, placeTopic, unplaced, moveTask, taskPages, autoSpreadPlans, alignReviews, placeNew, type Move, type Plan, type PlanFocus, type PlanTopic, type Task,
 } from "./plan";
 import { addReviews, reviewIdeas, topicReading, type Idea } from "./plan";
 import { cleanTitle, markKey, readMarks } from "../studies/progress";
@@ -65,7 +65,7 @@ export default function Planner() {
       let samples: Sample[] = [];
       try { samples = readSamples(localStorage); } catch { return; }
       setSessions(samples);
-      const current = readPlans(), ticked = current.map(p => tickFromSessions(p, samples, readPageTimes)), next = autoSpreadPlans(ticked, samples, today(), readPageTimes) ?? ticked;
+      const current = readPlans(), ticked = current.map(p => alignReviews(tickFromSessions(p, samples, readPageTimes), today())), next = autoSpreadPlans(ticked, samples, today(), readPageTimes) ?? ticked;
       if (next.some((p, i) => p !== current[i])) writePlans(next);
       setPlans(next);
     };

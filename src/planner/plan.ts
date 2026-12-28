@@ -201,17 +201,25 @@ export function spreadBacklog(plan: Plan, from: string): { moves: Move[]; left: 
 
 /** Moves part (or all) of tasks to other days; what is not moved stays where it was. */
 const lastStudyDay = (tasks: Task[], topicId: string) => tasks.filter((x) => x.topicId === topicId && x.kind === "study").reduce((m, x) => (x.day > m ? x.day : m), "");
-/** After a lecture's last study day moved, its open reviews follow by the same distance (never before the day after it, never on or past the exam). */
+/** Puts each lecture's open reviews where the rule says: its last study day plus the plan's review gaps (3 days by default), never past the day before the exam.
+ *  Reviews the student placed by hand stay unless `force`. Targets before `from` are left alone. */
+export function alignReviews(plan: Plan, from: string, topicIds?: Set<string>, force = false): Plan {
+  const gaps = plan.reviewAfter ?? REVIEW_AFTER, last = addDays(plan.examDate, -1), where = new Map<string, string>(), byTopic = new Map<string, Task[]>();
+  for (const x of plan.tasks) if (x.kind === "review" && !x.done && (force || !x.pinned) && (!topicIds || topicIds.has(x.topicId))) byTopic.set(x.topicId, [...(byTopic.get(x.topicId) ?? []), x]);
+  for (const [topicId, list] of byTopic) {
+    const done = lastStudyDay(plan.tasks, topicId);
+    if (!done) continue;
+    list.sort((a, b) => a.day.localeCompare(b.day)).slice(0, gaps.length).forEach((x, i) => {
+      const d = addDays(done, gaps[i]), target = d > last ? last : d;
+      if (target >= from && target !== x.day) where.set(x.id, target);
+    });
+  }
+  return where.size ? { ...plan, tasks: plan.tasks.map((x) => (where.has(x.id) ? { ...x, day: where.get(x.id)! } : x)).sort((a, b) => a.day.localeCompare(b.day)) } : plan;
+}
+/** After a lecture's last study day moved, its reviews go with it (3 days after the new last day). */
 function followReviews(before: Plan, after: Plan): Plan {
-  const last = addDays(after.examDate, -1);
-  const tasks = after.tasks.map((x) => {
-    if (x.kind !== "review" || x.done) return x;
-    const o = lastStudyDay(before.tasks, x.topicId), n = lastStudyDay(after.tasks, x.topicId);
-    if (!o || !n || o === n || x.day < o) return x;
-    const d = addDays(x.day, daysBetween(o, n)), min = addDays(n, 1);
-    return { ...x, day: d < min ? min : d > last ? last : d };
-  });
-  return { ...after, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
+  const moved = new Set(after.topics.map((t) => t.id).filter((id) => lastStudyDay(before.tasks, id) !== lastStudyDay(after.tasks, id)));
+  return moved.size ? alignReviews(after, "", moved, true) : after;
 }
 /** For plans with autoSpread: moves what is left over from earlier days into the coming days, once. Null when nothing changed. */
 export function autoSpreadPlans(plans: Plan[], sessions: { topic: string; completedAt: number }[], day: string, seen?: PageSeen): Plan[] | null {

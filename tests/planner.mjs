@@ -409,3 +409,14 @@ PDF(133-135)`);
   const parts = one.tasks.map((t) => lab(one, t));
   assert.equal(parts[0].split("-")[0], "10"); assert.ok(parts.every((p) => p)); assert.equal(parts[2].split("-")[1], "19");
 }
+
+{
+  const { alignReviews } = await import("../src/planner/plan.ts");
+  const mk = (id, day, kind, extra = {}) => ({ id, topicId: "T", day, kind, minutes: 10, ...extra });
+  const plan = { id: "P", exam: "E", examDate: "2999-01-30", start: "2999-01-01", dailyMinutes: 240, offDays: [], revisionShare: 0, mode: "manual", topics: [{ id: "T", title: "L34", minutes: 20 }],
+    tasks: [mk("a", "2999-01-02", "study"), mk("b", "2999-01-04", "study"), mk("r", "2999-01-20", "review")] };
+  assert.equal(alignReviews(plan, "2999-01-01").tasks.find((t) => t.id === "r").day, "2999-01-07"); // far away: back to 3 days after the last study day
+  const mine = { ...plan, tasks: plan.tasks.map((t) => (t.id === "r" ? { ...t, pinned: true } : t)) };
+  assert.equal(alignReviews(mine, "2999-01-01"), mine); // placed by hand: left alone
+  assert.equal(alignReviews({ ...plan, tasks: plan.tasks.map((t) => (t.id === "r" ? { ...t, done: true } : t)) }, "2999-01-01").tasks.find((t) => t.id === "r").day, "2999-01-20"); // done: kept
+}
