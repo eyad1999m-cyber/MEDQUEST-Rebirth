@@ -19,7 +19,7 @@ import {
   type StudySession,
 } from "./samples";
 import { machineLayers } from "./calibration";
-import { listBooks, PAGE_READ, type Book } from "../bookTopics";
+import { lessonPage, listBooks, PAGE_READ, readPageSeen, type Book } from "../bookTopics";
 import { LAB_RUN, labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
 import { roomStatusKey, SESSION_DONE } from "../cloud/requests";
 import { readSound, soundChanged, startAlarm, writeSound } from "../cloud/roomSound";
@@ -194,6 +194,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   sessionRef.current = session;
   const timerRef = useRef(timer);
   timerRef.current = timer;
+  const planned = useRef<{ topic: string; pages: [number, number][] } | null>(null);
   useEffect(() => {
     const onPlan = (e: Event) => {
       if (sessionRef.current) return;
@@ -203,6 +204,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
       setTopicId(b?.topics.some(t => t.id === p.ref) ? p.ref! : "");
       subjectSet(p.subject.slice(0, 80));
       topicSet(p.topic.slice(0, 120));
+      planned.current = { topic: p.topic.slice(0, 120), pages: p.pages ?? [] };
       duration(String(Math.min(720, Math.max(1, Math.round(p.minutes)))));
       keepGoingSet(true);
     };
@@ -352,7 +354,12 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     angle.current = 180; // the sample goes in at the front
     transition.current = setTimeout(() => closeLid(() => {
       timer.start(+minutes * 60000, 0);
-      if (openLesson && book) openBook(book.fileId, chosenTopic?.from);
+      if (openLesson && book) {
+        // A task from the Study Plan has its own pages, as long as the student did not pick another topic since.
+        const own = planned.current?.topic === topic ? planned.current.pages : [];
+        const pages: [number, number][] = own.length ? own : chosenTopic?.from ? [[chosenTopic.from, chosenTopic.to]] : [];
+        openBook(book.fileId, lessonPage(pages, readPageSeen(book.fileId)));
+      }
     }), 1050);
   }
   // The student's own press on Start: a NOOR reminder may come first. Sessions that start by themselves never wait for one.

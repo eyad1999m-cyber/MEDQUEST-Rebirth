@@ -9,7 +9,8 @@ export function lectureMarks(fileId?: string): LectureMark[] {
     for (const p of plans) for (const t of p.topics ?? []) {
       if (t.fileId !== fileId) continue;
       const r = t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to] as [number, number]] : [];
-      if (r.length) out.push({ title: t.title, from: Math.min(...r.map(x => x[0])), to: Math.max(...r.map(x => x[1])) });
+      // a lecture in separate parts of the book gets a start and a finish on each part
+      for (const [from, to] of r) out.push({ title: t.title, from, to });
     }
     return out;
   } catch { return []; }
