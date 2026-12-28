@@ -25,6 +25,7 @@ import { saveLayout, toggle, useLayout } from "./menuLayout";
 import { FocusSound } from "./cloud/FocusSound";
 import { HeaderAvatar } from "./avatar/Portrait";
 import { level } from "./wallet";
+import { useGiftClock } from "./dailyGift";
 import MissionsPage from "./missions/Missions.tsx";
 import Inventory, { CoinGain, DrinkChip, PillChip } from "./missions/Drinks";
 import ShopPage, { WornFrame } from "./shop/ShopPage";
@@ -110,7 +111,7 @@ function OfflineNote({ page }: { page: string }) {
   return <p className="offline-note" role="status">{needsNet.includes(page) ? t("This page needs the internet.") : page === "Professor AI" ? t("No internet. Your books still open, but Professor AI's answers need the internet.") : t("No internet. Your progress is saved on this device and goes to your account when the internet is back.")}</p>;
 }
 
-function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
+function App() { useLang(); useGiftClock(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
   usePush();
   const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext);

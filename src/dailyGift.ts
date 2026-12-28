@@ -39,9 +39,15 @@ export function useGift() {
   const [gift, setGift] = useState(() => readGift(localStorage));
   useEffect(() => {
     const read = () => setGift(readGift(localStorage));
-    const timer = setInterval(() => { if (document.visibilityState === "visible") tickGift(localStorage); }, 1000);
     window.addEventListener(changed, read);
-    return () => { clearInterval(timer); window.removeEventListener(changed, read); };
+    return () => window.removeEventListener(changed, read);
   }, []);
   return { gift, claim: () => claimGift(localStorage) };
+}
+// Mounted once in the app shell, so the 5 minutes count on any page, not only while the Dashboard is open.
+export function useGiftClock() {
+  useEffect(() => {
+    const timer = setInterval(() => { if (document.visibilityState === "visible") tickGift(localStorage); }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 }
