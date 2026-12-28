@@ -625,7 +625,8 @@ export default function Reader({
       scrolledAt = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        if (pendingGo.current !== null) return;
+        // A hidden reader measures every page at 0: that read as "at the end" and lost the place.
+        if (pendingGo.current !== null || !el.clientHeight) return;
         const sheets = el.querySelectorAll<HTMLElement>(".sheet");
         if (!sheets.length) return;
         const y = el.scrollTop + el.clientHeight * 0.3;
@@ -637,7 +638,17 @@ export default function Reader({
       });
     };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => { cancelAnimationFrame(raf); el.removeEventListener("scroll", onScroll); };
+    // Shown again after being hidden: go back to the same spot, some browsers forget it.
+    let gone = false;
+    const shown = new ResizeObserver(() => {
+      if (!el.clientHeight) { gone = true; return; }
+      if (!gone) return;
+      gone = false;
+      const s = el.querySelector<HTMLElement>(`.sheet[data-page="${anchor.current.page}"]`);
+      if (s) el.scrollTop = s.offsetTop + anchor.current.frac * s.offsetHeight;
+    });
+    shown.observe(el);
+    return () => { cancelAnimationFrame(raf); shown.disconnect(); el.removeEventListener("scroll", onScroll); };
   }, [file]);
   // Zoom changes every page's height: stay at the same place on the same page.
   useLayoutEffect(() => {
