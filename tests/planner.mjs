@@ -344,8 +344,12 @@ PDF(133-135)`);
   assert.equal(pg(plan.tasks[2]), "");
   const moved = moveTask(plan, "b", "2027-01-10"), rv = moved.tasks.find((t) => t.id === "r");
   assert.equal(rv.day, "2027-01-13"); // the review keeps its 3 days after the last study task
-  const early = moveTask(plan, "a", "2027-01-04"); // not the last study task: the review stays
+  const early = moveTask(plan, "a", "2027-01-02"); // not the last study task and still before it: the review stays
   assert.equal(early.tasks.find((t) => t.id === "r").day, "2027-01-06");
+  const past = moveTask(plan, "a", "2027-01-08"); // the first part now ends the lecture: the review follows (last study day 01-03 -> 01-08)
+  assert.equal(past.tasks.find((t) => t.id === "r").day, "2027-01-11");
+  const today = moveTask(plan, "b", "2027-01-02"); // moved earlier: the review comes earlier too, never on the study day itself
+  assert.equal(today.tasks.find((t) => t.id === "r").day, "2027-01-05");
 }
 
 {

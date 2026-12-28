@@ -295,22 +295,11 @@ export function measuredPace(times: Record<number, number>, minutesPerPage: numb
   return { pages: m.length, minutes: Math.round(minutes * 10) / 10, pace: Math.round(Math.min(2.5, Math.max(0.5, minutes / minutesPerPage)) * 20) / 20 };
 }
 
-/** Moves a task to another day. A lecture's last study task takes its open reviews along, keeping their distance from it. */
+/** Moves a task to another day. Open reviews of its lecture follow the lecture's last study day by the same distance. */
 export function moveTask(plan: Plan, taskId: string, day: string): Plan {
   const t = plan.tasks.find((x) => x.id === taskId);
   if (!t || t.day === day) return plan;
-  const last = addDays(plan.examDate, -1), delta = daysBetween(t.day, day);
-  const studies = plan.tasks.filter((x) => x.topicId === t.topicId && x.kind === "study");
-  const lastStudy = t.kind === "study" && studies.every((x) => x.day <= t.day);
-  const tasks = plan.tasks.map((x) => {
-    if (x.id === t.id) return { ...x, day, pinned: true };
-    if (lastStudy && x.kind === "review" && x.topicId === t.topicId && !x.done && x.day >= t.day) {
-      const d = addDays(x.day, delta);
-      return { ...x, day: d > last ? last : d <= day ? addDays(day, 1) > last ? last : addDays(day, 1) : d, pinned: true };
-    }
-    return x;
-  });
-  return { ...plan, tasks: tasks.sort((a, b) => a.day.localeCompare(b.day)) };
+  return followReviews(plan, { ...plan, tasks: plan.tasks.map((x) => (x.id === taskId ? { ...x, day, pinned: true } : x)) });
 }
 
 /** The pages a study task covers: the lecture's pages are shared out over its study tasks in day order, by their minutes. [] when the lecture has no pages. */
