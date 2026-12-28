@@ -23,6 +23,11 @@ const names = (title: string) => title.replace(/^\s*L\s*\d+\s*[.:)-]?/i, "").spl
 /** Where on the page a lecture's own heading is: a short line in capitals that says one of the names in its title. */
 export function headingAt(lines: PageLine[], title: string): number | undefined {
   const own = names(title);
-  const hit = lines.filter(l => l.text === l.text.toUpperCase() && own.some(n => (" " + plain(l.text) + " ").includes(" " + n + " ") && plain(l.text).length <= n.length + 12));
+  // "THE AMNIOTIC FLUID" heads "Amniotic fluid disorders": two or more of a name's words, and nothing else.
+  const says = (text: string) => own.some(n => {
+    const t = " " + plain(text) + " ", words = plain(text).split(" ").filter(w => w !== "the");
+    return (t.includes(" " + n + " ") && plain(text).length <= n.length + 12) || (words.length > 1 && (" " + n + " ").includes(" " + words.join(" ") + " "));
+  });
+  const hit = lines.filter(l => l.text === l.text.toUpperCase() && says(l.text));
   return hit.length ? Math.min(...hit.map(l => l.y)) : undefined;
 }

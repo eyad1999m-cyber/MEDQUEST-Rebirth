@@ -3,7 +3,7 @@ import { HomeSteps } from "../guide/HomeScreen";
 import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
 import { Confetti } from "../Confetti";
-import { headingAt, lectureMarks, type PageLine } from "../planner/lectureMarks";
+import { headingAt, lectureMarks, type LectureMark, type PageLine } from "../planner/lectureMarks";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -159,6 +159,7 @@ type Chip = Kind | "cover";
 const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool === "cover" ? "cover" : a.tool === "marker" ? "highlight" : "drawing");
 /** The specks a dissolving finish line breaks into, swept left to right with it. */
 const dust = Array.from({ length: 90 }, (_, i) => { const x = i / 90, r = (i * 37 % 17) / 17, q = (i * 53 % 23) / 23; return <i key={i} style={{ left: 8 + x * 84 + "%", top: `calc(50% + ${(q - 0.5) * 24}px)`, width: 2 + r * 4, height: 2 + r * 4, background: ["#f5d77a", "#2dd4bf", "#a78bfa", "#0c1424"][i % 4], animationDelay: x * 1.1 + r * 0.15 + "s", "--dx": 10 + q * 40 + "px", "--dy": -(14 + r * 46) + "px" } as React.CSSProperties} />; });
+const markKey = (end: "s" | "f", l: LectureMark) => `${end}${l.from}-${l.to}|${l.title}`;
 const CROSSED = "medquest.finish.crossed.v1";
 const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
 
@@ -519,31 +520,46 @@ export default function Reader({
   }
   const lectures = useMemo(() => lectureMarks(file?.id), [file?.id, active]); // re-read when the student comes back to this page after editing a plan
   // A lecture starts at its own heading, and ends where another lecture's heading begins; without one, at the page's edge.
-  const [lineAt, setLineAt] = useState<Record<string, number>>({});
+  // The headings win over the typed page numbers when they are a page out.
+  const [lineAt, setLineAt] = useState<Record<string, { n: number; y: number }>>({});
   useEffect(() => {
     let live = true;
     setLineAt({});
     if (!file) return;
     void (async () => {
-      const out: Record<string, number> = {};
-      for (const l of lectures) for (const [end, n] of [["s", l.from], ["f", l.to]] as const) {
-        if (n > file.doc.numPages) continue;
-        const p = await file.doc.getPage(n), view = p.getViewport({ scale: 1 }), rows = new Map<number, PageLine>();
-        for (const i of (await p.getTextContent()).items) if ("str" in i && i.str.trim()) {
-          const key = Math.round(i.transform[5]), y = (view.convertToViewportPoint(i.transform[4], i.transform[5])[1] - i.height) / view.height;
-          rows.set(key, { text: (rows.get(key)?.text ?? "") + i.str, y });
+      const out: Record<string, { n: number; y: number }> = {}, read = new Map<number, PageLine[]>();
+      const linesOf = async (n: number) => {
+        if (n < 1 || n > file.doc.numPages) return [];
+        if (!read.has(n)) {
+          const p = await file.doc.getPage(n), view = p.getViewport({ scale: 1 }), rows = new Map<number, PageLine>();
+          for (const i of (await p.getTextContent()).items) if ("str" in i && i.str.trim()) {
+            const key = Math.round(i.transform[5]), y = (view.convertToViewportPoint(i.transform[4], i.transform[5])[1] - i.height) / view.height;
+            rows.set(key, { text: (rows.get(key)?.text ?? "") + i.str, y });
+          }
+          read.set(n, [...rows.values()]);
         }
-        const lines = [...rows.values()];
-        const at = end === "s" ? headingAt(lines, l.title) : lectures.filter(o => o.title !== l.title).map(o => headingAt(lines, o.title)).filter(y => y !== undefined && y > 0.12).sort((a, b) => a! - b!)[0];
-        if (at !== undefined) out[end + n + l.title] = at;
+        return read.get(n)!;
+      };
+      for (const l of lectures) {
+        for (const n of [l.from, l.from + 1, l.from - 1]) {
+          const y = headingAt(await linesOf(n), l.title);
+          if (y !== undefined) { out[markKey("s", l)] = { n, y }; break; }
+        }
+        // It ends where another lecture's heading begins, on its last page or the one after.
+        for (const n of [l.to, l.to + 1]) {
+          const lines = await linesOf(n);
+          const y = lectures.filter(o => o.title !== l.title).map(o => headingAt(lines, o.title)).filter(y => y !== undefined && y > 0.12).sort((a, b) => a! - b!)[0];
+          if (y !== undefined) { out[markKey("f", l)] = { n, y }; break; }
+        }
       }
       if (live) setLineAt(out);
     })().catch(() => {});
     return () => { live = false; };
   }, [file, lectures]);
-  const atLine = (key: string, up = 22) => (key in lineAt ? { top: `max(2px, calc(${(lineAt[key] * 100).toFixed(2)}% - ${up}px))`, bottom: "auto" } : undefined);
+  const markPage = (end: "s" | "f", l: LectureMark) => lineAt[markKey(end, l)]?.n ?? (end === "s" ? l.from : l.to);
+  const atLine = (key: string, up = 22) => (key in lineAt ? { top: `max(2px, calc(${(lineAt[key].y * 100).toFixed(2)}% - ${up}px))`, bottom: "auto" } : undefined);
   // A finish that shares its spot with the next lecture's start moves up, so both pills show.
-  const clash = (n: number, key: string) => key in lineAt && lectures.some(o => o.from === n && Math.abs((lineAt["s" + n + o.title] ?? -1) - lineAt[key]) < 0.03);
+  const clash = (key: string) => key in lineAt && lectures.some(o => { const s = lineAt[markKey("s", o)]; return s && s.n === lineAt[key].n && Math.abs(s.y - lineAt[key].y) < 0.03; });
   // A tapped finish line is celebrated once, then stays away on this device.
   const [crossed, setCrossed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(CROSSED) || "[]"); } catch { return []; } });
   const [party, setParty] = useState<{ key: string; title: string }>();
@@ -1980,8 +1996,8 @@ export default function Reader({
             const here = onSheet(n);
             return (
               <div {...sheet} key={n}>
-                {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" style={atLine("s" + n + l.title)} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
-                {lectures.map((l, k) => { const key = `${file?.id}|${n}|${l.title}`; return l.to === n && !crossed.includes(key) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine("f" + n + l.title, clash(n, "f" + n + l.title) ? 62 : 22)}><button type="button" onClick={() => setParty({ key, title: l.title })}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button>{party?.key === key && dust}</div>; })}
+                {lectures.map((l, k) => markPage("s", l) === n && <div key={"s" + k} className="race-line start" style={atLine(markKey("s", l))} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
+                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !crossed.includes(key) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 62 : 22)}><button type="button" onClick={() => setParty({ key, title: l.title })}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button>{party?.key === key && dust}</div>; })}
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
