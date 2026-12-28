@@ -159,6 +159,8 @@ const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool 
 /** The specks a dissolving finish line breaks into, swept left to right with it. */
 const dust = Array.from({ length: 90 }, (_, i) => { const x = i / 90, r = (i * 37 % 17) / 17, q = (i * 53 % 23) / 23; return <i key={i} style={{ left: 8 + x * 84 + "%", top: `calc(50% + ${(q - 0.5) * 24}px)`, width: 2 + r * 4, height: 2 + r * 4, background: ["#f5d77a", "#2dd4bf", "#a78bfa", "#0c1424"][i % 4], animationDelay: x * 1.1 + r * 0.15 + "s", "--dx": 10 + q * 40 + "px", "--dy": -(14 + r * 46) + "px" } as React.CSSProperties} />; });
 const markKey = (end: "s" | "f", l: LectureMark) => `${end}${l.from}-${l.to}|${l.title}`;
+/** Zoomed out, a pill carries only the lecture's number, so it fits in the page's margin beside the words. */
+const markName = (title: string, zoom: number) => (zoom < 1 ? title.match(/^\s*L\s*\d+/i)?.[0] ?? title.slice(0, 8) : title);
 const CROSSED = "medquest.finish.crossed.v1";
 const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
 
@@ -556,7 +558,7 @@ export default function Reader({
     return () => { live = false; };
   }, [file, lectures]);
   const markPage = (end: "s" | "f", l: LectureMark) => lineAt[markKey(end, l)]?.n ?? (end === "s" ? l.from : l.to);
-  const atLine = (key: string, up = 22) => (key in lineAt ? { top: `max(2px, calc(${(lineAt[key].y * 100).toFixed(2)}% - ${up}px))`, bottom: "auto" } : undefined);
+  const atLine = (key: string, up = 19) => (key in lineAt ? { top: `max(2px, calc(${(lineAt[key].y * 100).toFixed(2)}% - ${up}px * var(--k)))`, bottom: "auto" } : undefined);
   // A finish that shares its spot with the next lecture's start moves up, so both pills show.
   const clash = (key: string) => key in lineAt && lectures.some(o => { const s = lineAt[markKey("s", o)]; return s && s.n === lineAt[key].n && Math.abs(s.y - lineAt[key].y) < 0.03; });
   // A tapped finish line is celebrated once, then stays away on this device.
@@ -2002,12 +2004,14 @@ export default function Reader({
             const here = onSheet(n);
             return (
               <div {...sheet} key={n}>
-                {lectures.map((l, k) => markPage("s", l) === n && <div key={"s" + k} className="race-line start" style={atLine(markKey("s", l))} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
-                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !crossed.includes(key) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 62 : 22)}><button type="button" onClick={e => {
+                {lectures.map((l, k) => markPage("s", l) === n && <div key={"s" + k} className={"race-line start" + (zoom < 1 ? " compact" : "")} style={atLine(markKey("s", l))} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{markName(l.title, zoom)}</b></span></div>)}
+                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !(l.done && crossed.includes(key)) && <div key={"f" + k} className={"race-line finish" + (zoom < 1 ? " compact" : "") + (party?.key === key ? " crossed" : "") + (l.done ? "" : " locked")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 40 : 19)}><button type="button" onClick={e => {
+                  // read the plan afresh: it may have been ticked while this book was open
+                  if (!lectureMarks(file?.id).some(o => o.done && markKey("f", o) === markKey("f", l))) { setNotice(i18n("Finish this lecture in Study Plan first.")); return; }
                   const sheet = e.currentTarget.closest<HTMLElement>(".sheet")!, a = e.currentTarget.getBoundingClientRect(), b = sheet.getBoundingClientRect(), down = (a.bottom - b.top) / b.height;
                   floor.current = { getBoundingClientRect: () => { const r = sheet.getBoundingClientRect(); return new DOMRect(r.left, r.top + down * r.height, r.width, 0); } };
                   setParty({ key, title: l.title });
-                }}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button>{party?.key === key && dust}</div>; })}
+                }}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{markName(l.title, zoom)}</b></button>{party?.key === key && dust}</div>; })}
                 {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"

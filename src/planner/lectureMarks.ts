@@ -1,16 +1,18 @@
 // The lectures of the student's plans that sit in one book: the reader draws a start line and a finish line for each.
-export type LectureMark = { title: string; from: number; to: number };
+export type LectureMark = { title: string; from: number; to: number; done: boolean };
 export const PLAN_STORE = "medquest.planner.v1";
 export function lectureMarks(fileId?: string): LectureMark[] {
   if (!fileId) return [];
   try {
-    const plans = JSON.parse(localStorage.getItem(PLAN_STORE) || "[]") as { topics?: { title: string; fileId?: string; from?: number; to?: number; ranges?: [number, number][] }[] }[];
+    const plans = JSON.parse(localStorage.getItem(PLAN_STORE) || "[]") as { tasks?: { topicId: string; kind: string; done?: boolean }[]; topics?: { id?: string; title: string; fileId?: string; from?: number; to?: number; ranges?: [number, number][] }[] }[];
     const out: LectureMark[] = [];
     for (const p of plans) for (const t of p.topics ?? []) {
       if (t.fileId !== fileId) continue;
       const r = t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to] as [number, number]] : [];
+      // finished = every study session of it is ticked in the plan
+      const study = (p.tasks ?? []).filter(x => x.topicId === t.id && x.kind === "study"), done = study.length > 0 && study.every(x => x.done);
       // a lecture in separate parts of the book gets a start and a finish on each part
-      for (const [from, to] of r) out.push({ title: t.title, from, to });
+      for (const [from, to] of r) out.push({ title: t.title, from, to, done });
     }
     return out;
   } catch { return []; }

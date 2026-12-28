@@ -12,3 +12,6 @@ assert.equal(headingAt(page, "L33.Preterm & posterm labor, Macrosomia, Shoulder 
 assert.equal(headingAt(page, "L32. RH incompatibility, Anemia"), undefined);
 assert.equal(headingAt([{ text: "SOURCES OF AMNIOTIC FLUID", y: 0.8 }, { text: "THE AMNIOTIC FLUID", y: 0.7 }], "L35. PROM, Amniotic fluid disorders"), 0.7);
 assert.equal(headingAt([{ text: "SOURCES OF AMNIOTIC FLUID", y: 0.8 }], "L35. PROM, Amniotic fluid disorders"), undefined);
+import { lectureMarks } from "../src/planner/lectureMarks.ts";
+globalThis.localStorage = { getItem: () => JSON.stringify([{ tasks: [{ topicId: "a", kind: "study", done: true }, { topicId: "b", kind: "study" }], topics: [{ id: "a", title: "A", fileId: "f", from: 1, to: 2 }, { id: "b", title: "B", fileId: "f", from: 3, to: 4 }] }]) };
+assert.deepEqual(lectureMarks("f").map(l => l.done), [true, false]);
