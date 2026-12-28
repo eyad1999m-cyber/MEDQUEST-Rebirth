@@ -58,7 +58,7 @@ export function Confetti({ target, count = 170, race = false }: { target: RefObj
           if (card && p.off !== undefined) p.y = card.top + p.off; // ride along when the page scrolls
           const d = Math.hypot(p.x - mouse.x, p.y - mouse.y), speed = Math.hypot(mouse.vx, mouse.vy);
           if (d < 46 && speed > 2) { p.rest = false; p.vx = mouse.vx * (race ? 45 : 25) + (Math.random() - 0.5) * 120; p.vy = -120 - Math.random() * 160 - speed * 6; p.va = (Math.random() - 0.5) * 12; }
-          else if (surface({ ...p, y: p.y - flat }, card) > p.y + flat / 2 + 1.5) p.rest = false; // what held it is gone
+          else if (surface({ ...p, y: p.y + 1 }, card) > p.y + flat / 2 + 1.5) { p.rest = false; p.off = undefined; } // what held it is gone (look below only, or it holds itself up)
         }
         if (!p.rest) {
           const before = p.y;
