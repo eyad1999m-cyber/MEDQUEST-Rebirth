@@ -353,10 +353,17 @@ function Reminders() {
   );
 }
 
+/** How full the browser's storage is and what takes the most of it, for when a save fails. */
+function storageReport(s: Storage) {
+  const sizes = Object.keys(s).map(k => [k, (k.length + (s.getItem(k)?.length ?? 0)) / 1024] as const).sort((a, b) => b[1] - a[1]);
+  return `${Math.round(sizes.reduce((n, x) => n + x[1], 0))}K: ` + sizes.slice(0, 4).map(([k, n]) => `${k.replace("medquest.", "")} ${Math.round(n)}K`).join(", ");
+}
+
 function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c: Card) => void }) {
   const [queue, setQueue] = useState(cards),
     [shown, setShown] = useState(false),
     [done, setDone] = useState(0),
+    [unsaved, setUnsaved] = useState(""),
     [pickd, setPickd] = useState<{ text: string; x: number; y: number } | null>(null),
     box = useRef<HTMLDivElement>(null);
   const card = queue[0];
@@ -416,7 +423,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
   function answer(g: Grade) {
     bump(localStorage, "flash.reviews");
     const next = rate(card, g);
-    putCard(localStorage, next);
+    setUnsaved(putCard(localStorage, next) ? "" : storageReport(localStorage));
     setDone(n => n + 1);
     setShown(false);
     setPickd(null);
@@ -446,6 +453,7 @@ function Study({ cards, total, edit }: { cards: Card[]; total: number; edit: (c:
   const k = kindOf(card);
   return (
     <section className="fc-study">
+      {unsaved && <p className="pr-empty" role="alert" dir="ltr">Your answer was NOT saved on this device. Please send a photo of this line. {unsaved}</p>}
       <div className="fc-meta">
         <span className="pr-tag">{card.subject.split(SEP).join(" › ")}{card.lecture ? " · " + card.lecture : ""}</span>
         <small>{queue.length} left · <span className={"fc-kind " + k}>{k === "new" ? "New" : k === "learn" ? "Learn" : "Due"}</span>{card.file ? ` · ${card.file}${card.page ? " p. " + card.page : ""}` : ""}</small>
