@@ -34,13 +34,13 @@
 .pl-title > small { color: var(--cyan); font-weight: 700; letter-spacing: .02em; }
 .pl-title h2 { margin: 0; font-size: 26px; line-height: 1.1; }
 .pl-title span { color: var(--muted); font-size: 13px; }
-.pl-ring { position: relative; width: 84px; height: 84px; display: grid; place-content: center; text-align: center; }
-.pl-ring svg { position: absolute; inset: 0; width: 84px; height: 84px; rotate: -90deg; }
-.planner .pl-ring svg { width: 84px; height: 84px; }
+.pl-ring { position: relative; width: 100px; height: 100px; display: grid; place-content: center; text-align: center; }
+.pl-ring svg { position: absolute; inset: 0; width: 100px; height: 100px; rotate: -90deg; }
+.planner .pl-ring svg { width: 100px; height: 100px; }
 .pl-ring circle { fill: none; stroke-width: 6; }
 .pl-ring .track { stroke: rgb(var(--veil) / .08); }
 .pl-ring .fill { stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
-.pl-ring b { position: relative; font-size: 15px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pl-ring b { position: relative; font-size: 13px; white-space: nowrap; max-width: 66px; margin: 0 auto; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .pl-ring small { position: relative; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .pl-ring .fill { transition: none; } }
 .pl-stat { display: grid; justify-items: center; }
@@ -392,3 +392,5 @@
 /* The pages of a task sit under its kind and wrap there: the column is narrow and must not spill onto the title. */
 .pl-table td .pl-pagechip { display: block; width: fit-content; max-width: 100%; margin-top: 4px; padding: 3px 9px; border-radius: 999px; border: 1px solid #f5d77a66; background: #f5d77a1a; color: #f5d77a; font-family: inherit; font-weight: 700; font-size: 12px; line-height: 1.4; cursor: pointer; }
 .pl-pagechip:hover { background: #f5d77a33; }
+/* Safari gives a time field its own minimum width: keep it inside its tile. */
+.pl-tiles input[type="time"] { min-width: 0; max-width: 100%; box-sizing: border-box; -webkit-appearance: none; appearance: none; }
