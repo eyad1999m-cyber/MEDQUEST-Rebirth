@@ -56,7 +56,7 @@ export function GlobalLeaderboard() {
         <div>
           <small>{tr("MEDQUEST Hall of Doctors")}</small>
           <h2>{periods[period]} ranking</h2>
-          <p>{tr("Ranked by XP. Every study minute, answer and battle earns XP.")}</p>
+          <p>{tr("Ranked by study time. Every minute in the Focus Lab or a study room counts.")}</p>
         </div>
         <div className="board-clock">
           <small>{period === "all" ? "Season" : "Resets in"}</small>
@@ -111,10 +111,10 @@ export function GlobalLeaderboard() {
           <span className="board-who">
             <b>{tr("Your position")}</b>
             <small>{mine.rank === 0 ? "Hidden from the leaderboard or no points yet. Change it in Friends › Privacy." :
-              above ? `${xp(above.value - mine.value)} behind #${above.rank} ${above.full_name}` : mine.rank === 1 ? "You are first. Hold the lead." : ""}</small>
-            {above && <progress value={mine.value} max={above.value} aria-label={tr("Progress to the next place")} />}
+              above ? `${study(above.study_minutes - mine.study_minutes)} behind #${above.rank} ${above.full_name}` : mine.rank === 1 ? "You are first. Hold the lead." : ""}</small>
+            {above && <progress value={mine.study_minutes} max={above.study_minutes} aria-label={tr("Progress to the next place")} />}
           </span>
-          <span className="board-score"><b>{xp(mine.value)}</b><small>⏱ {study(mine.study_minutes)}</small></span>
+          <span className="board-score"><b>⏱ {study(mine.study_minutes)}</b><small>{xp(mine.value)}</small></span>
         </div>
       )}
     </div>
@@ -139,8 +139,8 @@ function Podium({ row, title, open }: { row: Row; title?: string; open: () => vo
       <b>{row.me ? tr("You") : tr(row.full_name)}</b>
       {title && <small className="student-title">🏆 {title}</small>}
       <small className="friend-id">{row.student_no ? playerId(row.student_no) : "MQ-??????"} · LV {row.level}</small>
-      <b className="podium-value">{xp(row.value)}</b>
-      <small className="podium-study">⏱ {study(row.study_minutes)} studied</small>
+      <b className="podium-value">⏱ {study(row.study_minutes)}</b>
+      <small className="podium-study">{xp(row.value)}</small>
       <span className="rank-badge">{badge(row.rank)}</span>
       <div className="podium-step">{row.rank}</div>
     </div>
@@ -153,7 +153,7 @@ function Place({ row, title, open }: { row: Row; title?: string; open: () => voi
       <Face row={row} />
       <span className="board-who"><b>{row.me ? tr("You") : tr(row.full_name)}</b>{title && <small className="student-title">🏆 {title}</small>}<small><span className="friend-id">{row.student_no ? playerId(row.student_no) : "MQ-??????"}</span> · LV {row.level}</small></span>
       {badge(row.rank) && <span className="rank-badge">{badge(row.rank)}</span>}
-      <span className="board-score"><b>{xp(row.value)}</b><small>⏱ {study(row.study_minutes)}</small></span>
+      <span className="board-score"><b>⏱ {study(row.study_minutes)}</b><small>{xp(row.value)}</small></span>
     </li>
   );
 }
