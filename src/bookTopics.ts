@@ -56,6 +56,12 @@ export function readPageSeen(fileId: string, storage: Pick<Storage, "getItem"> =
   try { const o = JSON.parse(storage.getItem(seenKey + fileId) ?? "{}"); return o && typeof o === "object" ? o : {}; } catch { return {}; }
 }
 
+/** Where to open a lecture: the page of it read last, else its first page. */
+export function lessonPage(ranges: [number, number][], seen: Record<number, number>) {
+  const last = Object.keys(seen).map(Number).filter(n => ranges.some(([a, b]) => n >= a && n <= b)).sort((a, b) => seen[b] - seen[a])[0];
+  return last ?? ranges[0]?.[0];
+}
+
 const timeKey = "medquest.pagetime.v1.";
 /** Seconds the student kept each page open in the reader (separate from the read marks): { page: seconds }. */
 export function readPageTimes(fileId: string, storage: Pick<Storage, "getItem"> = localStorage): Record<number, number> {

@@ -70,6 +70,7 @@
 .pl-table .pl-topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-table .pl-min { width: 92px; text-align: right; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pl-table .pl-acts { width: 240px; text-align: right; white-space: nowrap; }
+@media (pointer: coarse) { .pl-table .pl-acts { width: 320px; } }
 .pl-table tr.done .pl-topic { text-decoration: line-through; color: var(--muted); }
 .pl-table button { padding: 4px; border: 0; vertical-align: middle; }
 .pl-table input[type="date"] { padding: 2px 4px; font-size: 12px; vertical-align: middle; }
@@ -319,7 +320,7 @@
 
 /* Task rows stack (topic on its own line) when the agenda column is narrow, whatever the screen width. */
 .pl-agenda { container-type: inline-size; }
-@container (max-width: 640px) {
+@container (max-width: 800px) {
   .pl-table, .pl-table tbody { display: block; }
   .pl-table tr { display: grid; grid-template-columns: 58px auto 1fr auto; align-items: center; border-top: 1px solid var(--line); padding: 4px 0; }
   .pl-table td { border: 0; width: auto !important; }
@@ -388,7 +389,6 @@
 .pl-pages { color: var(--muted, #8aa); font-weight: 500; white-space: nowrap; }
 .pl-auto > span { display: flex; flex-direction: row; align-items: center; gap: 10px; font-weight: 700; }
 .pl-tiles .pl-review-days.pl-auto > span input { width: 20px; height: 20px; min-width: 20px; padding: 0; margin: 0; flex: none; accent-color: #2dd4bf; }
-/* The pages of a task sit next to its kind, so a long lecture title never cuts them off. */
-.pl-pagechip { display: inline-block; margin-left: 8px; padding: 3px 11px; border-radius: 999px; border: 1px solid #f5d77a66; background: #f5d77a1a; color: #f5d77a; font-family: inherit; font-weight: 700; font-size: 12px; line-height: 1.4; white-space: nowrap; cursor: pointer; }
-.pl-table td:has(> .pl-pagechip) { white-space: nowrap; }
+/* The pages of a task sit under its kind and wrap there: the column is narrow and must not spill onto the title. */
+.pl-table td .pl-pagechip { display: block; width: fit-content; max-width: 100%; margin-top: 4px; padding: 3px 9px; border-radius: 999px; border: 1px solid #f5d77a66; background: #f5d77a1a; color: #f5d77a; font-family: inherit; font-weight: 700; font-size: 12px; line-height: 1.4; cursor: pointer; }
 .pl-pagechip:hover { background: #f5d77a33; }

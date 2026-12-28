@@ -434,7 +434,7 @@ function PlanView({ plan, sessions, update, told, remove, edit }: { plan: Plan; 
   function start(t: Task) {
     const topic = plan.topics.find(x => x.id === t.topicId);
     const book = topic?.fileId ? readBook(topic.fileId) : null;
-    const detail: PlanFocus = { subject: book ? bookName(book) : plan.exam, topic: name(t.topicId), minutes: t.minutes, fileId: topic?.fileId, ref: topic?.ref };
+    const detail: PlanFocus = { subject: book ? bookName(book) : plan.exam, topic: name(t.topicId), minutes: t.minutes, fileId: topic?.fileId, ref: topic?.ref, pages: taskPages(plan, t) };
     window.dispatchEvent(new CustomEvent(PLAN_FOCUS, { detail }));
     location.hash = "#focus-lab";
   }

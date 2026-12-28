@@ -1251,7 +1251,7 @@ export default function Reader({
   const talk = useRef(0), [talking, setTalking] = useState(false);
   function hush() { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); setTalking(false); }
   useEffect(() => () => { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); }, []);
-  function speak(text: string, lang: string, noNatural = false) {
+  function speak(text: string, lang: string, noNatural = false, chosen = tr.voice) {
     hush();
     const run = talk.current, mine = () => run === talk.current, over = () => { if (mine()) setTalking(false); }; // a stopped reading must not start the next piece or the fallback voice
     const utter = (v?: SpeechSynthesisVoice) => {
@@ -1259,7 +1259,7 @@ export default function Reader({
       u.lang = v?.lang ?? (lang === "auto" ? "en-US" : lang); u.rate = tr.rate; u.onend = u.onerror = over; speechSynthesis.speak(u);
     };
     setTalking(true);
-    if (!noNatural && (tr.voice === "piper" || (tr.voice === "auto" && piperReady())) && (lang === "auto" || lang.startsWith("en"))) {
+    if (!noNatural && (chosen === "piper" || (chosen === "auto" && piperReady())) && (lang === "auto" || lang.startsWith("en"))) {
       setNotice("Preparing the voice…");
       // Speak sentence by sentence: the next one is made while the current one plays, so it starts sooner.
       // short pieces (at most ~80 characters, cut at commas) so the first sound arrives as early as possible
@@ -1284,7 +1284,7 @@ export default function Reader({
       })().catch(() => { if (!alive) return; setNotice("The natural voice did not respond, so the Google voice is used."); speak(text, lang, true); });
       return;
     }
-    const pick = tr.voice === "google" ? undefined : voicesFor(lang).find(v => v.name === tr.voice) ?? (tr.voice === "auto" ? [...voicesFor(lang)].sort((a, b) => nice(b) - nice(a)).find(v => nice(v) === 2) : undefined);
+    const pick = chosen === "google" ? undefined : voicesFor(lang).find(v => v.name === chosen) ?? (chosen === "auto" ? [...voicesFor(lang)].sort((a, b) => nice(b) - nice(a)).find(v => nice(v) === 2) : undefined);
     const code = lang === "auto" ? "en" : lang.split("-")[0];
     const pieces = (text.replace(/\s+/g, " ").trim().slice(0, 1500).match(/[^.!?؟۔:;\n]+[.!?؟۔:;]?\s*/g) ?? []).flatMap(t => t.match(/.{1,180}(\s|$)/g) ?? []).map(t => t.trim()).filter(Boolean);
     const device = () => {
@@ -1305,6 +1305,11 @@ export default function Reader({
       a.play().catch(fail);
     };
     next(0);
+  }
+  /** A short sentence in the voice's own language (the natural voice is English only). */
+  function sample(voice: string) {
+    const lang = voice === "piper" ? "en" : voices.find(v => v.name === voice)?.lang ?? tr.to;
+    speak(lang.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice. At a resting heart rate of seventy five beats per minute.", lang, false, voice);
   }
   const trAbort = useRef<AbortController | null>(null);
   /** Translates the picture of a box and shows the result over the page for a while; can read it aloud. */
@@ -1348,7 +1353,14 @@ export default function Reader({
     out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
     const w = s.clientWidth, h = s.clientHeight;
     setCardPick(false);
-    if (areaTr) { const image = out.toDataURL("image/jpeg", 0.85).split(",")[1]; setResult({ n: b.n, r }); ocrCanvas(out).catch(() => "").then(t => translateBox(b.n, r, image, t)); return; }
+    if (areaTr) {
+      const image = out.toDataURL("image/jpeg", 0.85).split(",")[1], box = s.getBoundingClientRect();
+      setResult({ n: b.n, r });
+      // The page's own words are instant; only a box with none waits for the picture to be read.
+      const words = wordsIn(s, { left: box.left + r.x * box.width, right: box.left + (r.x + r.w) * box.width, top: box.top + r.y * box.height, bottom: box.top + (r.y + r.h) * box.height }, true, true).trim();
+      if (words) void translateBox(b.n, r, image, words); else ocrCanvas(out).catch(() => "").then(t => translateBox(b.n, r, image, t));
+      return;
+    }
     setSelection({
       text: `Area on page ${b.n}`, page: b.n, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
@@ -1803,18 +1815,20 @@ export default function Reader({
               <div className="pen-row col"><span>{i18n("Read aloud")}<small>{i18n(tr.read === "off" ? "Nothing is read aloud after a translation." : tr.read === "to" ? "The translation is read aloud." : "The original text is read aloud.")}</small></span>
                 <div className="seg">{([["off", "🔇 Off"], ["from", "Original"], ["to", "Translation"]] as const).map(([k, l]) => <button key={k} aria-pressed={tr.read === k} onClick={() => setTr({ ...tr, read: k })}>{i18n(l)}</button>)}</div></div>
               <div className="pen-row col"><span>{i18n("Voice")}<small>{i18n(voicesFor(tr.to).some(v => nice(v) === 2) ? "A natural voice was found on this device." : "No natural voice on this device: the Google voice is used.")}</small></span>
-                <select aria-label={i18n("Voice")} value={tr.voice} onChange={e => setTr({ ...tr, voice: e.target.value })}>
+                <select aria-label={i18n("Voice")} value={tr.voice} onChange={e => {
+                  // picking a voice lets the student hear it; the natural voice has its own button until it is downloaded
+                  const voice = e.target.value; setTr({ ...tr, voice }); hush();
+                  if (voice !== "piper" || piperReady()) sample(voice);
+                }}>
                   <option value="auto">{i18n("Best available")}</option><option value="piper">{i18n("Natural English (fast)")}</option><option value="google">{i18n("Google voice")}</option>
                   {[...new Set([...voicesFor(tr.from), ...voicesFor(tr.to)])].map(v => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, "")}</option>)}
                 </select>
-                {!piperReady() && <button className="primary" disabled={voicePct !== null} onClick={() => { setVoicePct(0); loadPiper(setVoicePct).then(() => { setVoicePct(null); setTr(t => ({ ...t, voice: "piper" })); }).catch(() => { setVoicePct(null); setNotice("The natural voice could not be downloaded. Check the internet and try again."); }); }}>
+                {!piperReady() && <button className="primary" disabled={voicePct !== null} onClick={() => { setVoicePct(0); loadPiper(setVoicePct).then(() => { setVoicePct(null); setTr(t => ({ ...t, voice: "piper" })); }).catch(e => { setVoicePct(null); setNotice(`The natural voice could not be downloaded. Close the app, open it and try again. (${String((e as Error)?.message ?? e).slice(0, 140)})`); }); }}>
                   {voicePct === null ? i18n("Download natural English voice (about 60 MB, once)") : voicePct >= 99 ? "Starting the voice…" : `Downloading… ${voicePct}%`}</button>}
                 <input type="range" min={0.7} max={1.4} step={0.1} value={tr.rate} aria-label={i18n("Speaking speed")} onChange={e => setTr({ ...tr, rate: +e.target.value })} />
                 <div className="row"><small>{trf("Speed {n}×", { n: tr.rate.toFixed(1) })}</small><button onClick={() => {
                   if (talking) return hush();
-                  // the sample is in the language of the chosen voice (the natural voice is English only)
-                  const lang = tr.voice === "piper" ? "en" : voices.find(v => v.name === tr.voice)?.lang ?? tr.to;
-                  speak(lang.startsWith("ar") ? "مرحبا، هذا هو الصوت" : "Hello, this is the voice. At a resting heart rate of seventy five beats per minute.", lang);
+                  sample(tr.voice);
                 }}>{talking ? <><Square /> {i18n("Stop the voice")}</> : <><Volume2 /> {i18n("Try")}</>}</button></div></div>
               <label className="pen-row"><span>{i18n("Keep the translation on the screen")}<small>{i18n(tr.secs ? "The translation closes on its own." : "Close it with the × button.")}</small></span>
                 <input type="checkbox" className="switch" checked={!tr.secs} onChange={() => setTr({ ...tr, secs: tr.secs ? 0 : defaultTr.secs })} /></label>

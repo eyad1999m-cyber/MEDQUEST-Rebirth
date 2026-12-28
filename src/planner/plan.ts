@@ -23,7 +23,7 @@ export type Built = { tasks: Task[]; short: number; need: number };
 
 /** Fired on window to set Focus Lab to a planned task. */
 export const PLAN_FOCUS = "medquest:plan-focus";
-export type PlanFocus = { subject: string; topic: string; minutes: number; fileId?: string; ref?: string };
+export type PlanFocus = { subject: string; topic: string; minutes: number; fileId?: string; ref?: string; pages?: [number, number][] };
 
 export const MINUTES_PER_PAGE = 3;
 export const REVIEW_AFTER = [3];
