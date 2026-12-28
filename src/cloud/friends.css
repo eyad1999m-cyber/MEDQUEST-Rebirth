@@ -325,5 +325,6 @@ dialog:has(.sv-wide) { width: min(1100px, 96vw); }
 .sv-like.on svg { fill: #e5484d; color: #e5484d; }
 
 .board-hidden { position: relative; display: inline-grid; place-items: center; }
-.board-hidden canvas { filter: brightness(0); }
+.board-hidden { background: radial-gradient(circle, #3a4660, #1a2030); border-radius: 12px; }
+.board-hidden canvas { filter: brightness(0) drop-shadow(0 0 1px #cfd8ea) drop-shadow(0 0 3px #8fa3c8); background: none !important; }
 .board-hidden b { position: absolute; font-size: 2em; font-weight: 900; color: #fff; text-shadow: 0 0 6px #000; }
