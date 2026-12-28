@@ -86,7 +86,7 @@ export default function Planner() {
       </div>
       <p role="status" className="pl-notice">{notice}</p>
       {plan && editing ? (
-        <Setup key={plan.id} initial={plan} create={p => { const ids = p.topics.filter(x => !plan.topics.some(o => o.id === x.id)).map(x => x.id), placed = placeNew(p, ids, today()); update(placed); told(placed, ids); setEditing(false); }} cancel={() => setEditing(false)} />
+        <Setup key={plan.id} initial={plan} repage={fix => update({ ...plan, topics: plan.topics.map(fix) })} create={p => { const ids = p.topics.filter(x => !plan.topics.some(o => o.id === x.id)).map(x => x.id), placed = placeNew(p, ids, today()); update(placed); told(placed, ids); setEditing(false); }} cancel={() => setEditing(false)} />
       ) : plan ? (
         <PlanView key={plan.id} plan={plan} sessions={sessions} update={update} told={told} edit={() => setEditing(true)}
           remove={() => { if (confirm(`Delete the plan for ${plan.exam}?`)) { markGone(localStorage, "plan", [plan.id]); save(plans.filter(p => p.id !== plan.id)); setOpenId(""); } }} />
@@ -98,7 +98,7 @@ export default function Planner() {
 }
 
 /** initial: the student is editing an existing plan (change the dates, hours or topics, add topics from a book); finished and placed tasks stay. */
-function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial?: Plan; cancel?: () => void }) {
+function Setup({ create, initial, cancel, repage }: { create: (p: Plan) => void; initial?: Plan; cancel?: () => void; repage?: (fix: (t: PlanTopic) => PlanTopic) => void }) {
   const [exam, setExam] = useState(initial?.exam ?? ""),
     [examDate, setExamDate] = useState(initial?.examDate ?? ""),
     [start, setStart] = useState(initial?.start ?? today()),
@@ -199,8 +199,8 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
     })));
   }
   /** The student's own list of topics (copied from anywhere): look each one up in the chosen book, tick the ones found with their pages here. */
-  const plannedTitles = topics.filter(t => t.fileId === bookId).map(t => t.title.trim().toLowerCase());
   async function findList() {
+    const topics0 = topics;
     const wanted = parseTopicList(list);
     if (!bookId) return setListNote(tr("Choose a book above first."));
     if (!wanted.length) return setListNote(tr("Write or paste your topics first, one per line."));
@@ -211,18 +211,21 @@ function Setup({ create, initial, cancel }: { create: (p: Plan) => void; initial
       const texts = book.texts;
       if (book.scanned && !wanted.every(t => t.ranges)) return setListNote(tr("This book has no text to search (scanned). Use Read with AI, add topics by hand, or give each topic a PDF (53-59) line."));
       const topics = matchTopics(wanted, texts), hit = topics.filter(t => t.from), miss = topics.filter(t => !t.from);
-      const have = new Set(plannedTitles);
+      // A topic already in the plan (same title, or the same L-number) takes the pages of the pasted list; its tasks and minutes stay.
+      const code = (s: string) => /^\s*L\s*(\d+)\b/i.exec(s)?.[1];
+      const same = (a: { title: string; fileId?: string }, b: { title: string }) => a.fileId === bookId && (a.title.trim().toLowerCase() === b.title.trim().toLowerCase() || (!!code(a.title) && code(a.title) === code(b.title)));
+      const planned = (t: { title: string }) => topics0.some(c => same(c, t));
       const weights = pageWeights(texts); // dense pages take longer, light ones less
-      // A topic already in the plan takes the pages of the pasted list (its tasks and minutes stay).
-      const same = (a: { title: string; fileId?: string }, b: { title: string }) => a.fileId === bookId && a.title.trim().toLowerCase() === b.title.trim().toLowerCase();
-      const fixed = hit.filter(t => have.has(t.title.trim().toLowerCase()));
-      if (fixed.length) setTopics(cur => cur.map(c => { const t = fixed.find(x => same(c, x)); return t ? { ...c, from: t.from, to: t.to, ranges: t.ranges } : c; }));
-      add(hit.filter(t => !have.has(t.title.trim().toLowerCase())).map(t => ({
+      const fixed = hit.filter(planned);
+      const repaged = (c: PlanTopic) => { const t = fixed.find(x => same(c, x)); return t ? { ...c, from: t.from, to: t.to, ranges: t.ranges } : c; };
+      if (fixed.length) { setTopics(cur => cur.map(repaged)); repage?.(repaged); }
+      add(hit.filter(t => !planned(t)).map(t => ({
         id: newId("P-"), title: t.title.trim(), fileId: bookId, from: t.from, to: t.to, ...(t.ranges ? { ranges: t.ranges } : {}), minutes: Math.max(1, Math.round(pageCount(t) * mpp * topicWeight(t, weights))),
       })));
       setList(miss.map(t => t.title).join("\n"));
+      const added = hit.length - fixed.length;
       setListNote(hit.length
-        ? tr("Added {n} topics with their pages to the plan below. Time follows how dense their pages are.").replace("{n}", String(hit.length)) + (fixed.length ? " " + tr("Pages updated for {n} topics already in the plan.").replace("{n}", String(fixed.length)) : "") + (miss.length ? " " + tr("Not found in your book (kept here): {names}").replace("{names}", miss.map(t => t.title).join(" | ")) : "")
+        ? [added && tr("Added {n} topics with their pages to the plan below. Time follows how dense their pages are.").replace("{n}", String(added)), fixed.length && tr("Pages updated for {n} topics already in the plan.").replace("{n}", String(fixed.length))].filter(Boolean).join(" ")
         : tr("None of these topics were found in this book."));
     } catch { setListNote(tr("Could not read this book.")); }
   }
