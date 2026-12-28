@@ -126,14 +126,19 @@ function useLook(row: Row) {
 }
 // Clicking a student opens their card (and what they share).
 const clickable = (row: Row, open: () => void) => !row.id ? {} : ({ role: "button", tabIndex: 0, onClick: open, onKeyDown: (e: { key: string }) => { if (e.key === "Enter" || e.key === " ") open(); }, title: tr("Open student card") });
+// A hidden student is a black doctor with a question mark.
+function Face({ row }: { row: Row }) {
+  const canvas = <canvas className="friend-portrait" ref={useBust(useLook(row))} role="img" aria-label="" style={sharedBackground(row.avatar)} />;
+  return row.id || row.me ? canvas : <span className="board-hidden" role="img" aria-label={tr("Hidden student")}>{canvas}<b aria-hidden="true">?</b></span>;
+}
 function Podium({ row, title, open }: { row: Row; title?: string; open: () => void }) {
   return (
     <div className={`podium-spot p${row.rank}${row.me ? " me" : ""}`} {...clickable(row, open)}>
       <span className="podium-crown">{["🥇", "🥈", "🥉"][row.rank - 1]}</span>
-      <canvas className="friend-portrait" ref={useBust(useLook(row))} role="img" aria-label="" style={sharedBackground(row.avatar)} />
+      <Face row={row} />
       <b>{row.me ? tr("You") : tr(row.full_name)}</b>
       {title && <small className="student-title">🏆 {title}</small>}
-      <small className="friend-id">{row.student_no ? playerId(row.student_no) : "MQ-••••••"} · LV {row.level}</small>
+      <small className="friend-id">{row.student_no ? playerId(row.student_no) : "MQ-??????"} · LV {row.level}</small>
       <b className="podium-value">{xp(row.value)}</b>
       <small className="podium-study">⏱ {study(row.study_minutes)} studied</small>
       <span className="rank-badge">{badge(row.rank)}</span>
@@ -145,8 +150,8 @@ function Place({ row, title, open }: { row: Row; title?: string; open: () => voi
   return (
     <li className={`board-row${row.me ? " me" : ""}`} {...clickable(row, open)}>
       <b className="board-rank">{row.rank}</b>
-      <canvas className="friend-portrait" ref={useBust(useLook(row))} role="img" aria-label="" style={sharedBackground(row.avatar)} />
-      <span className="board-who"><b>{row.me ? tr("You") : tr(row.full_name)}</b>{title && <small className="student-title">🏆 {title}</small>}<small><span className="friend-id">{row.student_no ? playerId(row.student_no) : "MQ-••••••"}</span> · LV {row.level}</small></span>
+      <Face row={row} />
+      <span className="board-who"><b>{row.me ? tr("You") : tr(row.full_name)}</b>{title && <small className="student-title">🏆 {title}</small>}<small><span className="friend-id">{row.student_no ? playerId(row.student_no) : "MQ-??????"}</span> · LV {row.level}</small></span>
       {badge(row.rank) && <span className="rank-badge">{badge(row.rank)}</span>}
       <span className="board-score"><b>{xp(row.value)}</b><small>⏱ {study(row.study_minutes)}</small></span>
     </li>

@@ -13,4 +13,6 @@ export const arShowcase: Record<string, string> = {
   "Name on the global leaderboard": "اسمك في الترتيب العالمي",
   "Hidden, other students see you as Doctor, without your Player ID or look": "لو مخفي، الطلاب التانيين يشوفوك باسم دكتور، من غير رقم اللاعب ولا شكلك",
   "Show my name": "اظهر اسمي", "Show Doctor": "اظهر دكتور",
+  "Hidden student": "طالب مخفي",
+  "Every student is on the board. Hidden, you show as a black Doctor with no name or Player ID": "كل الطلاب في الترتيب. لو مخفي، بتظهر دكتور أسود من غير اسم ولا رقم لاعب",
 };
