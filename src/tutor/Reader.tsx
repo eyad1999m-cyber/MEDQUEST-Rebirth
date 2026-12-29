@@ -163,7 +163,8 @@ const CROSSED = "medquest.finish.crossed.v1";
 const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
-type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number; image?: string };
+type Part = { page: number; rect: Rect };
+type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number; image?: string; more?: Part[] /* an area box that began on an earlier page */ };
 type TopicDraft = { title: string; from: string; to: string };
 const noDraft: TopicDraft = { title: "", from: "", to: "" };
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
@@ -1152,7 +1153,7 @@ export default function Reader({
       setMoveBy(m.by = [keep(q[0] - m.from[0], m.box.x, m.box.w), keep(q[1] - m.from[1], m.box.y, m.box.h)]);
       return;
     }
-    if (box) { const [x, y] = point(e); setBox({ ...box, x1: x, y1: y }); return; }
+    if (box) { const [x, y] = point(e); finger.current = { x: e.clientX, y: e.clientY, svg: e.currentTarget }; setBox({ ...box, x1: x, y1: y }); return; }
     if (erasing.current) { const n = +(e.currentTarget.closest(".sheet") as HTMLElement).dataset.page!; eraseAt(n, point(e)); return; }
     if (!stroke.current) return;
     if (stroke.current.tool === "shape") { stroke.current.points = [stroke.current.points[0], point(e)]; setLive(stroke.current.points); return; }
@@ -1174,6 +1175,21 @@ export default function Reader({
     const smooth = steadied(pts, sheet);
     setLive(ahead.length ? [...smooth, ...ahead] : smooth, press && [...press, ...ahead.map(() => press[press.length - 1])]);
   }
+  // The page scrolls along while an area box is held at the top or bottom edge, so it can cover two pages.
+  const finger = useRef<{ x: number; y: number; svg: Element } | null>(null), boxing = !!box && !areaTr;
+  useEffect(() => {
+    if (!boxing) { finger.current = null; return; }
+    const tick = setInterval(() => {
+      const el = scroller.current, f = finger.current;
+      if (!el || !f) return;
+      const v = el.getBoundingClientRect(), push = f.y > Math.min(v.bottom, innerHeight) - 56 ? 14 : f.y < v.top + 56 ? -14 : 0;
+      if (!push) return;
+      el.scrollTop += push;
+      const [x, y] = spot({ clientX: f.x, clientY: f.y }, f.svg.closest(".sheet")!.getBoundingClientRect());
+      setBox(b => b && { ...b, x1: x, y1: y });
+    }, 30);
+    return () => clearInterval(tick);
+  }, [boxing]);
   const idle = useRef(false); // the last finger only touched the page: it drew nothing
   const flip = (id: string) => setRevealed(r => { const s = new Set(r); if (!s.delete(id)) s.add(id); return s; });
   /** Opens or closes the cover under a tap while a tool is open. */
@@ -1414,15 +1430,30 @@ export default function Reader({
     pop.style.translate = `0 ${Math.max(view.top + 8 - r.top, Math.min(0, view.bottom - 8 - r.bottom))}px`;
   }, [selection, cardPick]);
   /** Crops the rendered page to the box and opens the selection menu for it. */
+  /** An area box may run on into the next page (or back to the one before): its share of each page, top page first. */
+  function partsOf(b: { n: number; x0: number; y0: number; x1: number; y1: number }): Part[] {
+    const base = sheetAt(b.n), { x, w } = areaRect(b), top = Math.min(b.y0, b.y1), bottom = Math.max(b.y0, b.y1);
+    if (!base) return [];
+    return [b.n - 1, b.n, b.n + 1].flatMap(page => {
+      const s = sheetAt(page);
+      if (!s) return [];
+      const off = (s.offsetTop - base.offsetTop) / base.clientHeight, high = s.clientHeight / base.clientHeight;
+      const from = Math.max(top, off), to = Math.min(bottom, off + high);
+      return to - from > 0.005 ? [{ page, rect: { x, y: round4((from - off) / high), w, h: round4((to - from) / high) } }] : [];
+    });
+  }
   function pickArea(b: { n: number; x0: number; y0: number; x1: number; y1: number }) {
-    const s = sheetAt(b.n), c = s?.querySelector("canvas");
-    const r = areaRect(b);
-    if (!c || !s || r.w < 0.02 || r.h < 0.01) return; // a tap, not a box
-    const sw = r.w * c.width, sh = r.h * c.height, scale = Math.min(1, 1400 / Math.max(sw, sh));
+    const parts = areaTr ? [{ page: b.n, rect: areaRect(b) }] : partsOf(b);
+    const cuts = parts.flatMap(p => { const c = sheetAt(p.page)?.querySelector("canvas"); return c ? [{ c, rect: p.rect, sw: p.rect.w * c.width, sh: p.rect.h * c.height }] : []; });
+    const last = parts.at(-1);
+    if (!last || cuts.length !== parts.length || last.rect.w < 0.02 || parts.reduce((t, p) => t + p.rect.h, 0) < 0.01) return; // a tap, not a box
+    const s = sheetAt(last.page)!, r = last.rect;
+    const wide = Math.max(...cuts.map(c => c.sw)), tall = cuts.reduce((t, c) => t + c.sh, 0), scale = Math.min(1, 1400 * Math.min(2, cuts.length) / Math.max(wide, tall));
     const out = document.createElement("canvas");
-    out.width = Math.round(sw * scale);
-    out.height = Math.round(sh * scale);
-    out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
+    out.width = Math.round(wide * scale);
+    out.height = Math.round(tall * scale);
+    let at = 0;
+    for (const { c, rect, sw, sh } of cuts) { out.getContext("2d")!.drawImage(c, rect.x * c.width, rect.y * c.height, sw, sh, 0, at, sw * scale, sh * scale); at += sh * scale; }
     const w = s.clientWidth, h = s.clientHeight;
     setCardPick(false);
     if (areaTr) {
@@ -1434,20 +1465,22 @@ export default function Reader({
       return;
     }
     setSelection({
-      text: `Area on page ${b.n}`, page: b.n, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
+      text: parts.length > 1 ? `Area on pages ${parts.map(p => p.page).join(", ")}` : `Area on page ${b.n}`, page: last.page, rects: [r], more: parts.slice(0, -1), image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
-      y: (r.y + r.h) * h + 8,
+      y: parts.length > 1 ? r.y * h + 8 : (r.y + r.h) * h + 8, // over two pages the end is at the screen's edge: the menu sits at the top of the last part
     });
   }
   /** The words of a whole page, or of a marked box of it. A box of a scanned picture with no words yet is read first. */
-  async function textOf(n: number, area?: { rect: Rect; image: string }) {
-    const sheet = sheetAt(n);
-    if (!sheet) return "";
-    const s = sheet.getBoundingClientRect(), a = area?.rect ?? { x: 0, y: 0, w: 1, h: 1 };
-    const found = wordsIn(sheet, { left: s.left + a.x * s.width, right: s.left + (a.x + a.w) * s.width, top: s.top + a.y * s.height, bottom: s.top + (a.y + a.h) * s.height }, !!area, true);
+  async function textOf(n: number, area?: { rect: Rect; image: string; more?: Part[] }) {
+    const found = [...(area?.more ?? []), { page: n, rect: area?.rect ?? { x: 0, y: 0, w: 1, h: 1 } }].map(({ page, rect: a }) => {
+      const sheet = sheetAt(page);
+      if (!sheet) return "";
+      const s = sheet.getBoundingClientRect();
+      return wordsIn(sheet, { left: s.left + a.x * s.width, right: s.left + (a.x + a.w) * s.width, top: s.top + a.y * s.height, bottom: s.top + (a.y + a.h) * s.height }, !!area, true);
+    }).filter(Boolean).join("\n");
     return found || (area ? await ocrCanvas(await canvasOf(area.image)) : "");
   }
-  function copyText(n: number, area?: { rect: Rect; image: string }) {
+  function copyText(n: number, area?: { rect: Rect; image: string; more?: Part[] }) {
     const text = textOf(n, area).then(t => {
       if (!t) throw new Error("no text");
       return new Blob([t], { type: "text/plain" });
@@ -1597,7 +1630,7 @@ export default function Reader({
   async function cardSide(side: "front" | "back") {
     if (!selection || !file) return;
     // An area goes on the card as its words, so they can be highlighted and edited. Its picture only when it holds none (a diagram).
-    const words = selection.image ? await textOf(selection.page, { rect: selection.rects[0], image: selection.image }).catch(() => "") : selection.text;
+    const words = selection.image ? await textOf(selection.page, { rect: selection.rects[0], image: selection.image, more: selection.more }).catch(() => "") : selection.text;
     const half = { side, text: words, page: selection.page, image: words || !selection.image ? undefined : await shrinkImage("data:image/jpeg;base64," + selection.image) };
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
@@ -1913,7 +1946,7 @@ export default function Reader({
       {area && !areaTr && (
         <div className="reader-strip">
           <span><Scan /> {i18n("Drag a box around the part you want")}</span>
-          {selection?.image && <button className="primary copy-box" onClick={() => copyText(selection.page, { rect: selection.rects[0], image: selection.image! })}><Copy /> {i18n("Copy text")}</button>}
+          {selection?.image && <button className="primary copy-box" onClick={() => copyText(selection.page, { rect: selection.rects[0], image: selection.image!, more: selection.more })}><Copy /> {i18n("Copy text")}</button>}
           <button className="copy-page" onClick={() => copyText(page)}><Copy /> {i18n("Copy page text")}</button>
           <button onClick={() => { setArea(false); setSelection(null); }}><X /> {i18n("Done")}</button>
         </div>
@@ -2065,7 +2098,8 @@ export default function Reader({
                   {picked?.n === n && (() => { const b = pickedBox(); return b && <rect className="area-box picked" transform={`translate(${moveBy[0] * w} ${moveBy[1] * h})`} x={b.x * w} y={b.y * h} width={b.w * w} height={b.h * h} />; })()}
                   {liveN === n && !(tool === "marker" && draw) && <LiveInk from={liveInk} w={w} h={h} />}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
-                  {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
+                  {box && Math.abs(box.n - n) <= 1 && partsOf(box).filter(p => p.page === n).map(({ rect: r }) => <rect key="box" className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />)}
+                  {selection?.image && selection.more?.filter(p => p.page === n).map(({ rect: r }) => <rect key="more" className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />)}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>
                 {here.map(a => a.kind === "drawing" && a.tool === "text" && a.id !== typing?.id && (
@@ -2140,7 +2174,7 @@ export default function Reader({
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
                 </div>
                 <div className={"row" + (selection.image ? " copy-first" : "")}>
-                  <button className="cat copy-text" onClick={() => selection.image ? copyText(selection.page, { rect: selection.rects[0], image: selection.image }) : void copyLater("text/plain", Promise.resolve(new Blob([selection.text], { type: "text/plain" }))).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."))}><Copy /> {i18n("Copy text")}</button>
+                  <button className="cat copy-text" onClick={() => selection.image ? copyText(selection.page, { rect: selection.rects[0], image: selection.image, more: selection.more }) : void copyLater("text/plain", Promise.resolve(new Blob([selection.text], { type: "text/plain" }))).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."))}><Copy /> {i18n("Copy text")}</button>
                   {selection.image && <button className="cat copy-picture" onClick={() => copyPicture(selection.image!)}><ImagePlus /> {i18n("Copy picture")}</button>}
                   <button className="cat copy-page" onClick={() => copyText(selection.page)}><Copy /> {i18n("Copy page text")}</button>
                 </div>
