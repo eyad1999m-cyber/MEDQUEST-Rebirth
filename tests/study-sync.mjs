@@ -34,3 +34,11 @@ assert.equal(a.local.get(k2).front, "from b, not sent yet", "an unsent change wi
 
 const store = new Map(), s = { getItem: x => store.get(x) ?? null, setItem: (x, v) => store.set(x, v) };
 markGone(s, "note", ["n1", "n1"]); assert.deepEqual(readGone(s), ["note\nn1"]);
+
+{ // a setting never shared from this device gives way to the account's; anything else keeps the device's change
+  const { default: assert } = await import("node:assert/strict");
+  const rows = [{ kind: "setting", id: "look", data: { value: "account" }, deleted: false }, { kind: "card", id: "c", data: { front: "account" }, deleted: false }];
+  const local = new Map([[keyOf("setting", "look"), { value: "here" }], [keyOf("card", "c"), { front: "here" }]]);
+  assert.deepEqual(incoming(rows, local, {}, new Set()).map(r => r.kind), ["setting"]);
+  assert.equal(incoming(rows, local, { [keyOf("setting", "look")]: "older" }, new Set()).length, 0);
+}

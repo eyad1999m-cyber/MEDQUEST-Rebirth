@@ -121,6 +121,8 @@ const readRail = () => { try { return localStorage.getItem(railKey) ?? (innerWid
 type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser";
 /** The tools of the top bar, in order. "translate" is the area box; with none of them on ("hand") the page is only read. */
 const bar: [PageTool | "hand" | "words" | "translate", string, typeof PenLine][] = [["words", "Select text", TextSelect], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["fill", "Fill", PaintBucket], ["laser", "Laser", Wand2]];
+const lookKey = "medquest.reader.look.v1"; // what follows the student's account (src/cloud/studySync.ts)
+const readLook = (): { ink?: string; penW?: number; coverInk?: string } => { try { return JSON.parse(localStorage.getItem(lookKey) ?? "{}") ?? {}; } catch { return {}; } };
 const penKey = "medquest.reader.pen.v1";
 // Before v 2 "fingers draw" was on without being asked for, and a finger could then not move the page: it starts off again.
 const readPen = (): PenHelp => { try { const s = JSON.parse(localStorage.getItem(penKey) ?? "{}"); return { ...defaultPen, ...s, ...(s.v === 2 ? {} : { finger: false, v: 2 }) }; } catch { return defaultPen; } };
@@ -387,10 +389,10 @@ export default function Reader({
     [area, setArea] = useState(false),
     [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
-    [ink, setInk] = useState("#ff5d73"),
+    [ink, setInk] = useState(() => readLook().ink ?? "#ff5d73"),
     [tool, setTool] = useState<PageTool>("pen"),
     [rail, setRail] = useState(() => readRail() === "open"), // the left bar with topics, highlights and search
-    [coverInk, setCoverInk] = useState(COVER_INK),
+    [coverInk, setCoverInk] = useState(() => readLook().coverInk ?? COVER_INK),
     [favs, setFavs] = useState(readFavs), // pens and highlighters kept for one tap
     [favsOpen, setFavsOpen] = useState(innerWidth > 600),
     [popped, setPopped] = useState<{ tool: PageTool; k: number } | null>(null), // the tool that came back by itself, shown for a moment
@@ -410,7 +412,7 @@ export default function Reader({
     [areaTr, setAreaTr] = useState(false), // the area box translates instead of opening the selection menu // settings sheet under the draw strip
     [pen, setPen] = useState(readPen), // pen helper: smoothing level, eraser mode and size, auto switch back, scribble to erase
 
-    [penW, setPenW] = useState(0.004),
+    [penW, setPenW] = useState(() => readLook().penW ?? 0.004),
     [revealed, setRevealed] = useState<Set<string>>(new Set()), // covers the student has opened while studying (not saved: they close again on reload)
     [openChapters, setOpenChapters] = useState<Set<string>>(new Set()), // contents chapters unfolded in the Book topics panel
     [closedChapters, setClosedChapters] = useState<Set<string>>(new Set()), // ... and ones folded by hand even though the current page is inside
@@ -1439,6 +1441,17 @@ export default function Reader({
     return () => clearTimeout(t);
   }, [result?.text, tr.secs, talking]);
   useEffect(() => { try { localStorage.setItem(trKey, JSON.stringify(tr)); } catch { /* storage blocked */ } }, [tr]);
+  useEffect(() => {
+    const look = (p: PenHelp, t: Trans, tints: Record<string, string>, f: Fav[], i: string, w: number, c: string) => JSON.stringify({ pen: { ...p, seen: undefined, finger: undefined }, tr: t, tints, favs: f, ink: i, penW: w, coverInk: c });
+    const now = look(pen, tr, ownTints, favs, ink, penW, coverInk);
+    // A device where nothing was ever changed shares nothing, so it cannot undo the choices made on another one.
+    try { if (localStorage.getItem(lookKey) || now !== look(defaultPen, defaultTr, {}, [], "#ff5d73", 0.004, COVER_INK)) localStorage.setItem(lookKey, now); } catch { /* storage blocked */ }
+  }, [pen, tr, ownTints, favs, ink, penW, coverInk]);
+  useEffect(() => {
+    const wear = () => { const l = readLook(); setPen(readPen()); setTr(readTr()); setOwnTints(readTints()); setFavs(readFavs()); if (l.ink) setInk(l.ink); if (l.penW) setPenW(l.penW); if (l.coverInk) setCoverInk(l.coverInk); };
+    addEventListener("medquest.reader.look", wear);
+    return () => removeEventListener("medquest.reader.look", wear);
+  }, []);
   // The selection menu opens under the words or the box, but never off the screen.
   useLayoutEffect(() => {
     const box = scroller.current, pop = box?.querySelector<HTMLElement>(".sel-pop:not(.mark-pop)");

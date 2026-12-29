@@ -27,7 +27,15 @@ const say = (s: SyncState) => { localStorage.setItem(STATE, JSON.stringify(s)); 
 const WALLET = "medquest.rewards.v1", MISSES = "medquest.revenge.v1", COSMETICS = "medquest.cosmetics.v1";
 const SAMPLE = "medquest.focus.sample.v1.", USED = "medquest.focus.used.v1", DEVICE = "medquest.sync.device.v1";
 // When to remind the student, and the owner's Quran progress. The permission itself belongs to each device.
-const SETTINGS: Record<string, string> = { [remindKey]: REMIND_EVENT, [reminderKey]: REMINDER_EVENT, [QURAN_KEY]: QURAN_EVENT }; // storage key -> the event that says it changed
+// The reader's pens, colours and translator choices travel as one row (written by Reader.tsx).
+const LOOK = "medquest.reader.look.v1";
+function wear(value: string) {
+  const look = JSON.parse(value), put = (k: string, v: unknown) => v !== undefined && localStorage.setItem(k, JSON.stringify(v));
+  const mine = JSON.parse(localStorage.getItem("medquest.reader.pen.v1") ?? "{}"); // whether there is a stylus stays this device's own
+  put("medquest.reader.pen.v1", { v: 2, ...look.pen, ...(mine.seen !== undefined && { seen: mine.seen }), ...(mine.finger !== undefined && { finger: mine.finger }) });
+  put("medquest.reader.translate.v1", look.tr); put("medquest.reader.colours.v1", look.tints); put("medquest.reader.favourites.v1", look.favs);
+}
+const SETTINGS: Record<string, string> = { [LOOK]: "medquest.reader.look", [remindKey]: REMIND_EVENT, [reminderKey]: REMINDER_EVENT, [QURAN_KEY]: QURAN_EVENT }; // storage key -> the event that says it changed
 function deviceId() {
   const id = localStorage.getItem(DEVICE) ?? crypto.randomUUID();
   localStorage.setItem(DEVICE, id);
@@ -92,6 +100,7 @@ async function apply(user: string, take: Row[], have: Awaited<ReturnType<typeof 
       const value = (r.data as { value?: unknown } | null)?.value;
       if (r.deleted || !Object.hasOwn(SETTINGS, r.id) || typeof value !== "string") continue; // only these keys: a row must not write anything else here
       localStorage.setItem(r.id, value);
+      if (r.id === LOOK) wear(value);
       dispatchEvent(new Event(SETTINGS[r.id]));
     } else if (r.kind === "note") {
       if (r.deleted) await deleteAnnotation(r.id);

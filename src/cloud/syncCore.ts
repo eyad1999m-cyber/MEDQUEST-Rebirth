@@ -23,7 +23,8 @@ export function incoming(rows: Row[], local: Map<string, unknown>, base: Base, g
   for (const r of rows) {
     const k = keyOf(r.kind, r.id), here = local.get(k);
     if (gone.has(k) && here === undefined) continue; // deleted here, the account hears of it next
-    if (here !== undefined && print(here) !== base[k]) { if (!r.deleted && print(here) === print(r.data)) base[k] = print(r.data); continue; }
+    // A setting this device never shared yet gives way to the account's: the student already chose it elsewhere.
+    if (here !== undefined && print(here) !== base[k] && !(r.kind === "setting" && !base[k] && !r.deleted)) { if (!r.deleted && print(here) === print(r.data)) base[k] = print(r.data); continue; }
     if (r.deleted) { delete base[k]; if (here !== undefined) take.push(r); continue; }
     if (here === undefined || print(here) !== print(r.data)) take.push(r);
     base[k] = print(r.data);
