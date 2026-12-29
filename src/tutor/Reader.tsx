@@ -3,7 +3,7 @@ import { HomeSteps } from "../guide/HomeScreen";
 import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
 import { Confetti } from "../Confetti";
-import { headingAt, lectureMarks, type LectureMark, type PageLine } from "../planner/lectureMarks";
+import { finishLecture, headingAt, lectureMarks, type LectureMark, type PageLine } from "../planner/lectureMarks";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -524,7 +524,7 @@ export default function Reader({
       setNotice("Opened for this session only: the browser refused to save it.");
     }
   }
-  const lectures = useMemo(() => lectureMarks(file?.id), [file?.id, active]); // re-read when the student comes back to this page after editing a plan
+  const [ticked, setTicked] = useState(0), lectures = useMemo(() => lectureMarks(file?.id), [file?.id, active, ticked]); // re-read when the student comes back to this page after editing a plan
   // A lecture starts at its own heading, and ends where another lecture's heading begins; without one, at the page's edge.
   // The headings win over the typed page numbers when they are a page out.
   const [lineAt, setLineAt] = useState<Record<string, { n: number; y: number }>>({});
@@ -2088,12 +2088,11 @@ export default function Reader({
             return (
               <div {...sheet} key={n}>
                 {lectures.map((l, k) => markPage("s", l) === n && <div key={"s" + k} className="race-line start" style={atLine(markKey("s", l))} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
-                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !(l.done && crossed.includes(key)) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "") + (l.done ? "" : " locked")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 40 : 19)}><button type="button" onClick={e => {
-                  // read the plan afresh: it may have been ticked while this book was open
-                  if (!lectureMarks(file?.id).some(o => o.done && markKey("f", o) === markKey("f", l))) { setNotice(i18n("Finish this lecture in Study Plan first.")); return; }
+                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !(l.done && crossed.includes(key)) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 40 : 19)}><button type="button" onClick={e => {
+                  if (!file || !finishLecture(file.id, l.title)) { setNotice("Could not save: this browser's storage is full or blocked."); return; }
                   const sheet = e.currentTarget.closest<HTMLElement>(".sheet")!, a = e.currentTarget.getBoundingClientRect(), b = sheet.getBoundingClientRect(), down = (a.bottom - b.top) / b.height;
                   floor.current = { getBoundingClientRect: () => { const r = sheet.getBoundingClientRect(); return new DOMRect(r.left, r.top + down * r.height, r.width, 0); } };
-                  setParty({ key, title: l.title });
+                  setTicked(t => t + 1); setParty({ key, title: l.title });
                 }}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button>{party?.key === key && dust}</div>; })}
                 {file && <PageCanvas doc={file.doc} n={n} hold={held.has(n)} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">

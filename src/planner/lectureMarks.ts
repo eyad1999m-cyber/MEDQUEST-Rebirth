@@ -1,21 +1,34 @@
 // The lectures of the student's plans that sit in one book: the reader draws a start line and a finish line for each.
 export type LectureMark = { title: string; from: number; to: number; done: boolean };
+type Stored = { tasks?: { topicId: string; kind: string; done?: boolean }[]; topics?: { id?: string; title: string; fileId?: string; from?: number; to?: number; ranges?: [number, number][] }[] };
 export const PLAN_STORE = "medquest.planner.v1";
 export function lectureMarks(fileId?: string): LectureMark[] {
   if (!fileId) return [];
   try {
-    const plans = JSON.parse(localStorage.getItem(PLAN_STORE) || "[]") as { tasks?: { topicId: string; kind: string; done?: boolean }[]; topics?: { id?: string; title: string; fileId?: string; from?: number; to?: number; ranges?: [number, number][] }[] }[];
+    const plans = JSON.parse(localStorage.getItem(PLAN_STORE) || "[]") as Stored[];
     const out: LectureMark[] = [];
     for (const p of plans) for (const t of p.topics ?? []) {
       if (t.fileId !== fileId) continue;
       const r = t.ranges?.length ? t.ranges : t.from && t.to ? [[t.from, t.to] as [number, number]] : [];
       // finished = every study session of it is ticked in the plan
-      const study = (p.tasks ?? []).filter(x => x.topicId === t.id && x.kind === "study"), done = study.length > 0 && study.every(x => x.done);
+      const study = (p.tasks ?? []).filter(x => x.topicId === t.id && x.kind === "study"), done = study.every(x => x.done); // none planned: crossing the line is all there is
       // a lecture in separate parts of the book gets a start and a finish on each part
       for (const [from, to] of r) out.push({ title: t.title, from, to, done });
     }
     return out;
   } catch { return []; }
+}
+
+/** Ticks every study session of a lecture in the plan, as ticking them in Study Plan would. False when it could not be saved. */
+export function finishLecture(fileId: string, title: string) {
+  try {
+    // the stored text as it is, not readPlans: a damaged plan beside this one must not be dropped by saving
+    const plans = JSON.parse(localStorage.getItem(PLAN_STORE) || "[]") as Stored[];
+    for (const p of plans) for (const t of p.topics ?? []) if (t.fileId === fileId && t.title === title)
+      for (const x of p.tasks ?? []) if (x.topicId === t.id && x.kind === "study") x.done = true;
+    localStorage.setItem(PLAN_STORE, JSON.stringify(plans));
+    return true;
+  } catch { return false; }
 }
 
 /** A line of a page's text and how far down the page it sits (0 top, 1 bottom). */

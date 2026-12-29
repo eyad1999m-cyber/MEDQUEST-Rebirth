@@ -15,3 +15,13 @@ assert.equal(headingAt([{ text: "SOURCES OF AMNIOTIC FLUID", y: 0.8 }], "L35. PR
 import { lectureMarks } from "../src/planner/lectureMarks.ts";
 globalThis.localStorage = { getItem: () => JSON.stringify([{ tasks: [{ topicId: "a", kind: "study", done: true }, { topicId: "b", kind: "study" }], topics: [{ id: "a", title: "A", fileId: "f", from: 1, to: 2 }, { id: "b", title: "B", fileId: "f", from: 3, to: 4 }] }]) };
 assert.deepEqual(lectureMarks("f").map(l => l.done), [true, false]);
+
+{ // tapping the finish line ticks that lecture's study sessions, and nothing else
+  const { finishLecture } = await import("../src/planner/lectureMarks.ts");
+  const task = (topicId, kind) => ({ topicId, kind }), store = {};
+  globalThis.localStorage = { getItem: k => store[k], setItem: (k, v) => { store[k] = v; } };
+  localStorage.setItem("medquest.planner.v1", JSON.stringify([{ broken: true }, { topics: [{ id: "a", title: "A", fileId: "f", from: 1, to: 2 }, { id: "b", title: "B", fileId: "f", from: 3, to: 4 }], tasks: [task("a", "study"), task("a", "review"), task("b", "study")] }]));
+  assert.equal(finishLecture("f", "A"), true);
+  const [kept, plan] = JSON.parse(localStorage.getItem("medquest.planner.v1"));
+  assert.deepEqual([kept.broken, plan.tasks.map(t => !!t.done)], [true, [true, false, false]]);
+}
