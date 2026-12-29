@@ -1089,7 +1089,7 @@ export default function Reader({
     if (!file || (!draw && !area && svg === e.currentTarget)) return;
     idle.current = false;
     const stylus = e.pointerType === "pen";
-    if (e.pointerType === "touch" && ((!area && !pen.finger) || (hand.current && !(hand.current.type === "touch" && e.isPrimary)))) { idle.current = !hand.current; if (draw && !pen.finger && !pen.seen) setNotice("To write with your finger, press Finger."); return; } // a first finger while one is still noted: that one's lift was missed
+    if (e.pointerType === "touch" && (((!area || (areaTr && pen.seen)) && !pen.finger) || (hand.current && !(hand.current.type === "touch" && e.isPrimary)))) { idle.current = !hand.current; if (draw && !pen.finger && !pen.seen) setNotice("To write with your finger, press Finger."); return; } // a first finger while one is still noted: that one's lift was missed
     if (hand.current?.type === "pen") endStroke(); // the pen is back but its last lift was missed: keep what it wrote
     else if (hand.current) dropStroke(); // the palm came down before the pen: drop what it drew
     if (stylus && !pen.seen) { setPen({ ...pen, seen: true, finger: false }); setNotice("Stylus found: it writes, and your fingers only scroll. You can change this in the pen settings."); }
@@ -1343,6 +1343,22 @@ export default function Reader({
   const talk = useRef(0), [talking, setTalking] = useState(false);
   function hush() { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); setTalking(false); }
   useEffect(() => () => { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); }, []);
+  // iOS plays a sound only from an element that a tap has already started, and ours is made seconds after the tap.
+  const player = useRef<HTMLAudioElement | null>(null);
+  function sound(url: string) {
+    const a = player.current ??= new Audio();
+    a.onended = a.onerror = null;
+    a.src = url;
+    return a;
+  }
+  useEffect(() => {
+    const unlock = () => {
+      removeEventListener("touchend", unlock, true); removeEventListener("click", unlock, true);
+      sound("data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==").play().catch(() => {});
+    };
+    addEventListener("touchend", unlock, true); addEventListener("click", unlock, true);
+    return () => { removeEventListener("touchend", unlock, true); removeEventListener("click", unlock, true); };
+  }, []);
   function speak(text: string, lang: string, noNatural = false, chosen = tr.voice) {
     hush();
     const run = talk.current, mine = () => run === talk.current, over = () => { if (mine()) setTalking(false); }; // a stopped reading must not start the next piece or the fallback voice
@@ -1368,7 +1384,7 @@ export default function Reader({
           const url = await ready; ready = make(i + 1);
           if (!alive) return;
           setNotice("");
-          const a = voice.current = new Audio(url);
+          const a = voice.current = sound(url);
           await new Promise<void>((done, fail) => { a.onended = () => done(); a.onerror = () => fail(new Error("audio")); a.play().catch(fail); });
           URL.revokeObjectURL(url);
         }
@@ -1388,7 +1404,7 @@ export default function Reader({
     const next = (i: number) => {
       if (!mine()) return;
       if (i >= pieces.length) return over();
-      const a = voice.current = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code}&q=${encodeURIComponent(pieces[i])}`);
+      const a = voice.current = sound(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code}&q=${encodeURIComponent(pieces[i])}`);
       a.playbackRate = tr.rate;
       a.onended = () => next(i + 1);
       let failed = false; // a blocked sound reports twice
@@ -1769,7 +1785,7 @@ export default function Reader({
           {/* for a student with no stylus: one press and a finger writes and highlights */}
           <button className="finger-write" aria-pressed={pen.finger} disabled={!file} title={i18n("Write with a finger too")} onClick={() => {
             setPen({ ...pen, finger: !pen.finger });
-            if (!pen.finger && !draw && !picking) take("pen");
+            if (!pen.finger && !draw && !picking && !(area && areaTr)) take("pen");
           }}><FingerInk /><small>{i18n("Finger")}</small></button>
           {bar.map(([t, l, Icon]) => (
             <button key={t} data-tour={t} aria-pressed={taken === t} disabled={!file} title={taken === t && sheets[t] ? i18n("Settings") : i18n(l)} onClick={() => take(t)}>
@@ -2048,7 +2064,7 @@ export default function Reader({
           </>}
           {Array.from({ length: pages }, (_, i) => i + 1).map(n => {
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom;
-            const sheet = { "data-page": n, className: "sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : ""), style: { width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties };
+            const sheet = { "data-page": n, className: "sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + ((area ? areaTr && pen.seen : draw) && !pen.finger ? " stylus" : ""), style: { width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties };
             // A long book has hundreds of sheets: far ones stay empty boxes, or every page change would redraw them all and the scroll would stutter.
             if (Math.abs(n - page) > 8 && typing?.page !== n && !held.has(n)) return <div {...sheet} key={n} />;
             const here = onSheet(n);
