@@ -1,4 +1,4 @@
-// The owner's daily Quran: keep the last surah fresh, start a new one, and go back over every older one each week.
+// The daily Quran of the owner and one more student (hasQuran): keep the last surah fresh, start a new one, and go back over every older one each week.
 // Pure apart from the storage passed in, so it runs in node tests. Nothing here pays XP or coins.
 import { addDays, daysBetween } from "../planner/plan.ts";
 
@@ -17,6 +17,8 @@ export const order = [...Array.from({ length: 12 }, (_, i) => 103 + i), ...Array
 export type Quran = { done: Record<number, { learned: string; reviewed: string }>; speed: number; /** how often each ayah is heard; the first version saved 3 under another name */ times: number };
 export const QURAN_KEY = "medquest.quran.v1", QURAN_EVENT = "medquest:quran";
 export const speeds = [1, 1.25, 1.5], repeats = [1, 3, 5];
+/** The owner, and the one student the owner chose (by student number). The page holds nothing private, so this is not a server check. */
+export const hasQuran = (card?: { is_admin: boolean; student_no: number }) => !!card && (card.is_admin || card.student_no === 4);
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 const isDay = (d: unknown) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d);
