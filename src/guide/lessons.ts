@@ -345,7 +345,7 @@ export const lessons: Record<string, Step[]> = {
     stop("Friends", [".friends-tabs", ".friends"], ["The tabs, one by one", "التبويبات واحد واحد"], [
       ["Add friend: write their ID, and they accept your request.", "أضف صديق: اكتب رقمه، وهو يقبل طلبك."],
       ["Activity: what your friends did lately.", "النشاط: أصحابك عملوا إيه قريب."],
-      ["Challenges: race a friend for XP or study time over 1, 3 or 7 days.", "التحديات: سابق صاحبك في الـ XP أو وقت المذاكرة لمدة يوم أو 3 أو 7 أيام."],
+      ["Challenges: race a friend for study time over 1, 3 or 7 days.", "التحديات: سابق صاحبك في وقت المذاكرة لمدة يوم أو 3 أو 7 أيام."],
       ["Leaderboard: the ranking between you and your friends.", "الترتيب: ترتيبك بينك وبين أصحابك."],
       ["Privacy: choose who sees your statistics, your activity, your books and your hospital.", "الخصوصية: اختار مين يشوف إحصائياتك ونشاطك وكتبك ومستشفاك."]]),
   ],
