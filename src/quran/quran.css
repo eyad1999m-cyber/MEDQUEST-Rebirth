@@ -24,7 +24,8 @@
 .qr-text button.covered > span { filter: blur(11px); user-select: none; }
 .qr-text i { font: 700 16px/1 "Geeza Pro", Tahoma, sans-serif; color: var(--gold); }
 .qr-text i::before { content: "﴿"; } .qr-text i::after { content: "﴾"; }
-.qr-done { margin: 0; padding: 26px; border-radius: 22px; text-align: center; font-weight: 700; border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); }
+.qr-done { display: grid; justify-items: center; gap: 14px; padding: 26px; border-radius: 22px; text-align: center; font-weight: 700; border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); }
+.qr-done p { margin: 0; }
 .qr-all h2 { font-size: 18px; }
 .qr-all ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .qr-all button { width: 100%; min-height: 62px; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: rgb(var(--veil) / .04); text-align: start; }
