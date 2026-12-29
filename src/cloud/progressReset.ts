@@ -9,9 +9,9 @@ const oneKey = "medquest.reset.student-", markKey = (epoch: string) => (epoch.st
 export const isResetKey = (key: string | null) => key === resetKey || !!key?.startsWith(oneKey);
 /** Whether this device already applied this reset. */
 export const resetApplied = (storage: Pick<Storage, "getItem">, epoch: string) => storage.getItem(markKey(epoch)) === epoch;
-/** Kept: the language, the offline and device-notification switches, and the rate-limit marks (feedback, free AI questions) so a reset can't be used to get round them.
+/** Kept: the language, the owner's Quran progress, the offline and device-notification switches, and the rate-limit marks (feedback, free AI questions) so a reset can't be used to get round them.
  *  Settings such as theme, sound and mute go on purpose: a new account starts with the defaults. */
-const kept = ["lang", "noor.v1", "offline.v1", "push.v1", "feedback.sent", "feedback.min", "ai.free-usage.v1", "piper.ready"].map((k) => "medquest." + k);
+const kept = ["lang", "noor.v1", "quran.v1", "offline.v1", "push.v1", "feedback.sent", "feedback.min", "ai.free-usage.v1", "piper.ready"].map((k) => "medquest." + k);
 
 // Book files and notes (src/tutor/readerStore.ts), voice recordings, the OCR cache and saved infographics: emptied, not deleted, so an open page can't block it.
 const stores: [db: string, names: string[]][] = [["medquest-reader", ["files", "annotations"]], ["medquest-voice", ["clips"]], ["medquest-ocr", ["pages"]], ["medquest-infographics", ["images"]]];
