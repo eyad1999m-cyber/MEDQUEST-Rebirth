@@ -1,5 +1,5 @@
 // Professor AI core, shared by the dev route (dev/professorApi.ts) and the hosted Worker (worker/index.ts).
-// Takes the raw JSON body { system, prompt, images? } (system: "professor" or "translate" for the standing instructions kept here on the server, else the text of a small task; images: base64 JPEGs of areas of scanned pages) and returns the HTTP status and JSON reply { text } or { error }.
+// Takes the raw JSON body { system, prompt, images?, audio? } (system: "professor" or "translate" for the standing instructions kept here on the server, else the text of a small task; images: base64 JPEGs of areas of scanned pages; audio: { type, data } one base64 recording) and returns the HTTP status and JSON reply { text } or { error }.
 import { guidelines } from "../src/tutor/guidelines.ts";
 
 const endpoint = (model: string) =>
@@ -39,7 +39,7 @@ function textStream(src: ReadableStream<Uint8Array>): ReadableStream<Uint8Array>
 /** The reply is a JSON body, or (when the student asked for streaming and Gemini answered) a stream of text. */
 export async function professor(raw: string, key: string, model = "gemini-flash-latest"): Promise<{ status: number; body: object | ReadableStream<Uint8Array> }> {
   const reply = (status: number, body: object) => ({ status, body });
-  let body: { system?: unknown; prompt?: unknown; images?: unknown; deep?: unknown };
+  let body: { system?: unknown; prompt?: unknown; images?: unknown; audio?: unknown; deep?: unknown };
   try { body = JSON.parse(raw); } catch { return reply(400, { error: "Invalid JSON" }); }
   if (typeof body.system !== "string" || body.system.length > 20_000 || typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 60_000)
     return reply(400, { error: "system and prompt must be strings (prompt up to 60k characters)" });
@@ -47,6 +47,9 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   const images = body.images ?? [];
   if (!Array.isArray(images) || images.length > 4 || images.some((i) => typeof i !== "string" || !/^[A-Za-z0-9+/=]{1,2000000}$/.test(i)))
     return reply(400, { error: "images must be up to 4 base64 JPEGs (about 1.5 MB each)" });
+  const audio = body.audio as { type?: unknown; data?: unknown } | null | undefined;
+  if (audio != null && (typeof audio.type !== "string" || !/^audio\/(webm|mp4|ogg|aac|mpeg|wav)$/.test(audio.type) || typeof audio.data !== "string" || !/^[A-Za-z0-9+/=]{1,3800000}$/.test(audio.data)))
+    return reply(400, { error: "audio must be one base64 recording (up to about 2.8 MB)" });
   // Flash "thinks" before it answers, which is most of the wait: switch that off, and cap the length.
   // deep: the student asked for a harder think; Gemini decides its own thinking budget (slower, smarter).
   const deep = body.deep === true;
@@ -54,10 +57,10 @@ export async function professor(raw: string, key: string, model = "gemini-flash-
   const primary = deep ? model : FALLBACK, spare = deep ? FALLBACK : model;
   // The light model refuses thinkingConfig with a 400, so it is never sent there.
   const thinks = (m: string) => m !== FALLBACK;
-  const config = (thinking: boolean) => ({ maxOutputTokens: deep ? 9000 : 5000, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingBudget: deep ? -1 : 0 } } : {}) });
+  const config = (thinking: boolean) => ({ maxOutputTokens: deep ? 9000 : 5000, temperature: audio ? 0 : 0.4, ...(thinking ? { thinkingConfig: { thinkingBudget: deep ? -1 : 0 } } : {}) });
   const request = (thinking: boolean) => JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: "user", parts: [...images.map((data: string) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: body.prompt }] }],
+    contents: [{ role: "user", parts: [...images.map((data: string) => ({ inlineData: { mimeType: "image/jpeg", data } })), ...(audio ? [{ inlineData: { mimeType: audio.type, data: audio.data } }] : []), { text: body.prompt }] }],
     generationConfig: config(thinking),
   });
   if ((body as { stream?: unknown }).stream === true) {
