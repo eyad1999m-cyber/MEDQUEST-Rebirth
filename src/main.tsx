@@ -63,6 +63,7 @@ import { keepOffline, useOnline } from "./offline";
 import { DailyBackup } from "./backup/DailyBackup";
 import { guideUnseen } from "./guide/tips";
 import { Tour } from "./guide/TourOverlay";
+import { QuranFirst } from "./quran/QuranCard";
 import { Noor } from "./noor/Noor";
 import { READER_EVENT } from "./guide/tour";
 import { LegalGate } from "./Legal";
@@ -178,6 +179,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       <Toasts onShow={(m) => { if (m.kind === "rank" && page !== "Leaderboard") setRankNew(true); }} />
       <DailyBackup />
       <Noor />
+      <QuranFirst />
       <Tour />
       <aside className={drawer ? "opened" : ""}>
         <div className="brand row">

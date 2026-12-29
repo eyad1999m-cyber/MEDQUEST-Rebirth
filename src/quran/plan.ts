@@ -44,3 +44,12 @@ export function todaysQuran(q: Quran, day: string): { review: number[]; next?: n
   return { review, next: order.find((n) => !q.done[n]), rest: old.length < known.length };
 }
 export const nextReview = (q: Quran, n: number) => addDays(q.done[n].reviewed, 7);
+
+const OPENED = "medquest.quran.opened"; // this device only
+/** Whether to open the Quran page by itself now: on the first opening of the day, unless today's part is already done. Says yes once a day. */
+export function openToday(store: Store, day: string) {
+  if (store.getItem(OPENED) === day) return false;
+  try { store.setItem(OPENED, day); } catch { return false; /* can't remember it: better never than on every opening */ }
+  const { review, next, rest } = todaysQuran(readQuran(store), day);
+  return review.length > 0 || (!!next && !rest);
+}

@@ -4,7 +4,7 @@ import { CardContext } from "../cloud/card";
 import { trf } from "../hospital/words";
 import { tr } from "../i18n";
 import { today } from "../planner/plan";
-import { Empty } from "../ui";
+import { Action, Empty } from "../ui";
 import { reciter, soundOf } from "./audio";
 import { forget, KNOWN, learn, names, nextReview, order, repeats, speeds, todaysQuran, type Quran } from "./plan";
 import { ayahs, basmala } from "./text";
@@ -43,7 +43,7 @@ export default function QuranPage() {
       </ol>
       {full && <p role="alert">{tr("This device is full, so the last change was not saved.")}</p>}
       {shown ? <Surah key={shown} n={shown} q={q} save={save} finish={() => finish(shown)} day={day} />
-        : <p className="qr-done" role="status"><Check aria-hidden="true" /> {tr("Today's Quran is done. Now go and study.")}</p>}
+        : <div className="qr-done"><p role="status"><Check aria-hidden="true" /> {tr("Today's Quran is done. Now go and study.")}</p><Action to="Dashboard">{tr("Back to Dashboard")}</Action></div>}
       <section className="qr-all">
         <h2>{tr("All the surahs")} <small>{trf("{n} of {of} memorised", { n: Object.keys(q.done).length, of: order.length })}</small></h2>
         <ul>{[KNOWN, ...order].map((n) => (

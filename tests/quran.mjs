@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { soundOf } from "../src/quran/audio.ts";
-import { forget, learn, names, order, QURAN_KEY, readQuran, saveQuran, todaysQuran } from "../src/quran/plan.ts";
+import { forget, learn, names, openToday, order, QURAN_KEY, readQuran, saveQuran, todaysQuran } from "../src/quran/plan.ts";
 import { ayahs, basmala } from "../src/quran/text.ts";
 
 // The words: every surah with its ayah count in the Medina mushaf, and a checksum of the text that was matched with a second source.
@@ -31,6 +31,11 @@ assert.ok(saveQuran(store, q)); assert.deepEqual(readQuran(store), q);
 for (const bad of ["{", "null", '{"done":{"112":{"learned":"2026-01-01","reviewed":"2026-01-01"},"103":{"learned":5},"104":null},"speed":9}']) { box.set(QURAN_KEY, bad); assert.deepEqual(readQuran(store), { done: {}, speed: 1, repeat: 3 }); }
 let all = readQuran(store); for (const n of order) all = learn(all, n, "2026-01-01");
 assert.equal(todaysQuran(all, "2026-01-02").next, undefined);
+
+box.clear();
+assert.equal(openToday(store, "2026-12-29"), true); assert.equal(openToday(store, "2026-12-29"), false, "once a day");
+saveQuran(store, learn(readQuran(store), 103, "2026-12-30")); assert.equal(openToday(store, "2026-12-30"), false, "already done on another device");
+assert.equal(openToday(store, "2026-12-31"), true, "the next day it opens again");
 
 assert.match(soundOf(103, 1), /\/103001\.mp3$/); assert.match(soundOf(103, 0), /\/001001\.mp3$/);
 const csp = readFileSync(new URL("../public/_headers", import.meta.url), "utf8").match(/media-src ([^;]*)/)[1];
