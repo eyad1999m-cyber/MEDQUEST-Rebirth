@@ -14,7 +14,7 @@ export const KNOWN = 112;
 export const order = [...Array.from({ length: 12 }, (_, i) => 103 + i), ...Array.from({ length: 25 }, (_, i) => 102 - i)].filter((n) => n !== KNOWN);
 
 /** Days are local "YYYY-MM-DD". */
-export type Quran = { done: Record<number, { learned: string; reviewed: string }>; speed: number; repeat: number };
+export type Quran = { done: Record<number, { learned: string; reviewed: string }>; speed: number; /** how often each ayah is heard; the first version saved 3 under another name */ times: number };
 export const QURAN_KEY = "medquest.quran.v1", QURAN_EVENT = "medquest:quran";
 export const speeds = [1, 1.25, 1.5], repeats = [1, 3, 5];
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -24,7 +24,7 @@ export function readQuran(store: Pick<Store, "getItem">): Quran {
   let s: Partial<Quran> | null = null;
   try { s = JSON.parse(store.getItem(QURAN_KEY) ?? "null"); } catch { /* damaged entry: start again */ }
   const done = Object.fromEntries(Object.entries(s?.done ?? {}).filter(([n, d]) => order.includes(Number(n)) && isDay(d?.learned) && isDay(d?.reviewed)));
-  return { done, speed: speeds.includes(s?.speed as number) ? s!.speed! : 1, repeat: repeats.includes(s?.repeat as number) ? s!.repeat! : 3 };
+  return { done, speed: speeds.includes(s?.speed as number) ? s!.speed! : 1, times: repeats.includes(s?.times as number) ? s!.times! : 1 };
 }
 /** False when the device has no room for it. */
 export function saveQuran(store: Store, q: Quran) {
