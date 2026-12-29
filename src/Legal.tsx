@@ -22,7 +22,7 @@ const en: Record<string, Doc> = {
     <ul>
       <li>Supabase (database and sign-in, Frankfurt, EU).</li>
       <li>Cloudflare (hosting).</li>
-      <li>Google Gemini: when you ask Professor AI, the text you send is processed by Google to answer you. Do not send personal or patient information.</li>
+      <li>Google Gemini: when you ask Professor AI, the text you send is processed by Google to answer you. If you record a recitation to be checked, Google processes the recording too, and MEDQUEST does not keep it. Do not send personal or patient information.</li>
     </ul>
     <h2>Your choices</h2>
     <p>You can hide yourself in Friends › Privacy, delete the data on this device, or ask us to delete your account. See <a href="#delete-my-data">Delete my data</a>.</p>
@@ -62,7 +62,7 @@ const ar: Record<string, Doc> = {
     <ul>
       <li>Supabase (قاعدة البيانات وتسجيل الدخول، فرانكفورت، أوروبا).</li>
       <li>Cloudflare (الاستضافة).</li>
-      <li>Google Gemini: لما تسأل الأستاذ الذكي، النص اللي بتبعته بتعالجه Google علشان يرد عليك. ماتبعتش معلومات شخصية أو معلومات مرضى.</li>
+      <li>Google Gemini: لما تسأل الأستاذ الذكي، النص اللي بتبعته بتعالجه Google علشان يرد عليك. ولو سجلت تسميع علشان يتصحح، Google بتعالج التسجيل كمان، وMEDQUEST مش بيحتفظ بيه. ماتبعتش معلومات شخصية أو معلومات مرضى.</li>
     </ul>
     <h2>اختياراتك</h2>
     <p>تقدر تخفي نفسك من الأصدقاء › الخصوصية، أو تمسح البيانات على الجهاز، أو تطلب حذف حسابك. شوف <a href="#delete-my-data">احذف بياناتي</a>.</p>

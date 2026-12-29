@@ -8,6 +8,8 @@ import { Action, Empty } from "../ui";
 import { reciter, soundOf } from "./audio";
 import { forget, hasQuran, KNOWN, learn, names, nextReview, order, repeats, speeds, todaysQuran, type Quran } from "./plan";
 import { ayahs, basmala } from "./text";
+import { Recite } from "./Recite";
+import type { Checked } from "./recite";
 import { useQuran } from "./useQuran";
 import "@fontsource/amiri-quran/arabic.css";
 import "./quran.css";
@@ -60,7 +62,7 @@ export default function QuranPage() {
 function Surah({ n, q, save, finish, day }: { n: number; q: Quran; save: (q: Quran) => void; finish: () => void; day: string }) {
   const list = ayahs[n], sound = useRef<HTMLAudioElement>(null), ahead = useRef<HTMLAudioElement>(null), heard = useRef(0);
   const [at, setAt] = useState(0), [playing, setPlaying] = useState(false), [failed, setFailed] = useState(false); // at: 0 is the basmala
-  const [hide, setHide] = useState(false), [seen, setSeen] = useState<number[]>([]);
+  const [hide, setHide] = useState(false), [seen, setSeen] = useState<number[]>([]), [result, setResult] = useState<Checked>();
   const done = q.done[n];
   const fail = () => { setPlaying(false); setFailed(true); };
   const start = (i: number) => {
@@ -95,18 +97,19 @@ function Surah({ n, q, save, finish, day }: { n: number; q: Quran; save: (q: Qur
         <button type="button" className="action row" onClick={press}>{playing ? <Pause /> : <Play />} {tr(playing ? "Pause" : "Listen")}</button>
         {pick(tr("Speed"), speeds, q.speed, (speed) => save({ ...q, speed }))}
         {pick(tr("Repeat each ayah"), repeats, q.times, (times) => save({ ...q, times }))}
-        <button type="button" className="qr-hide" aria-pressed={hide} onClick={() => { setHide(!hide); setSeen([]); }}>{hide ? <Eye /> : <EyeOff />} {tr(hide ? "Show the words" : "Test me: hide the words")}</button>
+        <button type="button" className="qr-hide" aria-pressed={hide} onClick={() => { setHide(!hide); setSeen([]); setResult(undefined); }}>{hide ? <Eye /> : <EyeOff />} {tr(hide ? "Show the words" : "Test me: hide the words")}</button>
       </div>
       <small className="qr-who">{tr("Reciter:")} <bdi>{reciter}</bdi></small>
       <audio ref={sound} onPlay={() => setPlaying(true)} onPause={(e) => { if (!e.currentTarget.ended) setPlaying(false); /* between two ayahs it is still reciting */ }} onEnded={ended} onError={fail} />
       <audio ref={ahead} preload="auto" />
       {failed && <p role="alert">{tr("The recitation did not load. Check your internet and press Listen.")}</p>}
+      {hide && <Recite n={n} quiet={() => sound.current?.pause()} result={result} setResult={setResult} />}
       <p className="qr-basmala" lang="ar" dir="rtl">{basmala}</p>
       <p className="qr-hint">{tr(playing ? "Press any ayah to stop." : hide ? "Say the ayah from memory, then press it to check." : "Press an ayah to hear it from there.")}</p>
       <ol className="qr-text" lang="ar" dir="rtl">{list.map((text, i) => {
-        const covered = hide && !seen.includes(i);
+        const marks = result?.ayahs[i], covered = hide && !seen.includes(i) && (!marks || marks.every((w) => w.mark === "left"));
         return <li key={i}><button type="button" className={(playing && at === i + 1 ? "on" : "") + (covered ? " covered" : "")} aria-label={covered ? trf(playing ? "Stop at ayah {n}" : "Show ayah {n}", { n: i + 1 }) : undefined}
-          onClick={() => (playing ? sound.current!.pause() : covered ? setSeen([...seen, i]) : start(i + 1))}><span aria-hidden={covered || undefined}>{text}</span> <i>{(i + 1).toLocaleString("ar-EG")}</i></button></li>;
+          onClick={() => (playing ? sound.current!.pause() : covered ? setSeen([...seen, i]) : start(i + 1))}><span aria-hidden={covered || undefined}>{marks && !covered ? marks.map((w, k) => <span key={k} className={"qr-" + w.mark}>{k > 0 && " "}{w.text}</span>) : text}</span> <i>{(i + 1).toLocaleString("ar-EG")}</i></button></li>;
       })}</ol>
       {n !== KNOWN && <div className="qr-end">
         {done?.reviewed !== day && <button type="button" className="action row" onClick={finish}><Check /> {tr(done ? "I went over it" : "I memorised it")}</button>}

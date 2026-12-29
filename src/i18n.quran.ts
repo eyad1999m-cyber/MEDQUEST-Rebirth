@@ -10,5 +10,11 @@ export const arQuran: Record<string, string> = {
   Pause: "وقّف", "Repeat each ayah": "كرّر كل آية", "Show the words": "أظهر الكلام", "Test me: hide the words": "اختبرني: اخفي الكلام",
   "Reciter:": "القارئ:", "The recitation did not load. Check your internet and press Listen.": "التلاوة ماتحملتش. شوف النت واضغط اسمع.",
   "Say the ayah from memory, then press it to check.": "سمّع الآية من حفظك، وبعدين اضغط عليها تتأكد.", "Press any ayah to stop.": "اضغط على أي آية توقفه.", "Press an ayah to hear it from there.": "اضغط على أي آية تسمع من عندها.", "Stop at ayah {n}": "وقّف عند الآية {n}", "Show ayah {n}": "أظهر الآية {n}",
+  "Recite, and the AI corrects me": "سمّع بصوتك والـ AI يصحح لك", "Done: check me": "خلصت: صحّح لي", "Recite again": "سمّع تاني", "Checking your recitation…": "بنراجع تسميعك…", "Recording. Recite the surah from memory.": "بنسجل. سمّع السورة من حفظك.",
+  "Your voice goes to Google's AI to be written down. MEDQUEST does not keep it.": "صوتك بيروح للـ AI بتاع Google يكتب اللي سمعه. الموقع مش بيحتفظ بالتسجيل.",
+  "All of it is right": "كله صح", "Ayah {n}": "الآية {n}", "You forgot:": "نسيت:", "You said another word:": "قلت كلمة تانية:", "Check this word, the AI heard it differently:": "راجع الكلمة دي، الـ AI سمعها مختلفة:", "heard:": "اتسمعت:",
+  "You stopped at ayah {n}. Press a covered ayah to see it.": "وقفت عند الآية {n}. اضغط على أي آية متغطية تشوفها.", "Extra or repeated words:": "كلام زيادة أو متكرر:",
+  "The AI can miss a mistake or hear a right word wrong, and it does not judge tajweed or vowels. A sheikh is the final word.": "الـ AI ممكن يفوّت غلطة أو يسمع كلمة صح غلط، ومش بيحكم على التجويد ولا التشكيل. الكلمة الأخيرة لشيخ.",
+  "Nothing was heard. Come closer to the microphone and try again.": "ماسمعناش حاجة. قرّب من المايك وجرّب تاني.", "This did not sound like this surah. Try again.": "اللي اتسمع مش شبه السورة دي. جرّب تاني.", "The AI is not available here.": "الـ AI مش متاح هنا.",
   "I went over it": "راجعتها", "I memorised it": "حفظتها", "Not memorised yet: learn it again": "لسه ماحفظتهاش: ارجع احفظها", "Loading the Quran…": "بنفتح المصحف…",
 };

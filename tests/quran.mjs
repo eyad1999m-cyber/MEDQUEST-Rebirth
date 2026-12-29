@@ -43,3 +43,18 @@ assert.match(soundOf(103, 1), /\/103001\.mp3$/); assert.match(soundOf(103, 0), /
 const csp = readFileSync(new URL("../public/_headers", import.meta.url), "utf8").match(/media-src ([^;]*)/)[1];
 assert.ok(csp.includes(new URL(soundOf(103, 1)).origin), "the recitation's site is allowed");
 console.log("quran: passed");
+
+// The recitation test: what the AI heard against the mushaf, in everyday spelling.
+const { check, letters } = await import("../src/quran/recite.ts");
+const marks = (n, heard) => check(n, heard)?.ayahs.map((a) => a.map((w) => w.mark).join(" "));
+const asr = "[00:01] أعوذ بالله من الشيطان الرجيم\n[00:04] بسم الله الرحمن الرحيم\n[00:06] والعصر\n[00:08] إن الإنسان لفي خسر\n[00:11] إلا الذين آمنوا وعملوا الصالحات وتواصوا بالحق وتواصوا بالصبر";
+assert.ok(marks(103, asr).every((a) => /^ok( ok)*$/.test(a)), "a right recitation, with its opening"); assert.deepEqual(check(103, asr).extra, []);
+assert.deepEqual(marks(103, asr.replace("لفي ", "").replace("بالصبر", "بالصدر")), ["ok", "ok ok missed ok", "ok ok ok ok ok ok ok ok near"]);
+assert.deepEqual(marks(109, "قل يا أيها الكافرون لكم دينكم ولي دين"), ["ok ok ok", "missed missed missed missed", "missed missed missed missed missed", "missed missed missed missed missed", "missed missed missed missed missed", "ok ok ok ok"]);
+assert.deepEqual(marks(108, "إنا أعطيناك الكوثر فصل لربك"), ["ok ok ok", "ok ok left", "left left left left"], "stopping early is not a mistake in every word after it");
+assert.equal(check(82, "إذا السماء انشقت").ayahs[0][2].mark, "wrong");
+assert.deepEqual(check(114, "قل أعوذ برب الناس ملك الناس ملك الناس إله الناس").extra.length, 2, "a repeat is not a mistake");
+for (const none of ["", "[?]", "الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين"]) assert.equal(check(103, none), undefined);
+for (const n of Object.keys(ayahs)) assert.ok(check(+n, ayahs[n].join(" ")).ayahs.flat().every((w) => w.mark === "ok"), "the mushaf matches itself " + n);
+for (const [a, b] of [["ٱلصَّلَوٰةَ", "الصلاة"], ["يَـٰٓأَيُّهَا", "أيها"], ["يَوۡمَئِذࣲ", "يومئذ"], ["إِۦلَٰفِهِمۡ", "إيلافهم"], ["ٱلۡمَوۡءُۥدَةُ", "الموءودة"]]) assert.equal(letters(a), letters(b));
+console.log("quran recitation: passed");

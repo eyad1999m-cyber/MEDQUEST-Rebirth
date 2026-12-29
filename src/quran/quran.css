@@ -24,6 +24,14 @@
 .qr-text button.covered > span { filter: blur(11px); user-select: none; }
 .qr-text i { font: 700 16px/1 "Geeza Pro", Tahoma, sans-serif; color: var(--gold); }
 .qr-text i::before { content: "﴿"; } .qr-text i::after { content: "﴾"; }
+.qr-text .qr-near, .qr-text .qr-wrong, .qr-text .qr-missed { text-decoration: underline 3px; text-underline-offset: 14px; }
+.qr-text .qr-near { text-decoration-color: var(--gold); text-decoration-style: dotted; }
+.qr-text .qr-wrong { color: color-mix(in srgb, #e5484d 70%, var(--text)); } .qr-text .qr-missed { color: color-mix(in srgb, #e5484d 70%, var(--text)); text-decoration-style: dashed; }
+.qr-text .qr-left { opacity: .5; }
+.qr-recite { display: grid; justify-items: center; gap: 8px; margin: 18px auto 0; padding: 16px; max-width: 620px; border: 1px solid var(--line); border-radius: 18px; }
+.qr-recite p { margin: 0; }
+.qr-recite ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.qr-recite [lang] { font: 400 21px/1.9 "Amiri Quran", serif; }
 .qr-done { display: grid; justify-items: center; gap: 14px; padding: 26px; border-radius: 22px; text-align: center; font-weight: 700; border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); }
 .qr-done p { margin: 0; }
 .qr-all h2 { font-size: 18px; }
