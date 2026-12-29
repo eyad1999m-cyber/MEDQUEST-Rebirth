@@ -182,22 +182,24 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
     setSel(id);
     setStrokes([]); past.current = []; setPicking(!!words?.length); // read before: its words are ready to choose
     setNotice("");
+    if (!words) void readText({ id, url } as Img, true); // read at once: no button to press
   }
   // A saved infographic sent here from the gallery to be marked up.
   useEffect(() => { if (load) add([load.file], load.covers, load.words); }, [load]);
   useEffect(() => { setChosen([]); }, [sel]);
   useEffect(() => { if (picked?.kind === "text" && picked.text === "Your text") typing.current?.select(); }, [sel]);
 
-  async function readText(it: Img) {
+  async function readText(it: Img, auto = false) {
     setReading(it.id);
     setNotice("Reading the text… the first time can take a little while.");
     try {
       const words = cleanWords((await readPicture(() => pictureOf(it.url), () => true, 60)) ?? []);
       patch(it.id, { words });
+      if (auto) { setNotice(""); return words; } // the picture may be getting marked now: words wait behind "Choose words"
       setNotice(words.length ? "Done. Drag a rectangle over the words you want (or click one), then pick a colour." : tr("No text found in this picture."));
       if (words.length) { setPicking(true); setTool(""); }
       return words;
-    } catch { setNotice("Could not read the text here."); return []; }
+    } catch { setNotice(auto ? "" : "Could not read the text here."); return []; }
     finally { setReading(null); }
   }
   /** Reads the selected words aloud, or all of the picture's text; again to stop. */
