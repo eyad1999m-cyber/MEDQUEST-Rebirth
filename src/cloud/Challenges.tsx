@@ -54,7 +54,7 @@ export function Challenges() {
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const { data } = (await supabase?.rpc("challenge_send", { friend: f.get("friend"), metric: f.get("metric"), days: Number(f.get("days")) })) ?? {};
+    const { data } = (await supabase?.rpc("challenge_send", { friend: f.get("friend"), metric: "study", days: Number(f.get("days")) })) ?? {};
     setNotice({ sent: tr("Challenge sent. It starts when they accept."), not_friend: tr("You can only challenge friends."), too_many: "You have 10 open challenges. Finish some first." }[data as string] ?? tr("Could not send. Try again."));
     if (data === "sent") { setMaking(false); load(); poke(String(f.get("friend"))); }
   }
@@ -79,7 +79,7 @@ export function Challenges() {
       {making && (
         <form className="challenge-form" onSubmit={send}>
           <label>{tr("Friend")}<select name="friend" required>{friends.map((f) => <option key={f.id} value={f.id}>{f.full_name}</option>)}</select></label>
-          <label>{tr("Race for")}<select name="metric"><option value="xp">{tr("Most XP")}</option><option value="study">{tr("Most study time")}</option></select></label>
+          <p>{tr("Race for")}: {tr("Most study time")}</p>
           <label>{tr("Length")}<select name="days" defaultValue="3"><option value="1">{tr("1 day")}</option><option value="3">{tr("3 days")}</option><option value="7">{tr("7 days")}</option></select></label>
           <button className="friends-primary">{tr("Send challenge")}</button>
         </form>
