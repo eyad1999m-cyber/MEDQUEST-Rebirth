@@ -29,7 +29,7 @@ assert.deepEqual(todaysQuran(q, "2027-01-06").review, [103, 104], "an older one 
 assert.equal(nextReview(q, 103), "2027-01-06"); assert.equal(nextReview(q, 104), "2027-01-01");
 assert.equal(todaysQuran(forget(q, 103), "2027-01-06").next, 103);
 assert.ok(saveQuran(store, q)); assert.deepEqual(readQuran(store), q);
-for (const bad of ["{", "null", '{"done":{"112":{"learned":"2026-01-01","reviewed":"2026-01-01"},"103":{"learned":5},"104":null},"speed":9}']) { box.set(QURAN_KEY, bad); assert.deepEqual(readQuran(store), { done: {}, speed: 1, repeat: 3 }); }
+for (const bad of ["{", "null", '{"done":{"112":{"learned":"2026-01-01","reviewed":"2026-01-01"},"103":{"learned":5},"104":null},"speed":9}']) { box.set(QURAN_KEY, bad); assert.deepEqual(readQuran(store), { done: {}, speed: 1, times: 1 }); }
 let all = readQuran(store); for (const n of order) all = learn(all, n, "2026-01-01");
 assert.equal(todaysQuran(all, "2026-01-02").next, undefined);
 
