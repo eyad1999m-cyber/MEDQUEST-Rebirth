@@ -12,7 +12,7 @@ import {
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
   Flag, FlagTriangleRight, Trophy } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
-import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
+import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, warmOcr, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
 import { loadPiper, piperReady, piperSay } from "./piper";
@@ -1313,6 +1313,7 @@ export default function Reader({
     setPicked(null); setPic(null); clearSelection();
     setSheet(t === "shape" || t === "image" ? t : "");
     setArea(t === "translate"); setAreaTr(t === "translate");
+    if (t === "translate") warmOcr();
     setPicking(t === "words");
     const draws = t !== "hand" && t !== "words" && t !== "translate";
     setDraw(draws);
@@ -1354,12 +1355,15 @@ export default function Reader({
     return a;
   }
   useEffect(() => {
+    // Only a real tap counts for iOS (not the end of a scroll), so keep trying until a sound has played once.
+    const stop = () => { removeEventListener("touchend", unlock, true); removeEventListener("click", unlock, true); };
     const unlock = () => {
-      removeEventListener("touchend", unlock, true); removeEventListener("click", unlock, true);
-      sound("data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==").play().catch(() => {});
+      if (voice.current && !voice.current.paused) return;
+      if ("speechSynthesis" in window && !speechSynthesis.speaking) speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+      sound("data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==").play().then(stop, () => {});
     };
     addEventListener("touchend", unlock, true); addEventListener("click", unlock, true);
-    return () => { removeEventListener("touchend", unlock, true); removeEventListener("click", unlock, true); };
+    return stop;
   }, []);
   function speak(text: string, lang: string, noNatural = false, chosen = tr.voice) {
     hush();
