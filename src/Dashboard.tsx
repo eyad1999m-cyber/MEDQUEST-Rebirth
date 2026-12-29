@@ -1,4 +1,5 @@
 import { NoorSupport } from "./noor/Noor";
+import { QuranCard } from "./quran/QuranCard";
 import { grant } from "./wallet";
 import { level } from "./levels";
 import { LevelJourney } from "./LevelTrack";
@@ -298,6 +299,7 @@ export default function Dashboard({
       <Player xp={demo.xp} />
       <Learning show={show} />
       <Patient />
+      <QuranCard />
       <NoorSupport />
       <PlanCard />
       <StudyActivity />

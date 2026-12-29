@@ -11,6 +11,7 @@ import { ownXP } from "../wallet";
 import { readPlans, writePlans, type Plan } from "../planner/plan";
 import { readSamples, readUsed, type Sample } from "../focus/samples";
 import { readCosmetics } from "../shop/cosmetics";
+import { QURAN_EVENT, QURAN_KEY } from "../quran/plan";
 import { supabase } from "./client";
 import { packed, unpacked, upload } from "./pics";
 import { resetApplied } from "./progressReset";
@@ -25,8 +26,8 @@ const say = (s: SyncState) => { localStorage.setItem(STATE, JSON.stringify(s)); 
 
 const WALLET = "medquest.rewards.v1", MISSES = "medquest.revenge.v1", COSMETICS = "medquest.cosmetics.v1";
 const SAMPLE = "medquest.focus.sample.v1.", USED = "medquest.focus.used.v1", DEVICE = "medquest.sync.device.v1";
-// When to remind the student. The permission itself belongs to each device.
-const SETTINGS: Record<string, string> = { [remindKey]: REMIND_EVENT, [reminderKey]: REMINDER_EVENT }; // storage key -> the event that says it changed
+// When to remind the student, and the owner's Quran progress. The permission itself belongs to each device.
+const SETTINGS: Record<string, string> = { [remindKey]: REMIND_EVENT, [reminderKey]: REMINDER_EVENT, [QURAN_KEY]: QURAN_EVENT }; // storage key -> the event that says it changed
 function deviceId() {
   const id = localStorage.getItem(DEVICE) ?? crypto.randomUUID();
   localStorage.setItem(DEVICE, id);
