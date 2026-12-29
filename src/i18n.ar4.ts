@@ -1,5 +1,6 @@
 // Arabic strings, part 4: Shop, Statistics, Profile, Achievements, Missions, Study Room and the rest found on a live check.
 export const ar4: Record<string, string> = {
+  "This device's progress belongs to another account.": "التقدم على الجهاز ده بتاع حساب تاني.", "Stars you claim are saved on your account, so each star is paid once.": "النجوم اللي بتستلمها بتتحفظ على حسابك، فكل نجمة بتتدفع مرة واحدة بس.",
   "(optional)": "(اختياري)", "+ a surprise drink": "+ مشروب مفاجأة", ", and their lectures show up here.": "، ومحاضراتها بتظهر هنا.", ". A review is only planned when that day has time left.": ". المراجعة بتتحط بس لو اليوم فيه وقت فاضي.",
   ". Each outfit opens at a level, then you buy it with coins and wear it from your Inventory.": ". كل زي بيتفتح عند مستوى، وبعدين تشتريه بالكوينز وتلبسه من المخزن.", "0 days": "٠ يوم", "0 min": "٠ د", "1 more for Bronze": "١ كمان للبرونز",
   "1.5× XP · 60 min": "١٫٥× XP · ٦٠ د", "2× XP · 60 min": "٢× XP · ٦٠ د", "3× XP & coins · 30 min": "٣× XP وكوينز · ٣٠ د", "4× coins · 30 min": "٤× كوينز · ٣٠ د", "5× XP · 30 min": "٥× XP · ٣٠ د", "10 Hz beat · use headphones": "نبضة ١٠ هرتز · استخدم سماعات",

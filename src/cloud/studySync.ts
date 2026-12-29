@@ -10,6 +10,9 @@ import { FOREIGN, foreign, OTHERS } from "../others";
 import { ownXP } from "../wallet";
 import { readPlans, writePlans, type Plan } from "../planner/plan";
 import { readSamples, readUsed, type Sample } from "../focus/samples";
+import { readRec, writeRec } from "../achievements/engine";
+import { readRecord, writeRecord } from "../battle/achievements";
+import { mergeMax } from "../achievements/merge";
 import { readCosmetics } from "../shop/cosmetics";
 import { QURAN_EVENT, QURAN_KEY } from "../quran/plan";
 import { supabase } from "./client";
@@ -21,6 +24,8 @@ import { GONE, readGone } from "./syncGone";
 export const SYNC_EVENT = "medquest.sync.changed";
 const OWNER = "medquest.sync.owner.v1", BASE = "medquest.sync.base.v1", CURSOR = "medquest.sync.cursor.v1", STATE = "medquest.sync.state.v1";
 export type SyncState = { at: number; error: "" | "failed" | "full" | "other" };
+/** Who this device's progress belongs to (the account that first synced here), or null. */
+export const deviceOwner = () => localStorage.getItem(OWNER);
 export const syncState = (): SyncState => { try { return { at: 0, error: "", ...JSON.parse(localStorage.getItem(STATE) ?? "{}") }; } catch { return { at: 0, error: "" }; } };
 const say = (s: SyncState) => { localStorage.setItem(STATE, JSON.stringify(s)); dispatchEvent(new Event(SYNC_EVENT)); };
 
@@ -61,6 +66,7 @@ async function read() {
   for (const id of readCosmetics(localStorage).owned) local.set(keyOf("owned", id), { id });
   for (const p of readPlans(localStorage)) local.set(keyOf("plan", p.id), { ...p, topics: p.topics.map(t => t.fileId ? { ...t, fileId: bookKey(t.fileId) } : t) });
   for (const k of Object.keys(SETTINGS)) { const value = localStorage.getItem(k); if (value !== null) local.set(keyOf("setting", k), { value }); }
+  local.set(keyOf("ach", "record"), { ach: readRec(localStorage), battle: readRecord(localStorage) }); // claimed stars and counts: one row, merged by the larger number
   const { total, correct } = readAnswers(localStorage), counted = { xp: ownXP(localStorage), total, correct };
   if (counted.xp || total) local.set(keyOf("total", deviceId()), counted); // one row per device: they are added up, never overwritten
   return { local, notes, cards };
@@ -169,7 +175,15 @@ export async function sync(pull = true) {
     }
     localStorage.setItem(OWNER, user);
     have = await read(); // the student may have written while we waited
-    const take = incoming(rows, have.local, base, gone);
+    // Achievements are merged, never overwritten: a star claimed on any device stays claimed everywhere.
+    const ach = rows.filter(r => r.kind === "ach" && r.id === "record" && !r.deleted).pop()?.data as { ach?: unknown; battle?: unknown } | undefined;
+    if (ach && typeof ach === "object") {
+      writeRec(localStorage, mergeMax(readRec(localStorage), ach.ach));
+      writeRecord(localStorage, mergeMax(readRecord(localStorage), ach.battle));
+      base[keyOf("ach", "record")] = print(ach);
+      have = await read();
+    }
+    const take = incoming(rows.filter(r => r.kind !== "ach"), have.local, base, gone);
     if (take.length) await apply(user, take, have);
     await upload(user, (await read()).notes);
     have = await read();
