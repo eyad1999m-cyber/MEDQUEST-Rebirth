@@ -16,4 +16,7 @@ s.setItem("medquest.wallet.v1", "{oops"); assert.equal(spent(s), 0);
 const d = store(); addTestCoins(d, 5000); addTestCoins(d, -1); addTestCoins(d, 2.5);
 assert.equal(bonus(d), 5000); assert.equal(balance(d, sessions), 5075);
 assert.equal(spend(d, sessions, 1000), true); assert.equal(bonus(d), 5000); assert.equal(balance(d, sessions), 4075);
+// Coins for studied topics (My Studies) join the balance.
+const t = store(); t.setItem("medquest.studytotals.v1", JSON.stringify({ coins: 10, xp: 5 }));
+assert.equal(balance(t, sessions), 75 + 10);
 console.log("Economy wallet passed");

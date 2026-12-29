@@ -7,7 +7,8 @@ export const categories = {
   Confusing: "#b08cff",
   Revise: "#4be6a0",
 } as const;
-export type Category = keyof typeof categories;
+/** One of the four named ones, or a colour the student added. */
+export type Category = keyof typeof categories | `#${string}`;
 
 /** A rectangle in page-relative units (0..1 of page width/height), so it survives zoom changes. */
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -21,11 +22,18 @@ export type Highlight = Base & {
   /** Character offsets in the page's text content, kept as a second anchor next to the rects. */
   start: number;
   end: number;
+  /** JPEG (base64, no prefix) of a box drawn with "Select an area", for scanned pages that have no text. */
+  image?: string;
 };
-export type Note = Base & { kind: "note"; body: string; quote?: string; rects?: Rect[] };
+/** One pen line on a notebook page, points in shares of that page. */
+export type InkLine = { points: [number, number][]; color: string; width: number; style?: string; press?: number[]; opacity?: number; tool?: "marker" };
+/** ink: written with the pen, a page of the study notebook; body is then its title. */
+export type Pic = { src: string; x: number; y: number; w: number; h: number };
+export type Note = Base & { kind: "note"; body: string; quote?: string; rects?: Rect[]; ink?: InkLine[]; /** pictures on a notebook sheet, in shares of the sheet; kept on this device only */ pics?: Pic[] };
 export type Bookmark = Base & { kind: "bookmark"; title: string };
 /** Points are page-relative like Rect. */
-export type Drawing = Base & { kind: "drawing"; color: string; width: number; points: [number, number][] };
+/** tool "cover" is a solid bar that hides text until clicked (self-test); tool "marker" is a wide see-through line over text; tool "shape" goes from points[0] to points[1] and its style names it; tool "fill" is a painted area, its points the outline; tool "text" is typed text between points[0] (top left) and points[1] (bottom right), width is its font size (older drawings have no tool and are pens). */
+export type Drawing = Base & { kind: "drawing"; color: string; width: number; points: [number, number][]; tool?: "pen" | "marker" | "cover" | "image" | "shape" | "text" | "fill"; /** the words a cover hides or a marker marks, or the typed text */ text?: string; /** a shape painted inside */ fill?: boolean; /** the pen a shape is drawn with */ ink?: string; /** how wide the line is at each point, from the pressure of a stylus (1 = width) */ press?: number[]; /** pen type and see-through level (older pens have none: a plain ball pen) */ style?: string; opacity?: number; /** an uploaded picture on the page: a data URL, placed between points[0] (top left) and points[1] (bottom right) */ src?: string };
 export type Annotation = Highlight | Note | Bookmark | Drawing;
 export type Kind = Annotation["kind"];
 
@@ -78,7 +86,7 @@ export function label(a: Annotation) {
     case "highlight": return a.text;
     case "note": return a.body;
     case "bookmark": return a.title;
-    case "drawing": return "Drawing";
+    case "drawing": return a.tool === "cover" ? a.text || "Cover" : a.tool === "marker" ? a.text || "Highlight" : a.tool === "image" ? "Picture" : a.tool === "text" ? a.text || "Text" : "Drawing";
   }
 }
 
@@ -90,6 +98,7 @@ export function sortForList(list: Annotation[]) {
 
 export const tools = [
   "Explain",
+  "Translate",
   "Simplify",
   "Summarize",
   "Compare",
@@ -104,7 +113,7 @@ export type Tool = (typeof tools)[number];
 export const levels = ["Very Simple", "Medical Student", "Advanced/Exam Level"] as const;
 export type Level = (typeof levels)[number];
 
-export type Quote = { text: string; page: number; category?: Category };
+export type Quote = { text: string; page: number; category?: string; image?: string };
 export type ReaderContext = {
   fileName: string;
   scope: "selection" | "page" | "topic";

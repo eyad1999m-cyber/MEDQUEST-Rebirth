@@ -1,6 +1,6 @@
 import type { Art } from "./assets";
 import type { Character } from "../sprites/engine";
-import { Session } from "./session";
+import { Session, slowDown, trackRules } from "./session";
 export function render(
   el: HTMLCanvasElement,
   a: Art,
@@ -150,7 +150,31 @@ export function render(
         const height = size * p * (high ? 1.08 : 0.34);
         shadow(x, y, width * 0.49);
         sprite(kind === "barrier" ? "traffic" : kind, x, y, width, height);
-        if (g.z < 0.94) sprite("gate", x, y - height - p * 5, width * 0.27);
+        if (g.laneMode && g.phase === "running" && g.z >= trackRules.laneQuestionAt) {
+          // Answer sign over the lane: a glowing board with the choice text, wrapped to two lines.
+          const q = g.deck[g.index], text = q?.choices[g.laneChoices[i]] ?? "", sw = width * 0.92, top = y - height - p * 8 - size * p * 0.42,
+            mine = g.lane === i - 1, font = Math.max(10 * d, Math.min(18 * d, sw / 9));
+          c.save();
+          c.font = `700 ${font}px sans-serif`;
+          const words = text.split(" "), lines = [""];
+          for (const word of words) { const t = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (c.measureText(t).width > sw - 12 * d && lines.at(-1)) lines.push(word); else lines[lines.length - 1] = t; }
+          const shown = lines.slice(0, 3), bh = shown.length * font * 1.2 + 14 * d;
+          c.shadowColor = mine ? "#29dfec" : "#000";
+          c.shadowBlur = (mine ? 18 : 8) * d;
+          c.fillStyle = mine ? "rgba(8,40,60,.94)" : "rgba(10,16,34,.9)";
+          c.strokeStyle = mine ? "#7ff4ff" : "rgba(160,200,255,.5)";
+          c.lineWidth = (mine ? 3 : 1.5) * d;
+          c.beginPath();
+          c.roundRect(x - sw / 2, top - bh, sw, bh, 10 * d);
+          c.fill();
+          c.stroke();
+          c.shadowBlur = 0;
+          c.fillStyle = "#fff";
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          shown.forEach((l, k) => c.fillText(l, x, top - bh + 7 * d + font * 0.6 + k * font * 1.2));
+          c.restore();
+        } else if (g.z < 0.94) sprite("gate", x, y - height - p * 5, width * 0.27);
       },
     });
   }
@@ -166,10 +190,6 @@ export function render(
         const bob = reduced ? 0 : 0.14 * Math.sin(4 * g.clock + item.at * 38);
         shadow(x, y, r * 0.48);
         c.save();
-        if (item.kind === "xp" && !reduced) {
-          c.shadowColor = "#2bcfff";
-          c.shadowBlur = 9 * d;
-        }
         const spin =
           reduced || item.kind !== "coin"
             ? 1
@@ -198,9 +218,6 @@ export function render(
         ? Math.sin(Math.PI * Math.min(1, t / 1.06)) * size * 0.88
         : 0;
   shadow(x, base, size * 0.28);
-  if (g.boost && !reduced)
-    for (let i = -3; i <= 3; i++)
-      tile(g.x + i * 0.08, g.x + i * 0.08 + 0.012, 1, 1.25, "#6cfbff88");
   c.save();
   c.translate(Math.round(x), Math.round(base - jump));
   if (g.pose.includes("Dodge"))
@@ -222,13 +239,16 @@ export function render(
     Math.round(size),
   );
   if (g.shield) {
-    c.beginPath();
-    c.ellipse(0, -size * 0.42, size * 0.39, size * 0.52, 0, 0, 7);
-    c.fillStyle = "#47deff25";
-    c.fill();
-    c.strokeStyle = "#86faff";
-    c.lineWidth = 3 * d;
-    c.stroke();
+    // Shield bubble (owner art): breathes, with a soft glow and a slow rock.
+    const t = performance.now() / 1000, pulse = reduced ? 0 : Math.sin(t * 4), bw = size * 1.04 * (1 + 0.03 * pulse);
+    c.save();
+    c.translate(0, -size * 0.46);
+    c.rotate(reduced ? 0 : Math.sin(t * 1.3) * 0.12);
+    c.shadowColor = "#47deff";
+    c.shadowBlur = (12 + 8 * pulse) * d;
+    c.globalAlpha = 0.72 + 0.1 * pulse;
+    c.drawImage(a.images.bubble, -bw / 2, -bw * 0.55, bw, bw * 1.1);
+    c.restore();
   }
   if (debug) {
     c.strokeStyle = "lime";
@@ -236,6 +256,18 @@ export function render(
   }
   c.restore();
   for (const o of objects) if (o.z < g.z) o.draw();
+  // Slow motion before a question gate: the edges darken and the scene cools as time slows.
+  const slow = slowDown(g.laneMode, g.z).t;
+  if (g.phase === "running" && slow > 0) {
+    const t = slow,
+      v = c.createRadialGradient(cx, h * 0.62, h * 0.12, cx, h * 0.62, Math.max(w, h) * 0.62);
+    v.addColorStop(0, "rgba(10,30,60,0)");
+    v.addColorStop(1, `rgba(4,10,30,${0.85 * t})`);
+    c.fillStyle = v;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = `rgba(60,140,255,${0.16 * t})`;
+    c.fillRect(0, 0, w, h);
+  }
   if (reduced) return;
   for (const event of g.events) {
     const u = (g.clock - event.time) / (event.name === "victory" ? 1.6 : 0.65),
@@ -268,9 +300,9 @@ export function render(
         5 * d,
       );
     }
-    if (name === "xp")
-      sprite("xp-ring", ox, oy + size * 0.16, size * (0.32 + u * 0.85));
     if (name === "break") {
+      const burst = size * (1.1 + u * 0.8);
+      c.drawImage(a.images.bubble, ox - burst / 2, oy - burst / 2, burst, burst);
       const im = a.images.shield,
         m = Math.floor(im.width / 2);
       for (const sign of [-1, 1])
@@ -286,7 +318,7 @@ export function render(
           size * 0.4,
         );
     }
-    if (["coin", "xp", "heart"].includes(name)) {
+    if (["coin", "heart"].includes(name)) {
       const target = el.parentElement
           ?.querySelector('[data-token="' + name + '"]')
           ?.getBoundingClientRect(),

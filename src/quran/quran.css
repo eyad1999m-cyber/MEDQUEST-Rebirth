@@ -1,0 +1,41 @@
+/* The owner's Quran page. Colors come from tokens.css, so every theme works. */
+.qr { display: grid; gap: 18px; }
+.qr button { font: inherit; color: inherit; cursor: pointer; }
+.qr button svg, .qr small svg, .qr b svg { width: 17px; height: 17px; vertical-align: -3px; }
+.qr-day { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.qr-day li { display: grid; gap: 8px; align-content: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: rgb(var(--veil) / .04); }
+.qr-day li.now { border-color: var(--gold); }
+.qr-day li.ok small svg { color: var(--gold); }
+.qr-day span { display: flex; flex-wrap: wrap; gap: 8px; }
+.qr small { text-transform: none; letter-spacing: 0; color: var(--text-3); font-size: 13px; }
+.qr-day button, .qr-pick button, .qr-hide { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: rgb(var(--veil) / .05); }
+.qr button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+.qr-surah { padding: 22px; border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); border-radius: 22px; text-align: center; }
+.qr-surah h2 { display: block; text-align: center; margin: 0 0 14px; font: 400 32px/1.6 "Amiri Quran", serif; color: var(--gold); }
+.qr-tools, .qr-end { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 18px; }
+.qr-pick { display: flex; align-items: center; gap: 6px; }
+.qr-pick span { font-size: 13px; color: var(--text-3); }
+.qr-who { display: block; margin-top: 12px; }
+.qr-basmala { margin: 18px 0 0; font: 400 26px/2.2 "Amiri Quran", serif; color: var(--text-2); }
+.qr-hint { margin: 4px 0; font-size: 13px; color: var(--text-3); }
+.qr-text { list-style: none; margin: 0 0 18px; padding: 0; }
+.qr-text button { display: block; text-align: center; width: 100%; padding: 4px 12px; border: 0; border-radius: 14px; background: none; font: 400 30px/2.3 "Amiri Quran", serif; color: var(--text); }
+.qr-text button:hover, .qr-text button.on { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.qr-text button.covered > span { filter: blur(11px); user-select: none; }
+.qr-text i { font: 700 16px/1 "Geeza Pro", Tahoma, sans-serif; color: var(--gold); }
+.qr-text i::before { content: "﴿"; } .qr-text i::after { content: "﴾"; }
+.qr-text .qr-near, .qr-text .qr-wrong, .qr-text .qr-missed { text-decoration: underline 3px; text-underline-offset: 14px; }
+.qr-text .qr-near { text-decoration-color: var(--gold); text-decoration-style: dotted; }
+.qr-text .qr-wrong { color: color-mix(in srgb, #e5484d 70%, var(--text)); } .qr-text .qr-missed { color: color-mix(in srgb, #e5484d 70%, var(--text)); text-decoration-style: dashed; }
+.qr-text .qr-left { opacity: .5; }
+.qr-recite { display: grid; justify-items: center; gap: 8px; margin: 18px auto 0; padding: 16px; max-width: 620px; border: 1px solid var(--line); border-radius: 18px; }
+.qr-recite p { margin: 0; }
+.qr-recite ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.qr-recite [lang] { font: 400 21px/1.9 "Amiri Quran", serif; }
+.qr-done { display: grid; justify-items: center; gap: 14px; padding: 26px; border-radius: 22px; text-align: center; font-weight: 700; border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); }
+.qr-done p { margin: 0; }
+.qr-all h2 { font-size: 18px; }
+.qr-all ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.qr-all button { width: 100%; min-height: 62px; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: rgb(var(--veil) / .04); text-align: start; }
+.qr-all button.ok { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+@media (max-width: 700px) { .qr-day { grid-template-columns: 1fr; } .qr-surah { padding: 16px 8px; } .qr-text button { font-size: 25px; } }

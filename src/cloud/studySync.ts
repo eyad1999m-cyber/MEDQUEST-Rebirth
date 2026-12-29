@@ -1,0 +1,191 @@
+// Keeps the student's writing, pictures and progress on their account. Books and recordings stay on the device.
+import { allAnnotations, deleteAnnotation, listFiles, putAnnotation } from "../tutor/readerStore";
+import type { Annotation } from "../tutor/annotations";
+import { CARDS_EVENT, readCards, readDeckNames, writeCards, writeDeckNames, type Card } from "../practice/cards";
+import { reminderKey, REMINDER_EVENT } from "../practice/reminders";
+import { REMIND_EVENT, remindKey } from "../notify/plan";
+import { readBank, writeBank, type Question } from "../practice/bank";
+import { readAnswers, readMisses } from "../stats";
+import { FOREIGN, foreign, OTHERS } from "../others";
+import { ownXP } from "../wallet";
+import { readPlans, writePlans, type Plan } from "../planner/plan";
+import { readSamples, readUsed, type Sample } from "../focus/samples";
+import { readCosmetics } from "../shop/cosmetics";
+import { QURAN_EVENT, QURAN_KEY } from "../quran/plan";
+import { supabase } from "./client";
+import { packed, unpacked, upload } from "./pics";
+import { resetApplied } from "./progressReset";
+import { bookKey, incoming, keyOf, outgoing, print, type Base, type Row } from "./syncCore";
+import { GONE, readGone } from "./syncGone";
+
+export const SYNC_EVENT = "medquest.sync.changed";
+const OWNER = "medquest.sync.owner.v1", BASE = "medquest.sync.base.v1", CURSOR = "medquest.sync.cursor.v1", STATE = "medquest.sync.state.v1";
+export type SyncState = { at: number; error: "" | "failed" | "full" | "other" };
+export const syncState = (): SyncState => { try { return { at: 0, error: "", ...JSON.parse(localStorage.getItem(STATE) ?? "{}") }; } catch { return { at: 0, error: "" }; } };
+const say = (s: SyncState) => { localStorage.setItem(STATE, JSON.stringify(s)); dispatchEvent(new Event(SYNC_EVENT)); };
+
+const WALLET = "medquest.rewards.v1", MISSES = "medquest.revenge.v1", COSMETICS = "medquest.cosmetics.v1";
+const SAMPLE = "medquest.focus.sample.v1.", USED = "medquest.focus.used.v1", DEVICE = "medquest.sync.device.v1";
+// When to remind the student, and the owner's Quran progress. The permission itself belongs to each device.
+const SETTINGS: Record<string, string> = { [remindKey]: REMIND_EVENT, [reminderKey]: REMINDER_EVENT, [QURAN_KEY]: QURAN_EVENT }; // storage key -> the event that says it changed
+function deviceId() {
+  const id = localStorage.getItem(DEVICE) ?? crypto.randomUUID();
+  localStorage.setItem(DEVICE, id);
+  return id;
+}
+/** Read as it is stored: rewriting it must not touch XP or coins. */
+const readWallet = (): { solved?: string[] } => { try { const w = JSON.parse(localStorage.getItem(WALLET) ?? "null"); return w && typeof w === "object" ? w : {}; } catch { return {}; } };
+
+/** The things of this device, in the shape they are sent. */
+async function read() {
+  const notes = await allAnnotations(), cards = readCards(localStorage), local = new Map<string, unknown>();
+  for (const c of cards) { const { frontImage, backImage, ...text } = c; if (text.front && text.back) local.set(keyOf("card", c.id), text); }
+  for (const d of readDeckNames(localStorage)) local.set(keyOf("deck", d), { name: d });
+  for (const a of notes) {
+    const sent = packed(a);
+    if (sent) local.set(keyOf("note", a.id), { ...sent, fileId: bookKey(a.fileId) });
+  }
+  for (const q of readBank(localStorage)) local.set(keyOf("question", q.id), q);
+  for (const id of readWallet().solved ?? []) local.set(keyOf("solved", id), { id });
+  for (const id of readMisses(localStorage)) local.set(keyOf("miss", id), { id });
+  for (const s of readSamples(localStorage)) local.set(keyOf("session", s.id), s);
+  for (const [id, u] of Object.entries(readUsed(localStorage))) local.set(keyOf("used", id), { id, ...u });
+  for (const id of readCosmetics(localStorage).owned) local.set(keyOf("owned", id), { id });
+  for (const p of readPlans(localStorage)) local.set(keyOf("plan", p.id), { ...p, topics: p.topics.map(t => t.fileId ? { ...t, fileId: bookKey(t.fileId) } : t) });
+  for (const k of Object.keys(SETTINGS)) { const value = localStorage.getItem(k); if (value !== null) local.set(keyOf("setting", k), { value }); }
+  const { total, correct } = readAnswers(localStorage), counted = { xp: ownXP(localStorage), total, correct };
+  if (counted.xp || total) local.set(keyOf("total", deviceId()), counted); // one row per device: they are added up, never overwritten
+  return { local, notes, cards };
+}
+
+async function apply(user: string, take: Row[], have: Awaited<ReturnType<typeof read>>) {
+  const files = await listFiles(), here = (id: string) => files.find(f => bookKey(f.id) === bookKey(id))?.id ?? id;
+  let cards = have.cards, names = readDeckNames(localStorage), decks = false, cardsChanged = false;
+  let bank = readBank(localStorage), bankChanged = false, misses = readMisses(localStorage), missed = false;
+  const solved = new Set(readWallet().solved ?? []), before = solved.size;
+  const used = readUsed(localStorage), away = new Set(foreign(localStorage)), owned = new Set(readCosmetics(localStorage).owned);
+  const rest = JSON.parse(localStorage.getItem(OTHERS) ?? "{}"), had = owned.size;
+  let plans = readPlans(localStorage), plansChanged = false;
+  for (const r of take) {
+    if (r.kind === "session") {
+      const s = r.data as Sample;
+      if (r.deleted || s?.id !== r.id) continue;
+      if (localStorage.getItem(SAMPLE + r.id) === null) away.add(r.id); // marked first: it must never earn coins here
+      localStorage.setItem(FOREIGN, JSON.stringify([...away]));
+      localStorage.setItem(SAMPLE + r.id, JSON.stringify(s)); // no XP paid: it comes with the other device's total
+    } else if (r.kind === "plan") {
+      plansChanged = true;
+      const p = r.data as Plan, at = plans.findIndex(x => x.id === r.id);
+      if (r.deleted) plans = plans.filter(x => x.id !== r.id);
+      else if (p?.id === r.id && Array.isArray(p.topics)) {
+        const next = { ...p, topics: p.topics.map(t => t.fileId ? { ...t, fileId: here(t.fileId) } : t) };
+        plans = at < 0 ? [...plans, next] : plans.map((x, i) => i === at ? next : x);
+      }
+    } else if (r.kind === "used") {
+      const u = r.data as { at: number; patient: string };
+      if (!r.deleted) used[r.id] = { at: u.at, patient: u.patient };
+    } else if (r.kind === "owned") {
+      if (!r.deleted) owned.add(r.id);
+    } else if (r.kind === "total") {
+      if (!r.deleted && r.id !== deviceId()) rest[r.id] = r.data;
+    } else if (r.kind === "setting") {
+      const value = (r.data as { value?: unknown } | null)?.value;
+      if (r.deleted || !Object.hasOwn(SETTINGS, r.id) || typeof value !== "string") continue; // only these keys: a row must not write anything else here
+      localStorage.setItem(r.id, value);
+      dispatchEvent(new Event(SETTINGS[r.id]));
+    } else if (r.kind === "note") {
+      if (r.deleted) await deleteAnnotation(r.id);
+      else { const a = r.data as Annotation; if (a?.id === r.id && typeof a.fileId === "string") await putAnnotation({ ...await unpacked(user, a, have.notes), fileId: here(a.fileId) }); }
+    } else if (r.kind === "card") {
+      cardsChanged = true;
+      const old = cards.find(c => c.id === r.id);
+      cards = cards.filter(c => c.id !== r.id);
+      if (!r.deleted) cards.push({ ...(old?.frontImage && { frontImage: old.frontImage }), ...(old?.backImage && { backImage: old.backImage }), ...(r.data as Card) });
+    } else if (r.kind === "question") {
+      bankChanged = true;
+      bank = bank.filter(q => q.id !== r.id);
+      if (!r.deleted) bank.push(r.data as Question);
+    } else if (r.kind === "solved") {
+      if (!r.deleted) solved.add(r.id);
+    } else if (r.kind === "miss") {
+      missed = true;
+      misses = misses.filter(m => m !== r.id);
+      if (!r.deleted) misses.push(r.id);
+    } else if (r.kind === "deck") {
+      decks = true;
+      names = names.filter(n => n !== r.id);
+      if (!r.deleted) names.push(r.id);
+    }
+  }
+  if (plansChanged && !writePlans(plans, localStorage)) throw new Error("full device");
+  if (take.some(r => r.kind === "used")) localStorage.setItem(USED, JSON.stringify(used));
+  if (take.some(r => r.kind === "total")) localStorage.setItem(OTHERS, JSON.stringify(rest));
+  if (owned.size !== had) {
+    const worn = (() => { try { return JSON.parse(localStorage.getItem(COSMETICS) ?? "null"); } catch { return null; } })();
+    localStorage.setItem(COSMETICS, JSON.stringify({ ...worn, owned: [...owned] }));
+  }
+  if (cardsChanged && !writeCards(localStorage, cards)) throw new Error("full device");
+  if (decks && !writeDeckNames(localStorage, names)) throw new Error("full device");
+  if (bankChanged && !writeBank(localStorage, bank)) throw new Error("full device");
+  if (missed) localStorage.setItem(MISSES, JSON.stringify(misses));
+  // shortcut: coins already paid for a question are counted per device (accountCoins.ts); this only stops a second payment here.
+  if (solved.size !== before) localStorage.setItem(WALLET, JSON.stringify({ xp: 0, coins: 0, boostUntil: 0, pills: 0, drinks: {}, drink: null, ...readWallet(), solved: [...solved] }));
+}
+
+let running = false, last = 0;
+/** pull: also ask the account for what other devices did. Without it nothing is sent over the network unless something changed here. */
+export async function sync(pull = true) {
+  if (!supabase || running || !navigator.onLine) return;
+  running = true;
+  try {
+    const user = (await supabase.auth.getSession()).data.session?.user.id;
+    if (!user) return;
+    // Someone else's things are on this device: they are not copied into this account.
+    const owner = localStorage.getItem(OWNER);
+    if (owner && owner !== user) return say({ at: 0, error: "other" });
+    const base: Base = JSON.parse(localStorage.getItem(BASE) ?? "{}");
+    let have = await read();
+    const gone = new Set(readGone(localStorage));
+    if (!pull && !outgoing(have.local, base, gone).length) return;
+    // After a progress reset the device is cleared first (Account.tsx), so old things are not sent up again.
+    const epoch = await supabase.rpc("progress_epoch");
+    if (!epoch.error && epoch.data && !resetApplied(localStorage, epoch.data)) return;
+    const from = localStorage.getItem(CURSOR) ?? "1970-01-01T00:00:00Z", rows: Row[] = [];
+    for (let at = 0; ; at += 500) {
+      const page = await supabase.from("study_sync").select("kind,id,data,deleted,updated_at").gte("updated_at", from).order("updated_at").order("id").range(at, at + 499);
+      if (page.error?.code === "PGRST205") return; // the table is not there yet (migration 0042)
+      if (page.error) throw page.error;
+      rows.push(...(page.data as Row[]));
+      if (page.data.length < 500) break;
+    }
+    localStorage.setItem(OWNER, user);
+    have = await read(); // the student may have written while we waited
+    const take = incoming(rows, have.local, base, gone);
+    if (take.length) await apply(user, take, have);
+    await upload(user, (await read()).notes);
+    have = await read();
+    const out = outgoing(have.local, base, new Set(readGone(localStorage)));
+    for (let i = 0; i < out.length; i += 200) {
+      const part = out.slice(i, i + 200), sent = await supabase.from("study_sync").upsert(part.map(({ kind, id, data, deleted }) => ({ user_id: user, kind, id, data, deleted })));
+      if (sent.error) throw sent.error;
+    }
+    for (const r of out) if (r.deleted) delete base[keyOf(r.kind, r.id)]; else base[keyOf(r.kind, r.id)] = print(r.data);
+    localStorage.setItem(BASE, JSON.stringify(base));
+    const sentGone = new Set(out.filter(r => r.deleted).map(r => keyOf(r.kind, r.id)));
+    localStorage.setItem(GONE, JSON.stringify(readGone(localStorage).filter(k => !sentGone.has(k) && !have.local.has(k))));
+    if (rows.length) localStorage.setItem(CURSOR, rows[rows.length - 1].updated_at!);
+    last = Date.now();
+    say({ at: last, error: "" });
+    if (take.some(r => r.kind !== "note")) { dispatchEvent(new Event(CARDS_EVENT)); dispatchEvent(new Event("medquest:wallet")); }
+  } catch (e) {
+    say({ ...syncState(), error: /study_sync_full/.test(String((e as Error)?.message)) ? "full" : "failed" });
+  } finally { running = false; }
+}
+
+export function startSync() {
+  if (!supabase) return;
+  supabase.auth.onAuthStateChange(event => { if (event === "INITIAL_SESSION" || event === "SIGNED_IN") setTimeout(() => void sync(), 3000); });
+  document.addEventListener("visibilitychange", () => void sync(!document.hidden && Date.now() - last > 5 * 60_000));
+  addEventListener("online", () => void sync());
+  setInterval(() => void sync(false), 5 * 60_000);
+}

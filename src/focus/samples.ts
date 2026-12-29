@@ -1,3 +1,4 @@
+import { grant } from "../wallet.ts";
 export type StudySession = {
   id: string;
   subject: string;
@@ -5,16 +6,28 @@ export type StudySession = {
   minutes: number;
   /** Free text from the student, e.g. "first time" or "review". */
   note?: string;
+  /** How many friends studied with the student (study room). Such samples wait to be stored by hand and look different in the cabinet. */
+  friends?: number;
 };
 /** pages: book pages read during the session (counted in the reader, editable by the student). */
 export type Sample = StudySession & { completedAt: number; name?: string; pages?: number };
 export type StoredSample = Sample & { page: number; shelf: number; slot: number };
 const prefix = "medquest.focus.sample.v1.";
 export const milestones = [1, 100, 500] as const;
+export const XP_PER_MINUTE = 1;
+/** Stores a finished session once and pays its XP. Its coins are worked out from the stored sample (economy/wallet.ts). */
 export function storeSample(storage: Storage, sample: Sample) {
   const key = prefix + sample.id;
-  if (storage.getItem(key) === null)
-    storage.setItem(key, JSON.stringify(sample));
+  if (storage.getItem(key) !== null) return;
+  storage.setItem(key, JSON.stringify(sample));
+  grant(storage, { xp: Math.max(0, Math.floor(sample.minutes)) * XP_PER_MINUTE, coins: 0 });
+}
+const heldKey = "medquest.room.held.v1";
+/** Samples studied with friends wait here, outside the cabinet, until the student stores them by hand. */
+export function readHeld(storage: Storage): Sample[] { try { const a = JSON.parse(storage.getItem(heldKey) ?? "[]"); return Array.isArray(a) ? a : []; } catch { return []; } }
+export function writeHeld(storage: Storage, all: Sample[]) { storage.setItem(heldKey, JSON.stringify(all)); }
+export function holdSample(storage: Storage, sample: Sample) {
+  writeHeld(storage, [...readHeld(storage).filter(s => s.id !== sample.id), sample]);
 }
 export type LabelEdit = { name: string; subject: string; topic: string; pages?: number; note?: string };
 /** Rewrites only the editable label fields; ID, duration and completion time are kept. */
@@ -23,6 +36,7 @@ export function updateSample(storage: Storage, id: string, edit: LabelEdit) {
   const current = readSamples(storage).find(s => s.id === id);
   if (!current || !subject || !topic) return false;
   const next: Sample = { id: current.id, subject, topic, minutes: current.minutes, completedAt: current.completedAt };
+  if (current.friends) next.friends = current.friends;
   if (name) next.name = name;
   const pages = edit.pages ?? current.pages;
   if (Number.isSafeInteger(pages) && pages! >= 0) next.pages = pages;
@@ -47,7 +61,8 @@ export function readSamples(storage: Storage): Sample[] {
         Number.isFinite(s.completedAt) &&
         (s.name === undefined || typeof s.name === "string") &&
         (s.pages === undefined || (Number.isSafeInteger(s.pages) && s.pages >= 0)) &&
-        (s.note === undefined || typeof s.note === "string")
+        (s.note === undefined || typeof s.note === "string") &&
+        (s.friends === undefined || (Number.isSafeInteger(s.friends) && s.friends > 0))
       )
         samples.push(s);
     } catch {

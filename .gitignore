@@ -2,4 +2,6 @@ node_modules/
 dist/
 .qa/
 .env
-.env.local
+.env.*
+!.env.example
+__pycache__/

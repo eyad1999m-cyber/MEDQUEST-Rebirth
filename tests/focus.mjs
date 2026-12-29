@@ -25,6 +25,7 @@ for (let i = 1; i <= 500; i++) {
     assert.equal(records[0].minutes, 45);
   }
 }
+assert.equal(JSON.parse(m.get("medquest.rewards.v1")).xp, 500 * 45); // 1 XP a minute, paid once per session
 console.log("Sample persistence, replay and milestones passed");
 
 const cabinetMap = new Map();
@@ -54,7 +55,7 @@ for (let page = 0; page < 4; page++) {
 assert.equal(moveCabinetSample(cabinetStore, "cabinet-0", { page: 3, shelf: 2, slot: 4 }), false);
 assert.equal(moveCabinetSample(cabinetStore, "cabinet-0", { page: 3, shelf: 2, slot: 5 }), true);
 assert.equal(cabinetSamples(cabinetStore).find(sample => sample.id === "cabinet-0")?.page, 3);
-assert.equal(cabinetMap.size, 142);
+assert.equal(cabinetMap.size, 143); // 71 samples, 71 positions, and the wallet with their XP
 
 const legacyMap = new Map();
 const legacyStore = {

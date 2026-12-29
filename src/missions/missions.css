@@ -1,0 +1,155 @@
+.missions-page{display:grid;gap:22px;max-width:1100px}
+.mp-intro{margin:0;color:var(--muted)}
+.mp-set{--tone:var(--cyan);--glow:rgba(56,223,239,.22);position:relative;padding:20px;border-radius:20px;background:radial-gradient(120% 80% at 0 0,var(--glow),transparent 55%),linear-gradient(160deg,rgb(var(--s2)),rgb(var(--s2)) 60%);border:1px solid color-mix(in srgb,var(--tone) 45%,transparent);box-shadow:inset 0 1px 0 rgb(var(--veil) / .08),0 10px 30px rgba(0,0,0,.25)}
+.mp-set.weekly{--tone:var(--gold);--glow:rgba(255,207,94,.25)}
+.mp-set-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.mp-set-head h2{display:flex;align-items:center;gap:9px;margin:0;color:var(--tone)}
+.mp-set-head h2 small{margin-left:4px;padding:2px 9px;border-radius:20px;background:rgb(var(--veil) / .07);color:var(--text);font-size:13px}
+.mp-timer{display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:30px;background:rgb(var(--s0) / .35);border:1px solid var(--glow);font:700 15px/1 ui-monospace,Consolas,monospace;color:var(--tone);font-variant-numeric:tabular-nums}
+.mp-timer svg{width:16px;height:16px}
+.mp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.mp-card{position:relative;display:grid;gap:10px;padding:16px;border-radius:16px;background:rgb(var(--veil) / .035);border:1px solid rgb(var(--veil) / .08);overflow:hidden;transition:transform .2s,box-shadow .2s}
+.mp-card:hover{transform:translateY(-2px)}
+.mp-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--glow);color:var(--tone)}
+.mp-icon svg{width:22px;height:22px}
+.mp-bar{height:8px;border-radius:4px;background:rgb(var(--veil) / .09);overflow:hidden}
+.mp-bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--tone),#fff8);transition:width .6s ease}
+.mp-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px}
+.mp-foot{flex-wrap:wrap}
+.mp-foot small{text-transform:none;white-space:nowrap}
+.mp-reward{opacity:.7}
+.mp-card.done:not(.claimed){border-color:var(--tone);box-shadow:0 0 22px var(--glow)}
+.mp-card.done:not(.claimed)::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgb(var(--veil) / .12) 50%,transparent 60%);background-size:250% 100%;animation:mp-shine 2.4s linear infinite;pointer-events:none}
+.mp-card.claimed{opacity:.72}
+.mp-card.claimed .mp-bar i{background:var(--mint)}
+.mp-claim{display:flex;align-items:center;gap:6px;padding:8px 15px;border:0;border-radius:30px;cursor:pointer;font:800 14px var(--font);color:#1a1203;background:linear-gradient(135deg,#ffe49a,var(--gold) 45%,#e79a1c);box-shadow:0 0 0 0 rgba(255,207,94,.6);animation:mp-pulse 1.6s ease-out infinite;position:relative;z-index:1}
+.mp-claim svg{width:16px;height:16px}
+.mp-stamp{padding:4px 10px;border:2px solid var(--mint);border-radius:8px;color:var(--mint);font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase;transform:rotate(-6deg);animation:mp-stamp .45s cubic-bezier(.2,1.6,.4,1)}
+.mp-bonus{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border-radius:14px;border:1px dashed rgb(var(--veil) / .15);color:var(--muted)}
+.mp-bonus>svg{color:var(--tone)}
+.mp-bonus span:first-of-type{flex:1}
+.mp-bonus.ready{border:1px solid var(--tone);color:var(--text);box-shadow:0 0 22px var(--glow)}
+.mp-bonus.claimed{opacity:.7}
+.mp-burst{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2}
+.mp-burst i{position:absolute;color:var(--gold);font-style:normal;font-size:18px;text-shadow:0 0 8px #ffcf5e;animation:mp-fly 1s ease-out forwards;transform:rotate(var(--a)) translateY(0)}
+.mp-burst strong{padding:8px 16px;font-size:17px;box-shadow:0 0 24px rgba(255,207,94,.45);border-radius:30px;background:rgb(var(--s0) / .85);border:1px solid var(--gold);color:var(--gold);white-space:nowrap;animation:mp-rise 1.8s ease-out forwards}
+@keyframes mp-shine{from{background-position:150% 0}to{background-position:-100% 0}}
+@keyframes mp-pulse{70%{box-shadow:0 0 0 12px rgba(255,207,94,0)}100%{box-shadow:0 0 0 0 rgba(255,207,94,0)}}
+@keyframes mp-stamp{from{transform:rotate(-6deg) scale(2.2);opacity:0}}
+@keyframes mp-fly{to{transform:rotate(var(--a)) translateY(-90px) scale(.4);opacity:0}}
+@keyframes mp-rise{0%{transform:scale(.4);opacity:0}20%{transform:scale(1.15);opacity:1}35%{transform:scale(1)}80%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
+/* Dashboard card */
+a.missions{display:block;color:inherit;text-decoration:none;transition:transform .2s,box-shadow .2s}
+a.missions:hover{transform:translateY(-2px);box-shadow:0 0 0 1px var(--cyan)}
+.missions .split b{font-variant-numeric:tabular-nums}
+.missions .mission-when{margin-left:auto;font:700 12px ui-monospace,Consolas,monospace;opacity:.85}
+.missions .ready-tag{margin-left:6px;padding:1px 7px;border-radius:10px;background:var(--gold);color:#1a1203;font-size: 12px;font-weight:800;animation:mp-pulse 1.6s ease-out infinite}
+.missions .see-more{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:12px;color:var(--cyan);font-weight:700;font-size:14px}
+@media (prefers-reduced-motion:reduce){.mp-card.done::after,.mp-claim,.mp-stamp,.mp-burst i,.mp-burst strong,.missions .ready-tag{animation:none}.mp-burst i{display:none}}
+a.missions>article{height:100%}
+.mp-set.weekly .mp-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+/* Boost drinks */
+.drink-icon{--c:#9fd8a2;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--c) 30%,transparent)}
+.drink-icon svg{width:26px;height:26px}
+.coffee{--c:#e0a060}.nescafe{--c:#58a8ff}.redbull{--c:#c58cff}.monster{--c:#7dff6a}.tea{--c:#9fd8a2}
+.drink-icon.coffee{--c:#e0a060}.drink-icon.nescafe{--c:#58a8ff}.drink-icon.redbull{--c:#c58cff}.drink-icon.monster{--c:#7dff6a}
+.drinks-page{display:grid;gap:18px;max-width:1100px}
+.drink-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.drink-card{position:relative;display:grid;gap:8px;justify-items:center;text-align:center;padding:20px 14px 16px;border-radius:18px;background:radial-gradient(90% 60% at 50% 0,color-mix(in srgb,var(--c) 16%,transparent),transparent),rgb(var(--s2));border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.drink-card.monster{box-shadow:0 0 26px color-mix(in srgb,var(--c) 30%,transparent)}
+.drink-card.empty{opacity:.55;filter:saturate(.5)}
+.drink-card small{text-transform:none}
+.drink-rarity{font-size: 12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--c)}
+.drink-card .drink-rarity{position:absolute;top:10px;left:12px}
+.drink-odds{opacity:.9;font-size:12px}
+.drink-count{font-size:22px}
+.mp-claim:disabled{filter:grayscale(1);opacity:.5;cursor:not-allowed;animation:none}
+.drink-active{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:16px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 10%,rgb(var(--s2)));box-shadow:0 0 24px color-mix(in srgb,var(--c) 25%,transparent)}
+.drink-active div{display:grid;flex:1}
+.drink-chip{display:flex;align-items:center;gap:7px;padding:3px 12px 3px 3px;border-radius:30px;border:1px solid var(--c);color:var(--c);font:800 13px var(--font);text-decoration:none;font-variant-numeric:tabular-nums}
+.drink-chip .drink-icon{width:28px;height:28px;border-radius:50%}
+.drink-chip .drink-icon svg{width:16px;height:16px}
+.drink-reveal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgb(var(--s0) / .78);backdrop-filter:blur(4px);animation:mp-fade .25s ease-out}
+.drink-reveal-card{position:relative;isolation:isolate;display:grid;justify-items:center;gap:10px;width:min(360px,90vw);padding:34px 24px 24px;border-radius:24px;text-align:center;overflow:hidden;background:radial-gradient(80% 60% at 50% 30%,color-mix(in srgb,var(--c) 28%,transparent),transparent),rgb(var(--s2));border:1px solid var(--c);box-shadow:0 0 60px color-mix(in srgb,var(--c) 35%,transparent);animation:mp-pop .6s cubic-bezier(.2,1.5,.4,1)}
+.drink-reveal-card h2{margin:0;font-size:28px;color:var(--c)}
+.drink-reveal-card p{margin:0;color:var(--text);font-weight:700}
+.drink-reveal-card .drink-icon{width:96px;height:96px;border-radius:28px;animation:mp-float 2.4s ease-in-out infinite}
+.drink-reveal-card .drink-icon svg{width:56px;height:56px}
+.drink-rays{position:absolute;inset:-40%;z-index:-1;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--c) 22%,transparent) 0 10deg,transparent 10deg 30deg);animation:mp-spin 14s linear infinite;mask:radial-gradient(circle,#000 20%,transparent 60%)}
+.drink-actions{gap:10px;margin-top:8px}
+.drink-keep{padding:8px 15px;border-radius:30px;border:1px solid var(--line);background:transparent;color:var(--text);font:700 14px var(--font);cursor:pointer}
+@keyframes mp-fade{from{opacity:0}}
+@keyframes mp-pop{from{transform:scale(.3) rotate(-8deg);opacity:0}}
+@keyframes mp-float{50%{transform:translateY(-8px) rotate(3deg)}}
+@keyframes mp-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.drink-reveal,.drink-reveal-card,.drink-reveal-card .drink-icon,.drink-rays{animation:none}}
+.drink-icon.has-art{background:none;box-shadow:none}
+.drink-icon.has-art img{width:135%;height:135%;object-fit:contain;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--c) 55%,transparent))}
+.drink-use{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(circle,color-mix(in srgb,var(--c) 22%,rgb(var(--s0) / .8)) 0,rgba(3,6,14,.85) 60%);animation:mp-fade .2s ease-out,drink-out .4s ease-in 2.2s forwards;cursor:pointer}
+.drink-use>*{grid-area:1/1}
+.drink-use-cup{animation:drink-tilt 1.5s cubic-bezier(.4,0,.2,1) forwards}
+.drink-use-cup .drink-icon{width:150px;height:150px;border-radius:40px}
+.drink-use-cup .drink-icon svg{width:84px;height:84px}
+.drink-ring{width:120px;height:120px;border-radius:50%;border:4px solid var(--c);box-shadow:0 0 30px var(--c);opacity:0;animation:drink-ring .9s ease-out 1.3s forwards}
+.drink-ring.late{animation-delay:1.5s}
+.drink-spark{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);opacity:0;transform:rotate(var(--a));animation:drink-spark .9s ease-out calc(1.35s + var(--d)) forwards}
+.drink-use strong{font-size:30px;color:var(--c);text-shadow:0 0 18px var(--c);opacity:0;animation:drink-text 1.2s cubic-bezier(.2,1.4,.4,1) 1.35s forwards}
+@keyframes drink-tilt{0%{transform:scale(.4) translateY(80px);opacity:0}25%{transform:scale(1) translateY(0);opacity:1}45%{transform:rotate(-35deg) translate(-10px,-30px)}70%{transform:rotate(-55deg) translate(-16px,-46px) scale(1.05)}85%{transform:scale(1.25);opacity:1;filter:brightness(2)}100%{transform:scale(.2);opacity:0;filter:brightness(3)}}
+@keyframes drink-ring{0%{transform:scale(.3);opacity:1}100%{transform:scale(4);opacity:0}}
+@keyframes drink-spark{0%{transform:rotate(var(--a)) translateY(0);opacity:1}100%{transform:rotate(var(--a)) translateY(-220px) scale(.3);opacity:0}}
+@keyframes drink-text{0%{transform:scale(.3) translateY(30px);opacity:0}100%{transform:translateY(-110px);opacity:1}}
+@keyframes drink-out{to{opacity:0}}
+.drink-test{display:grid;gap:10px;padding:14px 16px;border-radius:14px;border:1px dashed #ff7ad9;background:rgba(255,122,217,.05)}
+.drink-test .row{gap:8px;flex-wrap:wrap;align-items:center}
+.drink-test .drink-keep{border-color:color-mix(in srgb,var(--c,#fff) 60%,transparent);color:var(--c,var(--text))}
+.drink-test .drink-keep:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){.drink-use,.drink-use *{animation-duration:.01ms!important;animation-delay:0s!important}}
+.drink-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.drink-head .mp-intro{flex:1}
+.pill-balance{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:30px;background:rgba(255,122,217,.12);border:1px solid #ff7ad966;color:#ff9be2;font-weight:800}
+.pill-balance svg,.drink-count svg{width:18px;height:18px;color:#ff9be2}
+.drink-help{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--gold);background:rgba(255,207,94,.1);color:var(--gold);cursor:pointer}
+.drink-help.on{box-shadow:0 0 16px var(--gold)}
+.drink-how{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.drink-how>div{display:grid;gap:6px;align-content:start;padding:16px;border-radius:16px;background:rgb(var(--s2));border:1px solid var(--line)}
+.drink-how h3{margin:0;color:var(--gold)}
+.drink-how p{margin:0}
+.drink-how small{text-transform:none;opacity:.8}
+.drink-how table{width:100%;border-collapse:collapse;font-size:13px}
+.drink-how th,.drink-how td{padding:4px;text-align:center;border-bottom:1px solid var(--line)}
+.drink-how th{font-weight:700;color:var(--muted)}
+.drink-how td:first-child{text-align:start;white-space:nowrap}
+.drink-help svg{width:24px;height:24px;color:var(--gold)!important;stroke:var(--gold)}
+.drink-card .drink-icon.has-art{margin-bottom:8px}
+/* Pills */
+.pill-img{width:22px;height:22px;object-fit:contain;filter:drop-shadow(0 0 4px rgba(255,236,170,.7))}
+.drink-count .pill-img{width:26px;height:26px;vertical-align:-5px}
+.pill-balance .pill-img{width:24px;height:24px}
+.pill-balance{background:rgb(var(--veil) / .06);border-color:rgba(255,236,170,.45);color:#fff3cf}
+.pill-chip{display:flex;align-items:center;gap:6px;padding:3px 11px 3px 5px;border-radius:30px;border:1px solid rgba(255,236,170,.4);color:#fff3cf;font-weight:800;text-decoration:none;font-variant-numeric:tabular-nums}
+.pill-chip.bump{animation:pill-bump .5s ease-out 1.1s 2}
+.pill-gain{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:auto;background:radial-gradient(circle,rgba(255,236,170,.18),rgb(var(--s0) / .75) 55%);animation:mp-fade .2s ease-out,drink-out .4s ease-in 2.2s forwards;cursor:pointer}
+.pill-gain>*{grid-area:1/1}
+.pill-rays{width:520px;height:520px;background:repeating-conic-gradient(rgba(255,236,170,.22) 0 8deg,transparent 8deg 24deg);mask:radial-gradient(circle,#000 15%,transparent 62%);animation:mp-spin 10s linear infinite,mp-fade .6s}
+.pill-ring{width:140px;height:140px;border-radius:50%;border:3px solid #fff3cf;box-shadow:0 0 30px #ffe9a8;opacity:0;animation:drink-ring 1s ease-out .55s forwards}
+.pill-hero{width:170px;height:170px;object-fit:contain;filter:drop-shadow(0 0 26px rgba(255,236,170,.9));animation:pill-drop 1.4s cubic-bezier(.2,1.4,.4,1) forwards}
+.pill-fly{width:46px;height:46px;object-fit:contain;opacity:0;animation:pill-fly 1.1s cubic-bezier(.2,.8,.3,1) var(--d) forwards}
+.pill-gain strong{font-size:34px;color:#fff3cf;text-shadow:0 0 18px #ffd36b;opacity:0;animation:drink-text 1.1s cubic-bezier(.2,1.4,.4,1) .6s forwards}
+@keyframes pill-drop{0%{transform:translateY(-260px) rotate(-200deg) scale(.4);opacity:0}45%{transform:translateY(0) rotate(12deg) scale(1.1);opacity:1}60%{transform:rotate(-6deg) scale(.95)}75%{transform:rotate(0) scale(1);filter:drop-shadow(0 0 40px #fff) brightness(1.4)}100%{transform:scale(1);opacity:1}}
+@keyframes pill-fly{0%{transform:rotate(var(--a)) translateY(0) rotate(0) scale(.3);opacity:1}100%{transform:rotate(var(--a)) translateY(-240px) rotate(540deg) scale(.8);opacity:0}}
+@keyframes pill-bump{50%{transform:scale(1.25);box-shadow:0 0 18px #ffe9a8}}
+@media (prefers-reduced-motion:reduce){.pill-gain,.pill-gain *,.pill-chip.bump{animation-duration:.01ms!important;animation-delay:0s!important}}
+/* Drink art stays inside small round chips */
+.drink-chip .drink-icon.has-art,.drink-active .drink-icon.has-art{overflow:hidden;background:color-mix(in srgb,var(--c) 18%,transparent)}
+.drink-chip .drink-icon.has-art img,.drink-active .drink-icon.has-art img{width:100%;height:100%;filter:none}
+/* Coin gain: same burst, gold */
+.big-coin{display:grid;place-items:center;border-radius:50%;font-style:normal;color:#7a4a00;background:radial-gradient(circle at 35% 30%,#fff6c8,#ffd25a 35%,#e39a12 75%,#b86e00);box-shadow:inset 0 -6px 12px rgba(120,60,0,.45),inset 0 4px 8px rgb(var(--veil) / .6),0 0 24px rgba(255,200,80,.7);border:3px solid #ffe08a}
+.pill-hero.big-coin{width:150px;height:150px;font-size:70px}
+.pill-fly.big-coin{width:40px;height:40px;font-size:18px;border-width:2px}
+.pill-gain.coins{background:radial-gradient(circle,rgba(255,200,80,.2),rgb(var(--s0) / .75) 55%)}
+.pill-gain.coins .pill-rays{background:repeating-conic-gradient(rgba(255,200,80,.25) 0 8deg,transparent 8deg 24deg)}
+.pill-gain.coins .pill-ring{border-color:#ffd25a;box-shadow:0 0 30px #ffb52e}
+.pill-gain.coins strong{color:#ffe08a}
+/* Header coins: same chip as pills, gold */
+.resources > strong.gold{display:flex;align-items:center;gap:6px;padding:3px 11px 3px 5px;border-radius:30px;border:1px solid rgba(255,207,94,.45);background:rgba(255,207,94,.06);font-variant-numeric:tabular-nums}
+.pill-chip{background:rgb(var(--veil) / .04)}

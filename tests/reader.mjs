@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { normalizeRects, textOffsets, searchPages, sortForList, contextPrompt, surrounding } from "../src/tutor/annotations.ts";
+import { label, normalizeRects, textOffsets, searchPages, sortForList, contextPrompt, surrounding } from "../src/tutor/annotations.ts";
 
 const page = { left: 100, top: 50, width: 400, height: 800 };
 assert.deepEqual(normalizeRects([{ left: 200, top: 250, width: 100, height: 20 }, { left: 0, top: 0, width: 0.2, height: 9 }], page), [{ x: 0.25, y: 0.25, w: 0.25, h: 0.025 }]);
@@ -24,3 +24,7 @@ const long = "a ".repeat(400) + "KEY " + "b ".repeat(400);
 const around = surrounding(long, "KEY", 10);
 assert.ok(around.startsWith("…") && around.endsWith("…") && around.includes("KEY"));
 console.log("reader ok");
+
+// a highlighter stroke is listed by the words under it
+assert.equal(label({ kind: "drawing", tool: "marker", text: "aortic valve" }), "aortic valve");
+assert.equal(label({ kind: "drawing", tool: "marker" }), "Highlight");
