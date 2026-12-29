@@ -139,6 +139,7 @@ function Scene({ palace, on, dim, ask, pins }: { palace: Palace; on: Station[]; 
       {palace.room === "room"
         ? <div className="hs-scene"><RoomArt {...FIXED}>{PATIENT.map(src => <img decoding="async" key={src} className="hs-patient" src={src} alt="" />)}</RoomArt></div>
         : <img decoding="async" className="mp-dept" src={tileArt(palace.room, 3)} alt="" />}
+      {!!palace.data.props && <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">{palace.data.props.map((p, i) => <image key={i} href={p.src} x={p.x - p.w / 2} y={p.y - p.w / 2} width={p.w} height={p.w} />)}</svg>}
       <svg viewBox={`0 0 ${W} ${H}`} role={pins ? "img" : undefined} aria-label={pins ? on.map(s => `${s.n} ${s.at}`).join(", ") : undefined} aria-hidden={!pins || undefined}>
         {dim && <>
           <radialGradient id={id + "-g"}><stop offset=".6" /><stop offset="1" stopOpacity="0" /></radialGradient>
