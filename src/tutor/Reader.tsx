@@ -3,7 +3,7 @@ import { HomeSteps } from "../guide/HomeScreen";
 import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
 import { Confetti } from "../Confetti";
-import { finishLecture, headingAt, lectureMarks, type LectureMark, type PageLine } from "../planner/lectureMarks";
+import { finishLecture, headingAt, lectureMarks, pagesLeft, type LectureMark, type PageLine } from "../planner/lectureMarks";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -35,7 +35,7 @@ import {
   writeState, type FileInfo,
 } from "./readerStore";
 import {
-  addPageTime, findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
+  addPageTime, readPageTimes, findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
   writeBook, indexGroups, indexName, type Book, type BookIndex, type BookTopic,
 } from "../bookTopics";
 import { tr as i18n } from "../i18n";
@@ -795,6 +795,14 @@ export default function Reader({
     }, READ_AFTER_MS);
     return () => clearTimeout(t);
   }, [file, page, active]);
+  const visit = useRef<() => [number, number]>(() => [0, 0]);
+  /** Pages of a lecture still short of their reading time; 0 also when its study sessions are already ticked. */
+  function unread(l: LectureMark, fresh = lectures) {
+    if (!file || (l.done && l.planned)) return 0;
+    const seen = readPageTimes(file.id), [on, secs] = visit.current();
+    seen[on] = (seen[on] ?? 0) + secs;
+    return pagesLeft(fresh.filter(o => o.title === l.title), seen);
+  }
   const activeRef = useRef(active), [timing, setTiming] = useState(false);
   activeRef.current = active;
   // Time on each page (while the tab is visible) feeds the Study Plan's pace.
@@ -804,6 +812,7 @@ export default function Reader({
     // A hidden tab or an app beside the site does not stop it by itself: only stillness does.
     // It also counts only while the student does something (move, touch, pen, highlight, scroll, key): 4 minutes without any and this visit's time is wiped.
     let secs = 0, away = 0, last = Date.now();
+    visit.current = () => [page, secs]; // the page still open is not saved yet
     const seen = () => { last = Date.now(); }, evs = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchstart"];
     evs.forEach(e => document.addEventListener(e, seen, { capture: true, passive: true }));
     let prev = Date.now();
@@ -2088,7 +2097,9 @@ export default function Reader({
             return (
               <div {...sheet} key={n}>
                 {lectures.map((l, k) => markPage("s", l) === n && <div key={"s" + k} className="race-line start" style={atLine(markKey("s", l))} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
-                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !(l.done && crossed.includes(key)) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 40 : 19)}><button type="button" onClick={e => {
+                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !(l.done && crossed.includes(key)) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "") + (unread(l) ? " locked" : "")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 40 : 19)}><button type="button" onClick={e => {
+                  const fresh = lectureMarks(file?.id), now = fresh.find(o => o.title === l.title && o.to === l.to) ?? l, left = unread(now, fresh);
+                  if (left) { setNotice(`${i18n("Read each page of this lecture for 2 minutes first. Pages left:")} ${left}`); return; }
                   if (!file || !finishLecture(file.id, l.title)) { setNotice("Could not save: this browser's storage is full or blocked."); return; }
                   const sheet = e.currentTarget.closest<HTMLElement>(".sheet")!, a = e.currentTarget.getBoundingClientRect(), b = sheet.getBoundingClientRect(), down = (a.bottom - b.top) / b.height;
                   floor.current = { getBoundingClientRect: () => { const r = sheet.getBoundingClientRect(); return new DOMRect(r.left, r.top + down * r.height, r.width, 0); } };
