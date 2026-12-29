@@ -25,3 +25,9 @@ assert.deepEqual(lectureMarks("f").map(l => l.done), [true, false]);
   const [kept, plan] = JSON.parse(localStorage.getItem("medquest.planner.v1"));
   assert.deepEqual([kept.broken, plan.tasks.map(t => !!t.done)], [true, [true, false, false]]);
 }
+
+{ // the finish line opens only when every page of the lecture had two minutes
+  const { pagesLeft } = await import("../src/planner/lectureMarks.ts");
+  assert.equal(pagesLeft([{ from: 1, to: 3 }, { from: 3, to: 4 }], { 1: 120, 2: 119, 3: 500 }), 2);
+  assert.equal(pagesLeft([{ from: 1, to: 1 }], { 1: 121 }), 0);
+}

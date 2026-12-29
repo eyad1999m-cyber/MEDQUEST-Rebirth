@@ -1,5 +1,5 @@
 // The lectures of the student's plans that sit in one book: the reader draws a start line and a finish line for each.
-export type LectureMark = { title: string; from: number; to: number; done: boolean };
+export type LectureMark = { title: string; from: number; to: number; done: boolean; planned: boolean };
 type Stored = { tasks?: { topicId: string; kind: string; done?: boolean }[]; topics?: { id?: string; title: string; fileId?: string; from?: number; to?: number; ranges?: [number, number][] }[] };
 export const PLAN_STORE = "medquest.planner.v1";
 export function lectureMarks(fileId?: string): LectureMark[] {
@@ -13,12 +13,18 @@ export function lectureMarks(fileId?: string): LectureMark[] {
       // finished = every study session of it is ticked in the plan
       const study = (p.tasks ?? []).filter(x => x.topicId === t.id && x.kind === "study"), done = study.every(x => x.done); // none planned: crossing the line is all there is
       // a lecture in separate parts of the book gets a start and a finish on each part
-      for (const [from, to] of r) out.push({ title: t.title, from, to, done });
+      for (const [from, to] of r) out.push({ title: t.title, from, to, done, planned: study.length > 0 });
     }
     return out;
   } catch { return []; }
 }
 
+export const PAGE_SECONDS = 120;
+/** How many of these pages have not had their two minutes of reading yet. */
+export function pagesLeft(parts: { from: number; to: number }[], seen: Record<number, number>) {
+  const pages = new Set(parts.flatMap(({ from, to }) => Array.from({ length: to - from + 1 }, (_, i) => from + i)));
+  return [...pages].filter(n => !((seen[n] ?? 0) >= PAGE_SECONDS)).length;
+}
 /** Ticks every study session of a lecture in the plan, as ticking them in Study Plan would. False when it could not be saved. */
 export function finishLecture(fileId: string, title: string) {
   try {
