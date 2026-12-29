@@ -53,7 +53,7 @@ export const groups: Record<string, Record<string, LucideIcon>> = {
 export const menuGroups = Object.entries(groups).map(([group, items]): [string, string[]] => [group, Object.keys(items)]);
 // Personal pages live in the header's avatar menu.
 export const menu: Record<string, LucideIcon> = { Statistics: ChartPie, Profile: User, Settings };
-// Pages reached from inside another page, not from the sidebar. Students and Quran are the admin's (src/Admin.tsx, src/quran).
+// Pages reached from inside another page, not from the sidebar. Students is the admin's (src/Admin.tsx); Quran is for two accounts (src/quran/plan.ts).
 const nested = { Students: UsersRound, Quran: BookOpenText, "Monster Battle": Skull, "Bomb Defusal": Bomb, "Revenge Mode": Gem };
 export const pages = [...Object.values(groups).flatMap(Object.entries), ...Object.entries(menu), ...Object.entries(nested)];
 export const href = (page: string) =>

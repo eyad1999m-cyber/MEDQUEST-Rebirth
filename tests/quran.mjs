@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { soundOf } from "../src/quran/audio.ts";
-import { forget, learn, names, nextReview, openToday, order, QURAN_KEY, readQuran, saveQuran, todaysQuran } from "../src/quran/plan.ts";
+import { forget, hasQuran, learn, names, nextReview, openToday, order, QURAN_KEY, readQuran, saveQuran, todaysQuran } from "../src/quran/plan.ts";
 import { ayahs, basmala } from "../src/quran/text.ts";
 
 // The words: every surah with its ayah count in the Medina mushaf, and a checksum of the text that was matched with a second source.
@@ -11,6 +11,7 @@ assert.deepEqual(Object.values(ayahs).map((a) => a.length), counts);
 assert.deepEqual(Object.keys(ayahs), Object.keys(names));
 assert.equal(createHash("sha256").update(JSON.stringify([basmala, ayahs])).digest("hex"), "2e603577e908817817f1963ee57ddc3429aa1efed2dd2b854ff7ceaa532654c2", "the Quran text changed: generate it again and match it with a second source");
 
+assert.deepEqual([undefined, { is_admin: true, student_no: 1 }, { is_admin: false, student_no: 4 }, { is_admin: false, student_no: 5 }].map(hasQuran), [false, true, true, false], "two accounts only");
 assert.equal(order.length, 36); assert.equal(new Set(order).size, 36);
 assert.deepEqual(order.slice(0, 12), [103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 102], "from Al-Asr down, without Al-Ikhlas, then back up");
 

@@ -6,7 +6,7 @@ import { tr } from "../i18n";
 import { parseDay, today } from "../planner/plan";
 import { Action, Empty } from "../ui";
 import { reciter, soundOf } from "./audio";
-import { forget, KNOWN, learn, names, nextReview, order, repeats, speeds, todaysQuran, type Quran } from "./plan";
+import { forget, hasQuran, KNOWN, learn, names, nextReview, order, repeats, speeds, todaysQuran, type Quran } from "./plan";
 import { ayahs, basmala } from "./text";
 import { useQuran } from "./useQuran";
 import "@fontsource/amiri-quran/arabic.css";
@@ -14,11 +14,11 @@ import "./quran.css";
 
 const Name = ({ n }: { n: number }) => <bdi lang="ar">سورة {names[n]}</bdi>;
 
-/** The owner's page: today's review, today's new surah, and every surah of the last part. */
+/** The page: today's review, today's new surah, and every surah of the last part. */
 export default function QuranPage() {
-  const owner = useContext(CardContext)?.card.is_admin;
+  const allowed = hasQuran(useContext(CardContext)?.card);
   const [q, save, full] = useQuran(), [open, setOpen] = useState<number>();
-  if (!owner) return <Empty>{tr("This page is for the admin only.")}</Empty>;
+  if (!allowed) return <Empty>{tr("This page is for the admin only.")}</Empty>;
   const day = today(), { review, next, rest } = todaysQuran(q, day);
   const shown = open ?? review[0] ?? (rest ? undefined : next);
   const finish = (n: number) => { save(learn(q, n, day)); setOpen(undefined); scrollTo(0, 0); };

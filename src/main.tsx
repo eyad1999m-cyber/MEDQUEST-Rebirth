@@ -64,6 +64,7 @@ import { keepOffline, useOnline } from "./offline";
 import { DailyBackup } from "./backup/DailyBackup";
 import { guideUnseen } from "./guide/tips";
 import { Tour } from "./guide/TourOverlay";
+import { hasQuran } from "./quran/plan";
 import { QuranFirst } from "./quran/QuranCard";
 import { Noor } from "./noor/Noor";
 import { READER_EVENT } from "./guide/tour";
@@ -298,7 +299,7 @@ function App() { useLang(); useGiftClock(); const [labTarget,setLabTarget]=useSt
                 <ChevronDown />
               </summary>
               <nav>
-                {Object.entries(signedIn?.card.is_admin ? { ...menu, Quran: BookOpenText, Students: UsersRound } : menu).map(([name, Item]) => (
+                {Object.entries({ ...menu, ...(hasQuran(signedIn?.card) && { Quran: BookOpenText }), ...(signedIn?.card.is_admin && { Students: UsersRound }) }).map(([name, Item]) => (
                   <a key={name} className="row" href={href(name)} aria-current={name === page ? "page" : undefined} onClick={() => userMenu.current!.removeAttribute("open")}>
                     <Item />
                     {t(name)}
