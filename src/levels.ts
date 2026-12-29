@@ -11,6 +11,13 @@ export function levelOf(xp: number) {
   return { level: n, into, size, left: size - into, fraction: size ? into / size : 1 };
 }
 export const level = (xp: number) => levelOf(xp).level;
+/** The level already celebrated on this device. */
+export const LEVEL_SEEN = "medquest.levelseen.v1";
+/** XP that came from another device was celebrated there. */
+export function celebrated(storage: Pick<Storage, "getItem" | "setItem">, xp: number) {
+  const n = level(xp);
+  if (n > (Number(storage.getItem(LEVEL_SEEN)) || 0)) storage.setItem(LEVEL_SEEN, String(n));
+}
 /** Rank titles along the way. */
 export const ranks = [[1, "Student"], [10, "Intern"], [25, "Resident"], [50, "Specialist"], [75, "Consultant"], [100, "Professor"]] as const;
 export const rankAt = (lvl: number) => [...ranks].reverse().find(([from]) => lvl >= from)![1];

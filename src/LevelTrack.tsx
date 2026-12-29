@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Award, Check, Crown, IdCard, Lock, Shirt, Sparkles, Trophy } from "lucide-react";
-import { gates, levelOf, MAX_LEVEL, milestones, rankAt, ranks } from "./levels";
+import { LEVEL_SEEN, gates, levelOf, MAX_LEVEL, milestones, rankAt, ranks } from "./levels";
 import { backgroundArt, frameArt, nameColors, nameFonts, petArt, type Background, type Frame, type NameColor, type NameFont, type Pet, type Weapon } from "./shop/cosmetics";
 import { Confetti } from "./Confetti";
 import { WeaponArt } from "./battle/WeaponArt";
@@ -134,9 +134,8 @@ export function LevelJourney({ xp, className, children }: { xp: number; classNam
   );
 }
 
-const seenKey = "medquest.levelseen.v1";
-const readSeen = () => { try { const n = Number(localStorage.getItem(seenKey)); return Number.isInteger(n) && n > 0 ? n : null; } catch { return null; } };
-const writeSeen = (n: number) => { try { localStorage.setItem(seenKey, String(n)); } catch { /* storage blocked */ } };
+const readSeen = () => { try { const n = Number(localStorage.getItem(LEVEL_SEEN)); return Number.isInteger(n) && n > 0 ? n : null; } catch { return null; } };
+const writeSeen = (n: number) => { try { localStorage.setItem(LEVEL_SEEN, String(n)); } catch { /* storage blocked */ } };
 
 /** A celebration the moment the level goes up. First visit just records the level, so nobody gets a fake popup. */
 export function LevelUp() {

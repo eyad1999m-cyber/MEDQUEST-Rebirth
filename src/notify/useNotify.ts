@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { readSamples } from "../focus/samples";
 import { readPageTimes } from "../bookTopics";
 import { autoSpreadPlans, readPlans, today, writePlans } from "../planner/plan";
-import { readLog } from "../stats";
+import { allLog } from "../stats";
+import { heardFromAccount } from "../others";
 import { bonusId, missions, readClaimed } from "../missions/missions";
 import { rows } from "../achievements/engine";
 import { achievements as battleRows, readRecord } from "../battle/achievements";
@@ -47,7 +48,7 @@ function useWatch<T>(read: () => T, start: T, events: string[]) {
 export function usePlanDue(ring: () => void): PlanDue[] {
   // Nothing is told before the student's reminder time of the day (none set: as soon as the site is open).
   const due = useWatch(() => {
-    const plans = readPlans(), samples = readSamples(localStorage), moved = autoSpreadPlans(plans, samples, today(), readPageTimes);
+    const plans = readPlans(), samples = readSamples(localStorage), moved = heardFromAccount(localStorage) ? autoSpreadPlans(plans, samples, today(), readPageTimes) : null;
     if (moved) writePlans(moved);
     return remindReached(readRemind()) ? planDue(moved ?? plans, samples, today(), readPageTimes) : [];
   }, [], [REMIND_EVENT]);
@@ -64,7 +65,7 @@ export function usePlanDue(ring: () => void): PlanDue[] {
 /** Finished missions and achievement stars whose reward was not taken yet, for the red numbers in the sidebar. */
 export function useReady() {
   return useWatch(() => {
-    const now = new Date(), log = readLog(localStorage), samples = readSamples(localStorage), claimed = readClaimed(localStorage);
+    const now = new Date(), log = allLog(localStorage), samples = readSamples(localStorage), claimed = readClaimed(localStorage);
     const waiting = (period: "daily" | "weekly") => {
       const list = missions(period, log, samples, claimed, now), all = list.every((m) => m.claimed) && !claimed.includes(bonusId(period, now));
       return list.filter((m) => m.done && !m.claimed).length + (all ? 1 : 0);

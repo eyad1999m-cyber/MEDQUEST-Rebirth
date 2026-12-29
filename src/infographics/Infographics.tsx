@@ -121,7 +121,7 @@ export default function Infographics() {
     [made, setMade] = useState<Made | null>(null); // picture composed in the editor, waiting in the save form
   const refresh = () => listSaved().then(setSaved, () => setNotice("Could not read what is saved on this device. Close the app fully and open it again."));
   const editIt = (x: Saved) => { setViewing(null); setEditing(x); };
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { void refresh(); addEventListener("medquest:infographics", refresh); return () => removeEventListener("medquest:infographics", refresh); }, []); // the event: some came from the account
   const book = books.find(b => b.fileId === bookId),
     prompt = buildPrompt(topic, style);
   const reset = (fn: () => void) => { fn(); setNotice(""); };
@@ -215,7 +215,7 @@ export default function Infographics() {
             </div>
           </details>
         ))}
-        <small className="ig-muted">{tr("Saved in this browser only.")}</small>
+        <small className="ig-muted">{tr("Saved on your account: up to 40 pictures, on all your devices. More than that stay on this device.")}</small>
       </section>
       {editing && (
         <div className="ig-viewer ig-editing">

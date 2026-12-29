@@ -14,7 +14,7 @@ import "./missions/missions.css";
 import { levelOf, MAX_LEVEL, milestones } from "./levels";
 import { LevelJourney } from "./LevelTrack";
 import { readSamples } from "./focus/samples";
-import { logDay, readLog, studyAnalytics, weekdays } from "./stats";
+import { logDay, allLog, studyAnalytics, weekdays } from "./stats";
 import { tr } from "./i18n";
 
 // Dashboard card: the first open daily and weekly mission; anywhere on it opens the Missions page.
@@ -82,7 +82,7 @@ export function Unlocks({ xp }: { xp: number }) {
   );
 }
 export function StudyActivity() {
-  const { week, current } = studyAnalytics(readSamples(localStorage)), log = readLog(localStorage);
+  const { week, current } = studyAnalytics(readSamples(localStorage)), log = allLog(localStorage);
   const days = week.map((d) => log[logDay(d.date)]).filter(Boolean),
     answers = days.reduce((n, d) => n + d.answers, 0), correct = days.reduce((n, d) => n + d.correct, 0),
     minutes = week.reduce((n, d) => n + d.minutes, 0), top = Math.max(60, ...week.map((d) => d.minutes));

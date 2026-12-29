@@ -1,4 +1,4 @@
-import { others } from "./others.ts";
+import { otherDays, others } from "./others.ts";
 import { markGone } from "./cloud/syncGone.ts";
 import type { Sample } from "./focus/samples";
 
@@ -36,8 +36,20 @@ const n = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 ? (x as numb
 export function readLog(storage: Pick<Storage, "getItem">): Record<string, Day> {
   let raw: unknown = null;
   try { raw = JSON.parse(storage.getItem(logKey) ?? "null"); } catch { /* damaged log: start again */ }
+  return cleanLog(raw);
+}
+function cleanLog(raw: unknown): Record<string, Day> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   return Object.fromEntries(Object.entries(raw as Record<string, Partial<Day>>).map(([k, v]) => [k, { answers: n(v?.answers), correct: n(v?.correct), wins: n(v?.wins), defused: n(v?.defused), restored: n(v?.restored) }]));
+}
+/** With what the other devices did, for missions: for showing, never for writing back. */
+export function allLog(storage: Pick<Storage, "getItem">) {
+  const log = readLog(storage);
+  for (const days of otherDays(storage)) for (const [k, d] of Object.entries(cleanLog(days))) {
+    const own = log[k];
+    log[k] = own ? { answers: own.answers + d.answers, correct: own.correct + d.correct, wins: own.wins + d.wins, defused: own.defused + d.defused, restored: own.restored + d.restored } : d;
+  }
+  return log;
 }
 export function logActivity(storage: Pick<Storage, "getItem" | "setItem"> | undefined, events: (keyof Day)[], now = new Date()) {
   if (!storage || !events.length) return;
