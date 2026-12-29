@@ -229,12 +229,15 @@ function wordsIn(sheet: Element, box: { left: number; right: number; top: number
     const t = sp.firstChild, r = sp.getBoundingClientRect();
     if (t?.nodeType !== Node.TEXT_NODE || r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) return;
     const s = t.textContent ?? "", before = text.length;
+    // A line wholly inside the box needs no letter-by-letter measuring, which stalls an iPad on a big box.
+    const all = r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom;
     const isIn = (i: number) => {
       range.setStart(t, i); range.setEnd(t, i + 1);
       const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
       return cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom;
     };
-    if (whole) for (const w of s.matchAll(/\S+/g)) { if ([...w[0]].filter((_, i) => isIn(w.index + i)).length * 2 >= w[0].length) text += w[0] + " "; }
+    if (all) text += whole ? s + " " : s;
+    else if (whole) for (const w of s.matchAll(/\S+/g)) { if ([...w[0]].filter((_, i) => isIn(w.index + i)).length * 2 >= w[0].length) text += w[0] + " "; }
     else for (let i = 0; i < s.length; i++) if (isIn(i)) text += s[i];
     if (lines && text.length > before) {
       if (before && r.top + r.height / 2 > low) text = text.slice(0, before) + "\n" + text.slice(before);
