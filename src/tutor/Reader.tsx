@@ -290,7 +290,7 @@ let scrolledAt = -1000;
 const calm = async () => { while (performance.now() - scrolledAt < 200) await new Promise(r => setTimeout(r, 100)); };
 
 /** One page's picture and text, drawn only while it is near the screen. */
-function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
+function PageCanvas({ doc, n, hold, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; hold: boolean; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), text = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false), [reading, setReading] = useState<"" | "now" | "failed">(""), cb = useRef({ drawn, failed, found });
   cb.current = { drawn, failed, found };
@@ -305,9 +305,10 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
     root.addEventListener("pinchend", apply);
     return () => { io.disconnect(); root.removeEventListener("pinchend", apply); };
   }, []);
+  const shownNow = near || hold;
   useEffect(() => {
     const c = canvas.current!, t = text.current!;
-    if (!near) { c.width = c.height = 0; t.replaceChildren(); return; } // free the memory of pages far away
+    if (!shownNow) { c.width = c.height = 0; t.replaceChildren(); return; } // free the memory of pages far away
     let cancelled = false, task: RenderTask | undefined, layer: { cancel(): void } | undefined;
     (async () => {
       const pdf = await pdfjs();
@@ -345,7 +346,7 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
       }
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
-  }, [near, doc, n, zoom, ocrKey]);
+  }, [shownNow, doc, n, zoom, ocrKey]);
   return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={e => startSelect(e)} />{reading && <small className="ocr-badge">{i18n(reading === "now" ? "Reading the text…" : "The text of this page could not be read. Use Select an area.")}</small>}</div>;
 }
 
@@ -1025,6 +1026,9 @@ export default function Reader({
     if (a?.kind === "bookmark") save({ ...a, title: editing.value.trim() || "Bookmark" });
     setEditing(null);
   }
+  // Pages under an area box stay drawn, however far the page scrolls: its picture and words are read from them.
+  const boxed = box && !areaTr ? partsOf(box) : null;
+  const held = new Set(boxed ? [box!.n, ...boxed.map(p => p.page)] : selection?.image ? [selection.page, ...(selection.more ?? []).map(p => p.page)] : []);
   const onSheet = (n: number) => notes.filter(a => a.page === n && shown.has(chipOf(a)));
   /** The colours of the highlights in this book: the four named ones, then every highlighter colour used. */
   const tint = (a: Annotation) => (a.kind === "highlight" ? a.category : a.kind === "drawing" ? a.color.toLowerCase() : "");
@@ -1182,7 +1186,7 @@ export default function Reader({
     const tick = setInterval(() => {
       const el = scroller.current, f = finger.current;
       if (!el || !f) return;
-      const v = el.getBoundingClientRect(), push = f.y > Math.min(v.bottom, innerHeight) - 56 ? 14 : f.y < v.top + 56 ? -14 : 0;
+      const v = el.getBoundingClientRect(), push = f.y > Math.min(v.bottom, innerHeight) - 56 ? 20 : f.y < v.top + 56 ? -20 : 0;
       if (!push) return;
       el.scrollTop += push;
       const [x, y] = spot({ clientX: f.x, clientY: f.y }, f.svg.closest(".sheet")!.getBoundingClientRect());
@@ -1430,11 +1434,12 @@ export default function Reader({
     pop.style.translate = `0 ${Math.max(view.top + 8 - r.top, Math.min(0, view.bottom - 8 - r.bottom))}px`;
   }, [selection, cardPick]);
   /** Crops the rendered page to the box and opens the selection menu for it. */
-  /** An area box may run on into the next page (or back to the one before): its share of each page, top page first. */
+  /** An area box may run on over the pages after it (or back over those before): its share of each page, top page first. */
+  // shortcut: ten pages each way, every covered page stays drawn and an iPad's memory is small
   function partsOf(b: { n: number; x0: number; y0: number; x1: number; y1: number }): Part[] {
     const base = sheetAt(b.n), { x, w } = areaRect(b), top = Math.min(b.y0, b.y1), bottom = Math.max(b.y0, b.y1);
     if (!base) return [];
-    return [b.n - 1, b.n, b.n + 1].flatMap(page => {
+    return Array.from({ length: 21 }, (_, i) => b.n - 10 + i).flatMap(page => {
       const s = sheetAt(page);
       if (!s) return [];
       const off = (s.offsetTop - base.offsetTop) / base.clientHeight, high = s.clientHeight / base.clientHeight;
@@ -1448,7 +1453,7 @@ export default function Reader({
     const last = parts.at(-1);
     if (!last || cuts.length !== parts.length || last.rect.w < 0.02 || parts.reduce((t, p) => t + p.rect.h, 0) < 0.01) return; // a tap, not a box
     const s = sheetAt(last.page)!, r = last.rect;
-    const wide = Math.max(...cuts.map(c => c.sw)), tall = cuts.reduce((t, c) => t + c.sh, 0), scale = Math.min(1, 1400 * Math.min(2, cuts.length) / Math.max(wide, tall));
+    const wide = Math.max(...cuts.map(c => c.sw)), tall = cuts.reduce((t, c) => t + c.sh, 0), scale = Math.min(1, 1400 / wide, Math.sqrt(8e6 / (wide * tall))); // readable over many pages, and within a phone's canvas limit
     const out = document.createElement("canvas");
     out.width = Math.round(wide * scale);
     out.height = Math.round(tall * scale);
@@ -2045,7 +2050,7 @@ export default function Reader({
             const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom;
             const sheet = { "data-page": n, className: "sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : ""), style: { width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties };
             // A long book has hundreds of sheets: far ones stay empty boxes, or every page change would redraw them all and the scroll would stutter.
-            if (Math.abs(n - page) > 8 && typing?.page !== n) return <div {...sheet} key={n} />;
+            if (Math.abs(n - page) > 8 && typing?.page !== n && !held.has(n)) return <div {...sheet} key={n} />;
             const here = onSheet(n);
             return (
               <div {...sheet} key={n}>
@@ -2057,7 +2062,7 @@ export default function Reader({
                   floor.current = { getBoundingClientRect: () => { const r = sheet.getBoundingClientRect(); return new DOMRect(r.left, r.top + down * r.height, r.width, 0); } };
                   setParty({ key, title: l.title });
                 }}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button>{party?.key === key && dust}</div>; })}
-                {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
+                {file && <PageCanvas doc={file.doc} n={n} hold={held.has(n)} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
                     ? a.rects.map((r, i) => <i key={a.id + i} title={tintName(a.category)} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: tintColor(a.category) }} />)
@@ -2098,7 +2103,7 @@ export default function Reader({
                   {picked?.n === n && (() => { const b = pickedBox(); return b && <rect className="area-box picked" transform={`translate(${moveBy[0] * w} ${moveBy[1] * h})`} x={b.x * w} y={b.y * h} width={b.w * w} height={b.h * h} />; })()}
                   {liveN === n && !(tool === "marker" && draw) && <LiveInk from={liveInk} w={w} h={h} />}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
-                  {box && Math.abs(box.n - n) <= 1 && partsOf(box).filter(p => p.page === n).map(({ rect: r }) => <rect key="box" className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />)}
+                  {(boxed ?? (box?.n === n ? [{ page: n, rect: areaRect(box) }] : [])).filter(p => p.page === n).map(({ rect: r }) => <rect key="box" className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />)}
                   {selection?.image && selection.more?.filter(p => p.page === n).map(({ rect: r }) => <rect key="more" className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />)}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>
