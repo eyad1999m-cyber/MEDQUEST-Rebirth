@@ -7,7 +7,7 @@ export function unmarkGone(s: Pick<Storage, "getItem" | "setItem">, kind: "card"
   const back = new Set(ids.map(id => keyOf(kind, id)));
   try { s.setItem(GONE, JSON.stringify(readGone(s).filter(k => !back.has(k)))); } catch { /* full */ }
 }
-export function markGone(s: Pick<Storage, "getItem" | "setItem">, kind: "card" | "deck" | "note" | "question" | "miss" | "plan", ids: string[]) {
+export function markGone(s: Pick<Storage, "getItem" | "setItem">, kind: "card" | "deck" | "note" | "question" | "miss" | "plan" | "infographic", ids: string[]) {
   if (!ids.length) return;
   try { s.setItem(GONE, JSON.stringify([...new Set([...readGone(s), ...ids.map(id => keyOf(kind, id))])])); } catch { /* full: it stays on the account and comes back */ }
 }

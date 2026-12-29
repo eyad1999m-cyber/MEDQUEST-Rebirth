@@ -11,6 +11,7 @@ export function readRecord(storage: Pick<Storage, "getItem">): BattleRecord {
   try { r = JSON.parse(storage.getItem(key) ?? "null") ?? {}; } catch { /* damaged record: start again */ }
   return { wins: counts(r.wins), noHelp: count(r.noHelp), flawless: count(r.flawless), oneHit: count(r.oneHit), restored: count(r.restored), flawlessBy: counts(r.flawlessBy), soloBy: counts(r.soloBy), claimed: counts(r.claimed) };
 }
+export const writeRecord = (storage: Store, r: BattleRecord) => save(storage, r);
 const save = (storage: Store, r: BattleRecord) => { try { storage.setItem(key, JSON.stringify(r)); } catch { /* storage blocked */ } };
 
 export function recordWin(storage: Store, win: { monster: string; questions: number; damage: number; usedItems: boolean }) {

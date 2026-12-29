@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Layers, Pin, CalendarDays, Check, GripVertical, Inbox, Play, Sparkles, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { indexEntries, readBook, readPageSeen, readPageTimes, topicsFromOutline, type Book } from "../bookTopics";
 import { markGone } from "../cloud/syncGone";
+import { heardFromAccount } from "../others";
 import { SYNC_EVENT } from "../cloud/studySync";
 import { OPEN_BOOK, openBook as openInReader, readShelf, shelve, type Shelf } from "../library/shelf";
 import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
@@ -65,15 +66,15 @@ export default function Planner() {
       let samples: Sample[] = [];
       try { samples = readSamples(localStorage); } catch { return; }
       setSessions(samples);
-      const current = readPlans(), ticked = current.map(p => alignReviews(tickFromSessions(p, samples, readPageTimes), today())), next = autoSpreadPlans(ticked, samples, today(), readPageTimes) ?? ticked;
-      if (next.some((p, i) => p !== current[i])) writePlans(next);
+      const current = readPlans(), ticked = current.map(p => alignReviews(tickFromSessions(p, samples, readPageTimes), today())), heard = heardFromAccount(localStorage), next = (heard && autoSpreadPlans(ticked, samples, today(), readPageTimes)) || ticked;
+      if (heard && next.some((p, i) => p !== current[i])) writePlans(next);
       setPlans(next);
     };
     sync();
     addEventListener("hashchange", sync);
     addEventListener("storage", sync);
     addEventListener(SYNC_EVENT, sync); // plans that came from the account
-    return () => { removeEventListener("hashchange", sync); removeEventListener("storage", sync); };
+    return () => { removeEventListener("hashchange", sync); removeEventListener("storage", sync); removeEventListener(SYNC_EVENT, sync); };
   }, []);
 
   return (

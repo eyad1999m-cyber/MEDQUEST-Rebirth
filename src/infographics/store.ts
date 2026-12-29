@@ -3,6 +3,7 @@ import type { Book, BookTopic } from "../bookTopics";
 import type { OcrWord } from "../tutor/ocr";
 import { bumpMax } from "../achievements/engine.ts";
 import { deviceDb } from "../deviceDb.ts";
+import { markGone } from "../cloud/syncGone.ts";
 
 /** The book topic an infographic belongs to, copied so renaming topics later does not lose it. */
 export type Link = { fileId: string; fileName: string; topicId: string; topic: string; page: number };
@@ -15,7 +16,9 @@ const db = deviceDb("medquest-infographics", (d) => { d.createObjectStore("image
 const run = <T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>) => db("images", mode, work);
 export const listSaved = () => run<Saved[]>("readonly", s => s.getAll()).then(all => all.sort((a, b) => b.added - a.added));
 export const putSaved = (x: Saved) => run("readwrite", s => s.put(x)).then(async r => { bumpMax(localStorage, "info.saved", (await listSaved()).length); return r; });
-export const deleteSaved = (id: string) => run("readwrite", s => s.delete(id));
+export const removeSaved = (id: string) => run("readwrite", s => s.delete(id));
+/** The student pressed delete: it goes on every device. */
+export const deleteSaved = (id: string) => removeSaved(id).then(() => markGone(localStorage, "infographic", [id]));
 
 export const linkTo = (book: Book, t: BookTopic): Link => ({ fileId: book.fileId, fileName: book.fileName, topicId: t.id, topic: t.title, page: t.from });
 export const newId = () => "IG-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

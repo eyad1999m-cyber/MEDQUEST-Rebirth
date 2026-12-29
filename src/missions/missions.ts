@@ -3,6 +3,7 @@
 // Each mission is claimed once for its reward, so repeating play cannot farm them.
 import type { Day } from "../stats";
 import { bump } from "../achievements/engine.ts";
+import { soon } from "../others.ts";
 import type { DrinkId } from "../wallet";
 // Same day key and change event as the activity log in src/stats.ts (not imported, so node tests load this file alone).
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -73,7 +74,7 @@ export function claimPlanDay(storage: Store, day: string, minutes: number, rand 
   const claimed = readClaimed(storage), id = `plan:${day}`;
   if (claimed.includes(id)) return null;
   try { storage.setItem(claimKey, JSON.stringify([...claimed, id])); } catch { return null; }
-  notify();
+  notify(); soon();
   return rollFrom(planTable(minutes), rand());
 }
 
@@ -123,7 +124,7 @@ export function claim(storage: Store, list: Mission[], id: string, now = new Dat
   if (!reward) return null;
   const keepFrom = dayKey(addDays(now, -keepDays));
   try { storage.setItem(claimKey, JSON.stringify([...claimed.filter((c) => c.split(":")[1] >= keepFrom), id])); } catch { return null; }
-  notify();
+  notify(); soon();
   bump(storage, "missions.claimed");
   if (!m) bump(storage, "missions.sets");
   return reward;

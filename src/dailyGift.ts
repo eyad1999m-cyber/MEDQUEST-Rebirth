@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { addCoins, quiet } from "./wallet.ts";
+import { soon } from "./others.ts";
 export { quiet };
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
@@ -32,7 +33,7 @@ export function claimGift(storage: Store, now = new Date(), roll = Math.random()
   const coins = giftCoins + (roll < 1 / luckyOdds ? luckyCoins : 0);
   quiet.until = Date.now() + 1500;
   addCoins(storage, coins);
-  save(storage, { ...g, claimed: true });
+  save(storage, { ...g, claimed: true }); soon();
   return coins;
 }
 export function useGift() {

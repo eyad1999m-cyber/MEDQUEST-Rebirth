@@ -42,3 +42,15 @@ markGone(s, "note", ["n1", "n1"]); assert.deepEqual(readGone(s), ["note\nn1"]);
   assert.deepEqual(incoming(rows, local, {}, new Set()).map(r => r.kind), ["setting"]);
   assert.equal(incoming(rows, local, { [keyOf("setting", "look")]: "older" }, new Set()).length, 0);
 }
+
+{ // plans changed on two devices: ticks from both stay, and the account's own old copy coming back never undoes an untick
+  const { joinPlan } = await import("../src/cloud/marks.ts");
+  const k = keyOf("plan", "p"), plan = (a, b, exam = "End") => ({ id: "p", exam, tasks: [{ id: "1", done: a }, { id: "2", done: b }] });
+  const join = (r, here) => joinPlan(here, r.data), row = data => [{ kind: "plan", id: "p", data, deleted: false }];
+  const base = { [k]: print(plan(false, false)) }, local = new Map([[k, plan(false, true, "Mine")]]);
+  const [got] = incoming(row(plan(true, false)), local, base, new Set(), join);
+  assert.deepEqual(got.data, plan(true, true, "Mine"));
+  assert.equal(outgoing(new Map([[k, got.data]]), base, new Set()).length, 1, "the joined plan goes back to the account");
+  const sent = { [k]: print(plan(true, true)) };
+  assert.equal(incoming(row(plan(true, true)), new Map([[k, plan(true, false)]]), sent, new Set(), join).length, 0);
+}
