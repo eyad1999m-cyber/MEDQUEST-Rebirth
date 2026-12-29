@@ -36,14 +36,17 @@ export function forget(q: Quran, n: number): Quran {
   return { ...q, done };
 }
 
+/** The surah learned last; of two on the same day, the later one in the order. */
+const newest = (q: Quran, list: number[]) => [...list].sort((a, b) => q.done[a].learned.localeCompare(q.done[b].learned)).at(-1);
 /** What today asks for. review: still to go over; next: the surah to learn; rest: one was already learned today, so `next` is tomorrow's. */
 export function todaysQuran(q: Quran, day: string): { review: number[]; next?: number; rest: boolean } {
   const known = order.filter((n) => q.done[n]), old = known.filter((n) => q.done[n].learned !== day);
-  const last = [...old].sort((a, b) => q.done[a].learned.localeCompare(q.done[b].learned)).at(-1); // same day: the later one in the order
+  const last = newest(q, old);
   const review = old.filter((n) => q.done[n].reviewed !== day && (n === last || daysBetween(q.done[n].reviewed, day) >= 7));
   return { review, next: order.find((n) => !q.done[n]), rest: old.length < known.length };
 }
-export const nextReview = (q: Quran, n: number) => addDays(q.done[n].reviewed, 7);
+/** The last surah comes back the next day, the older ones after a week. */
+export const nextReview = (q: Quran, n: number) => addDays(q.done[n].reviewed, n === newest(q, order.filter((x) => q.done[x])) ? 1 : 7);
 
 const OPENED = "medquest.quran.opened"; // this device only
 /** Whether to open the Quran page by itself now: on the first opening of the day, unless today's part is already done. Says yes once a day. */

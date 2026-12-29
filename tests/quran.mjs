@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { soundOf } from "../src/quran/audio.ts";
-import { forget, learn, names, openToday, order, QURAN_KEY, readQuran, saveQuran, todaysQuran } from "../src/quran/plan.ts";
+import { forget, learn, names, nextReview, openToday, order, QURAN_KEY, readQuran, saveQuran, todaysQuran } from "../src/quran/plan.ts";
 import { ayahs, basmala } from "../src/quran/text.ts";
 
 // The words: every surah with its ayah count in the Medina mushaf, and a checksum of the text that was matched with a second source.
@@ -26,6 +26,7 @@ assert.deepEqual(todaysQuran(q, "2026-12-31").review, [104]);
 q = learn(q, 104, "2026-12-31");
 assert.deepEqual(todaysQuran(q, "2027-01-01").review, [104], "the last surah comes back daily until the next is learned");
 assert.deepEqual(todaysQuran(q, "2027-01-06").review, [103, 104], "an older one after a week, across the year's end");
+assert.equal(nextReview(q, 103), "2027-01-06"); assert.equal(nextReview(q, 104), "2027-01-01");
 assert.equal(todaysQuran(forget(q, 103), "2027-01-06").next, 103);
 assert.ok(saveQuran(store, q)); assert.deepEqual(readQuran(store), q);
 for (const bad of ["{", "null", '{"done":{"112":{"learned":"2026-01-01","reviewed":"2026-01-01"},"103":{"learned":5},"104":null},"speed":9}']) { box.set(QURAN_KEY, bad); assert.deepEqual(readQuran(store), { done: {}, speed: 1, repeat: 3 }); }

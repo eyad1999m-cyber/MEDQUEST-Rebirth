@@ -1,9 +1,9 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Check, Eye, EyeOff, Moon, Pause, Play, RotateCcw } from "lucide-react";
 import { CardContext } from "../cloud/card";
-import { trf } from "../hospital/words";
+import { shortDate, trf } from "../hospital/words";
 import { tr } from "../i18n";
-import { today } from "../planner/plan";
+import { parseDay, today } from "../planner/plan";
 import { Action, Empty } from "../ui";
 import { reciter, soundOf } from "./audio";
 import { forget, KNOWN, learn, names, nextReview, order, repeats, speeds, todaysQuran, type Quran } from "./plan";
@@ -49,7 +49,7 @@ export default function QuranPage() {
         <ul>{[KNOWN, ...order].map((n) => (
           <li key={n}><button type="button" className={q.done[n] || n === KNOWN ? "ok" : ""} aria-pressed={shown === n} onClick={() => { setOpen(n); scrollTo(0, 0); }}>
             <Name n={n} />
-            <small>{n === KNOWN ? tr("You know it already") : q.done[n] ? <>{tr("Next review")} <bdi>{nextReview(q, n)}</bdi></> : trf("{n} ayahs", { n: ayahs[n].length })}</small>
+            <small>{n === KNOWN ? tr("You know it already") : q.done[n] ? <>{tr("Next review")} <bdi>{shortDate(parseDay(nextReview(q, n)).getTime())}</bdi></> : trf("{n} ayahs", { n: ayahs[n].length })}</small>
           </button></li>
         ))}</ul>
       </section>
