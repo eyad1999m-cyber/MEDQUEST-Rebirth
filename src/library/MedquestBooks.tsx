@@ -3,8 +3,7 @@ import "@fontsource/playfair-display/latin-700.css";
 import { Check, ChevronDown, Download, Target } from "lucide-react";
 import { trf } from "../hospital/words";
 import { tr } from "../i18n";
-import { saveQuestions, type Chapter } from "../qbook/bank";
-import { ourBooks, type OurBook } from "./ourBooks";
+import { fetchBook, ourBooks, type OurBook } from "./ourBooks";
 import { topics } from "./medquestTopics";
 import { shelve, type Entry } from "./shelf";
 
@@ -19,8 +18,7 @@ export default function MedquestBooks({ bank, entries, practise, saved }: Props)
     setBusy(b.id); setFailed("");
     let ok = false;
     try {
-      const chapters: Chapter[] = await (await fetch(`/library/${b.slug}.json`)).json(); // a page sent instead of the file is not JSON, so it fails here
-      ok = saveQuestions(b.id, b.subject, chapters);
+      ok = await fetchBook(b);
       if (ok) shelve(localStorage, [b.id], { subject: b.subject, shelf: "questions" });
     } catch { /* told below */ }
     if (!ok) setFailed(b.id);

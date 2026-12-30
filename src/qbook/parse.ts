@@ -19,9 +19,9 @@ export const writeMark = (m: Mark) => TAG + [m.level, m.percent ?? "", m.times ?
 const MARK = new RegExp(`^${TAG}(red|yellow),(\\d*),(\\d*)${TAG}\\s*`);
 
 export const START = /^\s*(?:q(?:uestion)?\s*)?(\d{1,4})\s*[.):\-]\s*(.*)$/i;
-const OPTION = /^\s*\(?([a-f])\s*[.)\-]\s*(.+)$/i;
+const OPTION = /^\s*\(?([a-j])\s*[.)\-]\s*(.+)$/i;
 const INLINE_OPTION = /\s\(?([b-f])\s*[.)\-]\s+/gi;
-const ANSWER = /^\s*(?:ans(?:wer)?|key|correct(?:\s+answer)?)\s*[.:\-]?\s*\(?([a-f])\b\)?[.:\-]?\s*(.*)$/i;
+const ANSWER = /^\s*(?:ans(?:wer)?|key|correct(?:\s+answer)?)\s*[.:\-]?\s*\(?([a-j])\b\)?[.:\-]?\s*(.*)$/i;
 const KEY_PAIR = /(\d{1,4})\s*[.):\-]?\s*\(?([a-f])\)?(?=[\s,;]|$)/gi;
 /** "Answers", "Answer key", "Model answers of chapter 2": the title of an answer key, never a chapter. */
 const KEY_TITLE = /^(?:(?:correct|model)\s+)?(?:answers?(?:\s+(?:keys?|sheet|of|to|for)\b.*)?|key)\s*:?$/i;

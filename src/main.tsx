@@ -373,6 +373,7 @@ if (import.meta.env.DEV && location.pathname === "/character-lab") {
     () => root.render(<LoadFailure label="MEDQUEST" retry={() => location.reload()} />),
   );
 } else root.render(<LegalGate><App /></LegalGate>);
+if (localStorage.getItem("medquest.qbank.v5")) setTimeout(() => void import("./library/ourBooks").then(m => m.updateOurBooks()).catch(() => {}), 3000); // new editions of MEDQUEST books, once the page is up
 import "./dashboard.css";
 import "./rewardPop"; // small and shared by the four games: kept in the page's own chunk, not a fifth lazy file
 

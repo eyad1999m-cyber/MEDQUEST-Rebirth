@@ -51,3 +51,13 @@ assert.deepEqual(toggleHighlight(["closes"], "S1 closes"), []);
   assert.equal(addQuestion(sto, qs[1]), false); // no key yet: cannot be saved
 }
 console.log("practice ok");
+
+// A newer edition of a book puts its new questions last: the old ones keep their ids (edits stay on them) and all show in the book's order.
+{
+  const b = (no, stem) => ({ no, stem, choices: ["a", "b"], answer: 0, explanation: "" });
+  const old = bookQuestions("f", "S", { title: "T", questions: [b(1, "x"), b(2, "y")] }, []);
+  const now = bookQuestions("f", "S", { title: "T", questions: [b(1, "x"), b(3, "y"), b(2, "new")] }, [{ ...old[1], explanation: "mine" }]);
+  assert.deepEqual(now.map((x) => x.stem), ["x", "new", "y"]);
+  assert.deepEqual([now[0].id, now[2].id, now[2].explanation], [old[0].id, old[1].id, "mine"]);
+  assert.deepEqual(bookQuestions("f", "S", { title: "T", questions: [b(2, "x"), b(1, "y"), b(2, "z")] }, []).map((x) => x.stem), ["x", "y", "z"]);
+}

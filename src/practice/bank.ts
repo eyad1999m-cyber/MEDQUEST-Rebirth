@@ -4,7 +4,7 @@ import type { Mark } from "../qbook/parse.ts";
 export type Question = { id: string; subject: string; topic: string; stem: string; choices: string[]; correct: number; explanation: string; highlights: string[]; mark?: Mark };
 type Store = Pick<Storage, "getItem" | "setItem">;
 const KEY = "medquest.practice.v1";
-export const MIN_CHOICES = 2, MAX_CHOICES = 6;
+export const MIN_CHOICES = 2, MAX_CHOICES = 10;
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 /** A clean question, or null when it is not usable. */
@@ -82,8 +82,11 @@ const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h
 type BookChapter = { title: string; questions: { no: number; stem: string; choices: string[]; answer: number | null; explanation: string; mark?: Mark }[] };
 /** One book chapter as Practice questions; a saved edit replaces the book's copy. correct = -1 when the book gives no answer. */
 export function bookQuestions(fileId: string, subject: string, chapter: BookChapter, saved: Question[]): Question[] {
-  return chapter.questions.map((b, n) => {
+  const list = chapter.questions.map((b, n) => {
     const id = "B-" + hash(`${fileId}|${chapter.title}|${n}|${b.stem}`);
     return { ...(saved.find(q => q.id === id) ?? { id, subject, topic: chapter.title, stem: b.stem, choices: b.choices, correct: b.answer ?? -1, explanation: b.explanation, highlights: [] }), mark: b.mark }; // the mark is the book's, so an edit never loses it
   });
+  // A newer edition adds its new questions at the end of the file, so the ids above stay the same; they are shown in the book's own order.
+  const no = new Map(list.map((q, n) => [q, chapter.questions[n].no]));
+  return new Set(no.values()).size === list.length ? list.sort((a, b) => no.get(a)! - no.get(b)!) : list; // numbers that restart: the file's order
 }
