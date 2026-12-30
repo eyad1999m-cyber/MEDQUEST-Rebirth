@@ -59,13 +59,24 @@ details.lib-chapters[open] > summary::after { transform: rotate(180deg); }
 .lib-tabs { flex-wrap: wrap; }
 .mq-books { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 14px; }
 .mq-books > p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14px; }
-.mq-book { display: flex; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: rgb(var(--s1) / .55); }
-.mq-cover { --k: #38bdf8; flex: none; box-sizing: border-box; width: 88px; height: 122px; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 8px 10px 16px; border: 1px solid color-mix(in srgb, var(--k) 45%, var(--line)); border-radius: 6px 12px 12px 6px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--k) 60%, transparent) 0 7px, transparent 7px), linear-gradient(150deg, color-mix(in srgb, var(--k) 34%, transparent), color-mix(in srgb, var(--k) 8%, transparent)); box-shadow: 0 14px 26px -16px var(--k); }
-.mq-cover.gold { --k: #f5c542; }
-.mq-cover b { font-size: 17px; line-height: 1.2; }
-.mq-cover span { font-size: 11px; color: var(--muted); }
-.mq-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.library .mq-book { display: flex; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(160deg, rgb(var(--s1) / .9), rgb(var(--s1) / .5)); box-shadow: 0 22px 44px -30px #000; transition: border-color .25s; }
+.mq-book:hover { border-color: color-mix(in srgb, var(--cyan) 45%, var(--line)); }
+/* A closed hardback standing on a lit stage: page edges on the right, a pressed hinge beside the spine, gold foil print. */
+.mq-stage { --a: #17406e; --b: #081a33; --glow: #38bdf8; flex: none; display: grid; place-items: center; width: 172px; padding: 22px 0; perspective: 900px; background: radial-gradient(75% 60% at 50% 55%, color-mix(in srgb, var(--glow) 24%, transparent), transparent); }
+.mq-stage.gold { --a: #6d1f3a; --b: #2a0a18; --glow: #f0a35e; }
+.mq-cover { position: relative; direction: ltr; box-sizing: border-box; width: 118px; height: 168px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 14px 10px 14px 20px; border-radius: 3px 7px 7px 3px; color: #f2d694; text-align: center;
+  background: linear-gradient(90deg, #0006 0, #fff2 3px, transparent 9px, #0007 11px, #fff1 13px, transparent 18px), linear-gradient(145deg, var(--a), var(--b));
+  box-shadow: inset 0 1px #fff3, 1px 1px 0 #d9d2c0, 2px 2px 0 #b9b09a, 3px 3px 0 #efe9da, 4px 4px 0 #c5bca6, 5px 5px 0 var(--b), 18px 24px 30px -10px #000b; transform: rotateY(-14deg) rotateX(3deg); transition: transform .35s ease; }
+.mq-book:hover .mq-cover { transform: none; }
+.mq-cover::before { content: ""; position: absolute; inset: 8px 7px 8px 18px; border: 1px solid #f2d69488; border-radius: 3px; box-shadow: inset 0 0 0 2px transparent, inset 0 0 0 3px #f2d69433; }
+.mq-cover img { width: 26px; height: 26px; filter: sepia(1) saturate(1.6) hue-rotate(-8deg) brightness(1.25); }
+.mq-cover b { font: 700 17px/1.25 "Playfair Display", "Manrope Variable", Tahoma, serif; text-wrap: balance; text-shadow: 0 1px 1px #0008; }
+.mq-cover > i { width: 26px; height: 1px; background: currentColor; }
+.mq-cover span { max-width: 74px; font-size: 10px; font-weight: 600; line-height: 1.35; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .mq-cover { transition: none; } }
+@media (max-width: 480px) { .mq-stage { width: 128px; } .mq-cover { width: 98px; height: 142px; padding-inline: 18px 8px; } .mq-cover b { font-size: 14px; } .mq-cover span { max-width: 62px; font-size: 9px; } }
+.mq-info { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 20px 18px 18px 4px; }
+:root[dir="rtl"] .mq-info { padding: 20px 4px 18px 18px; }
 .mq-info h3 { margin: 0 0 2px; font-size: 16px; line-height: 1.4; }
 .mq-info small { color: var(--muted); font-size: 13px; }
 .mq-bar { display: flex; gap: 3px; height: 6px; margin: 11px 0 8px; }
@@ -75,8 +86,8 @@ details.lib-chapters[open] > summary::after { transform: rotate(180deg); }
 .mq-books .red { background: #ff6b6b; }
 .mq-books .yellow { background: #f5c542; }
 .mq-books .plain { background: color-mix(in srgb, var(--muted) 55%, transparent); }
-.mq-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 13px; }
-.mq-foot button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; font-weight: 700; }
+.mq-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 13px; }
+.mq-foot button { white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; font-weight: 700; }
 .mq-foot button.main { border-color: transparent; background: var(--cyan); color: #04121f; }
 .mq-foot button:disabled { opacity: .6; }
 .mq-foot svg { width: 15px; height: 15px; }
