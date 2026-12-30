@@ -81,7 +81,7 @@ export const lessons: Record<string, Step[]> = {
       ["Flashcards: cards that come back to you just before you forget them.", "البطاقات: كروت بترجعلك قبل ما تنساها."],
       ["Practice is for learning only: no XP and no coins. Those come from the games.", "التدريب للتعلّم بس: من غير XP ولا كوينز. دول من الألعاب."]]),
     stop("Practice", [".pr-sources"], ["Where the questions come from", "الأسئلة بتيجي منين"], [
-      ["Press the question book you want, then pick a chapter or all of them.", "اضغط على كتاب الأسئلة اللي عايزه، وبعدين اختار فصل أو كلهم."],
+      ["Press the question book you want, then tick one chapter, more than one, or all of them.", "اضغط على كتاب الأسئلة اللي عايزه، وبعدين علّم على فصل أو أكتر أو كلهم."],
       ["My questions holds the ones you write yourself with Add question.", "أسئلتي فيها اللي بتكتبها بنفسك من أضف سؤال."]], [QUESTIONS_TAB]),
     stop("Practice", [".pr-tabs:has(~ .pr-nav), .pr-nav", ".pr-tabs"], ["Solving", "الحل"], [
       ["Solve questions: answer one and you see at once if it is right, and why. The numbers on top turn green or red, and any number takes you to its question.", "حل الأسئلة: جاوب وهتعرف على طول صح ولا غلط وليه. الأرقام اللي فوق بتخضر أو تحمر، وأي رقم بيوديك لسؤاله."],

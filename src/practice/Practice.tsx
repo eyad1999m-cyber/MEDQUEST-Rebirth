@@ -24,7 +24,8 @@ export default function Practice() {
     [topic, setTopic] = useState(""),
     [books, setBooks] = useState(() => readBooks()),
     [source, setSource] = useState(() => sessionStorage.getItem(PRACTICE_BOOK) ?? ""), // "" = my questions, else a question book's file id
-    [chapter, setChapter] = useState(-1), // -1 = all chapters
+    [picked, setPicked] = useState<number[]>([]), // the chapters being practised; none = all of them
+    [ticked, setTicked] = useState<number[]>([]), // ticks in the open list; Start applies them, so the answers so far survive a look at the list
     [picking, setPicking] = useState(true), // the chapter list is open
     [changing, setChanging] = useState(false); // the list of books is open
   useEffect(() => {
@@ -45,14 +46,16 @@ export default function Practice() {
     shelf = Object.entries(books).filter(([, b]) => b.chapters.some(c => c.questions.length)),
     book = source ? books[source] : undefined,
     bookChapters = book ? book.chapters.map(c => bookQuestions(source, book.subject, c, bank)) : [],
+    inChapters = (list: number[]) => bookChapters.filter((_, i) => !list.length || list.includes(i)).flat(),
     listOpen = !!book && bookChapters.length > 1 && picking,
-    chosen = book ? (chapter < 0 ? bookChapters.flat() : bookChapters[chapter] ?? []) : current ? select(mine, current.subject, topic) : [];
+    chosen = book ? inChapters(picked) : current ? select(mine, current.subject, topic) : [];
   const refresh = () => setBank(readBank(localStorage));
-  const pickChapter = (i: number) => { setChapter(i); setPicking(false); scrollTo({ top: 0 }); };
+  const tick = (i: number) => setTicked(ticked.includes(i) ? ticked.filter(x => x !== i) : [...ticked, i].sort((a, b) => a - b));
+  const start = () => { setPicked(ticked); setPicking(false); scrollTo({ top: 0 }); };
   const stats: [number, string][] = book
     ? [[bookChapters.flat().length, "Questions"], [bookChapters.length, "Chapters"], [bookChapters.flat().filter(q => q.correct >= 0).length, "With key"]]
     : [[mine.length, "Questions"], [subjects.reduce((n, s) => n + s.topics.length, 0), "Topics"], [subjects.length, "Subjects"]];
-  const pickSource = (id: string) => { setSource(id); setChapter(-1); setPicking(true); setChanging(false); if (id && tab === "add") setTab("solve"); };
+  const pickSource = (id: string) => { setSource(id); setPicked([]); setTicked([]); setPicking(true); setChanging(false); if (id && tab === "add") setTab("solve"); };
 
   return (
     <article className="practice">
@@ -89,23 +92,24 @@ export default function Practice() {
       </div>}
       {book && bookChapters.length > 1 && (
         <section className="pr-chapters">
-          <button className="pr-fold" aria-expanded={listOpen} onClick={() => setPicking(!picking)}>
-            <Layers /><span><b>{listOpen ? tr("Choose a chapter") : chapter < 0 ? tr("All chapters") : book.chapters[chapter].title}</b>{!listOpen && <small>{trf("{n} questions", { n: chosen.length })}</small>}</span><em>{tr(listOpen ? "Minimize" : "Chapters")}</em><ChevronDown />
+          <button className="pr-fold" aria-expanded={listOpen} onClick={() => { setTicked(picked); setPicking(!picking); }}>
+            <Layers /><span><b>{listOpen ? tr("Choose chapters") : !picked.length ? tr("All chapters") : picked.length > 1 ? trf("{n} chapters", { n: picked.length }) : book.chapters[picked[0]].title}</b>{!listOpen && <small>{trf("{n} questions", { n: chosen.length })}</small>}</span><em>{tr(listOpen ? "Minimize" : "Chapters")}</em><ChevronDown />
           </button>
-          {listOpen && <ol>
-            <li><button aria-pressed={chapter < 0} onClick={() => pickChapter(-1)}><b>{tr("All chapters")}</b><strong>{bookChapters.flat().length}</strong></button></li>
+          {listOpen && <><ol>
+            <li><button role="checkbox" aria-checked={!ticked.length} onClick={() => setTicked([])}><i><Check /></i><b>{tr("All chapters")}</b><strong>{bookChapters.flat().length}</strong></button></li>
             {bookChapters.map((qs, i) => {
               const red = qs.filter(q => q.mark?.level === "red").length, yellow = qs.filter(q => q.mark?.level === "yellow").length;
               return qs.length > 0 && (
-                <li key={i}><button aria-pressed={chapter === i} onClick={() => pickChapter(i)}>
-                  <b>{book.chapters[i].title}</b>
+                <li key={i}><button role="checkbox" aria-checked={ticked.includes(i)} onClick={() => tick(i)}>
+                  <i><Check /></i><b>{book.chapters[i].title}</b>
                   {red > 0 && <span className="red" title={trf("{n} High yield", { n: red })}>{red}</span>}
                   {yellow > 0 && <span className="yellow" title={trf("{n} Repeated", { n: yellow })}>{yellow}</span>}
                   <strong>{qs.length}</strong>
                 </button></li>
               );
             })}
-          </ol>}
+          </ol>
+          <div className="pr-start"><button className="pr-main" onClick={start}>{tr("Start")} · {trf("{n} questions", { n: inChapters(ticked).length })}</button></div></>}
         </section>
       )}
       {!listOpen && <div className="pr-tabs" role="tablist">
@@ -136,7 +140,7 @@ export default function Practice() {
       ))}
       {/* Hidden, not removed, while the list is open: opening it must not lose the answers so far. */}
       <div style={{ display: listOpen ? "none" : "contents" }}>
-        {tab === "solve" && chosen.length > 0 && <Solve key={book ? source + "|" + chapter : current!.subject + "|" + topic} questions={chosen} changed={refresh} />}
+        {tab === "solve" && chosen.length > 0 && <Solve key={book ? source + "|" + picked : current!.subject + "|" + topic} questions={chosen} changed={refresh} />}
         {tab === "solved" && chosen.length > 0 && <Solved bank={bank} questions={chosen} changed={refresh} />}
       </div>
       {tab === "add" && <QuestionForm bank={bank} saved={(s, t) => { refresh(); setSubject(s); setTopic(t); }} />}
