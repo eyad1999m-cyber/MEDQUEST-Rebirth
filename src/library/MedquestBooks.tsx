@@ -23,7 +23,8 @@ export default function MedquestBooks({ files, entries, open, saved }: Props) {
     setBusy(b.file); setFailed("");
     try {
       const res = await fetch("/library/" + b.file);
-      if (!res.ok) throw new Error(`${res.status}`);
+      // While a new version is going live, Cloudflare can answer a missing file with the site's own page and a 200.
+      if (!res.ok || !res.headers.get("content-type")?.includes("pdf")) throw new Error(`${res.status}`);
       // The same date everywhere gives the book the same id on every device, so highlights and edits find it.
       const f = await saveFile(new File([await res.blob()], b.name + ".pdf", { type: "application/pdf", lastModified: Date.UTC(2026, 11, 30) }));
       shelve(localStorage, [f.id], { subject: b.subject, shelf: b.shelf });
