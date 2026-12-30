@@ -7,7 +7,7 @@ const { b64, encrypt, Notes, readDevice, unb64 } = await import("../worker/notes
 const worker = (await import("../worker/index.ts")).default;
 const { upcoming } = await import("../src/notify/jobs.ts");
 
-const tr = (s) => s, reminder = { on: true, time: "", sound: true }, none = { plans: [], samples: [], planAt: "", cards: [], reminder, run: null };
+const tr = (s) => s, reminder = { on: true, time: "", sound: true }, none = { plans: [], samples: [], planAt: "", cards: [], reminder, run: null, breakEnd: 0 };
 const clock = (d, h, m = 0) => new Date(2026, 11, d, h, m);
 
 test("what is planned", () => {
@@ -15,6 +15,7 @@ test("what is planned", () => {
   const session = { id: "a", subject: "OBG", topic: "Fetus", minutes: 25 };
   assert.deepEqual(upcoming({ ...none, run: { session, end: +clock(22, 8, 25) } }, tr, clock(22, 8)).map((j) => [j.tag, j.at]), [["lab-timer", +clock(22, 8, 25)]]);
   assert.deepEqual(upcoming({ ...none, run: { session, left: 60_000 } }, tr, clock(22, 8)), []); // paused: no end to tell
+  assert.deepEqual(upcoming({ ...none, breakEnd: +clock(22, 8, 20) }, tr, clock(22, 8)).map((j) => [j.tag, j.at, j.title]), [["lab-timer", +clock(22, 8, 20), "Break over"]]);
   const card = (due) => ({ subject: "Medicine::Heart", lecture: "L", due: +due });
   const cards = upcoming({ ...none, cards: [card(clock(22, 7)), card(clock(23, 7))] }, tr, clock(22, 8));
   assert.deepEqual([cards.length, cards[0].at, cards[0].title, cards[1].title, cards[0].body], [7, +clock(22, 9), "1 card to review", "2 cards to review", "Heart (1)"]);

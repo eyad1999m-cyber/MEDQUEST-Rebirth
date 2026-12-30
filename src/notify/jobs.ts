@@ -21,12 +21,13 @@ export const cardsNote = (due: ReturnType<typeof dueSummary>, tr: Words) => ({
   body: due.groups.slice(0, 3).map((g) => `${g.deck.split("::").pop()} (${g.count})`).join(" · ").slice(0, 300),
 });
 
-export type Now = { plans: Plan[]; samples: { topic: string; completedAt: number }[]; planAt: string; cards: Card[]; reminder: Reminder; run: LabRun | null };
+export type Now = { plans: Plan[]; samples: { topic: string; completedAt: number }[]; planAt: string; cards: Card[]; reminder: Reminder; run: LabRun | null; breakEnd: number };
 /** Nothing here is sent if the student does the work first: the list is made again after every change. */
-export function upcoming({ plans, samples, planAt, cards, reminder, run }: Now, tr: Words, now = new Date()): Job[] {
+export function upcoming({ plans, samples, planAt, cards, reminder, run, breakEnd }: Now, tr: Words, now = new Date()): Job[] {
   const jobs: Job[] = [];
   const at = (day: number, time: string) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, +time.slice(0, 2), +time.slice(3));
   if (run?.end && run.end > now.getTime()) jobs.push({ at: Math.round(run.end / 1000) * 1000, tag: "lab-timer", title: tr("Focus session finished"), body: `${run.session.subject} · ${run.session.topic}`.slice(0, 300), hash: "#focus-lab" });
+  if (breakEnd > now.getTime()) jobs.push({ at: Math.round(breakEnd / 1000) * 1000, tag: "lab-timer", title: tr("Break over"), body: tr("Time for the next session."), hash: "#focus-lab" });
   for (let d = 0; d < DAYS; d++) {
     if (/^\d\d:\d\d$/.test(planAt) && at(d, planAt) > now) {
       const due = planDue(plans, samples, dayKey(at(d, planAt)), readPageTimes).filter((p) => p.tasks.length || (!d && p.missed));

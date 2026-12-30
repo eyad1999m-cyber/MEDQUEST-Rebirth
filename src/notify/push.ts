@@ -1,6 +1,6 @@
 // Keeps the server's list of this device's reminders up to date, so they arrive with MEDQUEST closed.
 import { useEffect } from "react";
-import { LAB_RUN, readLabRun } from "../focus/labRun";
+import { LAB_RUN, readBreakEnd, readLabRun } from "../focus/labRun";
 import { readSamples } from "../focus/samples";
 import { tr } from "../i18n";
 import { readPlans } from "../planner/plan";
@@ -29,7 +29,7 @@ async function subscribe() {
   return sub;
 }
 let trial: Job | null = null; // stays on the list until its time: leaving the app sends the list again
-const jobs = () => [...(trial && trial.at > Date.now() ? [trial] : []), ...upcoming({ plans: readPlans(), samples: readSamples(localStorage), planAt: readRemind(), cards: readCards(localStorage), reminder: readReminder(), run: readLabRun(localStorage) }, tr)];
+const jobs = () => [...(trial && trial.at > Date.now() ? [trial] : []), ...upcoming({ plans: readPlans(), samples: readSamples(localStorage), planAt: readRemind(), cards: readCards(localStorage), reminder: readReminder(), run: readLabRun(localStorage), breakEnd: readBreakEnd(localStorage) }, tr)];
 async function send() {
   const token = accessToken();
   if (!token) return false;

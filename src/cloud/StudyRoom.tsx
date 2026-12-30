@@ -6,7 +6,8 @@ import { CardContext } from "./card";
 import { RequestsContext, roomStatusKey } from "./requests";
 import { showNote } from "../notify/system";
 import { poke, ROOM_EVENT, SOCIAL_EVENT } from "./poke";
-import { playEnd } from "./roomSound";
+import { playEnd, readSound } from "./roomSound";
+import { playNotice } from "../notify/sounds";
 import { roomBeat } from "./roomBeat";
 import { ROOM } from "./pace";
 import { openSoundEvent } from "./FocusSound";
@@ -259,6 +260,7 @@ function InRoom({ room, people, now, reload, owned, today: dropToday }: { room: 
   const lastPhase = useRef(p.phase);
   useEffect(() => {
     const ended = (p.phase === "break" || p.phase === "done") && lastPhase.current === "focus";
+    if (p.phase === "focus" && lastPhase.current === "break" && readSound().alerts) { playNotice("break"); void showNote(tr("Break over"), tr("Time for the next session."), "lab-timer", "#study-room"); }
     lastPhase.current = p.phase;
     if (!(p.phase === "break" || p.phase === "done")) return;
     setHappyAt(Date.now());

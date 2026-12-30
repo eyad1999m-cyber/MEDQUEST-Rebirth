@@ -1,4 +1,4 @@
-# Makes public/notify/{cards,timer,plan}.mp3. Needs numpy, scipy and ffmpeg.
+# Makes public/notify/{cards,timer,plan,break}.mp3. Needs numpy, scipy and ffmpeg.
 # Run: python3 -I scripts/notify-sounds.py <folder with the two unpacked npm packages> <output folder>
 # Recordings, all CC0 (no credit owed): npm game-sound-effects 0.2.6 (Kenney casino and RPG audio, OpenGameArt page turn)
 # and npm media-cut-workbench-sounds-sfx 0.1.0 (Ben Burnes, "Books, Paper, Writing"). The centrifuge and the notes are made here.
@@ -53,3 +53,13 @@ p=Mix(3.6); w=load(M+'166-pencil-write.wav'); W=int(np.argmax(np.convolve(np.abs
 p.add(soft(load(G+'opengameart/page_turn-1.mp3'),4200),1.15,.15,.2)
 for q,d,v in [(67,1.72,.26),(72,1.92,.28),(76,2.12,.3)]: p.add(note(q,1.4,.2),d,v,0,.3)
 p.add(note(60,1.5,.1),2.12,.16,0,.3); p.save('plan',.6)
+
+# Break over: the centrifuge's lid closes, it starts up again, and three rising notes call twice.
+T=2.4; n=int(T*SR); t=np.arange(n)/SR; sp=np.clip(t/1.9,0,1)**1.35; f=7+118*sp; ph=2*np.pi*np.cumsum(f)/SR; hum=np.zeros(n)
+for k,a in [(1,.5),(2,.55),(3,.5),(4,.5),(5,.22),(6,.34),(8,.2),(12,.06)]: hum+=a*np.sin(k*ph+k*.7)
+air=filt(rng.standard_normal(n),'bandpass',[400,1600])*.35*sp
+b=Mix(4.4); b.add(soft(load(G+'rpg-audio/bookPlace1.mp3'),1800),.02,.13,0,.15)
+b.add(fade(filt((hum*.4+air)*(1+.12*np.sin(ph/2))*sp**.6,'lowpass',1600),.2,.9),.2,.22,0,.1)
+for at,v in [(1.5,.28),(2.6,.32)]:
+    for k,q in enumerate([72,76,81]): b.add(note(q,1.4,.2),at+k*.18,v,0,.3)
+b.save('break',.6)
