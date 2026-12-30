@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BookCheck, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Shuffle, Highlighter, Layers, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
 import { bookQuestions, isBook, addQuestion, MAX_CHOICES, MIN_CHOICES, marked, newId, outline, toggleHighlight, readBank, removeQuestion, select, shuffle, type Question } from "./bank";
+import { useBrush } from "./brush";
 import Flashcards from "./Flashcards";
 import { QBANK_EVENT, readBank as readBooks } from "../qbook/bank";
 import { bookName } from "../qbook/open";
@@ -50,7 +51,8 @@ export default function Practice() {
     listOpen = !!book && bookChapters.length > 1 && picking,
     chosen = book ? inChapters(picked) : current ? select(mine, current.subject, topic) : [];
   const refresh = () => setBank(readBank(localStorage));
-  const tick = (i: number) => setTicked(ticked.includes(i) ? ticked.filter(x => x !== i) : [...ticked, i].sort((a, b) => a - b));
+  const tick = (i: number, on: boolean) => setTicked(t => on === t.includes(i) ? t : on ? [...t, i].sort((a, b) => a - b) : t.filter(x => x !== i));
+  const brush = useBrush(i => ticked.includes(i), tick);
   const start = () => { setPicked(ticked); setPicking(false); scrollTo({ top: 0 }); };
   const stats: [number, string][] = book
     ? [[bookChapters.flat().length, "Questions"], [bookChapters.length, "Chapters"], [bookChapters.flat().filter(q => q.correct >= 0).length, "With key"]]
@@ -93,14 +95,14 @@ export default function Practice() {
       {book && bookChapters.length > 1 && (
         <section className="pr-chapters">
           <button className="pr-fold" aria-expanded={listOpen} onClick={() => { setTicked(picked); setPicking(!picking); }}>
-            <Layers /><span><b>{listOpen ? tr("Choose chapters") : !picked.length ? tr("All chapters") : picked.length > 1 ? trf("{n} chapters", { n: picked.length }) : book.chapters[picked[0]].title}</b>{!listOpen && <small>{trf("{n} questions", { n: chosen.length })}</small>}</span><em>{tr(listOpen ? "Minimize" : "Chapters")}</em><ChevronDown />
+            <Layers /><span><b>{listOpen ? tr("Choose chapters") : !picked.length ? tr("All chapters") : picked.length > 1 ? trf("{n} chapters", { n: picked.length }) : book.chapters[picked[0]].title}</b><small>{listOpen ? tr("Drag over the boxes") : trf("{n} questions", { n: chosen.length })}</small></span><em>{tr(listOpen ? "Minimize" : "Chapters")}</em><ChevronDown />
           </button>
-          {listOpen && <><ol>
+          {listOpen && <><ol onPointerDown={brush.onPointerDown}>
             <li><button role="checkbox" aria-checked={!ticked.length} onClick={() => setTicked([])}><i><Check /></i><b>{tr("All chapters")}</b><strong>{bookChapters.flat().length}</strong></button></li>
             {bookChapters.map((qs, i) => {
               const red = qs.filter(q => q.mark?.level === "red").length, yellow = qs.filter(q => q.mark?.level === "yellow").length;
               return qs.length > 0 && (
-                <li key={i}><button role="checkbox" aria-checked={ticked.includes(i)} onClick={() => tick(i)}>
+                <li key={i}><button role="checkbox" data-i={i} aria-checked={ticked.includes(i)} onClick={e => { if (!brush.handled(e)) tick(i, !ticked.includes(i)); }}>
                   <i><Check /></i><b>{book.chapters[i].title}</b>
                   {red > 0 && <span className="red" title={trf("{n} High yield", { n: red })}>{red}</span>}
                   {yellow > 0 && <span className="yellow" title={trf("{n} Repeated", { n: yellow })}>{yellow}</span>}
