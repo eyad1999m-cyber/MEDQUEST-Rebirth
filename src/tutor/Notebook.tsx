@@ -50,6 +50,7 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
   const put = (n: Note) => { now.current = n; setNote(n); save(n); };
   const turn = (to: number) => pages[to] && show(pages[to]);
 
+  const [naming, setNaming] = useState(false);
   const scroller = useRef<HTMLDivElement>(null), [zoom, setZoom] = useState(1);
   usePinch(scroller, zoom, setZoom); // two fingers zoom the page, to write small
   // The same guard as on the book: a stylus never scrolls, and Safari must not take a short stroke for a tap and wait for a second one.
@@ -163,9 +164,11 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
         <button aria-label={tr("Undo")} title={tr("Undo")} disabled={!past.current.length} onClick={() => { const was = past.current.pop(); if (was) put({ ...now.current, ink: was }); }}><Undo2 /></button>
         <label className="nb-pic" title={tr("Add a picture to the page")}><ImagePlus /> <small>{tr("Picture")}</small><input type="file" accept="image/*" hidden aria-label={tr("Add a picture to the page")} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addPicture(f); }} /></label>
         {pics.length > 0 && <button aria-pressed={arranging} onClick={() => setArranging(!arranging)}><Move /> <small>{tr("Move pictures")}</small></button>}
+        <button className="nb-name" aria-expanded={naming} onClick={() => setNaming(true)}><small dir="auto">{note.body || tr("Page title")}</small></button>
         {sel && <Twice key={note.id + chosen} aria-label={tr("Delete picture")} title={tr("Delete picture")} onSure={() => { put({ ...now.current, pics: pics.filter((_, i) => i !== chosen) }); setChosen(0); setArranging(pics.length > 1); }}><Trash2 /></Twice>}
       </div>
-      <input className="nb-title" dir="auto" maxLength={120} aria-label={tr("Page title")} placeholder={tr("Page title")} value={note.body} onChange={(e) => put({ ...now.current, body: e.target.value })} />
+      {/* closed until asked for: an open box beside the paper takes the Pencil's writing as typing (iPad Scribble) */}
+      {naming && <input className="nb-title" autoFocus onBlur={() => setNaming(false)} onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()} dir="auto" maxLength={120} aria-label={tr("Page title")} placeholder={tr("Page title")} value={note.body} onChange={(e) => put({ ...now.current, body: e.target.value })} />}
       <div className="nb-scroll" ref={scroller} style={{ "--z": zoom } as React.CSSProperties}>
         <svg ref={paper} className={"nb-paper" + (erase ? " erase" : "") + (pen.finger || arranging ? " finger" : "")} viewBox={`0 0 ${W} ${H}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
           {written}
