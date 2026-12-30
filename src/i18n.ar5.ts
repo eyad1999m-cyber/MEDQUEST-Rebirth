@@ -412,6 +412,6 @@ export const ar5: Record<string, string> = {
   "{n} questions · {c} topics": "{n} سؤال · {c} موضوع", "{n} High yield": "{n} مهم", "{n} Repeated": "{n} متكرر", "{n} Normal": "{n} عادي",
   Download: "حمّل", "Downloading…": "بيتحمّل…", "Saved on this device": "متخزن على الجهاز",
   "Topics and questions in each": "المواضيع وعدد أسئلة كل واحد",
-  "Study chapters": "ذاكر الفصول", "Practice this book": "اتدرّب على الكتاب ده", "Which chapter do you want to study?": "عايز تذاكر أنهي فصل؟", "All chapters": "كل الفصول", "{n} questions": "{n} سؤال",
+  "Study chapters": "ذاكر الفصول", Change: "غيّر", Minimize: "صغّر", "Practice this book": "اتدرّب على الكتاب ده", "Choose a chapter": "اختار الفصل", "All chapters": "كل الفصول", "{n} questions": "{n} سؤال",
   "Could not download. Check the internet and the free space on this device, then try again.": "التحميل ما كملش. اتأكد من النت ومن المساحة على الجهاز، وجرّب تاني.",
 };

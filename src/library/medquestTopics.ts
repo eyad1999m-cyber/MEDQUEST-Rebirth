@@ -1,7 +1,7 @@
-/** Topics of each MEDQUEST book as the app reads them out of the PDF, so students see them before downloading:
- *  [title, questions, High yield, Repeated]. A new book: download it in the app and copy its counts here. */
+/** Topics of each MEDQUEST book so students see them before downloading:
+ *  [title, questions, High yield, Repeated]. scripts/medquest-book.cjs prints them for a new book. */
 export const topics: Record<string, [title: string, all: number, red: number, yellow: number][]> = {
-  "end-obs-gyn.pdf": [
+  "end-obs-gyn": [
     ["Vulva & VIN", 15, 2, 9],
     ["Puerperium, postnatal care & puerperal sepsis", 14, 1, 2],
     ["Contraception", 20, 1, 2],
@@ -23,7 +23,7 @@ export const topics: Record<string, [title: string, all: number, red: number, ye
     ["Hypertensive disorders with pregnancy", 24, 2, 4],
     ["Antepartum hemorrhage", 23, 1, 11]
   ],
-  "expected-obs-gyn.pdf": [
+  "expected-obs-gyn": [
     ["Vulva & VIN", 11, 2, 9],
     ["Puerperium, postnatal care & puerperal sepsis", 3, 1, 2],
     ["Contraception", 3, 1, 2],

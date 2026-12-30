@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { BookOpen, ChevronRight, Orbit, CircleCheck, CirclePlay, Circle, ScanSearch, Star } from "lucide-react";
 import { readBook, type Book } from "../bookTopics";
 import { bySubject, openBook, readShelf } from "../library/shelf";
-import { listFiles, loadFile, readLayout, readState, type FileInfo } from "../tutor/readerStore";
+import { studentFiles } from "../library/ourBooks";
+import { loadFile, readLayout, readState, type FileInfo } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
 import { href } from "../navigation";
 import { cleanTitle, lectures, markKey, percent, readMarks, resume, type Status } from "./progress";
@@ -21,7 +22,7 @@ export const SHOW_MAP = "medquest.studies.showmap";
 /** Study books by subject, each with its topics and pages read, plus where the student stopped. */
 export function useStudies() {
   const [files, setFiles] = useState<FileInfo[] | null>(null), [tick, setTick] = useState(0);
-  useEffect(() => { listFiles().then(setFiles, () => setFiles([])); }, [tick]);
+  useEffect(() => { studentFiles().then(setFiles, () => setFiles([])); }, [tick]);
   const shelf = readShelf(localStorage),
     subjects = bySubject(files ?? [], shelf, "study").map(g => ({ ...g, books: g.files.map(f => ({ file: f, book: readBook(f.id) })) })),
     lastId = readLayout().lastFile,

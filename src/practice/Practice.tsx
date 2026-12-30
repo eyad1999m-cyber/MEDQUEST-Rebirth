@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BookCheck, BookOpen, Check, ChevronLeft, ChevronRight, Shuffle, Highlighter, Layers, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookCheck, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Shuffle, Highlighter, Layers, PenLine, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
 import { bookQuestions, isBook, addQuestion, MAX_CHOICES, MIN_CHOICES, marked, newId, outline, toggleHighlight, readBank, removeQuestion, select, shuffle, type Question } from "./bank";
 import Flashcards from "./Flashcards";
 import { QBANK_EVENT, readBank as readBooks } from "../qbook/bank";
-import { listFiles } from "../tutor/readerStore";
+import { bookName } from "../qbook/open";
 import { OPEN_CARDS, OPEN_CARDS_KEY } from "./reminders";
 import { PRACTICE_BOOK } from "../navigation";
 import { trf } from "../hospital/words";
@@ -23,12 +23,12 @@ export default function Practice() {
     [subject, setSubject] = useState(""),
     [topic, setTopic] = useState(""),
     [books, setBooks] = useState(() => readBooks()),
-    [names, setNames] = useState<Record<string, string>>({}),
     [source, setSource] = useState(() => sessionStorage.getItem(PRACTICE_BOOK) ?? ""), // "" = my questions, else a question book's file id
-    [chapter, setChapter] = useState(-2); // -1 = all chapters, -2 = not picked yet: the chapter cards show
+    [chapter, setChapter] = useState(-1), // -1 = all chapters
+    [picking, setPicking] = useState(true), // the chapter list is open
+    [changing, setChanging] = useState(false); // the list of books is open
   useEffect(() => {
-    const load = () => { setBooks(readBooks()); listFiles().then(fs => setNames(Object.fromEntries(fs.map(f => [f.id, f.name.replace(/\.pdf$/i, "")]))), () => {}); };
-    load();
+    const load = () => setBooks(readBooks());
     window.addEventListener(QBANK_EVENT, load);
     return () => window.removeEventListener(QBANK_EVENT, load);
   }, []);
@@ -45,13 +45,14 @@ export default function Practice() {
     shelf = Object.entries(books).filter(([, b]) => b.chapters.some(c => c.questions.length)),
     book = source ? books[source] : undefined,
     bookChapters = book ? book.chapters.map(c => bookQuestions(source, book.subject, c, bank)) : [],
-    picking = !!book && chapter === -2 && bookChapters.length > 1,
-    chosen = picking ? [] : book ? (chapter < 0 ? bookChapters.flat() : bookChapters[chapter] ?? []) : current ? select(mine, current.subject, topic) : [];
+    listOpen = !!book && bookChapters.length > 1 && picking,
+    chosen = book ? (chapter < 0 ? bookChapters.flat() : bookChapters[chapter] ?? []) : current ? select(mine, current.subject, topic) : [];
   const refresh = () => setBank(readBank(localStorage));
+  const pickChapter = (i: number) => { setChapter(i); setPicking(false); scrollTo({ top: 0 }); };
   const stats: [number, string][] = book
     ? [[bookChapters.flat().length, "Questions"], [bookChapters.length, "Chapters"], [bookChapters.flat().filter(q => q.correct >= 0).length, "With key"]]
     : [[mine.length, "Questions"], [subjects.reduce((n, s) => n + s.topics.length, 0), "Topics"], [subjects.length, "Subjects"]];
-  const pickSource = (id: string) => { setSource(id); setChapter(-2); if (id && tab === "add") setTab("solve"); };
+  const pickSource = (id: string) => { setSource(id); setChapter(-1); setPicking(true); setChanging(false); if (id && tab === "add") setTab("solve"); };
 
   return (
     <article className="practice">
@@ -60,56 +61,58 @@ export default function Practice() {
         <button aria-pressed={mode === "cards"} onClick={() => setMode("cards")}><Layers /> {tr("Flashcards")}</button>
       </div>
       {mode === "cards" ? <Flashcards /> : <>
-      <section className="pr-hero">
-        <span className="pr-emblem"><Target /></span>
-        <div>
-          <h2>{book ? <bdi>{names[source] ?? book.subject}</bdi> : tr("Question practice")}</h2>
-          <p>{book ? `${book.subject} question book. ` : "Your own questions, or a question book from the Library. "}Learning only: no XP or coins.</p>
-        </div>
-        <dl className="pr-stats">
-          {stats.map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
-        </dl>
-      </section>
-      <div className="pr-sources" role="radiogroup" aria-label={tr("Questions from")}>
+      {/* An open book folds the page's top into one row, so the chapters are the first thing on a phone. */}
+      {book ? (
+        <button className="pr-fold" aria-expanded={changing} onClick={() => setChanging(!changing)}>
+          <BookOpen /><span><b dir="auto">{bookName(source)}</b><small>{trf("{n} questions", { n: bookChapters.flat().length })}</small></span><em>{tr("Change")}</em><ChevronDown />
+        </button>
+      ) : (
+        <section className="pr-hero">
+          <span className="pr-emblem"><Target /></span>
+          <div>
+            <h2>{tr("Question practice")}</h2>
+            <p>Your own questions, or a question book from the Library. Learning only: no XP or coins.</p>
+          </div>
+          <dl className="pr-stats">
+            {stats.map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
+          </dl>
+        </section>
+      )}
+      {(!book || changing) && <div className="pr-sources" role="radiogroup" aria-label={tr("Questions from")}>
         <button role="radio" aria-checked={!source} onClick={() => pickSource("")}><PenLine /><span><b>{tr("My questions")}</b><small>{mine.length} added by you</small></span></button>
         {shelf.map(([id, b]) => (
           <button key={id} role="radio" aria-checked={source === id} onClick={() => pickSource(id)}>
-            <BookOpen /><span><b dir="auto" title={names[id]}>{names[id] ?? b.subject}</b><small>{b.subject} · {b.chapters.reduce((n, c) => n + c.questions.length, 0)} questions</small></span>
+            <BookOpen /><span><b dir="auto" title={bookName(id)}>{bookName(id)}</b><small>{b.subject} · {b.chapters.reduce((n, c) => n + c.questions.length, 0)} questions</small></span>
           </button>
         ))}
         {!shelf.length && <p className="pr-hint">Upload a question book in the Library (Question books) and it shows up here.</p>}
-      </div>
-      {picking && (
-        <section className="pr-chapters" aria-label={tr("Chapters")}>
-          <h3>{tr("Which chapter do you want to study?")}</h3>
-          <button className="all" onClick={() => setChapter(-1)}><b>{tr("All chapters")}</b><small>{trf("{n} questions", { n: bookChapters.flat().length })}</small></button>
-          {bookChapters.map((qs, i) => {
-            const red = qs.filter(q => q.mark?.level === "red").length, yellow = qs.filter(q => q.mark?.level === "yellow").length;
-            return qs.length > 0 && (
-              <button key={i} onClick={() => setChapter(i)}>
-                <b>{book!.chapters[i].title}</b>
-                <small>{trf("{n} questions", { n: qs.length })}{red > 0 && <span className="red">{trf("{n} High yield", { n: red })}</span>}{yellow > 0 && <span className="yellow">{trf("{n} Repeated", { n: yellow })}</span>}</small>
-              </button>
-            );
-          })}
+      </div>}
+      {book && bookChapters.length > 1 && (
+        <section className="pr-chapters">
+          <button className="pr-fold" aria-expanded={listOpen} onClick={() => setPicking(!picking)}>
+            <Layers /><span><b>{listOpen ? tr("Choose a chapter") : chapter < 0 ? tr("All chapters") : book.chapters[chapter].title}</b>{!listOpen && <small>{trf("{n} questions", { n: chosen.length })}</small>}</span><em>{tr(listOpen ? "Minimize" : "Chapters")}</em><ChevronDown />
+          </button>
+          {listOpen && <ol>
+            <li><button aria-pressed={chapter < 0} onClick={() => pickChapter(-1)}><b>{tr("All chapters")}</b><strong>{bookChapters.flat().length}</strong></button></li>
+            {bookChapters.map((qs, i) => {
+              const red = qs.filter(q => q.mark?.level === "red").length, yellow = qs.filter(q => q.mark?.level === "yellow").length;
+              return qs.length > 0 && (
+                <li key={i}><button aria-pressed={chapter === i} onClick={() => pickChapter(i)}>
+                  <b>{book.chapters[i].title}</b>
+                  {red > 0 && <span className="red" title={trf("{n} High yield", { n: red })}>{red}</span>}
+                  {yellow > 0 && <span className="yellow" title={trf("{n} Repeated", { n: yellow })}>{yellow}</span>}
+                  <strong>{qs.length}</strong>
+                </button></li>
+              );
+            })}
+          </ol>}
         </section>
       )}
-      {!picking && <div className="pr-tabs" role="tablist">
+      {!listOpen && <div className="pr-tabs" role="tablist">
         {tabs.filter(([k]) => !book || k !== "add").map(([k, label, Icon]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon /> {label}</button>
         ))}
       </div>}
-      {book && !picking && (
-        <div className="pr-pick one">
-          <label>{tr("Chapter")}
-            <select value={Math.max(chapter, -1)} onChange={e => setChapter(+e.target.value)}>
-              <option value={-1}>All chapters ({bookChapters.flat().length})</option>
-              {book.chapters.map((c, i) => <option key={i} value={i}>{c.title} ({c.questions.length})</option>)}
-            </select>
-          </label>
-          {bookChapters.length > 1 && <button className="pr-ghost small" onClick={() => setChapter(-2)}><ChevronLeft /> {tr("Chapters")}</button>}
-        </div>
-      )}
       {!book && tab !== "add" && (current ? (
         <div className="pr-pick">
           <label>{tr("Subject")}
@@ -131,8 +134,11 @@ export default function Practice() {
           <button className="pr-main" onClick={() => setTab("add")}><Plus /> {tr("Add question")}</button>
         </div>
       ))}
-      {tab === "solve" && chosen.length > 0 && <Solve key={book ? source + "|" + chapter : current!.subject + "|" + topic} questions={chosen} changed={refresh} />}
-      {tab === "solved" && chosen.length > 0 && <Solved bank={bank} questions={chosen} changed={refresh} />}
+      {/* Hidden, not removed, while the list is open: opening it must not lose the answers so far. */}
+      <div style={{ display: listOpen ? "none" : "contents" }}>
+        {tab === "solve" && chosen.length > 0 && <Solve key={book ? source + "|" + chapter : current!.subject + "|" + topic} questions={chosen} changed={refresh} />}
+        {tab === "solved" && chosen.length > 0 && <Solved bank={bank} questions={chosen} changed={refresh} />}
+      </div>
       {tab === "add" && <QuestionForm bank={bank} saved={(s, t) => { refresh(); setSubject(s); setTopic(t); }} />}
       </>}
     </article>

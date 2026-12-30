@@ -4,6 +4,8 @@ import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
 import { Confetti } from "../Confetti";
 import { finishLecture, headingAt, lectureMarks, pagesLeft, type LectureMark, type PageLine } from "../planner/lectureMarks";
+import { studentFiles } from "../library/ourBooks";
+import { practise, questionsOnly } from "../qbook/open";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -33,7 +35,7 @@ import {
   type Rect, type Tool,
 } from "./annotations";
 import {
-  deleteAnnotation, deleteFile, listAnnotations, checkPdf, listFiles, loadFile, putAnnotation, readState, saveFile,
+  deleteAnnotation, deleteFile, listAnnotations, checkPdf, loadFile, putAnnotation, readState, saveFile,
   writeState, type FileInfo,
 } from "./readerStore";
 import {
@@ -454,7 +456,7 @@ export default function Reader({
 
   // ---- files ----
   async function refreshFiles() {
-    try { setFiles(await listFiles()); } catch { setFiles([]); }
+    try { setFiles((await studentFiles()).filter(f => !questionsOnly(f.id))); } catch { setFiles([]); }
   }
   async function show(id: string, name: string, bytes: ArrayBuffer, at?: number) {
     started.current = true;
@@ -512,6 +514,7 @@ export default function Reader({
     }
   }
   async function openStored(id: string, at?: number) {
+    if (questionsOnly(id)) return;
     const f = await loadFile(id).catch(() => undefined);
     if (f) await show(f.id, f.name, f.bytes, at);
     else setError("That file is no longer saved in this browser.");
@@ -597,7 +600,7 @@ export default function Reader({
     if (initialFile && initialFile !== OLD_SAMPLE) openStored(initialFile, initialPage);
   }, [active]);
   useEffect(() => {
-    const open = (e: Event) => { const r = bookRequest((e as CustomEvent<OpenBook>).detail); openStored(r.id, r.page); refreshFiles(); };
+    const open = (e: Event) => { const r = bookRequest((e as CustomEvent<OpenBook>).detail); if (questionsOnly(r.id)) { setTimeout(() => practise(r.id)); return; } openStored(r.id, r.page); refreshFiles(); }; // after the sender has set the page
     window.addEventListener(OPEN_BOOK, open);
     return () => window.removeEventListener(OPEN_BOOK, open);
   });
