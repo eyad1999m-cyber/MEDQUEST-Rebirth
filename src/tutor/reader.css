@@ -423,7 +423,7 @@ html:has(.reader.full) { overflow: hidden; overscroll-behavior: none; } /* a dra
 .nb-tools .nb-pic { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; padding: 4px 8px; }
 .nb-title { min-height: 38px; font-weight: 700; }
 .nb-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 10px; }
-.nb-paper { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
+.nb-paper { display: block; width: calc(100% * var(--z, 1)); height: auto; cursor: crosshair; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
 .nb-paper.finger { touch-action: none; }
 .nb-paper.erase { cursor: cell; }
 .nb-paper path, .nb-thumb path { fill: none; stroke-linecap: round; stroke-linejoin: round; }

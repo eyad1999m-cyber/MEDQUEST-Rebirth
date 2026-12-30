@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Eraser, Highlighter, ImagePlus, Move, PenLine, Plus, Trash2, Undo2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eraser, Highlighter, ImagePlus, Move, PenLine, Plus, Trash2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { usePinch } from "../infographics/pan";
 import { Twice } from "../Twice";
 import { trf } from "../hospital/words";
 import { tr } from "../i18n";
@@ -49,10 +50,15 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
   const put = (n: Note) => { now.current = n; setNote(n); save(n); };
   const turn = (to: number) => pages[to] && show(pages[to]);
 
+  const scroller = useRef<HTMLDivElement>(null), [zoom, setZoom] = useState(1);
+  usePinch(scroller, zoom, setZoom); // two fingers zoom the page, to write small
   // The same guard as on the book: a stylus never scrolls, and Safari must not take a short stroke for a tap and wait for a second one.
   useEffect(() => {
     const el = paper.current!, kinds = ["touchstart", "touchmove", "touchend"] as const;
-    const hold = (e: TouchEvent) => { if (e.cancelable && (hand.current || [...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === "stylus"))) e.preventDefault(); };
+    const hold = (e: TouchEvent) => {
+      if (e.touches.length === 2 && hand.current && !hand.current.pen) { hand.current = null; line.current = null; setLive(null); } // a pinch, not writing
+      if (e.cancelable && (hand.current || [...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === "stylus"))) e.preventDefault();
+    };
     kinds.forEach((k) => el.addEventListener(k, hold, { passive: false }));
     return () => kinds.forEach((k) => el.removeEventListener(k, hold));
   }, []);
@@ -144,6 +150,9 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
         <button aria-label={tr("Next page")} title={tr("Next page")} disabled={here >= pages.length - 1} onClick={() => turn(here + 1)}><ChevronRight /></button>
         <button aria-label={tr("New notebook page")} title={tr("New notebook page")} disabled={at < 0} onClick={() => show(fresh())}><Plus /></button>
         <span className="reader-spacer" />
+        <button aria-label={tr("Zoom out")} title={tr("Zoom out")} disabled={zoom <= 1} onClick={() => setZoom(Math.max(1, zoom - 0.5))}><ZoomOut /></button>
+        <b>{Math.round(zoom * 100)}%</b>
+        <button aria-label={tr("Zoom in")} title={tr("Zoom in")} disabled={zoom >= 4} onClick={() => setZoom(Math.min(4, zoom + 0.5))}><ZoomIn /></button>
         {at >= 0 && <Twice key={note.id} aria-label={tr("Delete this page")} title={tr("Delete this page")} onSure={() => { remove(note.id); const next = pages[at + 1] ?? pages[at - 1]; show(next ?? fresh()); }}><Trash2 /></Twice>}
         <button aria-label={tr("Close")} title={tr("Close")} onClick={close}><X /></button>
       </div>
@@ -157,7 +166,7 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
         {sel && <Twice key={note.id + chosen} aria-label={tr("Delete picture")} title={tr("Delete picture")} onSure={() => { put({ ...now.current, pics: pics.filter((_, i) => i !== chosen) }); setChosen(0); setArranging(pics.length > 1); }}><Trash2 /></Twice>}
       </div>
       <input className="nb-title" dir="auto" maxLength={120} aria-label={tr("Page title")} placeholder={tr("Page title")} value={note.body} onChange={(e) => put({ ...now.current, body: e.target.value })} />
-      <div className="nb-scroll">
+      <div className="nb-scroll" ref={scroller} style={{ "--z": zoom } as React.CSSProperties}>
         <svg ref={paper} className={"nb-paper" + (erase ? " erase" : "") + (pen.finger || arranging ? " finger" : "")} viewBox={`0 0 ${W} ${H}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
           {written}
           {live && live.points.length > 1 && lineEl(draw, "nb-live", live)}
