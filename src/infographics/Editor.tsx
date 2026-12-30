@@ -133,6 +133,11 @@ export async function render(items: Item[], page: number, ink: SVGSVGElement[] =
 /** The pen settings the student last used in the book: the editor starts with the same. */
 const book = (): { style?: string; opacity?: number; hl?: string; hlW?: number; hlStyle?: string; hlOp?: number; smooth?: number } => { try { return JSON.parse(localStorage.getItem("medquest.reader.pen.v1") ?? "{}") ?? {}; } catch { return {}; } };
 
+// The editor's own last colours and sizes; it follows the account (src/cloud/studySync.ts).
+const lastKey = "medquest.infographic.look.v1";
+const last = (): { pen?: { color?: string; width?: number }; mark?: { color?: string; width?: number }; text?: { color?: string; size?: number } } => { try { return JSON.parse(localStorage.getItem(lastKey) ?? "{}") ?? {}; } catch { return {}; } };
+const remember = (part: "pen" | "mark" | "text", value: object) => { try { const all = last(); localStorage.setItem(lastKey, JSON.stringify({ ...all, [part]: { ...all[part], ...value } })); } catch { /* storage blocked */ } };
+
 /** Step 4: compose an infographic from the student's pictures, highlights and text, then hand it to the save form. */
 /** replace: editing a saved infographic in place (Save changes / Cancel) instead of making a new one. */
 export default function Editor({ done, load, replace }: { done: (m: Made) => void | Promise<void>; load: { file: File; covers: Cover[]; words?: OcrWord[] } | null; replace?: { cancel: () => void } }) {
@@ -149,11 +154,15 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
     [speaking, setSpeaking] = useState(false),
     [tool, setTool] = useState<Tool | "">(""), // writing by hand
     [strokes, setStrokes] = useState<Stroke[]>([]),
-    [penInk, setPenInk] = useState(() => ({ color: "#111111", width: 0.004, style: book().style ?? "ball", opacity: book().opacity ?? 1 })),
-    [markInk, setMarkInk] = useState(() => ({ color: book().hl ?? "#ffd84a", width: book().hlW ?? 0.022, style: book().hlStyle ?? "free", opacity: book().hlOp ?? 0.5 })),
+    [penInk, setPenInk] = useState(() => ({ color: "#111111", width: 0.004, style: book().style ?? "ball", opacity: book().opacity ?? 1, ...last().pen })),
+    [markInk, setMarkInk] = useState(() => ({ color: book().hl ?? "#ffd84a", width: book().hlW ?? 0.022, style: book().hlStyle ?? "free", opacity: book().hlOp ?? 0.5, ...last().mark })),
     [rubber, setRubber] = useState<Rub>({ partial: false, size: 0.012 }),
     [types, setTypes] = useState(false); // the pen or highlighter types are open
-  const past = useRef<Stroke[][]>([]);
+  const past = useRef<Stroke[][]>([]), untouched = useRef({ pen: penInk, mark: markInk });
+  useEffect(() => { // only what the student changed: the rest keeps following the book's pens
+    if (penInk !== untouched.current.pen) remember("pen", { color: penInk.color, width: penInk.width });
+    if (markInk !== untouched.current.mark) remember("mark", { color: markInk.color, width: markInk.width });
+  }, [penInk, markInk]);
   const draw = (s: Stroke[]) => { past.current.push(strokes); setStrokes(s); };
   const take = (t: Tool) => { setTypes(false); setTool(tool === t ? "" : t); setHand(false); setPicking(false); setSel(null); };
   const scroller = useRef<HTMLDivElement>(null), stage = useRef<HTMLElement>(null), board = useRef<HTMLDivElement>(null), serial = useRef(0), list = useRef(items), typing = useRef<HTMLTextAreaElement>(null);
@@ -288,7 +297,7 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
         <button aria-pressed={tool === "marker"} onClick={() => take("marker")}><Highlighter /> {tr("Highlighter")}</button>
         <button aria-pressed={tool === "erase"} onClick={() => take("erase")}><Eraser /> {tr("Eraser")}</button>
         <button disabled={!past.current.length} onClick={() => { const was = past.current.pop(); if (was) setStrokes(was); }}><Undo2 /> {tr("Undo")}</button>
-        <button onClick={() => put({ kind: "text", text: tr("Your text"), color: textColors[0], size: 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> {tr("Text")}</button>
+        <button onClick={() => put({ kind: "text", text: tr("Your text"), color: last().text?.color ?? textColors[0], size: last().text?.size ?? 0.04, x: spot(), y: spot(), w: 0.5 })}><Type /> {tr("Text")}</button>
         <button onClick={() => put({ kind: "cover", x: spot(), y: spot(), w: 0.4, ratio: 0.08 })}><EyeOff /> {tr("Cover")}</button>
         <Twice key={sel ?? 0} disabled={sel === null} onSure={() => sel !== null && remove(sel)}><Trash2 /> {tr("Delete")}</Twice>
         <span className="ig-zoom" role="group" aria-label={tr("Zoom")}>
@@ -325,8 +334,8 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
       {picked?.kind === "text" && (
         <div className="ig-tools">
           <textarea ref={typing} aria-label={tr("Text")} rows={2} value={picked.text} onChange={e => patch(picked.id, { text: e.target.value })} />
-          {swatches(textColors, picked.color)}
-          <label>{tr("Size")} <input type="range" min={0.02} max={0.12} step={0.005} value={picked.size} onChange={e => patch(picked.id, { size: +e.target.value })} /></label>
+          {swatches(textColors, picked.color, c => { patch(picked.id, { color: c }); remember("text", { color: c }); })}
+          <label>{tr("Size")} <input type="range" min={0.02} max={0.12} step={0.005} value={picked.size} onChange={e => { patch(picked.id, { size: +e.target.value }); remember("text", { size: +e.target.value }); }} /></label>
         </div>
       )}
       {picked?.kind === "image" && (

@@ -45,7 +45,7 @@ function wear(value: string) {
   put("medquest.reader.pen.v1", { v: 2, ...look.pen, ...(mine.seen !== undefined && { seen: mine.seen }), ...(mine.finger !== undefined && { finger: mine.finger }) });
   put("medquest.reader.translate.v1", look.tr); put("medquest.reader.colours.v1", look.tints); put("medquest.reader.favourites.v1", look.favs);
 }
-const SETTINGS: Record<string, string> = { [LOOK]: "medquest.reader.look", [remindKey]: REMIND_EVENT, [reminderKey]: REMINDER_EVENT, [QURAN_KEY]: QURAN_EVENT, "medquest.gift.campus.v1": "medquest:missions", "medquest.gift.campus.seen.v1": "medquest:missions" }; // storage key -> the event that says it changed
+const SETTINGS: Record<string, string> = { [LOOK]: "medquest.reader.look", "medquest.infographic.look.v1": "medquest.infographic.look", [remindKey]: REMIND_EVENT, [reminderKey]: REMINDER_EVENT, [QURAN_KEY]: QURAN_EVENT, "medquest.gift.campus.v1": "medquest:missions", "medquest.gift.campus.seen.v1": "medquest:missions" }; // storage key -> the event that says it changed
 function deviceId() {
   const id = localStorage.getItem(DEVICE) ?? crypto.randomUUID();
   localStorage.setItem(DEVICE, id);
