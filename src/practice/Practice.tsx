@@ -5,6 +5,8 @@ import Flashcards from "./Flashcards";
 import { QBANK_EVENT, readBank as readBooks } from "../qbook/bank";
 import { listFiles } from "../tutor/readerStore";
 import { OPEN_CARDS, OPEN_CARDS_KEY } from "./reminders";
+import MarkStrip from "../qbook/MarkStrip";
+import type { Level } from "../qbook/parse";
 import "./practice.css";
 import { tr } from "../i18n";
 
@@ -127,6 +129,7 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
     score = deck.filter(x => x.correct >= 0 && answers[x.id] === x.correct).length;
   const bar = (
     <QuestionNav count={deck.length} current={at} go={i => { setAt(i); setDone(false); }}
+      mark={i => deck[i].mark?.level}
       state={i => { const x = deck[i], a = answers[x.id]; return a === undefined ? "" : x.correct < 0 ? "seen" : a === x.correct ? "right" : "wrong"; }}
       extra={<button className="pr-ghost small" onClick={() => restart(shuffle(questions))}><Shuffle /> {tr("Shuffle")}</button>} />
   );
@@ -155,9 +158,10 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
   return (<>
     {bar}
     <Highlightable as="section" q={q} changed={changed} off={picked === null}>
+      <MarkStrip mark={q.mark} detail end={`${at + 1} / ${deck.length}`} />
       <div className="pr-head row">
         <span className="pr-tag">{q.topic}</span>
-        <small>{tr("Question")} <b>{at + 1}</b> / {deck.length} · <b className="pr-ok">{score}</b> {tr("correct")}</small>
+        <small>{!q.mark && <>{tr("Question")} <b>{at + 1}</b> / {deck.length} · </>}<b className="pr-ok">{score}</b> {tr("correct")}</small>
       </div>
       <div className="pr-bar"><i style={{ width: `${(answered / deck.length) * 100}%` }} /></div>
       <h3 className="pr-stem">{picked === null ? q.stem : <Marked text={q.stem} q={q} />}</h3>
@@ -191,7 +195,7 @@ function Solve({ questions, changed }: { questions: Question[]; changed: () => v
 }
 
 /** Sticky strip of question numbers: jump to any question, plus top / bottom of the page. */
-function QuestionNav({ count, current, go, state, extra }: { count: number; current?: number; go: (i: number) => void; state?: (i: number) => string; extra?: React.ReactNode }) {
+function QuestionNav({ count, current, go, state, mark, extra }: { count: number; current?: number; go: (i: number) => void; state?: (i: number) => string; mark?: (i: number) => Level | undefined; extra?: React.ReactNode }) {
   const [n, setN] = useState("");
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => { // keep the current number in view without scrolling the page
@@ -207,7 +211,7 @@ function QuestionNav({ count, current, go, state, extra }: { count: number; curr
     <div className="pr-nav" role="navigation" aria-label={tr("Questions")}>
       <div className="pr-nav-strip" ref={strip}>
         {Array.from({ length: count }, (_, i) => (
-          <button key={i} className={state?.(i) ?? ""} aria-current={i === current || undefined} onClick={() => go(i)}>{i + 1}</button>
+          <button key={i} className={state?.(i) ?? ""} data-mark={mark?.(i)} aria-current={i === current || undefined} onClick={() => go(i)}>{i + 1}</button>
         ))}
       </div>
       <form className="row" onSubmit={jump}>
@@ -224,12 +228,13 @@ function Solved({ bank, questions, changed }: { bank: Question[]; questions: Que
   const [editing, setEditing] = useState("");
   const go = (i: number) => document.getElementById("pr-q-" + i)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (<>
-    {questions.length > 1 && <QuestionNav count={questions.length} go={go} />}
+    {questions.length > 1 && <QuestionNav count={questions.length} go={go} mark={i => questions[i].mark?.level} />}
     <ol className="pr-solved">
       {questions.map((q, n) => editing === q.id ? (
         <li key={q.id} id={"pr-q-" + n}><QuestionForm bank={bank} initial={q} saved={() => { setEditing(""); changed(); }} cancel={() => setEditing("")} /></li>
       ) : (
         <Highlightable key={q.id} id={"pr-q-" + n} as="li" q={q} changed={changed}>
+          <MarkStrip mark={q.mark} detail end={`${n + 1} / ${questions.length}`} />
           <div className="pr-head row">
             <span className="row pr-tags"><span className="pr-tag">{n + 1} · {q.topic}</span>{q.correct < 0 && <span className="pr-tag nokey">{tr("No key yet")}</span>}</span>
             <span className="row">
@@ -272,7 +277,7 @@ function Highlightable({ as: Tag, id, q, changed, off, children }: { as: "li" | 
   }
   const removing = !!pick && toggleHighlight(q.highlights, pick.text).length < q.highlights.length;
   return (
-    <Tag ref={box as never} id={id} className="pr-card" onMouseUp={check} onKeyUp={check}>
+    <Tag ref={box as never} id={id} className={"pr-card" + (q.mark ? " marked " + q.mark.level : "")} onMouseUp={check} onKeyUp={check}>
       {children}
       {pick && (
         <button className="pr-hl-pop" style={{ left: pick.x, top: pick.y }} onMouseDown={e => e.preventDefault()} onClick={apply}>

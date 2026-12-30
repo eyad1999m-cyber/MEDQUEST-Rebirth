@@ -9,6 +9,7 @@ import { popReward } from "../rewardPop";
 import { isMuted, play, setMuted, startTension } from "../battle/sfx";
 import { answer, arm, clock, goalFor, modes, penaltySeconds, questionSeconds, tick, type Bomb } from "./bomb";
 import { Portrait } from "../avatar/Portrait";
+import MarkStrip from "../qbook/MarkStrip";
 import "../battle/battle.css";
 import "./defuse.css";
 import { tr } from "../i18n";
@@ -131,7 +132,8 @@ function Round({ setup, again, change }: { setup: Setup; again: () => void; chan
         )}
       </div>
       {!bomb.result && (
-        <div className="battle-question">
+        <div className={"battle-question" + (q.mark ? " marked " + q.mark.level : "")}>
+          <MarkStrip mark={q.mark} />
           <div className="fuse" role="meter" aria-label={tr("Question fuse")} aria-valuemin={0} aria-valuemax={questionSeconds} aria-valuenow={Math.ceil(fuseLeft / 1000)}>
             <i style={{ width: `${(100 * fuseLeft) / (questionSeconds * 1000)}%` }} /><span>{trf("{n} s", { n: Math.ceil(fuseLeft / 1000) })}</span>
           </div>

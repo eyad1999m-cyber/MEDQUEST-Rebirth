@@ -1,6 +1,7 @@
 // Practice question bank, saved on this device. Practice gives no XP or coins.
 import { markGone } from "../cloud/syncGone.ts";
-export type Question = { id: string; subject: string; topic: string; stem: string; choices: string[]; correct: number; explanation: string; highlights: string[] };
+import type { Mark } from "../qbook/parse.ts";
+export type Question = { id: string; subject: string; topic: string; stem: string; choices: string[]; correct: number; explanation: string; highlights: string[]; mark?: Mark };
 type Store = Pick<Storage, "getItem" | "setItem">;
 const KEY = "medquest.practice.v1";
 export const MIN_CHOICES = 2, MAX_CHOICES = 6;
@@ -78,11 +79,11 @@ export function toggleHighlight(highlights: string[], chosen: string) {
 /** Questions read from a Library question book carry "B-" ids; edits and highlights on them are saved here under the same id. */
 export const isBook = (id: string) => id.startsWith("B-");
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
-type BookChapter = { title: string; questions: { no: number; stem: string; choices: string[]; answer: number | null; explanation: string }[] };
+type BookChapter = { title: string; questions: { no: number; stem: string; choices: string[]; answer: number | null; explanation: string; mark?: Mark }[] };
 /** One book chapter as Practice questions; a saved edit replaces the book's copy. correct = -1 when the book gives no answer. */
 export function bookQuestions(fileId: string, subject: string, chapter: BookChapter, saved: Question[]): Question[] {
   return chapter.questions.map((b, n) => {
     const id = "B-" + hash(`${fileId}|${chapter.title}|${n}|${b.stem}`);
-    return saved.find(q => q.id === id) ?? { id, subject, topic: chapter.title, stem: b.stem, choices: b.choices, correct: b.answer ?? -1, explanation: b.explanation, highlights: [] };
+    return { ...(saved.find(q => q.id === id) ?? { id, subject, topic: chapter.title, stem: b.stem, choices: b.choices, correct: b.answer ?? -1, explanation: b.explanation, highlights: [] }), mark: b.mark }; // the mark is the book's, so an edit never loses it
   });
 }

@@ -12,6 +12,7 @@ import { loadLook } from "../avatar/colors";
 import { recolored } from "../avatar/recolor";
 import { withHair } from "../avatar/girlHair";
 import { Portrait } from "../avatar/Portrait";
+import MarkStrip from "../qbook/MarkStrip";
 import "./battle.css";
 import { tr } from "../i18n";
 import { trf } from "../hospital/words";
@@ -246,7 +247,8 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
         })()}
       </div>
       {!fight.result && (
-        <div className={`battle-question${missed ? " missed" : ""}`}>
+        <div className={`battle-question${missed ? " missed" : ""}${q.mark ? " marked " + q.mark.level : ""}`}>
+          <MarkStrip mark={q.mark} />
           <p dir="auto">{q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => hidden.includes(i) ? <button key={i} className="gone" disabled aria-label={tr("Removed answer")} /> : (
@@ -260,7 +262,7 @@ function Fight({ setup, again, change }: { setup: Setup; again: () => void; chan
             <div className="battle-missed" role="status">
               <p className="battle-roast">{monster.name}: {tr(roasts[fight.answered % roasts.length])}</p>
               <b>{tr("Correct answer:")} <bdi>{q.choices[q.correct]}</bdi></b>
-              <span dir="auto">{q.explanation}</span>
+              <span className="q-why">{q.explanation}</span>
               <button className="action" autoFocus onClick={missed}>{tr("Next")}</button>
             </div>
           )}

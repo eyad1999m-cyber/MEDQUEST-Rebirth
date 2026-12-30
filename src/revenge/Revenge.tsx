@@ -9,6 +9,7 @@ import { recordRestore } from "../battle/achievements";
 import { isMuted, play, setMuted, startAmbient } from "../battle/sfx";
 import { answer, begin, frameShards, hearts, shardCount, shards, type Run } from "./revenge";
 import type { LectureMCQ } from "../sprites/deskRush";
+import MarkStrip from "../qbook/MarkStrip";
 import "../battle/battle.css";
 import "./revenge.css";
 import { tr } from "../i18n";
@@ -69,13 +70,14 @@ function Review({ questions, back }: { questions: LectureMCQ[]; back: () => void
     <section className="revenge-review" aria-labelledby="review-title">
       <div className="row"><h2 id="review-title">{tr("Answer review")}</h2><button className="battle-leave" onClick={back}><ArrowLeft /> {tr("Back")}</button></div>
       {questions.map((q, n) => (
-        <article key={idOf(q)} className="battle-question">
+        <article key={idOf(q)} className={"battle-question" + (q.mark ? " marked " + q.mark.level : "")}>
+          <MarkStrip mark={q.mark} />
           <small>{q.citations[0].lectureId}</small>
           <p>{n + 1}. {q.stem}</p>
           <div className="battle-choices">
             {q.choices.map((c, i) => <div key={i} className={i === q.correct ? "right key" : ""}>{i === q.correct && <span className="key-badge"><Check /> {tr("Answer key")}</span>}{c}</div>)}
           </div>
-          {q.explanation && <p className="revenge-why"><b>{tr("Why:")}</b> {q.explanation}</p>}
+          {q.explanation && <p className="revenge-why q-why"><b>{tr("Why:")}</b> {q.explanation}</p>}
         </article>
       ))}
     </section>
@@ -163,7 +165,8 @@ function Fragments({ questions, again, change }: { questions: LectureMCQ[]; agai
         )}
       </div>
       {!run.result && (
-        <div className="battle-question">
+        <div className={"battle-question" + (q.mark ? " marked " + q.mark.level : "")}>
+          <MarkStrip mark={q.mark} />
           <small>{q.citations[0].lectureId}</small>
           <p dir="auto">{q.stem}</p>
           <div className="battle-choices">

@@ -283,6 +283,11 @@
 .pr-nav-strip button.right { border-color: #4be3ae88; color: var(--mint); }
 .pr-nav-strip button.wrong { border-color: #ff6b6b88; color: #ff8a8a; }
 .pr-nav-strip button.seen { border-color: #ffd36b66; color: #ffd36b; }
+.pr-nav-strip button[data-mark] { box-shadow: inset 0 -3px 0 #ff6b6b; }
+.pr-nav-strip button[data-mark="yellow"] { box-shadow: inset 0 -3px 0 #f5c542; }
+.pr-card.marked::before { content: none; }
+.pr-card > .mark-strip { --edge: 22px; margin-bottom: 0; }
+.pr-why p { unicode-bidi: plaintext; } /* Arabic and English lines each read in their own direction */
 .pr-nav form { flex: none; gap: 4px; }
 .practice .pr-nav input { width: 88px; padding: 6px 8px; font-size: 13px; }
 .pr-ghost.small { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; font-size: 12px; }
