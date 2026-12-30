@@ -428,6 +428,7 @@ export default function Reader({
     [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
     [notice, setNotice] = useState(""),
     [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number; image?: string } | null>(null), // half-made flashcard
+    [pasteBox, setPasteBox] = useState(false),
     [nbDrop, setNbDrop] = useState<File | null>(null), // a lifted picture on its way to the notebook
     [cardPick, setCardPick] = useState(false), // the popup's Flashcard button is open (Front / Back)
     [newDeck, setNewDeck] = useState(false), // typing a new deck name instead of picking one
@@ -1668,14 +1669,28 @@ export default function Reader({
     if (taken !== "image") take("image");
     void addPicture(f, { n: Number(s.dataset.page), x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height });
   }
+  /** The button reads the clipboard itself; where iPad will not let it, a box appears to paste into by hand, which it always allows. */
   async function pastePicture() {
+    let why = "";
     try {
       for (const item of await navigator.clipboard.read()) {
         const type = item.types.find(t => t.startsWith("image/"));
         if (type) return void addPicture(new File([await item.getType(type)], "pasted", { type }));
+        why = item.types.join(", ");
       }
-    } catch { /* not allowed, or nothing readable */ }
-    setNotice(i18n("No picture to paste. Copy one first."));
+    } catch (e) { why = (e as Error)?.name ?? ""; }
+    setPasteBox(true);
+    setNotice(`${i18n("Hold inside the box below, then choose Paste.")}${why ? ` (${why})` : ""}`);
+  }
+  async function onPastePicture(e: React.ClipboardEvent) {
+    e.preventDefault();
+    const d = e.clipboardData, file = [...d.files].find(f => f.type.startsWith("image/"));
+    // some apps hand over the picture inside a piece of web page
+    const inline = /src="(data:image\/[^"]+)"/.exec(d.getData("text/html"))?.[1];
+    const pic = file ?? (inline ? new File([await (await fetch(inline)).blob()], "pasted", { type: inline.slice(5, inline.indexOf(";")) }) : null);
+    if (!pic) return setNotice(`${i18n("No picture to paste. Copy one first.")} (${[...d.types].join(", ")})`);
+    setPasteBox(false); setNotice("");
+    void addPicture(pic);
   }
   async function addPicture(file: File, at?: { n: number; x: number; y: number }) {
     if (!file || !file.type.startsWith("image/") || !file.size || !fileRef()) return;
@@ -1929,6 +1944,7 @@ export default function Reader({
                   <label key={k} className="pen-row"><RowDemo kind="grab" icon={{ takePen: PenLine, takeMark: Highlighter, takeBox: Type }[k]} /><span>{i18n(l)}<small>{i18n(tip)}</small></span><input type="checkbox" className={"switch " + k} checked={pen[k]} onChange={() => setPen({ ...pen, [k]: !pen[k] })} /></label>))}</>}
               {sheet === "image" && <label className="upload-pic"><ImagePlus /> {i18n("Add a picture to the page")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>}
               {sheet === "image" && <button className="upload-pic" onClick={() => void pastePicture()}><Copy /> {i18n("Paste a picture")}</button>}
+              {sheet === "image" && pasteBox && <div className="paste-box" contentEditable suppressContentEditableWarning inputMode="none" role="textbox" aria-label={i18n("Paste a picture")} onPaste={e => void onPastePicture(e)} onBeforeInput={e => e.preventDefault()} />}
               {sheet === "erase" && (
                 <div className="pen-modes">
                   {([["Whole", false, "Removes the whole stroke you touch"], ["Partial", true, "Cuts out only the part you touch"]] as const).map(([l, part, tip]) => (

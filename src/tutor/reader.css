@@ -863,3 +863,4 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 @media (prefers-reduced-motion: reduce) { .race-line.crossed *, .race-line.crossed::before, .race-line.crossed::after, .race-done .garland, .race-done > div { animation: none; } .race-line.crossed { opacity: 0; } }
 .pic-frame { position: absolute; z-index: 4; border: 3px solid #7047cf; border-radius: 8px; box-shadow: 0 0 0 6px #7047cf33, 0 12px 30px #0005; pointer-events: none; }
 button.upload-pic { cursor: pointer; }
+.paste-box { min-height: 64px; border: 2px dashed #7047cf; border-radius: 12px; background: #fff; color: #222; padding: 10px; -webkit-user-select: text; user-select: text; }
