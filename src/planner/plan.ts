@@ -80,7 +80,7 @@ export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | 
   // Every 7th learning day is a lighter buffer day: reviews only.
   const newDays = learn.filter((_, i) => i % 7 !== 6 || learn.length < 7);
   // Walk day by day: place due reviews, then new study in the room left.
-  let s = 0, left = study[0]?.minutes ?? 0, todo = study.reduce((a, t) => a + t.minutes, 0);
+  let s = 0, left = study[0]?.minutes ?? 0;
   for (const day of learn) {
     for (const r of reviews.filter(r => r.from <= day && r.minutes > 0)) {
       const m = Math.min(r.minutes, room.get(day)!);
@@ -90,13 +90,14 @@ export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | 
       r.minutes -= m;
     }
     if (!newDays.includes(day)) continue;
-    // Even pace: today's share is what is left to study divided by the learning days left; dailyMinutes is only the ceiling.
-    let budget = Math.min(room.get(day)!, Math.ceil(todo / newDays.filter(d => d >= day).length));
+    // Front-loaded: use the day's room so the lectures finish early and reviews start early.
+    let budget = room.get(day)!;
     while (s < study.length && budget >= 1) {
+      if (left === study[s].minutes && left > budget && left <= daily) break; // a lecture is not split over days: it waits for a day with room (only one longer than a whole day is split)
       const m = Math.min(left, budget);
       tasks.push({ id: newId("K-"), topicId: study[s].topicId, day, kind: "study", minutes: m });
       room.set(day, room.get(day)! - m);
-      budget -= m; todo -= m;
+      budget -= m;
       left -= m;
       if (left <= 0) {
         const review = Math.max(10, Math.round(study[s].minutes * 0.1));
@@ -166,7 +167,7 @@ export function placeNew(plan: Plan, topicIds: string[], from: string): Plan {
     for (const d of days) {
       if (left <= 0) break;
       const room = plan.dailyMinutes - tasks.filter((t) => t.day === d).reduce((a, t) => a + t.minutes, 0);
-      if (room < Math.min(15, left)) continue;
+      if (room < (left <= plan.dailyMinutes ? left : Math.min(15, left))) continue; // a lecture goes whole on one day when it fits a day
       const m = Math.min(left, room);
       tasks.push({ id: newId("K-"), topicId, day: d, kind: "study", minutes: m, ...(plan.mode === "manual" ? { pinned: true } : {}) });
       left -= m;
@@ -322,31 +323,11 @@ export function moveTask(plan: Plan, taskId: string, day: string): Plan {
   return followReviews(plan, { ...plan, tasks: plan.tasks.map((x) => (x.id === taskId ? { ...x, day, pinned: true } : x)) });
 }
 
-/** The pages a study task covers: the lecture's pages are shared over its study tasks in day order. Parts end where one of the lecture's page ranges ends
- *  when they can (so each part is whole ranges, in the order the student listed them); otherwise the pages are shared by minutes, each part getting at least one page. [] when the lecture has no pages. */
+/** The pages of a study task: the whole lecture's pages (a lecture split over several days shows the same pages on every part). */
 export function taskPages(plan: Plan, task: Task): [number, number][] {
   const topic = plan.topics.find((x) => x.id === task.topicId);
-  const ranges = topic?.ranges?.length ? topic.ranges : topic?.from && topic.to ? [[topic.from, topic.to] as [number, number]] : [];
-  const lens = ranges.map(([a, b]) => Math.max(0, Math.min(b - a + 1, 2000)));
-  const pages = ranges.flatMap(([a], k) => Array.from({ length: lens[k] }, (_, i) => a + i));
-  const mine = plan.tasks.filter((x) => x.topicId === task.topicId && x.kind === "study").sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id));
-  const total = mine.reduce((n, x) => n + x.minutes, 0), i = mine.findIndex((x) => x.id === task.id), m = mine.length, P = pages.length;
-  if (task.kind !== "study" || !P || !(total > 0) || i < 0) return [];
-  // cut[k] = how many pages the first k+1 parts hold
-  const ends: number[] = []; // page counts where a range ends (not the last one)
-  lens.reduce((n, l, k) => { n += l; if (k < lens.length - 1) ends.push(n); return n; }, 0);
-  const cuts: number[] = [];
-  let before = 0;
-  for (let k = 0; k < m - 1; k++) {
-    before += mine[k].minutes;
-    const ideal = (P * before) / total, prev = cuts[k - 1] ?? 0, max = P - (m - 1 - k);
-    const room = ends.filter((e) => e > prev && e <= max);
-    cuts.push(P >= m ? (room.length ? room.reduce((b, e) => (Math.abs(e - ideal) < Math.abs(b - ideal) ? e : b)) : Math.min(max, Math.max(prev + 1, Math.round(ideal)))) : Math.round(ideal));
-  }
-  const part = pages.slice(i ? cuts[i - 1] : 0, i < m - 1 ? cuts[i] : P);
-  const out: [number, number][] = [];
-  for (const p of part) { const l = out[out.length - 1]; if (l && p === l[1] + 1) l[1] = p; else out.push([p, p]); }
-  return out;
+  if (task.kind !== "study" || !topic) return [];
+  return topic.ranges?.length ? topic.ranges : topic.from && topic.to ? [[topic.from, topic.to]] : [];
 }
 
 /** Reading history of one lecture: reader time on the pages of its ranges (pages kept open 30 s or more only). null when none. */

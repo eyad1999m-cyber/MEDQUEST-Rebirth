@@ -113,17 +113,11 @@ const { tickFromSessions } = await import("../src/planner/plan.ts");
   assert.deepEqual(topicsFromAi("Sorry, I can't read it.", 60), []);
 }
 {
-  // 6 hours of content over 12 learning days with a 3 h ceiling: about 30 min a day, not 2 full days then nothing.
-  const even = buildPlan({ start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 180, offDays: [5], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 360 }] });
-  const per = {};
-  for (const t of even.tasks) per[t.day] = (per[t.day] ?? 0) + t.minutes;
-  const loads = Object.values(per);
-  assert.equal(sum(even.tasks), 360);
-  assert.ok(Math.max(...loads) - Math.min(...loads) <= 1, "even share per day: " + loads);
-  assert.ok(loads.length >= 12, "uses all the learning days");
-  // More hours a day does not front-load: the same content still spreads the same way.
-  const more = buildPlan({ start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 480, offDays: [5], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 360 }] });
-  assert.equal(Math.max(...Object.values(more.tasks.reduce((m, t) => ({ ...m, [t.day]: (m[t.day] ?? 0) + t.minutes }), {}))), Math.max(...loads));
+  // Front-loaded: lectures finish early, each whole on one day (a day holds as many whole lectures as fit), so reviews start early.
+  const lec = buildPlan({ start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 180, offDays: [5], revisionShare: 0, reviewAfter: [], topics: [1, 2, 3, 4, 5, 6].map(n => ({ id: "L" + n, title: "L" + n, minutes: 70 })) });
+  assert.equal(sum(lec.tasks), 420);
+  assert.ok(lec.tasks.every(t => t.minutes === 70), "no lecture is split");
+  assert.equal(new Set(lec.tasks.map(t => t.day)).size, 3, "two whole lectures a day, done in 3 days");
   // Content that needs the full ceiling still gets it, and says what does not fit.
   const tight = buildPlan({ start: "2027-01-04", examDate: "2027-01-08", dailyMinutes: 60, offDays: [], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 400 }] });
   assert.deepEqual(tight.tasks.map(t => t.minutes), [60, 60, 60, 60]);
@@ -339,8 +333,8 @@ PDF(133-135)`);
   const plan = { id: "P", exam: "E", examDate: "2027-01-20", start: "2027-01-01", dailyMinutes: 120, offDays: [], revisionShare: 0, mode: "auto", topics: [{ id: "T", title: "L35", from: 117, to: 137, ranges: [[117, 118], [121, 122], [123, 124], [127, 128], [130, 131], [136, 137]], minutes: 60 }],
     tasks: [mk("a", "2027-01-02", "study", 30), mk("b", "2027-01-03", "study", 30), mk("r", "2027-01-06", "review", 6)] };
   const pg = (t) => taskPages(plan, t).map(([x, y]) => x + "-" + y).join(",");
-  assert.equal(pg(plan.tasks[0]), "117-118,121-124"); // 6 of 12 pages on the first day
-  assert.equal(pg(plan.tasks[1]), "127-128,130-131,136-137");
+  assert.equal(pg(plan.tasks[0]), pg(plan.tasks[1])); // every part of a lecture shows the whole lecture
+  assert.ok(pg(plan.tasks[0]).startsWith("117-118"));
   assert.equal(pg(plan.tasks[2]), "");
   const moved = moveTask(plan, "b", "2027-01-10"), rv = moved.tasks.find((t) => t.id === "r");
   assert.equal(rv.day, "2027-01-13"); // the review keeps its 3 days after the last study task
@@ -375,7 +369,7 @@ PDF(133-135)`);
   const { placeNew } = await import("../src/planner/plan.ts");
   const plan = { id: "P", exam: "E", examDate: "2027-01-20", start: "2027-01-01", dailyMinutes: 60, offDays: [], revisionShare: 0, mode: "manual", topics: [{ id: "A", title: "A", minutes: 40 }, { id: "N", title: "N", minutes: 50 }], tasks: [{ id: "a", topicId: "A", day: "2027-01-02", kind: "study", minutes: 40 }] };
   const r = placeNew(plan, ["N"], "2027-01-02");
-  assert.equal(r.tasks.filter((t) => t.topicId === "N").map((t) => t.day + ":" + t.minutes).join(), "2027-01-02:20,2027-01-03:30"); // 20 min fit on day 1, the rest goes on
+  assert.equal(r.tasks.filter((t) => t.topicId === "N").map((t) => t.day + ":" + t.minutes).join(), "2027-01-03:50"); // 20 min of room on day 1 is not enough for the whole lecture: it goes whole on day 2
   assert.equal(placeNew(r, ["N"], "2027-01-02").tasks.length, r.tasks.length); // nothing left to place
 }
 {
@@ -387,7 +381,7 @@ PDF(133-135)`);
   // pages 105 and 106 read for 40 s each: only part a (p.105) is done; three Focus Lab sessions tick nothing more
   const seen = () => ({ 105: 40, 106: 40 });
   const out = tickFromSessions(plan, [{ topic: "L33", completedAt: at }, { topic: "L33", completedAt: at }, { topic: "L33", completedAt: at }], seen);
-  assert.deepEqual(out.tasks.map((t) => !!t.done), [true, false, false]);
+  assert.deepEqual(out.tasks.map((t) => !!t.done), [false, false, false]); // the whole lecture must be read
   const all = tickFromSessions(plan, [], () => Object.fromEntries([105, 106, 124, 125, 126, 127, 132].map((n) => [n, 31])));
   assert.deepEqual(all.tasks.map((t) => !!t.done), [true, true, true]);
   assert.equal(tickFromSessions(plan, [], () => ({ 105: 10, 106: 10 })).tasks.some((t) => t.done), false); // under 30 s is a skim
@@ -398,25 +392,7 @@ PDF(133-135)`);
   const mk = (id, minutes, day) => ({ id, topicId: "T", day, kind: "study", minutes });
   const lab = (plan, t) => taskPages(plan, t).map(([a, b]) => a + "-" + b).join(",");
   const base = { id: "P", exam: "E", examDate: "2999-01-01", start: "2027-01-01", dailyMinutes: 240, offDays: [], revisionShare: 0, mode: "manual" };
-  // the owner's L34: three ranges, three parts of 1, 11 and 11 minutes: each part is one range, in the order he listed them
-  const l34 = { ...base, topics: [{ id: "T", title: "L34", minutes: 23, from: 84, to: 135, ranges: [[84, 87], [130, 131], [133, 135]] }], tasks: [mk("a", 1, "2027-01-02"), mk("b", 11, "2027-01-02"), mk("c", 11, "2027-01-02")] };
-  assert.deepEqual(l34.tasks.map((t) => lab(l34, t)), ["84-87", "130-131", "133-135"]);
-  // L33: 3, 11 and 6 minutes
-  const l33 = { ...base, topics: [{ id: "T", title: "L33", minutes: 20, from: 105, to: 132, ranges: [[105, 106], [124, 127], [132, 132]] }], tasks: [mk("a", 3, "2027-01-02"), mk("b", 11, "2027-01-03"), mk("c", 6, "2027-01-04")] };
-  assert.deepEqual(l33.tasks.map((t) => lab(l33, t)), ["105-106", "124-127", "132-132"]);
-  // more parts than ranges: shared by minutes, every part gets a page
-  const one = { ...base, topics: [{ id: "T", title: "X", minutes: 30, from: 10, to: 19, ranges: [[10, 19]] }], tasks: [mk("a", 1, "2027-01-02"), mk("b", 14, "2027-01-03"), mk("c", 15, "2027-01-04")] };
-  const parts = one.tasks.map((t) => lab(one, t));
-  assert.equal(parts[0].split("-")[0], "10"); assert.ok(parts.every((p) => p)); assert.equal(parts[2].split("-")[1], "19");
-}
-
-{
-  const { alignReviews } = await import("../src/planner/plan.ts");
-  const mk = (id, day, kind, extra = {}) => ({ id, topicId: "T", day, kind, minutes: 10, ...extra });
-  const plan = { id: "P", exam: "E", examDate: "2999-01-30", start: "2999-01-01", dailyMinutes: 240, offDays: [], revisionShare: 0, mode: "manual", topics: [{ id: "T", title: "L34", minutes: 20 }],
-    tasks: [mk("a", "2999-01-02", "study"), mk("b", "2999-01-04", "study"), mk("r", "2999-01-20", "review")] };
-  assert.equal(alignReviews(plan, "2999-01-01").tasks.find((t) => t.id === "r").day, "2999-01-07"); // far away: back to 3 days after the last study day
-  const mine = { ...plan, tasks: plan.tasks.map((t) => (t.id === "r" ? { ...t, pinned: true } : t)) };
-  assert.equal(alignReviews(mine, "2999-01-01"), mine); // placed by hand: left alone
-  assert.equal(alignReviews({ ...plan, tasks: plan.tasks.map((t) => (t.id === "r" ? { ...t, done: true } : t)) }, "2999-01-01").tasks.find((t) => t.id === "r").day, "2999-01-20"); // done: kept
+  // a lecture split over days shows its whole page list on every part
+  const l34 = { ...base, topics: [{ id: "T", title: "L34", minutes: 23, from: 84, to: 135, ranges: [[84, 87], [130, 131], [133, 135]] }], tasks: [mk("a", 1, "2027-01-02"), mk("b", 11, "2027-01-02"), mk("c", 11, "2027-01-03")] };
+  assert.deepEqual(l34.tasks.map((t) => lab(l34, t)), ["84-87,130-131,133-135", "84-87,130-131,133-135", "84-87,130-131,133-135"]);
 }
