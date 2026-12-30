@@ -61,20 +61,24 @@ details.lib-chapters[open] > summary::after { transform: rotate(180deg); }
 .mq-books > p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14px; }
 .library .mq-book { display: flex; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(160deg, rgb(var(--s1) / .9), rgb(var(--s1) / .5)); box-shadow: 0 22px 44px -30px #000; transition: border-color .25s; }
 .mq-book:hover { border-color: color-mix(in srgb, var(--cyan) 45%, var(--line)); }
-/* A closed hardback standing on a lit stage: page edges on the right, a pressed hinge beside the spine, gold foil print. */
-.mq-stage { --a: #17406e; --b: #081a33; --glow: #38bdf8; flex: none; display: grid; place-items: center; width: 172px; padding: 22px 0; perspective: 900px; background: radial-gradient(75% 60% at 50% 55%, color-mix(in srgb, var(--glow) 24%, transparent), transparent); }
-.mq-stage.gold { --a: #6d1f3a; --b: #2a0a18; --glow: #f0a35e; }
-.mq-cover { position: relative; direction: ltr; box-sizing: border-box; width: 118px; height: 168px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 14px 10px 14px 20px; border-radius: 3px 7px 7px 3px; color: #f2d694; text-align: center;
-  background: linear-gradient(90deg, #0006 0, #fff2 3px, transparent 9px, #0007 11px, #fff1 13px, transparent 18px), linear-gradient(145deg, var(--a), var(--b));
-  box-shadow: inset 0 1px #fff3, 1px 1px 0 #d9d2c0, 2px 2px 0 #b9b09a, 3px 3px 0 #efe9da, 4px 4px 0 #c5bca6, 5px 5px 0 var(--b), 18px 24px 30px -10px #000b; transform: rotateY(-14deg) rotateX(3deg); transition: transform .35s ease; }
-.mq-book:hover .mq-cover { transform: none; }
-.mq-cover::before { content: ""; position: absolute; inset: 8px 7px 8px 18px; border: 1px solid #f2d69488; border-radius: 3px; box-shadow: inset 0 0 0 2px transparent, inset 0 0 0 3px #f2d69433; }
-.mq-cover img { width: 26px; height: 26px; filter: sepia(1) saturate(1.6) hue-rotate(-8deg) brightness(1.25); }
-.mq-cover b { font: 700 17px/1.25 "Playfair Display", "Manrope Variable", Tahoma, serif; text-wrap: balance; text-shadow: 0 1px 1px #0008; }
-.mq-cover > i { width: 26px; height: 1px; background: currentColor; }
-.mq-cover span { max-width: 74px; font-size: 10px; font-weight: 600; line-height: 1.35; opacity: .85; }
+/* A closed leather hardback: the blank cover is art (scripts/book-cover.cjs), the title is foil print, and the
+   gilt page edge and back board are real 3D faces. --w sizes everything. */
+.mq-stage { --w: 150px; --art: url(/library/cover-navy.webp); --skin: #07162f; --glow: #38bdf8; --foil: linear-gradient(120deg, #c79a4b, #fff0bd 28%, #d9ab58 48%, #fbe7ab 70%, #b98a3c); flex: none; display: grid; place-items: center; width: 204px; padding: 28px 0 34px; perspective: 1000px; background: radial-gradient(60% 52% at 50% 50%, color-mix(in srgb, var(--glow) 26%, transparent), transparent); }
+.mq-stage.wine { --art: url(/library/cover-wine.webp); --skin: #2c0814; --glow: #f0a35e; }
+.mq-cover { --d: calc(var(--w) * .15); position: relative; direction: ltr; box-sizing: border-box; width: var(--w); height: calc(var(--w) * 10 / 7); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--w) * .045); padding: calc(var(--w) * .5) calc(var(--w) * .12) calc(var(--w) * .12) calc(var(--w) * .23); border-radius: 2px 5px 5px 2px; text-align: center;
+  background: var(--art) center / 100% 100%; box-shadow: inset 0 1px #ffffff40, inset -1px 0 #ffffff30; transform-style: preserve-3d; transform: rotateX(4deg) rotateY(-26deg); transition: transform .5s cubic-bezier(.2, .7, .2, 1); }
+.mq-book:hover .mq-cover { transform: rotateX(2deg) rotateY(-12deg); }
+/* gilt page edge */
+.mq-cover::before { content: ""; position: absolute; top: 4px; bottom: 4px; right: 2px; width: var(--d); transform-origin: right; transform: rotateY(90deg); background: linear-gradient(#fff6, transparent 20% 75%, #0005), repeating-linear-gradient(90deg, #e9c878 0 1px, #a97a31 1px 2px, #f7dc97 2px 3px); }
+/* back board and the shadow it throws */
+.mq-cover::after { content: ""; position: absolute; inset: 0; border-radius: 2px 5px 5px 2px; background: var(--skin); transform: translateZ(calc(var(--d) * -1)); box-shadow: 10px 26px 34px -6px #000c, 0 6px 12px #0008; }
+.mq-cover b, .mq-cover span { color: #f2d694; background: var(--foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 -1px .5px #000a); }
+.mq-cover b { font: 700 calc(var(--w) * .135)/1.2 "Playfair Display", "Amiri Quran", serif; text-wrap: balance; }
+.mq-cover b[lang="ar"] { font-weight: 400; font-size: calc(var(--w) * .15); line-height: 1.5; }
+.mq-cover > i { width: calc(var(--w) * .3); height: 1px; background: linear-gradient(90deg, transparent, #f7dc97, transparent); }
+.mq-cover span { background: none; -webkit-text-fill-color: currentColor; font: 600 calc(var(--w) * .07)/1.45 "Manrope Variable", Tahoma, sans-serif; letter-spacing: .02em; }
 @media (prefers-reduced-motion: reduce) { .mq-cover { transition: none; } }
-@media (max-width: 480px) { .mq-stage { width: 128px; } .mq-cover { width: 98px; height: 142px; padding-inline: 18px 8px; } .mq-cover b { font-size: 14px; } .mq-cover span { max-width: 62px; font-size: 9px; } }
+@media (max-width: 480px) { .mq-stage { --w: 104px; width: 144px; } }
 .mq-info { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 20px 18px 18px 4px; }
 :root[dir="rtl"] .mq-info { padding: 20px 4px 18px 18px; }
 .mq-info h3 { margin: 0 0 2px; font-size: 16px; line-height: 1.4; }
