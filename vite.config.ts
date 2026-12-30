@@ -11,6 +11,7 @@ import { offlineList } from "./dev/offlineList";
 // shared by Desk Rush, Monster Battle and Bomb Defusal, and the battle sounds ride in the same chunk.
 export default defineConfig({
   plugins: [professorApi(), offlineList()],
+  worker: { format: "es" }, // the voice worker loads its parts as they are needed
   build: {
     rolldownOptions: {
       output: {

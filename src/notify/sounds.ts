@@ -1,7 +1,7 @@
 // One sound per kind of notification. The ones about studying are recordings (scripts/notify-sounds.py), the rest is made with Web Audio; follows the Sound effects volume in Settings.
 import { volumes } from "../sound.ts";
 
-export type NoticeSound = "cards" | "friend" | "race" | "plan" | "missed" | "rank" | "timer";
+export type NoticeSound = "cards" | "friend" | "race" | "plan" | "missed" | "rank" | "timer" | "break";
 
 type Out = { c: BaseAudioContext; out: AudioNode };
 const C4 = 261.63, hz = (semis: number) => C4 * 2 ** (semis / 12); // notes below are semitones above middle C
@@ -42,10 +42,11 @@ const draw: Record<NoticeSound, (o: Out, t: number) => void> = {
   // A harp run up to a sparkle.
   rank: (o, t) => { [12, 14, 16, 19, 21, 24, 28].forEach((n, i) => bell(o, t + i * 0.065, n, 0.7, 0.32)); [31, 36, 40].forEach((n, i) => bell(o, t + 0.5 + i * 0.08, n, 1.2, 0.2)); [12, 19].forEach((n) => bell(o, t + 0.5, n, 1.4, 0.3)); },
   timer: (o, t) => draw.plan(o, t), // only when the recording can't be loaded
+  break: (o, t) => [0, 1.1].forEach((d) => [12, 16, 21].forEach((n, i) => bell(o, t + d + i * 0.18, n, 1, 0.45))), // the same
 };
-export const lengthOf: Record<NoticeSound, number> = { cards: 3, friend: 1.9, race: 1.6, plan: 3.6, missed: 2, rank: 1.9, timer: 4.6 };
+export const lengthOf: Record<NoticeSound, number> = { cards: 3, friend: 1.9, race: 1.6, plan: 3.6, missed: 2, rank: 1.9, timer: 4.6, break: 4.4 };
 // Brings the six to about the same loudness, with the flashcards a little above the rest.
-const level: Record<NoticeSound, number> = { cards: 1.2, friend: 1.2, race: 1, plan: 0.95, missed: 0.65, rank: 1.05, timer: 0.95 };
+const level: Record<NoticeSound, number> = { cards: 1.2, friend: 1.2, race: 1, plan: 0.95, missed: 0.65, rank: 1.05, timer: 0.95, break: 0.95 };
 const rooms = new WeakMap<BaseAudioContext, AudioBuffer>();
 // A small room's echo: noise that fades out in under a second.
 function room(c: BaseAudioContext) {
@@ -66,8 +67,8 @@ export function schedule(c: BaseAudioContext, kind: NoticeSound, t: number, volu
   draw[kind]({ c, out: g }, t);
 }
 
-// A deck being shuffled, the Focus Lab centrifuge winding down, a pencil writing the plan.
-const recorded: NoticeSound[] = ["cards", "timer", "plan"], tapes = new Map<NoticeSound, AudioBuffer | null>(); // null: not loaded, use the drawn sound
+// A deck being shuffled, the Focus Lab centrifuge winding down, a pencil writing the plan, the centrifuge starting again.
+const recorded: NoticeSound[] = ["cards", "timer", "plan", "break"], tapes = new Map<NoticeSound, AudioBuffer | null>(); // null: not loaded, use the drawn sound
 async function load(c: AudioContext, kind: NoticeSound) {
   if (tapes.get(kind)) return;
   try { const r = await fetch(`/notify/${kind}.mp3`); if (!r.ok) throw r.status; tapes.set(kind, await c.decodeAudioData(await r.arrayBuffer())); } catch { tapes.set(kind, null); }

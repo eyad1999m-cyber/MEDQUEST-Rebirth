@@ -16,4 +16,7 @@ export const arShowcase: Record<string, string> = {
   "Hidden student": "طالب مخفي",
   "Every student who studied is on the board. Hidden, you show as a black Doctor with no name or Player ID": "كل اللي ذاكر في الترتيب. لو مخفي، بتظهر دكتور أسود من غير اسم ولا رقم لاعب",
   "Ranked by study time. Every minute in the Focus Lab or a study room counts.": "الترتيب بوقت المذاكرة. كل دقيقة في معمل التركيز أو أوضة المذاكرة بتتحسب.",
+  "Challenge a friend: who studies longer before the time runs out.": "تحدّى صاحبك: مين يذاكر أكتر قبل ما الوقت يخلص.",
+  "challenged you": "تحدّاك", "Waiting for": "مستني", "is ahead": "سابقك", "You won!": "كسبت!", won: "كسب", "It's a draw": "تعادل",
+  d: "ي", h: "س", left: "فاضل", day: "يوم", days: "أيام",
 };

@@ -40,9 +40,11 @@ const DEEP_KEY = "medquest.professor.deep";
 export const deepOn = () => { try { return localStorage.getItem(DEEP_KEY) === "1"; } catch { return false; } };
 export function setDeep(on: boolean) { try { localStorage.setItem(DEEP_KEY, on ? "1" : "0"); } catch { /* storage blocked */ } }
 
+/** One recording: its audio type without codecs, and base64 data. */
+type Sound = { type: string; data: string };
 /** Asks the free AI; with `onText` the answer streams in. A stream that sends no word in time is dropped and the normal request is made instead. */
-export async function askAI(system: string, prompt: string, signal: AbortSignal, images: string[] = [], onText?: (text: string) => void): Promise<string | null> {
-  if (!onText) return askOnce(system, prompt, signal, images);
+export async function askAI(system: string, prompt: string, signal: AbortSignal, images: string[] = [], onText?: (text: string) => void, audio?: Sound): Promise<string | null> {
+  if (!onText) return askOnce(system, prompt, signal, images, undefined, audio);
   const own = new AbortController(), stop = () => own.abort();
   signal.addEventListener("abort", stop, { once: true });
   let words = false;
@@ -58,7 +60,7 @@ export async function askAI(system: string, prompt: string, signal: AbortSignal,
   return askOnce(system, prompt, signal, images);
 }
 
-async function askOnce(system: string, prompt: string, signal: AbortSignal, images: string[] = [], onText?: (text: string) => void): Promise<string | null> {
+async function askOnce(system: string, prompt: string, signal: AbortSignal, images: string[] = [], onText?: (text: string) => void, audio?: Sound): Promise<string | null> {
   // shortcut: counted per browser, easy to reset; the hosted function (plan G2) must enforce it server-side.
   if (freeUsed() >= FREE_DAILY) throw new LimitError();
   const token = accessToken();
@@ -67,7 +69,7 @@ async function askOnce(system: string, prompt: string, signal: AbortSignal, imag
     // The hosted Worker only answers signed-in students; the dev route ignores the header.
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
-    res = await fetch("/api/professor", { method: "POST", headers, body: JSON.stringify({ system, prompt, ...(images.length ? { images } : {}), ...(onText ? { stream: true } : {}), ...(deepOn() ? { deep: true } : {}) }), signal });
+    res = await fetch("/api/professor", { method: "POST", headers, body: JSON.stringify({ system, prompt, ...(images.length ? { images } : {}), ...(onText ? { stream: true } : {}), ...(audio ? { audio } : deepOn() ? { deep: true } : {}) }), signal });
   } catch {
     if (signal.aborted) throw new Error("Stopped");
     if (navigator.onLine === false) throw new Error("No internet connection."); // not the demo answer

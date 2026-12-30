@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { today } from "../planner/plan.ts";
+import { soon } from "../others.ts";
 import type { PlanDue } from "./plan";
 
-// Bell lines the student closed with ✕, on this device. The request or challenge itself stays on its own page.
+// Bell lines the student closed with ✕, on any device (joined by cloud/marks.ts). The request or challenge itself stays on its own page.
 const KEY = "medquest.notices.hidden.v1";
 export function readHidden(storage: Pick<Storage, "getItem">): string[] {
   try { const v = JSON.parse(storage.getItem(KEY) ?? "[]"); return Array.isArray(v) ? v.filter((k) => typeof k === "string") : []; } catch { return []; }
@@ -24,11 +25,16 @@ export const studyKeys = (cards: { deck: string }[], plans: PlanDue[]) => [...ca
 export function useHidden(live: string[], ready: boolean, day: string) {
   const [hidden, set] = useState(() => readHidden(localStorage));
   const save = (list: string[]) => { set(list); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* hidden until the next reload */ } };
+  useEffect(() => { // closed on another device
+    const read = () => set(readHidden(localStorage));
+    addEventListener("medquest:hidden", read);
+    return () => removeEventListener("medquest:hidden", read);
+  }, []);
   const names = live.join("\n");
   useEffect(() => {
     if (!ready) return;
     const kept = pruneHidden(hidden, live, day);
     if (kept.length < hidden.length) save(kept);
   }, [names, ready, day]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { hidden, hide: (key: string) => save([...hidden, key]) };
+  return { hidden, hide: (key: string) => { save([...hidden, key]); soon(); } };
 }

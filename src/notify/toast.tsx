@@ -7,7 +7,7 @@ export type Toast = { kind: NoticeSound; title: string; body: string; href?: str
 const TOAST = "medquest:toast";
 /** Shows a message at the bottom of the screen with the sound of its kind. */
 export const toast = (detail: Toast) => { if (!detail.silent) playNotice(detail.kind); window.dispatchEvent(new CustomEvent(TOAST, { detail })); };
-const icons: Record<NoticeSound, LucideIcon> = { cards: Layers, friend: UserPlus, race: Swords, plan: CalendarDays, missed: CalendarDays, rank: ChartNoAxesColumn, timer: Timer };
+const icons: Record<NoticeSound, LucideIcon> = { cards: Layers, friend: UserPlus, race: Swords, plan: CalendarDays, missed: CalendarDays, rank: ChartNoAxesColumn, timer: Timer, break: Timer };
 
 export function Toasts({ onShow }: { onShow: (t: Toast) => void }) {
   const [queue, setQueue] = useState<Toast[]>([]), now = queue[0], next = () => setQueue((q) => q.slice(1));

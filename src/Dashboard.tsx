@@ -1,4 +1,5 @@
 import { NoorSupport } from "./noor/Noor";
+import { QuranCard } from "./quran/QuranCard";
 import { grant } from "./wallet";
 import { level } from "./levels";
 import { LevelJourney } from "./LevelTrack";
@@ -37,7 +38,7 @@ import { readSamples } from "./focus/samples";
 import { recordAnswer, studyAnalytics } from "./stats";
 import { portrait } from "./hospital/people";
 import { keepWard } from "./hospital/share";
-import { answer, countRightDay, dailyReward, dayKey, giftDays, GIFT_DAYS, today } from "./dailyQuestion";
+import { answer, answeredToday, countRightDay, dailyReward, dayKey, giftDays, GIFT_DAYS, today } from "./dailyQuestion";
 import { marked } from "./practice/bank";
 import { drinks, type DrinkId } from "./wallet";
 import { href } from "./navigation";
@@ -191,11 +192,17 @@ function Question() {
     const id = setInterval(() => { setNow(Date.now()); if (dayKey() !== day) { setDay(dayKey()); setT(today(localStorage)); } }, 1000);
     return () => clearInterval(id);
   }, [day]);
+  // Answered on another device meanwhile.
+  useEffect(() => {
+    const read = () => { setT(today(localStorage)); setDays(giftDays(localStorage)); };
+    addEventListener("medquest:daily", read);
+    return () => removeEventListener("medquest:daily", read);
+  }, []);
   const renews = countdown(nextReset("daily", new Date(now)) - now);
   if (!t) return (
     <article className="question">
       <h2><CircleHelp />{tr("Daily Question")}</h2>
-      <p>{tr("Your daily question comes from the questions you solve. Add questions in Practice or a question book in the Library.")}</p>
+      <p>{answeredToday(localStorage) ? tr("You answered today's question on another device.") : tr("Your daily question comes from the questions you solve. Add questions in Practice or a question book in the Library.")}</p>
       <Action to="Practice">{tr("Practice")}</Action>
     </article>
   );
@@ -298,6 +305,7 @@ export default function Dashboard({
       <Player xp={demo.xp} />
       <Learning show={show} />
       <Patient />
+      <QuranCard />
       <NoorSupport />
       <PlanCard />
       <StudyActivity />

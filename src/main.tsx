@@ -18,12 +18,14 @@ import {
   Bomb,
   Gem,
   UsersRound,
+  BookOpenText,
 } from "lucide-react";
 import { menu, menuGroups, pages, href } from "./navigation";
 import { saveLayout, toggle, useLayout } from "./menuLayout";
 import { FocusSound } from "./cloud/FocusSound";
 import { HeaderAvatar } from "./avatar/Portrait";
 import { level } from "./wallet";
+import { useGiftClock } from "./dailyGift";
 import MissionsPage from "./missions/Missions.tsx";
 import Inventory, { CoinGain, DrinkChip, PillChip } from "./missions/Drinks";
 import ShopPage, { WornFrame } from "./shop/ShopPage";
@@ -62,6 +64,8 @@ import { keepOffline, useOnline } from "./offline";
 import { DailyBackup } from "./backup/DailyBackup";
 import { guideUnseen } from "./guide/tips";
 import { Tour } from "./guide/TourOverlay";
+import { hasQuran } from "./quran/plan";
+import { QuranFirst } from "./quran/QuranCard";
 import { Noor } from "./noor/Noor";
 import { READER_EVENT } from "./guide/tour";
 import { LegalGate } from "./Legal";
@@ -76,6 +80,7 @@ const arena = lazyFeature(
 );
 const guide = lazyFeature(() => import("./guide/Guide"), (m) => m.default);
 const admin = lazyFeature(() => import("./Admin"), (m) => m.default);
+const quran = lazyFeature(() => import("./quran/Quran"), (m) => m.default);
 const defuse = lazyFeature(() => import("./defuse/Defuse"), (m) => m.default);
 const revenge = lazyFeature(() => import("./revenge/Revenge.tsx"), (m) => m.default);
 const battle = lazyFeature(
@@ -107,7 +112,7 @@ function OfflineNote({ page }: { page: string }) {
   return <p className="offline-note" role="status">{needsNet.includes(page) ? t("This page needs the internet.") : page === "Professor AI" ? t("No internet. Your books still open, but Professor AI's answers need the internet.") : t("No internet. Your progress is saved on this device and goes to your account when the internet is back.")}</p>;
 }
 
-function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
+function App() { useLang(); useGiftClock(); const [labTarget,setLabTarget]=useState<HTMLDivElement|null>(null);
   const demo = useDemo();
   usePush();
   const { count: friendRequests, invites, duels, rooms, decks, news, ready: loaded, seen } = useContext(RequestsContext);
@@ -176,6 +181,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
       <Toasts onShow={(m) => { if (m.kind === "rank" && page !== "Leaderboard") setRankNew(true); }} />
       <DailyBackup />
       <Noor />
+      <QuranFirst />
       <Tour />
       <aside className={drawer ? "opened" : ""}>
         <div className="brand row">
@@ -293,7 +299,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
                 <ChevronDown />
               </summary>
               <nav>
-                {Object.entries(signedIn?.card.is_admin ? { ...menu, Students: UsersRound } : menu).map(([name, Item]) => (
+                {Object.entries({ ...menu, ...(hasQuran(signedIn?.card) && { Quran: BookOpenText }), ...(signedIn?.card.is_admin && { Students: UsersRound }) }).map(([name, Item]) => (
                   <a key={name} className="row" href={href(name)} aria-current={name === page ? "page" : undefined} onClick={() => userMenu.current!.removeAttribute("open")}>
                     <Item />
                     {t(name)}
@@ -332,7 +338,7 @@ function App() { useLang(); const [labTarget,setLabTarget]=useState<HTMLDivEleme
                 }}
               />
             ) : (
-              page==="Guide"?<LazyBoundary label="Guide" feature={guide} fallback={<Skeleton label={tr("Guide")} />} render={() => <guide.current />} />:page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Skeleton label={tr("Loading the battle…")} />} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Students"?<LazyBoundary label="Students" feature={admin} fallback={<Skeleton label={tr("Loading students…")} />} render={() => <admin.current />} />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Skeleton label={tr("Loading your memories…")} />} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Skeleton label={tr("Loading the bomb…")} />} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<ShopPage room={<RoomShop />} />:page==="My Studies"?<Studies />:page==="Friends"?<><FriendNews news={news} seen={seen} /><LazyBoundary label="Friends" feature={friends} fallback={<Skeleton label={tr("Loading friends…")} />} render={() => <friends.current />} /></>:page==="Study Room"?<LazyBoundary label="Study Room" feature={studyRoom} fallback={<Skeleton label={"Loading study rooms…"} />} render={() => <studyRoom.current />} />:page==="Leaderboard"?<LazyBoundary label="Leaderboard" feature={leaderboard} fallback={<Skeleton label={tr("Loading leaderboard…")} />} render={() => <leaderboard.current />} />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Skeleton label={tr("Loading Desk Rush…")} />} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">{tr("Question battle · New")}</small><h2>{tr("MONSTER")} <em>{tr("BATTLE")}</em></h2><p>{tr("Answer right to strike with your pen. Answer wrong and the monster strikes back.")}</p><a className="action" href="#monster-battle"><Skull />{tr("Fight a monster")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">{tr("Timed quiz · New")}</small><h2>{tr("BOMB")} <em className="red">{tr("DEFUSAL")}</em></h2><p>{tr("Every question has a 45 second fuse. Answer fast and right before the bomb blows.")}</p><a className="action" href="#bomb-defusal"><Bomb />{tr("Defuse the bomb")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">{tr("Your wrong answers · New")}</small><h2>{tr("REVENGE")} <em className="glass">{tr("MODE")}</em></h2><p>{tr("Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.")}</p><a className="action" href="#revenge-mode"><Gem />{tr("Take revenge")}</a></article><article className="doctors-card" aria-labelledby="doctors-title"><img decoding="async" className="doctors-banner" src="./arena/doctors.webp" alt="" loading="lazy" /><div><img decoding="async" className="doctors-logo" src="./arena/doctors-logo.webp" alt="" loading="lazy" /><h2 id="doctors-title">{tr("Doctors of Knowledge")}</h2><span className="doctors-soon">{tr("Soon")}</span><p>{tr("Three players fight over a world map of 12 lands, 4 each.")}</p><ul><li>{tr("It takes 3 players. Bots fill any empty seat.")}</li><li>{tr("Whoever creates the room adds the questions.")}</li><li>{tr("Attack a rival's land and they get a question: a right answer keeps it, a wrong one makes it yours.")}</li><li>{tr("A hospital has 3 hearts: it falls after three wrong answers.")}</li><li>{tr("Take the whole map to win.")}</li></ul></div></article></>:page==="Statistics"?<Statistics/>:page==="Profile"?<Profile/>:<article className="placeholder">
+              page==="Guide"?<LazyBoundary label="Guide" feature={guide} fallback={<Skeleton label={tr("Guide")} />} render={() => <guide.current />} />:page==="Focus Lab"?<div ref={setLabTarget}/>:page==="Achievements"?<Achievements />:page==="Library"?<Library />:page==="My Hospital"?<Hospital />:page==="Study Plan"?<Planner />:page==="Infographics"?<Infographics />:page==="Monster Battle"?<LazyBoundary label="Monster Battle" feature={battle} fallback={<Skeleton label={tr("Loading the battle…")} />} render={() => <battle.current />} />:page==="Practice"?<Practice />:page==="Settings"?<Settings />:page==="Students"?<LazyBoundary label="Students" feature={admin} fallback={<Skeleton label={tr("Loading students…")} />} render={() => <admin.current />} />:page==="Quran"?<LazyBoundary label="Quran" feature={quran} fallback={<Skeleton label={tr("Loading the Quran…")} />} render={() => <quran.current />} />:page==="Revenge Mode"?<LazyBoundary label="Revenge Mode" feature={revenge} fallback={<Skeleton label={tr("Loading your memories…")} />} render={() => <revenge.current />} />:page==="Bomb Defusal"?<LazyBoundary label="Bomb Defusal" feature={defuse} fallback={<Skeleton label={tr("Loading the bomb…")} />} render={() => <defuse.current />} />:page==="Missions"?<MissionsPage />:page==="Inventory"?<Inventory />:page==="Shop"?<ShopPage room={<RoomShop />} />:page==="My Studies"?<Studies />:page==="Friends"?<><FriendNews news={news} seen={seen} /><LazyBoundary label="Friends" feature={friends} fallback={<Skeleton label={tr("Loading friends…")} />} render={() => <friends.current />} /></>:page==="Study Room"?<LazyBoundary label="Study Room" feature={studyRoom} fallback={<Skeleton label={"Loading study rooms…"} />} render={() => <studyRoom.current />} />:page==="Leaderboard"?<LazyBoundary label="Leaderboard" feature={leaderboard} fallback={<Skeleton label={tr("Loading leaderboard…")} />} render={() => <leaderboard.current />} />:page==="Game Arena"?<><LazyBoundary label="Desk Rush" feature={arena} fallback={<Skeleton label={tr("Loading Desk Rush…")} />} render={() => <arena.current />} /><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #1a0710f5, #1a071020), url(./battle/bg-staph.webp)" }}><small className="cyan">{tr("Question battle · New")}</small><h2>{tr("MONSTER")} <em>{tr("BATTLE")}</em></h2><p>{tr("Answer right to strike with your pen. Answer wrong and the monster strikes back.")}</p><a className="action" href="#monster-battle"><Skull />{tr("Fight a monster")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #0b1030f5, #0b103020), url(./defuse/bomb.webp)" }}><small className="cyan">{tr("Timed quiz · New")}</small><h2>{tr("BOMB")} <em className="red">{tr("DEFUSAL")}</em></h2><p>{tr("Every question has a 45 second fuse. Answer fast and right before the bomb blows.")}</p><a className="action" href="#bomb-defusal"><Bomb />{tr("Defuse the bomb")}</a></article><article className="battle-card" style={{ backgroundImage: "linear-gradient(90deg, #04070df7, #04070d10), url(./revenge/card.webp)" }}><small className="cyan">{tr("Your wrong answers · New")}</small><h2>{tr("REVENGE")} <em className="glass">{tr("MODE")}</em></h2><p>{tr("Every question you missed comes back. Review the answers, or win them back shard by shard to restore a memory.")}</p><a className="action" href="#revenge-mode"><Gem />{tr("Take revenge")}</a></article><article className="doctors-card" aria-labelledby="doctors-title"><img decoding="async" className="doctors-banner" src="./arena/doctors.webp" alt="" loading="lazy" /><div><img decoding="async" className="doctors-logo" src="./arena/doctors-logo.webp" alt="" loading="lazy" /><h2 id="doctors-title">{tr("Doctors of Knowledge")}</h2><span className="doctors-soon">{tr("Soon")}</span><p>{tr("Three players fight over a world map of 12 lands, 4 each.")}</p><ul><li>{tr("It takes 3 players. Bots fill any empty seat.")}</li><li>{tr("Whoever creates the room adds the questions.")}</li><li>{tr("Attack a rival's land and they get a question: a right answer keeps it, a wrong one makes it yours.")}</li><li>{tr("A hospital has 3 hearts: it falls after three wrong answers.")}</li><li>{tr("Take the whole map to win.")}</li></ul></div></article></>:page==="Statistics"?<Statistics/>:page==="Profile"?<Profile/>:<article className="placeholder">
                 <Icon />
                 <h2>{tr("In development")}</h2>
                 <Empty>{page} is planned for a future phase.</Empty>

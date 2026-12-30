@@ -21,6 +21,8 @@ function getWorker() {
 }
 
 /** Reads one page. `make` draws the page picture and runs only when its turn comes and `alive()` is still true (null: the student scrolled away). */
+/** Loads the reading engine before it is needed, so the first translated box does not wait for it. */
+export const warmOcr = () => void getWorker().catch(() => {});
 let chain: Promise<unknown> = Promise.resolve();
 /** The text found in a picture of an area of a page (English only). */
 export async function ocrCanvas(c: HTMLCanvasElement) { const w = await getWorker(); return (await w.recognize(c)).data.text.replace(/[ \t]+/g, " ").trim(); }

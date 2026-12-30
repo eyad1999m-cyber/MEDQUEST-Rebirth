@@ -17,7 +17,7 @@ type Friend = { id: string; full_name: string; state: string };
 const score = (m: Challenge["metric"], v: number) => (m === "xp" ? `${v.toLocaleString()} XP` : `${Math.floor(v / 60)}h ${String(v % 60).padStart(2, "0")}m`);
 const left = (ends: string) => {
   const d = Math.round((new Date(`${ends}T00:00:00`).getTime() - Date.now()) / 3_600_000);
-  return d >= 48 ? `${Math.floor(d / 24)}d ${d % 24}h left` : `${Math.max(0, d)}h left`;
+  return d >= 48 ? `${Math.floor(d / 24)}${tr("d")} ${d % 24}${tr("h")} ${tr("left")}` : `${Math.max(0, d)}${tr("h")} ${tr("left")}`;
 };
 
 // Why a student leaves a duel, and what they read after it. The answer stays on this screen.
@@ -54,7 +54,7 @@ export function Challenges() {
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const { data } = (await supabase?.rpc("challenge_send", { friend: f.get("friend"), metric: f.get("metric"), days: Number(f.get("days")) })) ?? {};
+    const { data } = (await supabase?.rpc("challenge_send", { friend: f.get("friend"), metric: "study", days: Number(f.get("days")) })) ?? {};
     setNotice({ sent: tr("Challenge sent. It starts when they accept."), not_friend: tr("You can only challenge friends."), too_many: "You have 10 open challenges. Finish some first." }[data as string] ?? tr("Could not send. Try again."));
     if (data === "sent") { setMaking(false); load(); poke(String(f.get("friend"))); }
   }
@@ -73,13 +73,13 @@ export function Challenges() {
     <div className="challenges" role="tabpanel">
       <div className="challenge-hero">
         <span className="challenge-hero-icon"><Swords /></span>
-        <span><b>{tr("Study duels")}</b><small>{tr("Challenge a friend: who earns more XP or studies longer before the time runs out.")}</small></span>
+        <span><b>{tr("Study duels")}</b><small>{tr("Challenge a friend: who studies longer before the time runs out.")}</small></span>
         <button className="friends-primary" aria-expanded={making} onClick={() => setMaking(!making)} disabled={!friends.length}>{tr("New challenge")}</button>
       </div>
       {making && (
         <form className="challenge-form" onSubmit={send}>
           <label>{tr("Friend")}<select name="friend" required>{friends.map((f) => <option key={f.id} value={f.id}>{f.full_name}</option>)}</select></label>
-          <label>{tr("Race for")}<select name="metric"><option value="xp">{tr("Most XP")}</option><option value="study">{tr("Most study time")}</option></select></label>
+          <p>{tr("Race for")}: {tr("Most study time")}</p>
           <label>{tr("Length")}<select name="days" defaultValue="3"><option value="1">{tr("1 day")}</option><option value="3">{tr("3 days")}</option><option value="7">{tr("7 days")}</option></select></label>
           <button className="friends-primary">{tr("Send challenge")}</button>
         </form>
@@ -126,15 +126,15 @@ function Duel({ c, act, quit }: { c: Challenge; quit: () => void; act: (fn: stri
   const look = useMemo(() => studentLook(c.other_avatar), [c.other_avatar]),
     mineLook = useMemo(() => loadLook(localStorage), []);
   const total = c.mine + c.theirs, lead = c.mine === c.theirs ? "tie" : c.mine > c.theirs ? "me" : "them";
-  const status = c.state === "incoming" ? `${c.other_name} challenged you` : c.state === "outgoing" ? `Waiting for ${c.other_name}` :
-    c.state === "active" ? (lead === "tie" ? "All square" : lead === "me" ? "You are ahead" : `${c.other_name} is ahead`) :
-    lead === "tie" ? "Draw" : lead === "me" ? "You won! 🏆" : `${c.other_name} won`;
+  const status = c.state === "incoming" ? `${c.other_name} ${tr("challenged you")}` : c.state === "outgoing" ? `${tr("Waiting for")} ${c.other_name}` :
+    c.state === "active" ? (lead === "tie" ? tr("All square") : lead === "me" ? tr("You are ahead") : `${c.other_name} ${tr("is ahead")}`) :
+    lead === "tie" ? tr("It's a draw") : lead === "me" ? `${tr("You won!")} 🏆` : `${c.other_name} ${tr("won")}`;
   return (
     <li className={`duel ${c.state} lead-${lead}`}>
       <div className="duel-top">
-        <small>{c.metric === "xp" ? "Most XP" : "Most study time"} · {c.days} {c.days === 1 ? "day" : "days"}</small>
+        <small>{tr(c.metric === "xp" ? "Most XP" : "Most study time")} · {c.days} {tr(c.days === 1 ? "day" : "days")}</small>
         <b>{status}</b>
-        <small>{c.state === "active" && c.ends_on ? left(c.ends_on) : c.state === "finished" ? "Finished" : "Starts when accepted"}</small>
+        <small>{c.state === "active" && c.ends_on ? left(c.ends_on) : tr(c.state === "finished" ? "Finished" : "Starts when accepted")}</small>
       </div>
       <div className="duel-vs">
         <span className="duel-side"><canvas className="friend-portrait" ref={useBust(mineLook)} role="img" aria-label="" /><b>{tr("You")}</b><small>{score(c.metric, c.mine)}</small></span>

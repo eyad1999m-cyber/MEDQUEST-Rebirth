@@ -18,7 +18,7 @@ export function PushCard() {
   return (
     <article className="settings-sound">
       <h3 className="row"><BellRing /> {tr("Notifications on this device")}</h3>
-      <p className="avatar-note">{tr("Study Plan at your reminder time, the focus timer when it ends, and flashcards to review, also with MEDQUEST closed.")}</p>
+      <p className="avatar-note">{tr("Study Plan at your reminder time, the focus timer and the break when they end, and flashcards to review, also with MEDQUEST closed.")}</p>
       <div className="row">
         {on ? <>
           <button className="action" disabled={busy} onClick={() => run(async () => ((await tryPush()) ? "trial" : "failed"))}>{tr("Send me a trial")}</button>
@@ -28,7 +28,7 @@ export function PushCard() {
       {say && <p role="status">{tr(says[say])}</p>}
       <p className="avatar-note">{tr("With MEDQUEST open you hear these. With it closed, the device plays its own notification sound.")}</p>
       <div className="row">
-        {([["plan", "Study Plan"], ["timer", "Focus timer"], ["cards", "Flashcards"]] as const).map(([kind, name]) => <button key={kind} onClick={() => playNotice(kind)}><Play /> {tr(name)}</button>)}
+        {([["plan", "Study Plan"], ["timer", "Focus timer"], ["break", "Break over"], ["cards", "Flashcards"]] as const).map(([kind, name]) => <button key={kind} onClick={() => playNotice(kind)}><Play /> {tr(name)}</button>)}
       </div>
     </article>
   );

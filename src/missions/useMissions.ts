@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { readSamples } from "../focus/samples";
-import { readLog } from "../stats";
+import { allLog } from "../stats";
 import { dayKey, missions, nextReset, readClaimed, type Period } from "./missions";
 
 // Live missions for both periods, refreshed on any activity, claim, other tab, or reset; `now` ticks each second for the timers.
@@ -13,7 +13,7 @@ export function useMissions() {
   }, []);
   const day = dayKey(new Date(now));
   const lists = useMemo(() => {
-    const log = readLog(localStorage), samples = readSamples(localStorage), claimed = readClaimed(localStorage), at = new Date();
+    const log = allLog(localStorage), samples = readSamples(localStorage), claimed = readClaimed(localStorage), at = new Date();
     return { daily: missions("daily", log, samples, claimed, at), weekly: missions("weekly", log, samples, claimed, at), claimed };
   }, [version, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = (p: Period) => Math.max(0, nextReset(p, new Date(now)) - now);

@@ -2,19 +2,21 @@ import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNa
 import { HomeSteps } from "../guide/HomeScreen";
 import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
-import { headingAt, lectureMarks, type PageLine } from "../planner/lectureMarks";
+import { Confetti } from "../Confetti";
+import { finishLecture, headingAt, lectureMarks, pagesLeft, type LectureMark, type PageLine } from "../planner/lectureMarks";
 import { bookRequest, OPEN_BOOK, readShelf, shelve, type OpenBook } from "../library/shelf";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
   Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
-  Flag, FlagTriangleRight,
-} from "lucide-react";
+  Flag, FlagTriangleRight, Trophy } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
-import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, type OcrWord } from "./ocr";
+import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, warmOcr, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
+import { picturesIn } from "./pictures";
+import { linkTo, newId as infoId, putSaved } from "../infographics/store";
 import { loadPiper, piperReady, piperSay } from "./piper";
 import { closedArea, curvePath, inside, levelled, nibPath, pressed, ruled, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
 import { effect, writing } from "./penSound";
@@ -35,7 +37,7 @@ import {
   writeState, type FileInfo,
 } from "./readerStore";
 import {
-  addPageTime, findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
+  addPageTime, readPageTimes, findIndexPages, indexEntries, markRead, pagesRead, readBook, READ_AFTER_MS, topicAt, topicId, topicPages, topicsFromIndexes, topicsFromOutline,
   writeBook, indexGroups, indexName, type Book, type BookIndex, type BookTopic,
 } from "../bookTopics";
 import { tr as i18n } from "../i18n";
@@ -121,6 +123,11 @@ const readRail = () => { try { return localStorage.getItem(railKey) ?? (innerWid
 type PageTool = "pen" | "marker" | "erase" | "lasso" | "text" | "cover" | "image" | "shape" | "fill" | "laser";
 /** The tools of the top bar, in order. "translate" is the area box; with none of them on ("hand") the page is only read. */
 const bar: [PageTool | "hand" | "words" | "translate", string, typeof PenLine][] = [["words", "Select text", TextSelect], ["pen", "Pen", PenLine], ["marker", "Highlighter", Highlighter], ["erase", "Eraser", Eraser], ["translate", "Translate", Languages], ["lasso", "Lasso", Lasso], ["text", "Text", Type], ["cover", "Cover", EyeOff], ["image", "Picture", ImagePlus], ["shape", "Shapes", Shapes], ["fill", "Fill", PaintBucket], ["laser", "Laser", Wand2]];
+const lookKey = "medquest.reader.look.v1"; // what follows the student's account (src/cloud/studySync.ts)
+const readLook = (): { ink?: string; penW?: number; coverInk?: string } => { try { return JSON.parse(localStorage.getItem(lookKey) ?? "{}") ?? {}; } catch { return {}; } };
+// This device's own last pen colour and width: nothing from the account may replace them.
+const inkKey = "medquest.reader.ink.v1";
+const readInk = (): { ink?: string; penW?: number; coverInk?: string } => { try { return { ...readLook(), ...JSON.parse(localStorage.getItem(inkKey) ?? "{}") }; } catch { return readLook(); } };
 const penKey = "medquest.reader.pen.v1";
 // Before v 2 "fingers draw" was on without being asked for, and a finger could then not move the page: it starts off again.
 const readPen = (): PenHelp => { try { const s = JSON.parse(localStorage.getItem(penKey) ?? "{}"); return { ...defaultPen, ...s, ...(s.v === 2 ? {} : { finger: false, v: 2 }) }; } catch { return defaultPen; } };
@@ -156,10 +163,15 @@ const copyLater = (type: string, data: Promise<Blob>) => navigator.clipboard.wri
 /** The list's sections: covers are drawings with their own section, and highlighter strokes belong with the highlights. */
 type Chip = Kind | "cover";
 const chipOf = (a: Annotation): Chip => (a.kind !== "drawing" ? a.kind : a.tool === "cover" ? "cover" : a.tool === "marker" ? "highlight" : "drawing");
+/** The specks a dissolving finish line breaks into, swept left to right with it. */
+const dust = Array.from({ length: 90 }, (_, i) => { const x = i / 90, r = (i * 37 % 17) / 17, q = (i * 53 % 23) / 23; return <i key={i} style={{ left: 8 + x * 84 + "%", top: `calc(50% + ${(q - 0.5) * 24}px)`, width: 2 + r * 4, height: 2 + r * 4, background: ["#f5d77a", "#2dd4bf", "#a78bfa", "#0c1424"][i % 4], animationDelay: x * 1.1 + r * 0.15 + "s", "--dx": 10 + q * 40 + "px", "--dy": -(14 + r * 46) + "px" } as React.CSSProperties} />; });
+const markKey = (end: "s" | "f", l: LectureMark) => `${end}${l.from}-${l.to}|${l.title}`;
+const CROSSED = "medquest.finish.crossed.v1";
 const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["drawing", "Drawings"], ["cover", "Covers"]];
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
-type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number; image?: string };
+type Part = { page: number; rect: Rect };
+type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number; image?: string; more?: Part[] /* an area box that began on an earlier page */; picture?: boolean /* a tapped picture of the page */ };
 type TopicDraft = { title: string; from: string; to: string };
 const noDraft: TopicDraft = { title: "", from: "", to: "" };
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
@@ -225,12 +237,15 @@ function wordsIn(sheet: Element, box: { left: number; right: number; top: number
     const t = sp.firstChild, r = sp.getBoundingClientRect();
     if (t?.nodeType !== Node.TEXT_NODE || r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) return;
     const s = t.textContent ?? "", before = text.length;
+    // A line wholly inside the box needs no letter-by-letter measuring, which stalls an iPad on a big box.
+    const all = r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom;
     const isIn = (i: number) => {
       range.setStart(t, i); range.setEnd(t, i + 1);
       const c = range.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
       return cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom;
     };
-    if (whole) for (const w of s.matchAll(/\S+/g)) { if ([...w[0]].filter((_, i) => isIn(w.index + i)).length * 2 >= w[0].length) text += w[0] + " "; }
+    if (all) text += whole ? s + " " : s;
+    else if (whole) for (const w of s.matchAll(/\S+/g)) { if ([...w[0]].filter((_, i) => isIn(w.index + i)).length * 2 >= w[0].length) text += w[0] + " "; }
     else for (let i = 0; i < s.length; i++) if (isIn(i)) text += s[i];
     if (lines && text.length > before) {
       if (before && r.top + r.height / 2 > low) text = text.slice(0, before) + "\n" + text.slice(before);
@@ -282,7 +297,7 @@ let scrolledAt = -1000;
 const calm = async () => { while (performance.now() - scrolledAt < 200) await new Promise(r => setTimeout(r, 100)); };
 
 /** One page's picture and text, drawn only while it is near the screen. */
-function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
+function PageCanvas({ doc, n, hold, zoom, drawn, failed, ocrKey, found }: { doc: PDFDocumentProxy; n: number; hold: boolean; zoom: number; drawn: () => void; failed: () => void; ocrKey: string; found: (n: number, text: string) => void }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), text = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false), [reading, setReading] = useState<"" | "now" | "failed">(""), cb = useRef({ drawn, failed, found });
   cb.current = { drawn, failed, found };
@@ -297,9 +312,10 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
     root.addEventListener("pinchend", apply);
     return () => { io.disconnect(); root.removeEventListener("pinchend", apply); };
   }, []);
+  const shownNow = near || hold;
   useEffect(() => {
     const c = canvas.current!, t = text.current!;
-    if (!near) { c.width = c.height = 0; t.replaceChildren(); return; } // free the memory of pages far away
+    if (!shownNow) { c.width = c.height = 0; t.replaceChildren(); return; } // free the memory of pages far away
     let cancelled = false, task: RenderTask | undefined, layer: { cancel(): void } | undefined;
     (async () => {
       const pdf = await pdfjs();
@@ -337,7 +353,7 @@ function PageCanvas({ doc, n, zoom, drawn, failed, ocrKey, found }: { doc: PDFDo
       }
     })().catch(e => { if (!cancelled && e?.name !== "RenderingCancelledException") cb.current.failed(); });
     return () => { cancelled = true; task?.cancel(); layer?.cancel(); };
-  }, [near, doc, n, zoom, ocrKey]);
+  }, [shownNow, doc, n, zoom, ocrKey]);
   return <div ref={box} className="page-fill"><canvas ref={canvas} /><div className="textLayer" ref={text} onPointerDown={e => startSelect(e)} />{reading && <small className="ocr-badge">{i18n(reading === "now" ? "Reading the text…" : "The text of this page could not be read. Use Select an area.")}</small>}</div>;
 }
 
@@ -378,10 +394,10 @@ export default function Reader({
     [area, setArea] = useState(false),
     [full, setFull] = useState(false), // book fills the screen (browser fullscreen where allowed) // "Select an area": drag a box, for scanned pages with no text layer
     [box, setBox] = useState<{ n: number; x0: number; y0: number; x1: number; y1: number } | null>(null),
-    [ink, setInk] = useState("#ff5d73"),
+    [ink, setInk] = useState(() => readInk().ink ?? "#ff5d73"),
     [tool, setTool] = useState<PageTool>("pen"),
     [rail, setRail] = useState(() => readRail() === "open"), // the left bar with topics, highlights and search
-    [coverInk, setCoverInk] = useState(COVER_INK),
+    [coverInk, setCoverInk] = useState(() => readInk().coverInk ?? COVER_INK),
     [favs, setFavs] = useState(readFavs), // pens and highlighters kept for one tap
     [favsOpen, setFavsOpen] = useState(innerWidth > 600),
     [popped, setPopped] = useState<{ tool: PageTool; k: number } | null>(null), // the tool that came back by itself, shown for a moment
@@ -401,7 +417,7 @@ export default function Reader({
     [areaTr, setAreaTr] = useState(false), // the area box translates instead of opening the selection menu // settings sheet under the draw strip
     [pen, setPen] = useState(readPen), // pen helper: smoothing level, eraser mode and size, auto switch back, scribble to erase
 
-    [penW, setPenW] = useState(0.004),
+    [penW, setPenW] = useState(() => readInk().penW ?? 0.004),
     [revealed, setRevealed] = useState<Set<string>>(new Set()), // covers the student has opened while studying (not saved: they close again on reload)
     [openChapters, setOpenChapters] = useState<Set<string>>(new Set()), // contents chapters unfolded in the Book topics panel
     [closedChapters, setClosedChapters] = useState<Set<string>>(new Set()), // ... and ones folded by hand even though the current page is inside
@@ -415,6 +431,8 @@ export default function Reader({
     [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
     [notice, setNotice] = useState(""),
     [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number; image?: string } | null>(null), // half-made flashcard
+    [pasteBox, setPasteBox] = useState(false),
+    [nbDrop, setNbDrop] = useState<File | null>(null), // a lifted picture on its way to the notebook
     [cardPick, setCardPick] = useState(false), // the popup's Flashcard button is open (Front / Back)
     [newDeck, setNewDeck] = useState(false), // typing a new deck name instead of picking one
     [homeTip, setHomeTip] = useState(false),
@@ -513,31 +531,61 @@ export default function Reader({
       setNotice("Opened for this session only: the browser refused to save it.");
     }
   }
-  const lectures = useMemo(() => lectureMarks(file?.id), [file?.id, active]); // re-read when the student comes back to this page after editing a plan
+  const [ticked, setTicked] = useState(0), lectures = useMemo(() => lectureMarks(file?.id), [file?.id, active, ticked]); // re-read when the student comes back to this page after editing a plan
   // A lecture starts at its own heading, and ends where another lecture's heading begins; without one, at the page's edge.
-  const [lineAt, setLineAt] = useState<Record<string, number>>({});
+  // The headings win over the typed page numbers when they are a page out.
+  const [lineAt, setLineAt] = useState<Record<string, { n: number; y: number }>>({});
   useEffect(() => {
     let live = true;
     setLineAt({});
     if (!file) return;
     void (async () => {
-      const out: Record<string, number> = {};
-      for (const l of lectures) for (const [end, n] of [["s", l.from], ["f", l.to]] as const) {
-        if (n > file.doc.numPages) continue;
-        const p = await file.doc.getPage(n), view = p.getViewport({ scale: 1 }), rows = new Map<number, PageLine>();
-        for (const i of (await p.getTextContent()).items) if ("str" in i && i.str.trim()) {
-          const key = Math.round(i.transform[5]), y = (view.convertToViewportPoint(i.transform[4], i.transform[5])[1] - i.height) / view.height;
-          rows.set(key, { text: (rows.get(key)?.text ?? "") + i.str, y });
+      const out: Record<string, { n: number; y: number }> = {}, read = new Map<number, PageLine[]>();
+      const linesOf = async (n: number) => {
+        if (n < 1 || n > file.doc.numPages) return [];
+        if (!read.has(n)) {
+          const p = await file.doc.getPage(n), view = p.getViewport({ scale: 1 }), rows = new Map<number, PageLine>();
+          for (const i of (await p.getTextContent()).items) if ("str" in i && i.str.trim()) {
+            const key = Math.round(i.transform[5]), y = (view.convertToViewportPoint(i.transform[4], i.transform[5])[1] - i.height) / view.height;
+            rows.set(key, { text: (rows.get(key)?.text ?? "") + i.str, y });
+          }
+          read.set(n, [...rows.values()]);
         }
-        const lines = [...rows.values()];
-        const at = end === "s" ? headingAt(lines, l.title) : lectures.filter(o => o.title !== l.title).map(o => headingAt(lines, o.title)).filter(y => y !== undefined && y > 0.12).sort((a, b) => a! - b!)[0];
-        if (at !== undefined) out[end + n + l.title] = at;
+        return read.get(n)!;
+      };
+      for (const l of lectures) {
+        for (const n of [l.from, l.from + 1, l.from - 1]) {
+          const y = headingAt(await linesOf(n), l.title);
+          if (y !== undefined) { out[markKey("s", l)] = { n, y }; break; }
+        }
+        // It ends where another lecture's heading begins, on its last page or the one after.
+        for (const n of [l.to, l.to + 1]) {
+          const lines = await linesOf(n);
+          const y = lectures.filter(o => o.title !== l.title).map(o => headingAt(lines, o.title)).filter(y => y !== undefined && y > 0.12).sort((a, b) => a! - b!)[0];
+          if (y !== undefined) { out[markKey("f", l)] = { n, y }; break; }
+        }
       }
       if (live) setLineAt(out);
     })().catch(() => {});
     return () => { live = false; };
   }, [file, lectures]);
-  const atLine = (key: string) => (key in lineAt ? { top: `max(2px, calc(${(lineAt[key] * 100).toFixed(2)}% - 22px))`, bottom: "auto" } : undefined);
+  const markPage = (end: "s" | "f", l: LectureMark) => lineAt[markKey(end, l)]?.n ?? (end === "s" ? l.from : l.to);
+  const atLine = (key: string, up = 19) => (key in lineAt ? { top: `max(2px, calc(${(lineAt[key].y * 100).toFixed(2)}% - ${up}px * var(--k)))`, bottom: "auto" } : undefined);
+  // A finish that shares its spot with the next lecture's start moves up, so both pills show.
+  const clash = (key: string) => key in lineAt && lectures.some(o => { const s = lineAt[markKey("s", o)]; return s && s.n === lineAt[key].n && Math.abs(s.y - lineAt[key].y) < 0.03; });
+  // A tapped finish line is celebrated once, then stays away on this device.
+  const [crossed, setCrossed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(CROSSED) || "[]"); } catch { return []; } });
+  const [party, setParty] = useState<{ key: string; title: string }>();
+  // Where the finished page ends: the decorations come to rest there, and move with the page.
+  const floor = useRef<Pick<HTMLElement, "getBoundingClientRect">>(null);
+  const [falling, setFalling] = useState(false); // the line fades away first, then the decorations fall
+  useEffect(() => {
+    setFalling(false);
+    if (!party) return;
+    const fall = setTimeout(() => { setFalling(true); setCrossed(c => { const next = [...c, party.key]; try { localStorage.setItem(CROSSED, JSON.stringify(next)); } catch { /* storage full or blocked: it returns next visit */ } return next; }); }, 2100);
+    const end = setTimeout(() => setParty(undefined), 12100);
+    return () => { clearTimeout(fall); clearTimeout(end); };
+  }, [party]);
   const started = useRef(false);
   useEffect(() => {
     refreshFiles();
@@ -591,7 +639,8 @@ export default function Reader({
       scrolledAt = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        if (pendingGo.current !== null) return;
+        // A hidden reader measures every page at 0: that read as "at the end" and lost the place.
+        if (pendingGo.current !== null || !el.clientHeight) return;
         const sheets = el.querySelectorAll<HTMLElement>(".sheet");
         if (!sheets.length) return;
         const y = el.scrollTop + el.clientHeight * 0.3;
@@ -603,7 +652,17 @@ export default function Reader({
       });
     };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => { cancelAnimationFrame(raf); el.removeEventListener("scroll", onScroll); };
+    // Shown again after being hidden: go back to the same spot, some browsers forget it.
+    let gone = false;
+    const shown = new ResizeObserver(() => {
+      if (!el.clientHeight) { gone = true; return; }
+      if (!gone) return;
+      gone = false;
+      const s = el.querySelector<HTMLElement>(`.sheet[data-page="${anchor.current.page}"]`);
+      if (s) el.scrollTop = s.offsetTop + anchor.current.frac * s.offsetHeight;
+    });
+    shown.observe(el);
+    return () => { cancelAnimationFrame(raf); shown.disconnect(); el.removeEventListener("scroll", onScroll); };
   }, [file]);
   // Zoom changes every page's height: stay at the same place on the same page.
   useLayoutEffect(() => {
@@ -743,6 +802,14 @@ export default function Reader({
     }, READ_AFTER_MS);
     return () => clearTimeout(t);
   }, [file, page, active]);
+  const visit = useRef<() => [number, number]>(() => [0, 0]);
+  /** Pages of a lecture still short of their reading time; 0 also when its study sessions are already ticked. */
+  function unread(l: LectureMark, fresh = lectures) {
+    if (!file || (l.done && l.planned)) return 0;
+    const seen = readPageTimes(file.id), [on, secs] = visit.current();
+    seen[on] = (seen[on] ?? 0) + secs;
+    return pagesLeft(fresh.filter(o => o.title === l.title), seen);
+  }
   const activeRef = useRef(active), [timing, setTiming] = useState(false);
   activeRef.current = active;
   // Time on each page (while the tab is visible) feeds the Study Plan's pace.
@@ -752,6 +819,7 @@ export default function Reader({
     // A hidden tab or an app beside the site does not stop it by itself: only stillness does.
     // It also counts only while the student does something (move, touch, pen, highlight, scroll, key): 4 minutes without any and this visit's time is wiped.
     let secs = 0, away = 0, last = Date.now();
+    visit.current = () => [page, secs]; // the page still open is not saved yet
     const seen = () => { last = Date.now(); }, evs = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchstart"];
     evs.forEach(e => document.addEventListener(e, seen, { capture: true, passive: true }));
     let prev = Date.now();
@@ -976,6 +1044,9 @@ export default function Reader({
     if (a?.kind === "bookmark") save({ ...a, title: editing.value.trim() || "Bookmark" });
     setEditing(null);
   }
+  // Pages under an area box stay drawn, however far the page scrolls: its picture and words are read from them.
+  const boxed = box && !areaTr ? partsOf(box) : null;
+  const held = new Set(boxed ? [box!.n, ...boxed.map(p => p.page)] : selection?.image ? [selection.page, ...(selection.more ?? []).map(p => p.page)] : []);
   const onSheet = (n: number) => notes.filter(a => a.page === n && shown.has(chipOf(a)));
   /** The colours of the highlights in this book: the four named ones, then every highlighter colour used. */
   const tint = (a: Annotation) => (a.kind === "highlight" ? a.category : a.kind === "drawing" ? a.color.toLowerCase() : "");
@@ -1036,7 +1107,7 @@ export default function Reader({
     if (!file || (!draw && !area && svg === e.currentTarget)) return;
     idle.current = false;
     const stylus = e.pointerType === "pen";
-    if (e.pointerType === "touch" && ((!area && !pen.finger) || (hand.current && !(hand.current.type === "touch" && e.isPrimary)))) { idle.current = !hand.current; if (draw && !pen.finger && !pen.seen) setNotice("To write with your finger, press Finger."); return; } // a first finger while one is still noted: that one's lift was missed
+    if (e.pointerType === "touch" && (((!area || (areaTr && pen.seen)) && !pen.finger) || (hand.current && !(hand.current.type === "touch" && e.isPrimary)))) { idle.current = !hand.current; if (draw && !pen.finger && !pen.seen) setNotice("To write with your finger, press Finger."); return; } // a first finger while one is still noted: that one's lift was missed
     if (hand.current?.type === "pen") endStroke(); // the pen is back but its last lift was missed: keep what it wrote
     else if (hand.current) dropStroke(); // the palm came down before the pen: drop what it drew
     if (stylus && !pen.seen) { setPen({ ...pen, seen: true, finger: false }); setNotice("Stylus found: it writes, and your fingers only scroll. You can change this in the pen settings."); }
@@ -1104,7 +1175,7 @@ export default function Reader({
       setMoveBy(m.by = [keep(q[0] - m.from[0], m.box.x, m.box.w), keep(q[1] - m.from[1], m.box.y, m.box.h)]);
       return;
     }
-    if (box) { const [x, y] = point(e); setBox({ ...box, x1: x, y1: y }); return; }
+    if (box) { const [x, y] = point(e); finger.current = { x: e.clientX, y: e.clientY, svg: e.currentTarget }; setBox({ ...box, x1: x, y1: y }); return; }
     if (erasing.current) { const n = +(e.currentTarget.closest(".sheet") as HTMLElement).dataset.page!; eraseAt(n, point(e)); return; }
     if (!stroke.current) return;
     if (stroke.current.tool === "shape") { stroke.current.points = [stroke.current.points[0], point(e)]; setLive(stroke.current.points); return; }
@@ -1126,6 +1197,21 @@ export default function Reader({
     const smooth = steadied(pts, sheet);
     setLive(ahead.length ? [...smooth, ...ahead] : smooth, press && [...press, ...ahead.map(() => press[press.length - 1])]);
   }
+  // The page scrolls along while an area box is held at the top or bottom edge, so it can cover two pages.
+  const finger = useRef<{ x: number; y: number; svg: Element } | null>(null), boxing = !!box && !areaTr;
+  useEffect(() => {
+    if (!boxing) { finger.current = null; return; }
+    const tick = setInterval(() => {
+      const el = scroller.current, f = finger.current;
+      if (!el || !f) return;
+      const v = el.getBoundingClientRect(), push = f.y > Math.min(v.bottom, innerHeight) - 56 ? 20 : f.y < v.top + 56 ? -20 : 0;
+      if (!push) return;
+      el.scrollTop += push;
+      const [x, y] = spot({ clientX: f.x, clientY: f.y }, f.svg.closest(".sheet")!.getBoundingClientRect());
+      setBox(b => b && { ...b, x1: x, y1: y });
+    }, 30);
+    return () => clearInterval(tick);
+  }, [boxing]);
   const idle = useRef(false); // the last finger only touched the page: it drew nothing
   const flip = (id: string) => setRevealed(r => { const s = new Set(r); if (!s.delete(id)) s.add(id); return s; });
   /** Opens or closes the cover under a tap while a tool is open. */
@@ -1243,6 +1329,7 @@ export default function Reader({
     setPicked(null); setPic(null); clearSelection();
     setSheet(t === "shape" || t === "image" ? t : "");
     setArea(t === "translate"); setAreaTr(t === "translate");
+    if (t === "translate") warmOcr();
     setPicking(t === "words");
     const draws = t !== "hand" && t !== "words" && t !== "translate";
     setDraw(draws);
@@ -1275,6 +1362,25 @@ export default function Reader({
   const talk = useRef(0), [talking, setTalking] = useState(false);
   function hush() { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); setTalking(false); }
   useEffect(() => () => { talk.current++; stopVoice.current(); voice.current?.pause(); window.speechSynthesis?.cancel(); }, []);
+  // iOS plays a sound only from an element that a tap has already started, and ours is made seconds after the tap.
+  const player = useRef<HTMLAudioElement | null>(null);
+  function sound(url: string) {
+    const a = player.current ??= new Audio();
+    a.onended = a.onerror = null;
+    a.src = url;
+    return a;
+  }
+  useEffect(() => {
+    // Only a real tap counts for iOS (not the end of a scroll), so keep trying until a sound has played once.
+    const stop = () => { removeEventListener("touchend", unlock, true); removeEventListener("click", unlock, true); };
+    const unlock = () => {
+      if (voice.current && !voice.current.paused) return;
+      if ("speechSynthesis" in window && !speechSynthesis.speaking) speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+      sound("data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==").play().then(stop, () => {});
+    };
+    addEventListener("touchend", unlock, true); addEventListener("click", unlock, true);
+    return stop;
+  }, []);
   function speak(text: string, lang: string, noNatural = false, chosen = tr.voice) {
     hush();
     const run = talk.current, mine = () => run === talk.current, over = () => { if (mine()) setTalking(false); }; // a stopped reading must not start the next piece or the fallback voice
@@ -1300,7 +1406,7 @@ export default function Reader({
           const url = await ready; ready = make(i + 1);
           if (!alive) return;
           setNotice("");
-          const a = voice.current = new Audio(url);
+          const a = voice.current = sound(url);
           await new Promise<void>((done, fail) => { a.onended = () => done(); a.onerror = () => fail(new Error("audio")); a.play().catch(fail); });
           URL.revokeObjectURL(url);
         }
@@ -1320,7 +1426,7 @@ export default function Reader({
     const next = (i: number) => {
       if (!mine()) return;
       if (i >= pieces.length) return over();
-      const a = voice.current = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code}&q=${encodeURIComponent(pieces[i])}`);
+      const a = voice.current = sound(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code}&q=${encodeURIComponent(pieces[i])}`);
       a.playbackRate = tr.rate;
       a.onended = () => next(i + 1);
       let failed = false; // a blocked sound reports twice
@@ -1355,6 +1461,21 @@ export default function Reader({
     return () => clearTimeout(t);
   }, [result?.text, tr.secs, talking]);
   useEffect(() => { try { localStorage.setItem(trKey, JSON.stringify(tr)); } catch { /* storage blocked */ } }, [tr]);
+  useEffect(() => {
+    try { if (localStorage.getItem(inkKey) || ink !== "#ff5d73" || penW !== 0.004 || coverInk !== COVER_INK) localStorage.setItem(inkKey, JSON.stringify({ ink, penW, coverInk })); }
+    catch { setNotice("Could not save: this browser's storage is full or blocked."); }
+  }, [ink, penW, coverInk]);
+  useEffect(() => {
+    const look = (p: PenHelp, t: Trans, tints: Record<string, string>, f: Fav[], i: string, w: number, c: string) => JSON.stringify({ pen: { ...p, seen: undefined, finger: undefined }, tr: t, tints, favs: f, ink: i, penW: w, coverInk: c });
+    const now = look(pen, tr, ownTints, favs, ink, penW, coverInk);
+    // A device where nothing was ever changed shares nothing, so it cannot undo the choices made on another one.
+    try { if (localStorage.getItem(lookKey) || now !== look(defaultPen, defaultTr, {}, [], "#ff5d73", 0.004, COVER_INK)) localStorage.setItem(lookKey, now); } catch { /* storage blocked */ }
+  }, [pen, tr, ownTints, favs, ink, penW, coverInk]);
+  useEffect(() => {
+    const wear = () => { const l = readInk(); setPen(readPen()); setTr(readTr()); setOwnTints(readTints()); setFavs(readFavs()); if (l.ink) setInk(l.ink); if (l.penW) setPenW(l.penW); if (l.coverInk) setCoverInk(l.coverInk); };
+    addEventListener("medquest.reader.look", wear);
+    return () => removeEventListener("medquest.reader.look", wear);
+  }, []);
   // The selection menu opens under the words or the box, but never off the screen.
   useLayoutEffect(() => {
     const box = scroller.current, pop = box?.querySelector<HTMLElement>(".sel-pop:not(.mark-pop)");
@@ -1366,15 +1487,31 @@ export default function Reader({
     pop.style.translate = `0 ${Math.max(view.top + 8 - r.top, Math.min(0, view.bottom - 8 - r.bottom))}px`;
   }, [selection, cardPick]);
   /** Crops the rendered page to the box and opens the selection menu for it. */
+  /** An area box may run on over the pages after it (or back over those before): its share of each page, top page first. */
+  // shortcut: ten pages each way, every covered page stays drawn and an iPad's memory is small
+  function partsOf(b: { n: number; x0: number; y0: number; x1: number; y1: number }): Part[] {
+    const base = sheetAt(b.n), { x, w } = areaRect(b), top = Math.min(b.y0, b.y1), bottom = Math.max(b.y0, b.y1);
+    if (!base) return [];
+    return Array.from({ length: 21 }, (_, i) => b.n - 10 + i).flatMap(page => {
+      const s = sheetAt(page);
+      if (!s) return [];
+      const off = (s.offsetTop - base.offsetTop) / base.clientHeight, high = s.clientHeight / base.clientHeight;
+      const from = Math.max(top, off), to = Math.min(bottom, off + high);
+      return to - from > 0.005 ? [{ page, rect: { x, y: round4((from - off) / high), w, h: round4((to - from) / high) } }] : [];
+    });
+  }
   function pickArea(b: { n: number; x0: number; y0: number; x1: number; y1: number }) {
-    const s = sheetAt(b.n), c = s?.querySelector("canvas");
-    const r = areaRect(b);
-    if (!c || !s || r.w < 0.02 || r.h < 0.01) return; // a tap, not a box
-    const sw = r.w * c.width, sh = r.h * c.height, scale = Math.min(1, 1400 / Math.max(sw, sh));
+    const parts = areaTr ? [{ page: b.n, rect: areaRect(b) }] : partsOf(b);
+    const cuts = parts.flatMap(p => { const c = sheetAt(p.page)?.querySelector("canvas"); return c ? [{ c, rect: p.rect, sw: p.rect.w * c.width, sh: p.rect.h * c.height }] : []; });
+    const last = parts.at(-1);
+    if (!last || cuts.length !== parts.length || last.rect.w < 0.02 || parts.reduce((t, p) => t + p.rect.h, 0) < 0.01) return; // a tap, not a box
+    const s = sheetAt(last.page)!, r = last.rect;
+    const wide = Math.max(...cuts.map(c => c.sw)), tall = cuts.reduce((t, c) => t + c.sh, 0), scale = Math.min(1, 1400 / wide, Math.sqrt(8e6 / (wide * tall))); // readable over many pages, and within a phone's canvas limit
     const out = document.createElement("canvas");
-    out.width = Math.round(sw * scale);
-    out.height = Math.round(sh * scale);
-    out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, sw, sh, 0, 0, out.width, out.height);
+    out.width = Math.round(wide * scale);
+    out.height = Math.round(tall * scale);
+    let at = 0;
+    for (const { c, rect, sw, sh } of cuts) { out.getContext("2d")!.drawImage(c, rect.x * c.width, rect.y * c.height, sw, sh, 0, at, sw * scale, sh * scale); at += sh * scale; }
     const w = s.clientWidth, h = s.clientHeight;
     setCardPick(false);
     if (areaTr) {
@@ -1386,20 +1523,22 @@ export default function Reader({
       return;
     }
     setSelection({
-      text: `Area on page ${b.n}`, page: b.n, rects: [r], image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
+      text: parts.length > 1 ? `Area on pages ${parts.map(p => p.page).join(", ")}` : `Area on page ${b.n}`, page: last.page, rects: [r], more: parts.slice(0, -1), image: out.toDataURL("image/jpeg", 0.85).split(",")[1],
       x: Math.max(8, Math.min((r.x + r.w) * w - 140, w - 290)),
-      y: (r.y + r.h) * h + 8,
+      y: parts.length > 1 ? r.y * h + 8 : (r.y + r.h) * h + 8, // over two pages the end is at the screen's edge: the menu sits at the top of the last part
     });
   }
   /** The words of a whole page, or of a marked box of it. A box of a scanned picture with no words yet is read first. */
-  async function textOf(n: number, area?: { rect: Rect; image: string }) {
-    const sheet = sheetAt(n);
-    if (!sheet) return "";
-    const s = sheet.getBoundingClientRect(), a = area?.rect ?? { x: 0, y: 0, w: 1, h: 1 };
-    const found = wordsIn(sheet, { left: s.left + a.x * s.width, right: s.left + (a.x + a.w) * s.width, top: s.top + a.y * s.height, bottom: s.top + (a.y + a.h) * s.height }, !!area, true);
+  async function textOf(n: number, area?: { rect: Rect; image: string; more?: Part[] }) {
+    const found = [...(area?.more ?? []), { page: n, rect: area?.rect ?? { x: 0, y: 0, w: 1, h: 1 } }].map(({ page, rect: a }) => {
+      const sheet = sheetAt(page);
+      if (!sheet) return "";
+      const s = sheet.getBoundingClientRect();
+      return wordsIn(sheet, { left: s.left + a.x * s.width, right: s.left + (a.x + a.w) * s.width, top: s.top + a.y * s.height, bottom: s.top + (a.y + a.h) * s.height }, !!area, true);
+    }).filter(Boolean).join("\n");
     return found || (area ? await ocrCanvas(await canvasOf(area.image)) : "");
   }
-  function copyText(n: number, area?: { rect: Rect; image: string }) {
+  function copyText(n: number, area?: { rect: Rect; image: string; more?: Part[] }) {
     const text = textOf(n, area).then(t => {
       if (!t) throw new Error("no text");
       return new Blob([t], { type: "text/plain" });
@@ -1497,16 +1636,80 @@ export default function Reader({
   }
   const picDrag = useRef<{ id: string; mode: "move" | "size"; from: [number, number]; orig: [[number, number], [number, number]]; n: number; moved: boolean } | null>(null);
   /** Puts an uploaded picture in the middle of the current page, ready to move and resize. */
-  async function addPicture(file: File) {
+  /** A tap on one of the page's own pictures lifts it, with what can be done with it underneath. */
+  async function liftPicture(e: React.MouseEvent) {
+    const el = e.target as Element, s = el.closest<HTMLElement>(".sheet");
+    if (!file || !s || draw || area || picking || selection || el.closest("button, a, input, .sel-pop, .textLayer span, path.marker, .cover-x") || getSelection()?.toString()) return;
+    const n = Number(s.dataset.page), b = s.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+    const pdf = await file.doc.getPage(n), view = pdf.getViewport({ scale: 1 }), { OPS } = await pdfjs();
+    const r = picturesIn(await pdf.getOperatorList(), OPS, view.transform, view.width, view.height).filter(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    const c = s.querySelector("canvas");
+    if (!r || !c) return;
+    const out = document.createElement("canvas");
+    out.width = Math.round(r.w * c.width); out.height = Math.round(r.h * c.height);
+    out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, out.width, out.height, 0, 0, out.width, out.height);
+    const w = s.clientWidth, h = s.clientHeight;
+    setCardPick(false);
+    setSelection({ text: `Picture on page ${n}`, page: n, rects: [r], picture: true, image: out.toDataURL("image/jpeg", 0.9).split(",")[1], x: Math.max(8, Math.min((r.x + r.w / 2) * w - 145, w - 290)), y: (r.y + r.h) * h + 8 });
+  }
+  const pictureBlob = async (jpeg: string) => (await fetch("data:image/jpeg;base64," + jpeg)).blob();
+  async function toNotebook(jpeg: string) {
+    setNbDrop(new File([await pictureBlob(jpeg)], "picture.jpg", { type: "image/jpeg" }));
+    clearSelection(); openBook();
+  }
+  async function toInfographic(jpeg: string, n: number) {
+    const topic = topicAt(topics, n), title = topic?.title ?? `Page ${n}`;
+    try {
+      await putSaved({ id: infoId(), title: title.slice(0, 120), image: await pictureBlob(jpeg), added: Date.now(), link: book && topic ? linkTo(book, topic) : undefined });
+      setNotice(`${i18n("Saved in Infographics:")} ${title}`);
+    } catch { setNotice("Could not save: the browser storage may be full or blocked."); }
+    clearSelection();
+  }
+  /** A picture dragged in from another app lands where it was let go. */
+  function dropPicture(e: React.DragEvent) {
+    const d = e.dataTransfer, f = [...d.files].find(f => f.type.startsWith("image/")), s = (e.target as Element).closest<HTMLElement>(".sheet");
+    if (!file || (!f && !d.types.includes("text/uri-list"))) return;
+    e.preventDefault();
+    if (!f) return setNotice(i18n("That page gave only a link. Copy the picture, then press Paste a picture."));
+    if (!s) return;
+    const b = s.getBoundingClientRect();
+    if (taken !== "image") take("image");
+    void addPicture(f, { n: Number(s.dataset.page), x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height });
+  }
+  /** The button reads the clipboard itself; where iPad will not let it, a box appears to paste into by hand, which it always allows. */
+  async function pastePicture() {
+    let why = "";
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find(t => t.startsWith("image/"));
+        if (type) return void addPicture(new File([await item.getType(type)], "pasted", { type }));
+        why = item.types.join(", ");
+      }
+    } catch (e) { why = (e as Error)?.name ?? ""; }
+    setPasteBox(true);
+    setNotice(`${i18n("Hold inside the box below, then choose Paste.")}${why ? ` (${why})` : ""}`);
+  }
+  async function onPastePicture(e: React.ClipboardEvent) {
+    e.preventDefault();
+    const d = e.clipboardData, file = [...d.files].find(f => f.type.startsWith("image/"));
+    // some apps hand over the picture inside a piece of web page
+    const inline = /src="(data:image\/[^"]+)"/.exec(d.getData("text/html"))?.[1];
+    const pic = file ?? (inline ? new File([await (await fetch(inline)).blob()], "pasted", { type: inline.slice(5, inline.indexOf(";")) }) : null);
+    if (!pic) return setNotice(`${i18n("No picture to paste. Copy one first.")} (${[...d.types].join(", ")})`);
+    setPasteBox(false); setNotice("");
+    void addPicture(pic);
+  }
+  async function addPicture(file: File, at?: { n: number; x: number; y: number }) {
     if (!file || !file.type.startsWith("image/") || !file.size || !fileRef()) return;
     try {
       const src = await shrinkImage(file, 1000, 0.75), img = new Image();
       await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("Not a picture")); img.src = src; });
-      const k = aspect(page), w = 0.4, h = Math.min(0.6 / k, (w * img.height) / img.width / k); // as page shares
+      const n = at?.n ?? page, k = aspect(n), w = 0.4, h = Math.min(0.6 / k, (w * img.height) / img.width / k); // as page shares
       // centre it in the part of the page that is on screen
-      const sh = sheetAt(page)?.getBoundingClientRect(), sr = scroller.current?.getBoundingClientRect();
+      const sh = sheetAt(n)?.getBoundingClientRect(), sr = scroller.current?.getBoundingClientRect();
       const cy = sh && sr ? Math.min(1 - h / 2, Math.max(h / 2, ((Math.max(sh.top, sr.top) + Math.min(sh.bottom, sr.bottom)) / 2 - sh.top) / sh.height)) : 0.5;
-      const a: Drawing = { ...base(), kind: "drawing", tool: "image", color: "#fff", width: 0, src, points: [[0.5 - w / 2, cy - h / 2], [0.5 + w / 2, cy + h / 2]] };
+      const cx = at ? Math.min(1 - w / 2, Math.max(w / 2, at.x)) : 0.5, my = at ? Math.min(1 - h / 2, Math.max(h / 2, at.y)) : cy;
+      const a: Drawing = { ...base(), page: n, kind: "drawing", tool: "image", color: "#fff", width: 0, src, points: [[cx - w / 2, my - h / 2], [cx + w / 2, my + h / 2]] };
       save(a); setPic(a.id); setTool("image"); setSheet("");
     } catch { setNotice("That file is not a picture the browser can open."); }
   }
@@ -1549,7 +1752,7 @@ export default function Reader({
   async function cardSide(side: "front" | "back") {
     if (!selection || !file) return;
     // An area goes on the card as its words, so they can be highlighted and edited. Its picture only when it holds none (a diagram).
-    const words = selection.image ? await textOf(selection.page, { rect: selection.rects[0], image: selection.image }).catch(() => "") : selection.text;
+    const words = selection.picture ? "" : selection.image ? await textOf(selection.page, { rect: selection.rects[0], image: selection.image, more: selection.more }).catch(() => "") : selection.text;
     const half = { side, text: words, page: selection.page, image: words || !selection.image ? undefined : await shrinkImage("data:image/jpeg;base64," + selection.image) };
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
@@ -1683,7 +1886,7 @@ export default function Reader({
           {/* for a student with no stylus: one press and a finger writes and highlights */}
           <button className="finger-write" aria-pressed={pen.finger} disabled={!file} title={i18n("Write with a finger too")} onClick={() => {
             setPen({ ...pen, finger: !pen.finger });
-            if (!pen.finger && !draw && !picking) take("pen");
+            if (!pen.finger && !draw && !picking && !(area && areaTr)) take("pen");
           }}><FingerInk /><small>{i18n("Finger")}</small></button>
           {bar.map(([t, l, Icon]) => (
             <button key={t} data-tour={t} aria-pressed={taken === t} disabled={!file} title={taken === t && sheets[t] ? i18n("Settings") : i18n(l)} onClick={() => take(t)}>
@@ -1747,6 +1950,8 @@ export default function Reader({
                 {([["takePen", "Pick up pen strokes", "Pens and shapes"], ["takeMark", "Pick up highlighter strokes", "Highlighter and covers"], ["takeBox", "Pick up boxes", "Typed text and pictures"]] as const).map(([k, l, tip]) => (
                   <label key={k} className="pen-row"><RowDemo kind="grab" icon={{ takePen: PenLine, takeMark: Highlighter, takeBox: Type }[k]} /><span>{i18n(l)}<small>{i18n(tip)}</small></span><input type="checkbox" className={"switch " + k} checked={pen[k]} onChange={() => setPen({ ...pen, [k]: !pen[k] })} /></label>))}</>}
               {sheet === "image" && <label className="upload-pic"><ImagePlus /> {i18n("Add a picture to the page")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>}
+              {sheet === "image" && <button className="upload-pic" onClick={() => void pastePicture()}><Copy /> {i18n("Paste a picture")}</button>}
+              {sheet === "image" && pasteBox && <div className="paste-box" contentEditable suppressContentEditableWarning inputMode="none" role="textbox" aria-label={i18n("Paste a picture")} onPaste={e => void onPastePicture(e)} onBeforeInput={e => e.preventDefault()} />}
               {sheet === "erase" && (
                 <div className="pen-modes">
                   {([["Whole", false, "Removes the whole stroke you touch"], ["Partial", true, "Cuts out only the part you touch"]] as const).map(([l, part, tip]) => (
@@ -1865,7 +2070,7 @@ export default function Reader({
       {area && !areaTr && (
         <div className="reader-strip">
           <span><Scan /> {i18n("Drag a box around the part you want")}</span>
-          {selection?.image && <button className="primary copy-box" onClick={() => copyText(selection.page, { rect: selection.rects[0], image: selection.image! })}><Copy /> {i18n("Copy text")}</button>}
+          {selection?.image && <button className="primary copy-box" onClick={() => copyText(selection.page, { rect: selection.rects[0], image: selection.image!, more: selection.more })}><Copy /> {i18n("Copy text")}</button>}
           <button className="copy-page" onClick={() => copyText(page)}><Copy /> {i18n("Copy page text")}</button>
           <button onClick={() => { setArea(false); setSelection(null); }}><X /> {i18n("Done")}</button>
         </div>
@@ -1935,6 +2140,7 @@ export default function Reader({
         </div>}
         {popped && (() => { const Icon = bar.find(([t]) => t === popped.tool)![2]; return <span key={popped.k} className="tool-pop" aria-hidden="true" onAnimationEnd={() => setPopped(null)}><Icon /></span>; })()}
         <div className="reader-scroll" ref={scroller} data-words={picking || undefined} data-finger={pen.finger || undefined} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
+          onClick={e => void liftPicture(e)} onDragOver={e => e.preventDefault()} onDrop={dropPicture}
           onPointerDownCapture={stylusDown} onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null);
             const words = !draw && !area && (e.target as Element).matches("path.marker") && (e.target as Element).closest(".sheet")?.querySelector<HTMLElement>(".textLayer");
             if (words) startSelect(e, words); }}>
@@ -1950,13 +2156,35 @@ export default function Reader({
               </div>
             </div>
           )}
+          {party && falling && <>
+            <Confetti key={party.key} target={floor} count={220} race />
+            <div className="race-done" role="status">
+              <svg className="garland" viewBox="0 0 400 60" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+                <path d="M0 4 Q100 34 200 6 T400 4" />
+                {Array.from({ length: 16 }, (_, i) => { const t = (i % 8 + 0.5) / 8, y = i < 8 ? 4 * (1 - t) ** 2 + 68 * t * (1 - t) + 6 * t * t : 6 * (1 - t) ** 2 - 44 * t * (1 - t) + 4 * t * t; return <polygon key={i} points="-9,0 9,0 0,22" transform={`translate(${(i < 8 ? 0 : 200) + t * 200} ${y})`} style={{ animationDelay: -i * 0.13 + "s" }} />; })}
+              </svg>
+              <div><span><Trophy aria-hidden="true" /></span><strong>{i18n("Finish line crossed!")}</strong><b dir="auto">{party.title}</b></div>
+            </div>
+          </>}
           {Array.from({ length: pages }, (_, i) => i + 1).map(n => {
-            const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom, here = onSheet(n);
+            const [w0, h0] = dims[n - 1] ?? dims[0] ?? [612, 792], w = w0 * zoom, h = h0 * zoom;
+            const sheet = { "data-page": n, className: "sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + ((area ? areaTr && pen.seen : draw) && !pen.finger ? " stylus" : ""), style: { width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties };
+            // A long book has hundreds of sheets: far ones stay empty boxes, or every page change would redraw them all and the scroll would stutter.
+            if (Math.abs(n - page) > 8 && typing?.page !== n && !held.has(n)) return <div {...sheet} key={n} />;
+            const here = onSheet(n);
             return (
-              <div key={n} data-page={n} className={"sheet" + (draw || area ? " drawing" : "") + (area ? " area" : "") + (draw && !area && !pen.finger ? " stylus" : "")} style={{ width: w, height: h, "--total-scale-factor": zoom } as React.CSSProperties}>
-                {lectures.map((l, k) => l.from === n && <div key={"s" + k} className="race-line start" style={atLine("s" + n + l.title)} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
-                {lectures.map((l, k) => l.to === n && <div key={"f" + k} className="race-line finish" style={atLine("f" + n + l.title)} aria-hidden="true"><span><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></span></div>)}
-                {file && <PageCanvas doc={file.doc} n={n} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
+              <div {...sheet} key={n}>
+                {selection?.picture && selection.page === n && <div className="pic-frame" style={{ left: `${selection.rects[0].x * 100}%`, top: `${selection.rects[0].y * 100}%`, width: `${selection.rects[0].w * 100}%`, height: `${selection.rects[0].h * 100}%` }} aria-hidden="true" />}
+                {lectures.map((l, k) => markPage("s", l) === n && <div key={"s" + k} className="race-line start" style={atLine(markKey("s", l))} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
+                {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !(l.done && crossed.includes(key)) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "") + (unread(l) ? " locked" : "")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 40 : 19)}><button type="button" onClick={e => {
+                  const fresh = lectureMarks(file?.id), now = fresh.find(o => o.title === l.title && o.to === l.to) ?? l, left = unread(now, fresh);
+                  if (left) { setNotice(`${i18n("Read each page of this lecture for 2 minutes first. Pages left:")} ${left}`); return; }
+                  if (!file || !finishLecture(file.id, l.title)) { setNotice("Could not save: this browser's storage is full or blocked."); return; }
+                  const sheet = e.currentTarget.closest<HTMLElement>(".sheet")!, a = e.currentTarget.getBoundingClientRect(), b = sheet.getBoundingClientRect(), down = (a.bottom - b.top) / b.height;
+                  floor.current = { getBoundingClientRect: () => { const r = sheet.getBoundingClientRect(); return new DOMRect(r.left, r.top + down * r.height, r.width, 0); } };
+                  setTicked(t => t + 1); setParty({ key, title: l.title });
+                }}><Flag /><small>{i18n("Finish")}</small><b dir="auto">{l.title}</b></button>{party?.key === key && dust}</div>; })}
+                {file && <PageCanvas doc={file.doc} n={n} hold={held.has(n)} zoom={zoom} ocrKey={file.id} found={foundText} drawn={markHits} failed={() => setError("This page could not be drawn.")} />}
                 <div className="hl-layer" aria-hidden="true">
                   {here.flatMap(a => a.kind === "highlight"
                     ? a.rects.map((r, i) => <i key={a.id + i} title={tintName(a.category)} style={{ left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%", background: tintColor(a.category) }} />)
@@ -1997,7 +2225,8 @@ export default function Reader({
                   {picked?.n === n && (() => { const b = pickedBox(); return b && <rect className="area-box picked" transform={`translate(${moveBy[0] * w} ${moveBy[1] * h})`} x={b.x * w} y={b.y * h} width={b.w * w} height={b.h * h} />; })()}
                   {liveN === n && !(tool === "marker" && draw) && <LiveInk from={liveInk} w={w} h={h} />}
                   {lasso?.n === n && lasso.pts.length > 1 && <path className="area-box" d={path(lasso.pts, w, h) + " Z"} />}
-                  {box?.n === n && (() => { const r = areaRect(box); return <rect className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />; })()}
+                  {(boxed ?? (box?.n === n ? [{ page: n, rect: areaRect(box) }] : [])).filter(p => p.page === n).map(({ rect: r }) => <rect key="box" className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />)}
+                  {selection?.image && selection.more?.filter(p => p.page === n).map(({ rect: r }) => <rect key="more" className="area-box" x={r.x * w} y={r.y * h} width={r.w * w} height={r.h * h} />)}
                   {selection?.image && selection.page === n && <rect className="area-box" x={selection.rects[0].x * w} y={selection.rects[0].y * h} width={selection.rects[0].w * w} height={selection.rects[0].h * h} />}
                 </svg>
                 {here.map(a => a.kind === "drawing" && a.tool === "text" && a.id !== typing?.id && (
@@ -2058,6 +2287,15 @@ export default function Reader({
             {selection?.page === n && (
               <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label={i18n("Selected text")}>
                 {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
+                {selection.picture ? <div className="row">
+                  <button className="cat" onClick={() => void toNotebook(selection.image!)}><NotebookPen /> {i18n("Notebook")}</button>
+                  <button className="cat" onClick={() => void toInfographic(selection.image!, selection.page)}><ImagePlus /> {i18n("Infographic")}</button>
+                  {pending ? <button className="cat card-go" onClick={() => cardSide(pending.side === "front" ? "back" : "front")}><SquareStack /> Save as card {pending.side === "front" ? "back" : "front"}</button>
+                    : cardPick ? <><button className="cat card-go" onClick={() => cardSide("front")}><SquareStack /> {i18n("Front")}</button><button className="cat card-go" onClick={() => cardSide("back")}><SquareStack /> {i18n("Back")}</button></>
+                    : <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> {i18n("Flashcard")}</button>}
+                  <button className="cat" onClick={() => copyPicture(selection.image!)}><Copy /> {i18n("Copy picture")}</button>
+                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {i18n("Explain")}</button>
+                </div> : <>
                 <div className="row">
                   <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {i18n("Explain")}</button>
                   <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate here, over the page"} disabled={!!selection.image}
@@ -2072,7 +2310,7 @@ export default function Reader({
                   <button title="Add to a multi-passage question" onClick={() => { setQueue(q => [...q, { text: selection.text, page: selection.page, image: selection.image }]); clearSelection(); }}><MessageSquarePlus /></button>
                 </div>
                 <div className={"row" + (selection.image ? " copy-first" : "")}>
-                  <button className="cat copy-text" onClick={() => selection.image ? copyText(selection.page, { rect: selection.rects[0], image: selection.image }) : void copyLater("text/plain", Promise.resolve(new Blob([selection.text], { type: "text/plain" }))).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."))}><Copy /> {i18n("Copy text")}</button>
+                  <button className="cat copy-text" onClick={() => selection.image ? copyText(selection.page, { rect: selection.rects[0], image: selection.image, more: selection.more }) : void copyLater("text/plain", Promise.resolve(new Blob([selection.text], { type: "text/plain" }))).then(() => setNotice("Copied."), () => setNotice("No text could be copied here."))}><Copy /> {i18n("Copy text")}</button>
                   {selection.image && <button className="cat copy-picture" onClick={() => copyPicture(selection.image!)}><ImagePlus /> {i18n("Copy picture")}</button>}
                   <button className="cat copy-page" onClick={() => copyText(selection.page)}><Copy /> {i18n("Copy page text")}</button>
                 </div>
@@ -2094,6 +2332,7 @@ export default function Reader({
                   )}
                   <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> {i18n("Topic")}</button>
                 </div>
+                </>}
               </div>
             )}
               </div>
@@ -2260,7 +2499,7 @@ export default function Reader({
           </aside>
         )}
         {inkPage && file && <Notebook key={inkPage.id} pages={inkNotes.filter(x => x.page === inkPage.page)} start={inkPage} fresh={freshInk} save={a => save(a, false)} remove={id => { remove(id); setNotice(i18n("Notebook page deleted. Undo at the top brings it back.")); }}
-          close={() => setInkPage(null)} draw={noteLine} pen={pen} using={{ tool: draw ? tool : "pen", color: ink, width: penW }} take={take} />}
+          close={() => setInkPage(null)} draw={noteLine} pen={pen} using={{ tool: draw ? tool : "pen", color: ink, width: penW }} take={take} incoming={nbDrop} taken={() => setNbDrop(null)} />}
         {panel === "list" && (
           <aside className="reader-panel">
             <div className="split"><h3>{i18n("Annotations")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>

@@ -16,9 +16,9 @@ export const arNotify: Record<string, string> = {
   "Something is waiting for you": "في حاجة مستنياك", "Decks: {n}": "المجموعات: {n}", "Unfinished tasks from past days: {n}": "مهام فايتة ماخلصتش: {n}", "Your plan today: {n} min": "خطة النهارده: {n} دقيقة", "From your friends: {n}": "من أصحابك: {n}", "Show me": "وريني",
   "University (optional)": "الجامعة (اختياري)", "Specialization (optional)": "التخصص (اختياري)",
   "Today: {n} tasks, {m} min": "النهارده: {n} مهام، {m} دقيقة", "Notifications on this device": "الإشعارات على الجهاز ده",
-  "Study Plan at your reminder time, the focus timer when it ends, and flashcards to review, also with MEDQUEST closed.": "خطة المذاكرة في ميعادها، والتايمر لما يخلص، والفلاش كارد اللي عليها مراجعة، حتى و MEDQUEST مقفول.",
+  "Study Plan at your reminder time, the focus timer and the break when they end, and flashcards to review, also with MEDQUEST closed.": "خطة المذاكرة في ميعادها، والتايمر والبريك لما يخلصوا، والفلاش كارد اللي عليها مراجعة، حتى و MEDQUEST مقفول.",
   "Send me a trial": "ابعتلي تجربة", "On. Your reminders reach this device with MEDQUEST closed.": "شغّالة. التذكيرات هتوصلك على الجهاز ده و MEDQUEST مقفول.",
   "That didn't work. Check your internet and try again.": "مانفعش. شوف الإنترنت وجرّب تاني.", "Coming in 10 seconds. Leave MEDQUEST now to hear it.": "جاي بعد 10 ثواني. اخرج من MEDQUEST دلوقتي عشان تسمعه.",
-  "Notifications work on this device.": "الإشعارات شغّالة على الجهاز ده.", "Focus timer": "تايمر التركيز",
+  "Notifications work on this device.": "الإشعارات شغّالة على الجهاز ده.", "Focus timer": "تايمر التركيز", "Break over": "البريك خلص", "Time for the next session.": "يلا نبدأ الجلسة اللي بعدها.",
   "With MEDQUEST open you hear these. With it closed, the device plays its own notification sound.": "و MEDQUEST مفتوح هتسمع الأصوات دي. وهو مقفول الجهاز بيطلع صوت إشعاراته هو.",
 };

@@ -4,6 +4,7 @@ import { bump } from "./achievements/engine.ts";
 import { readBank as readBooks } from "./qbook/bank.ts";
 import { rollDrink } from "./missions/missions.ts";
 import type { DrinkId } from "./wallet.ts";
+import { soon } from "./others.ts";
 
 export type Daily = { id: string; source: string; stem: string; choices: string[]; correct: number; explanation: string; highlights: string[] };
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -50,12 +51,15 @@ export function today(storage: Store, now = new Date()): { q: Daily; choice?: nu
   if (!all.length) return null;
   const kept = s?.day === day ? all.find((q) => q.id === s.id) : undefined;
   if (kept) return { q: kept, choice: Number.isInteger(s!.choice) ? s!.choice : undefined };
+  if (s?.day === day && s.choice !== undefined) return null; // answered on another device, from a book that is not on this one
   const q = all[hash(day) % all.length];
   try { storage.setItem(KEY, JSON.stringify({ day, id: q.id })); } catch { /* storage blocked */ }
   return { q };
 }
+export const answeredToday = (storage: Store, now = new Date()) => { const s = readSaved(storage); return s?.day === dayKey(now) && s.choice !== undefined; };
 export function answer(storage: Store, q: Daily, choice: number, now = new Date()) {
   try { storage.setItem(KEY, JSON.stringify({ day: dayKey(now), id: q.id, choice })); } catch { return; }
   bump(storage, "daily.answered");
   if (choice === q.correct) bump(storage, "daily.right");
+  soon();
 }

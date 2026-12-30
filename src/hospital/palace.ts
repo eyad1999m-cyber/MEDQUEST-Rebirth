@@ -18,7 +18,8 @@ export type Section = { name: string; en: string; where: string; color: string; 
 export type Review = Record<string, { due: number; interval: number }>;
 export type Palace = {
   id: string; subject: string; topic: string; title: string; room: DepartmentId; review: Review;
-  data: { intro: string; sections: Section[]; stations: Station[] };
+  /** props: furniture made for this palace; it holds no fact, so it always shows. */
+  data: { intro: string; props?: Sprite[]; sections: Section[]; stations: Station[] };
 };
 
 export const sectionOf = (p: Palace, n: number) => p.data.sections.find(s => n >= s.from && n <= s.to) ?? p.data.sections[0];

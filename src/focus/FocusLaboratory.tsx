@@ -20,7 +20,7 @@ import {
 } from "./samples";
 import { machineLayers } from "./calibration";
 import { lessonPage, listBooks, PAGE_READ, readPageSeen, type Book } from "../bookTopics";
-import { LAB_RUN, labRunKey, labStart, labSync, readLabRun, type LabStart, type LabSync } from "./labRun";
+import { breakRunKey, LAB_RUN, labRunKey, labStart, labSync, readBreakEnd, readLabRun, type LabStart, type LabSync } from "./labRun";
 import { roomStatusKey, SESSION_DONE } from "../cloud/requests";
 import { readSound, soundChanged, startAlarm, writeSound } from "../cloud/roomSound";
 import { PLAN_FOCUS, type PlanFocus } from "../planner/plan";
@@ -141,6 +141,10 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
   const timer = useTimer((phase, date) => {
     if (!phase) setPetHappy(Date.now());
     setRang(true); setTimeout(() => setRang(false), 6000); // flash the header clock so the student notices it finished
+    if (phase === 1 && !document.querySelector("[data-study-room]")) { // the open study room page tells it by itself
+      playNotice("break");
+      void showNote(tr("Break over"), tr("Time for the next session."), "lab-timer", "#focus-lab");
+    }
     if (phase === 1 && autoNext && valid && !pending && !localStorage.getItem(roomStatusKey)) setTimeout(start, 0); // not while in a study room: the room starts the next round
     if (!phase && session && openRef.current) {
       openBase.current += timerRef.current.total; // the block that just ran out (the set time first, then 30 minutes each); the set time passed: the student is still studying, so the timer goes on
@@ -176,6 +180,13 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
     breakStarted();
     return breakEnded;
   }, [onBreak]);
+  // Kept like a running session: for the device's notification, and so a refresh does not lose the break.
+  const savedBreak = useRef(readBreakEnd(localStorage)); // read before the effect below clears the key
+  useEffect(() => {
+    if (onBreak) localStorage.setItem(breakRunKey, String(Date.now() + timer.remaining));
+    else localStorage.removeItem(breakRunKey);
+    dispatchEvent(new Event(LAB_RUN));
+  }, [onBreak, timer.total]);
   // Topics are added in Professor AI while this stays mounted: reload them whenever the lab page shows.
   useEffect(() => { if (target) setBooks(listBooks()); }, [target]);
   useEffect(() => {
@@ -275,7 +286,7 @@ export function FocusLaboratory({ target }: { target: HTMLElement | null }) {
         localStorage.removeItem(labRunKey);
         window.dispatchEvent(new Event(SESSION_DONE));
       }
-    }
+    } else if (savedBreak.current > Date.now()) timer.start(savedBreak.current - Date.now(), 1);
     const onRoom = (e: Event) => {
       const { ms, session: s } = (e as CustomEvent<LabStart>).detail, cur = sessionRef.current, t = timerRef.current;
       // A room round gets a new id after the host resumes it, so another room round here is the same one or an old one: follow the room.

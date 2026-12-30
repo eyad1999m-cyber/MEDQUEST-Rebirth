@@ -23,6 +23,7 @@ const save = (s: Store, r: Rec) => {
   try { s.setItem(key, JSON.stringify(r)); } catch { /* storage blocked */ }
   if (typeof window !== "undefined") window.dispatchEvent(new Event("medquest:ach"));
 };
+export const writeRec = save;
 export function bump(s: Store | undefined, id: string, by = 1) { if (!s) return; const r = readRec(s); r.counts[id] = (r.counts[id] ?? 0) + by; save(s, r); }
 export function bumpMax(s: Store | undefined, id: string, v: number) { if (!s) return; const r = readRec(s); if (v > (r.counts[id] ?? 0)) { r.counts[id] = Math.floor(v); save(s, r); } }
 
