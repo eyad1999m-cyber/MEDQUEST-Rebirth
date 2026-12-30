@@ -73,8 +73,7 @@ details.lib-chapters[open] > summary::after { transform: rotate(180deg); }
 /* back board and the shadow it throws */
 .mq-cover::after { content: ""; position: absolute; inset: 0; border-radius: 2px 5px 5px 2px; background: var(--skin); transform: translateZ(calc(var(--d) * -1)); box-shadow: 10px 26px 34px -6px #000c, 0 6px 12px #0008; }
 .mq-cover b, .mq-cover span { color: #f2d694; background: var(--foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 -1px .5px #000a); }
-.mq-cover b { font: 700 calc(var(--w) * .135)/1.2 "Playfair Display", "Amiri Quran", serif; text-wrap: balance; }
-.mq-cover b[lang="ar"] { font-weight: 400; font-size: calc(var(--w) * .15); line-height: 1.5; }
+.mq-cover b { font: 700 calc(var(--w) * .135)/1.2 "Playfair Display", Tahoma, serif; text-wrap: balance; }
 .mq-cover > i { width: calc(var(--w) * .3); height: 1px; background: linear-gradient(90deg, transparent, #f7dc97, transparent); }
 .mq-cover span { background: none; -webkit-text-fill-color: currentColor; font: 600 calc(var(--w) * .07)/1.45 "Manrope Variable", Tahoma, sans-serif; letter-spacing: .02em; }
 @media (prefers-reduced-motion: reduce) { .mq-cover { transition: none; } }
