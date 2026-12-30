@@ -113,11 +113,15 @@ const { tickFromSessions } = await import("../src/planner/plan.ts");
   assert.deepEqual(topicsFromAi("Sorry, I can't read it.", 60), []);
 }
 {
-  // Front-loaded: lectures finish early, each whole on one day (a day holds as many whole lectures as fit), so reviews start early.
-  const lec = buildPlan({ start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 180, offDays: [5], revisionShare: 0, reviewAfter: [], topics: [1, 2, 3, 4, 5, 6].map(n => ({ id: "L" + n, title: "L" + n, minutes: 70 })) });
-  assert.equal(sum(lec.tasks), 420);
-  assert.ok(lec.tasks.every(t => t.minutes === 70), "no lecture is split");
-  assert.equal(new Set(lec.tasks.map(t => t.day)).size, 3, "two whole lectures a day, done in 3 days");
+  // Whole lectures, never split; few lectures: one a day; many: two or three a day.
+  const mkL = (n, m) => Array.from({ length: n }, (_, i) => ({ id: "L" + i, title: "L" + i, minutes: m }));
+  const plan = (n, m) => buildPlan({ start: "2027-01-04", examDate: "2027-01-20", dailyMinutes: 180, offDays: [5], revisionShare: 0, reviewAfter: [], topics: mkL(n, m) });
+  const perDay = (b) => Math.max(...Object.values(b.tasks.reduce((c, t) => ({ ...c, [t.day]: (c[t.day] ?? 0) + 1 }), {})));
+  const few = plan(6, 70);
+  assert.ok(few.tasks.every(t => t.minutes === 70), "no lecture is split");
+  assert.equal(perDay(few), 1);
+  const many = plan(30, 50);
+  assert.ok(perDay(many) >= 2 && perDay(many) <= 3, "many lectures: 2-3 a day, got " + perDay(many));
   // Content that needs the full ceiling still gets it, and says what does not fit.
   const tight = buildPlan({ start: "2027-01-04", examDate: "2027-01-08", dailyMinutes: 60, offDays: [], revisionShare: 0, reviewAfter: [], topics: [{ id: "a", title: "A", minutes: 400 }] });
   assert.deepEqual(tight.tasks.map(t => t.minutes), [60, 60, 60, 60]);

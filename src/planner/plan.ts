@@ -81,6 +81,8 @@ export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | 
   const newDays = learn.filter((_, i) => i % 7 !== 6 || learn.length < 7);
   // Walk day by day: place due reviews, then new study in the room left.
   let s = 0, left = study[0]?.minutes ?? 0;
+  // Few lectures: one a day. Many: two, up to three a day, so they still finish in time.
+  const perDay = Math.min(3, Math.max(1, Math.ceil(study.length / Math.max(1, newDays.length))));
   for (const day of learn) {
     for (const r of reviews.filter(r => r.from <= day && r.minutes > 0)) {
       const m = Math.min(r.minutes, room.get(day)!);
@@ -91,13 +93,13 @@ export function buildPlan(p: Pick<Plan, "start" | "examDate" | "dailyMinutes" | 
     }
     if (!newDays.includes(day)) continue;
     // Front-loaded: use the day's room so the lectures finish early and reviews start early.
-    let budget = room.get(day)!;
-    while (s < study.length && budget >= 1) {
+    let budget = room.get(day)!, started = 0;
+    while (s < study.length && budget >= 1 && started < perDay) {
       if (left === study[s].minutes && left > budget && left <= daily) break; // a lecture is not split over days: it waits for a day with room (only one longer than a whole day is split)
       const m = Math.min(left, budget);
       tasks.push({ id: newId("K-"), topicId: study[s].topicId, day, kind: "study", minutes: m });
       room.set(day, room.get(day)! - m);
-      budget -= m;
+      budget -= m; started++;
       left -= m;
       if (left <= 0) {
         const review = Math.max(10, Math.round(study[s].minutes * 0.1));
