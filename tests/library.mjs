@@ -20,3 +20,9 @@ assert.equal(readShelf(storage).b, undefined);
 store.set("medquest.library.v1", "{bad json");
 assert.deepEqual(readShelf(storage), {});
 console.log("Library shelves passed");
+
+// Every MEDQUEST book lists its topics, and marked questions never pass the total.
+const { topics } = await import("../src/library/medquestTopics.ts");
+const { readdirSync } = await import("node:fs");
+assert.deepEqual(Object.keys(topics).sort(), readdirSync(new URL("../public/library", import.meta.url)).filter((f) => f.endsWith(".pdf")).sort());
+for (const [title, all, red, yellow] of Object.values(topics).flat()) assert.ok(all > 0 && red + yellow <= all, title);

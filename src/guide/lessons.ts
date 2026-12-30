@@ -40,7 +40,7 @@ export const lessons: Record<string, Step[]> = {
       ["For a question book, the site reads the questions by itself. A question can be played in the games only if it has 4 choices or more and an answer.", "لو كتاب أسئلة، الموقع بيقرا الأسئلة لوحده. والسؤال بيدخل الألعاب لو ليه 4 اختيارات أو أكتر وليه إجابة."]]),
     stop("Library", [".lib-shelf", ".article"], ["Your shelf", "الرف بتاعك"], [
       ["Books are grouped by subject. Press a study book's name to open it in Professor AI.", "الكتب مترتبة بالمادة. اضغط على اسم كتاب المذاكرة يفتح في الأستاذ الذكي."],
-      ["Open a question book's row to see its chapters and how many questions each one has.", "افتح سطر كتاب الأسئلة تشوف فصوله وكل فصل فيه كام سؤال."],
+      ["Press a question book's name to pick a chapter and practise it. Open the row under it to see how many questions each chapter has.", "اضغط على اسم كتاب الأسئلة تختار فصل وتتدرب عليه. وافتح السطر اللي تحته تشوف كل فصل فيه كام سؤال."],
       ["Books live on this device only. On another phone or computer, upload them again.", "الكتب محفوظة على الجهاز ده بس. على موبايل أو كمبيوتر تاني ارفعها من جديد."]]),
   ],
   "Professor AI": [

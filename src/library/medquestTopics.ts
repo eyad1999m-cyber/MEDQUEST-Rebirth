@@ -1,0 +1,48 @@
+/** Topics of each MEDQUEST book as the app reads them out of the PDF, so students see them before downloading:
+ *  [title, questions, High yield, Repeated]. A new book: download it in the app and copy its counts here. */
+export const topics: Record<string, [title: string, all: number, red: number, yellow: number][]> = {
+  "end-obs-gyn.pdf": [
+    ["Vulva & VIN", 15, 2, 9],
+    ["Puerperium, postnatal care & puerperal sepsis", 14, 1, 2],
+    ["Contraception", 20, 1, 2],
+    ["Pelvic organ prolapse", 12, 0, 1],
+    ["Abnormal uterine bleeding (AUB/DUB) & PMS", 21, 0, 2],
+    ["Urinary incontinence & genital fistula", 9, 0, 3],
+    ["Diabetes, cardiac disease, vomiting & UTI with pregnancy", 20, 1, 5],
+    ["Rh incompatibility, DVT, CNS disorders & anemia with pregnancy", 16, 0, 6],
+    ["Preterm & post-term labor, macrosomia, shoulder dystocia", 11, 2, 1],
+    ["Fetal well-being, asphyxia, IUGR & IUFD", 15, 1, 1],
+    ["PROM, amniotic fluid disorders & fetal birth injuries", 10, 1, 4],
+    ["Endometrial hyperplasia & carcinoma", 17, 2, 4],
+    ["CIN & cancer cervix", 29, 2, 5],
+    ["Ovarian tumors", 41, 3, 8],
+    ["Lower genital tract infections", 15, 1, 4],
+    ["PID & sexually transmitted diseases", 13, 1, 2],
+    ["Multifetal pregnancy", 15, 0, 4],
+    ["Induction of labor, cesarean section & episiotomy", 31, 1, 9],
+    ["Hypertensive disorders with pregnancy", 24, 2, 4],
+    ["Antepartum hemorrhage", 23, 1, 11]
+  ],
+  "expected-obs-gyn.pdf": [
+    ["Vulva & VIN", 11, 2, 9],
+    ["Puerperium, postnatal care & puerperal sepsis", 3, 1, 2],
+    ["Contraception", 3, 1, 2],
+    ["Pelvic organ prolapse", 1, 0, 1],
+    ["Abnormal uterine bleeding (AUB/DUB) & PMS", 2, 0, 2],
+    ["Urinary incontinence & genital fistula", 3, 0, 3],
+    ["Diabetes, cardiac disease, vomiting & UTI with pregnancy", 6, 1, 5],
+    ["Rh incompatibility, DVT, CNS disorders & anemia with pregnancy", 6, 0, 6],
+    ["Preterm & post-term labor, macrosomia, shoulder dystocia", 3, 2, 1],
+    ["Fetal well-being, asphyxia, IUGR & IUFD", 2, 1, 1],
+    ["PROM, amniotic fluid disorders & fetal birth injuries", 5, 1, 4],
+    ["Endometrial hyperplasia & carcinoma", 6, 2, 4],
+    ["CIN & cancer cervix", 7, 2, 5],
+    ["Ovarian tumors", 11, 3, 8],
+    ["Lower genital tract infections", 5, 1, 4],
+    ["PID & sexually transmitted diseases", 3, 1, 2],
+    ["Multifetal pregnancy", 4, 0, 4],
+    ["Induction of labor, cesarean section & episiotomy", 10, 1, 9],
+    ["Hypertensive disorders with pregnancy", 6, 2, 4],
+    ["Antepartum hemorrhage", 12, 1, 11]
+  ],
+};

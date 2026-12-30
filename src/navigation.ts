@@ -63,3 +63,5 @@ export const href = (page: string) =>
 export const INVENTORY_TAB = "medquest:inventorytab";
 /** Session key: set to "questions" before opening the Library to land on Question books. */
 export const LIBRARY_SHELF = "medquest:libraryshelf";
+/** Session key: set to a question book's file id before opening Practice to land on its chapters. */
+export const PRACTICE_BOOK = "medquest:practicebook";
