@@ -15,6 +15,8 @@ import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, warmOcr, type OcrWord } from "./ocr";
 import { languages, translateArea } from "./service";
 import { shrinkImage } from "../practice/cardImage";
+import { picturesIn } from "./pictures";
+import { linkTo, newId as infoId, putSaved } from "../infographics/store";
 import { loadPiper, piperReady, piperSay } from "./piper";
 import { closedArea, curvePath, inside, levelled, nibPath, pressed, ruled, shapePoints, shapes, smoothing, steady, type Pt } from "./inkPath";
 import { effect, writing } from "./penSound";
@@ -166,7 +168,7 @@ const kinds: [Chip, string][] = [["highlight", "Highlights"], ["note", "Notes"],
 
 type Open = { id: string; name: string; doc: PDFDocumentProxy };
 type Part = { page: number; rect: Rect };
-type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number; image?: string; more?: Part[] /* an area box that began on an earlier page */ };
+type Selection = { text: string; rects: Rect[]; page: number; x: number; y: number; image?: string; more?: Part[] /* an area box that began on an earlier page */; picture?: boolean /* a tapped picture of the page */ };
 type TopicDraft = { title: string; from: string; to: string };
 const noDraft: TopicDraft = { title: "", from: "", to: "" };
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
@@ -426,6 +428,7 @@ export default function Reader({
     [dims, setDims] = useState<[number, number][]>([]), // every page's size at zoom 1, read in the background
     [notice, setNotice] = useState(""),
     [pending, setPending] = useState<{ side: "front" | "back"; text: string; page: number; image?: string } | null>(null), // half-made flashcard
+    [nbDrop, setNbDrop] = useState<File | null>(null), // a lifted picture on its way to the notebook
     [cardPick, setCardPick] = useState(false), // the popup's Flashcard button is open (Front / Back)
     [newDeck, setNewDeck] = useState(false), // typing a new deck name instead of picking one
     [homeTip, setHomeTip] = useState(false),
@@ -1625,16 +1628,66 @@ export default function Reader({
   }
   const picDrag = useRef<{ id: string; mode: "move" | "size"; from: [number, number]; orig: [[number, number], [number, number]]; n: number; moved: boolean } | null>(null);
   /** Puts an uploaded picture in the middle of the current page, ready to move and resize. */
-  async function addPicture(file: File) {
+  /** A tap on one of the page's own pictures lifts it, with what can be done with it underneath. */
+  async function liftPicture(e: React.MouseEvent) {
+    const el = e.target as Element, s = el.closest<HTMLElement>(".sheet");
+    if (!file || !s || draw || area || picking || selection || el.closest("button, a, input, .sel-pop, .textLayer span, path.marker, .cover-x") || getSelection()?.toString()) return;
+    const n = Number(s.dataset.page), b = s.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+    const pdf = await file.doc.getPage(n), view = pdf.getViewport({ scale: 1 }), { OPS } = await pdfjs();
+    const r = picturesIn(await pdf.getOperatorList(), OPS, view.transform, view.width, view.height).filter(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    const c = s.querySelector("canvas");
+    if (!r || !c) return;
+    const out = document.createElement("canvas");
+    out.width = Math.round(r.w * c.width); out.height = Math.round(r.h * c.height);
+    out.getContext("2d")!.drawImage(c, r.x * c.width, r.y * c.height, out.width, out.height, 0, 0, out.width, out.height);
+    const w = s.clientWidth, h = s.clientHeight;
+    setCardPick(false);
+    setSelection({ text: `Picture on page ${n}`, page: n, rects: [r], picture: true, image: out.toDataURL("image/jpeg", 0.9).split(",")[1], x: Math.max(8, Math.min((r.x + r.w / 2) * w - 145, w - 290)), y: (r.y + r.h) * h + 8 });
+  }
+  const pictureBlob = async (jpeg: string) => (await fetch("data:image/jpeg;base64," + jpeg)).blob();
+  async function toNotebook(jpeg: string) {
+    setNbDrop(new File([await pictureBlob(jpeg)], "picture.jpg", { type: "image/jpeg" }));
+    clearSelection(); openBook();
+  }
+  async function toInfographic(jpeg: string, n: number) {
+    const topic = topicAt(topics, n), title = topic?.title ?? `Page ${n}`;
+    try {
+      await putSaved({ id: infoId(), title: title.slice(0, 120), image: await pictureBlob(jpeg), added: Date.now(), link: book && topic ? linkTo(book, topic) : undefined });
+      setNotice(`${i18n("Saved in Infographics:")} ${title}`);
+    } catch { setNotice("Could not save: the browser storage may be full or blocked."); }
+    clearSelection();
+  }
+  /** A picture dragged in from another app lands where it was let go. */
+  function dropPicture(e: React.DragEvent) {
+    const d = e.dataTransfer, f = [...d.files].find(f => f.type.startsWith("image/")), s = (e.target as Element).closest<HTMLElement>(".sheet");
+    if (!file || (!f && !d.types.includes("text/uri-list"))) return;
+    e.preventDefault();
+    if (!f) return setNotice(i18n("That page gave only a link. Copy the picture, then press Paste a picture."));
+    if (!s) return;
+    const b = s.getBoundingClientRect();
+    if (taken !== "image") take("image");
+    void addPicture(f, { n: Number(s.dataset.page), x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height });
+  }
+  async function pastePicture() {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find(t => t.startsWith("image/"));
+        if (type) return void addPicture(new File([await item.getType(type)], "pasted", { type }));
+      }
+    } catch { /* not allowed, or nothing readable */ }
+    setNotice(i18n("No picture to paste. Copy one first."));
+  }
+  async function addPicture(file: File, at?: { n: number; x: number; y: number }) {
     if (!file || !file.type.startsWith("image/") || !file.size || !fileRef()) return;
     try {
       const src = await shrinkImage(file, 1000, 0.75), img = new Image();
       await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("Not a picture")); img.src = src; });
-      const k = aspect(page), w = 0.4, h = Math.min(0.6 / k, (w * img.height) / img.width / k); // as page shares
+      const n = at?.n ?? page, k = aspect(n), w = 0.4, h = Math.min(0.6 / k, (w * img.height) / img.width / k); // as page shares
       // centre it in the part of the page that is on screen
-      const sh = sheetAt(page)?.getBoundingClientRect(), sr = scroller.current?.getBoundingClientRect();
+      const sh = sheetAt(n)?.getBoundingClientRect(), sr = scroller.current?.getBoundingClientRect();
       const cy = sh && sr ? Math.min(1 - h / 2, Math.max(h / 2, ((Math.max(sh.top, sr.top) + Math.min(sh.bottom, sr.bottom)) / 2 - sh.top) / sh.height)) : 0.5;
-      const a: Drawing = { ...base(), kind: "drawing", tool: "image", color: "#fff", width: 0, src, points: [[0.5 - w / 2, cy - h / 2], [0.5 + w / 2, cy + h / 2]] };
+      const cx = at ? Math.min(1 - w / 2, Math.max(w / 2, at.x)) : 0.5, my = at ? Math.min(1 - h / 2, Math.max(h / 2, at.y)) : cy;
+      const a: Drawing = { ...base(), page: n, kind: "drawing", tool: "image", color: "#fff", width: 0, src, points: [[cx - w / 2, my - h / 2], [cx + w / 2, my + h / 2]] };
       save(a); setPic(a.id); setTool("image"); setSheet("");
     } catch { setNotice("That file is not a picture the browser can open."); }
   }
@@ -1677,7 +1730,7 @@ export default function Reader({
   async function cardSide(side: "front" | "back") {
     if (!selection || !file) return;
     // An area goes on the card as its words, so they can be highlighted and edited. Its picture only when it holds none (a diagram).
-    const words = selection.image ? await textOf(selection.page, { rect: selection.rects[0], image: selection.image, more: selection.more }).catch(() => "") : selection.text;
+    const words = selection.picture ? "" : selection.image ? await textOf(selection.page, { rect: selection.rects[0], image: selection.image, more: selection.more }).catch(() => "") : selection.text;
     const half = { side, text: words, page: selection.page, image: words || !selection.image ? undefined : await shrinkImage("data:image/jpeg;base64," + selection.image) };
     if (!pending || pending.side === side) {
       if (!pending) setNewDeck(false);
@@ -1875,6 +1928,7 @@ export default function Reader({
                 {([["takePen", "Pick up pen strokes", "Pens and shapes"], ["takeMark", "Pick up highlighter strokes", "Highlighter and covers"], ["takeBox", "Pick up boxes", "Typed text and pictures"]] as const).map(([k, l, tip]) => (
                   <label key={k} className="pen-row"><RowDemo kind="grab" icon={{ takePen: PenLine, takeMark: Highlighter, takeBox: Type }[k]} /><span>{i18n(l)}<small>{i18n(tip)}</small></span><input type="checkbox" className={"switch " + k} checked={pen[k]} onChange={() => setPen({ ...pen, [k]: !pen[k] })} /></label>))}</>}
               {sheet === "image" && <label className="upload-pic"><ImagePlus /> {i18n("Add a picture to the page")}<input type="file" accept="image/*" aria-label={i18n("Add a picture to the page")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>}
+              {sheet === "image" && <button className="upload-pic" onClick={() => void pastePicture()}><Copy /> {i18n("Paste a picture")}</button>}
               {sheet === "erase" && (
                 <div className="pen-modes">
                   {([["Whole", false, "Removes the whole stroke you touch"], ["Partial", true, "Cuts out only the part you touch"]] as const).map(([l, part, tip]) => (
@@ -2063,6 +2117,7 @@ export default function Reader({
         </div>}
         {popped && (() => { const Icon = bar.find(([t]) => t === popped.tool)![2]; return <span key={popped.k} className="tool-pop" aria-hidden="true" onAnimationEnd={() => setPopped(null)}><Icon /></span>; })()}
         <div className="reader-scroll" ref={scroller} data-words={picking || undefined} data-finger={pen.finger || undefined} onPointerUp={() => setTimeout(captureSelection)} onKeyUp={captureSelection}
+          onClick={e => void liftPicture(e)} onDragOver={e => e.preventDefault()} onDrop={dropPicture}
           onPointerDownCapture={stylusDown} onPointerDown={e => { if (selection && !(e.target as HTMLElement).closest(".sel-pop")) setSelection(null);
             const words = !draw && !area && (e.target as Element).matches("path.marker") && (e.target as Element).closest(".sheet")?.querySelector<HTMLElement>(".textLayer");
             if (words) startSelect(e, words); }}>
@@ -2096,6 +2151,7 @@ export default function Reader({
             const here = onSheet(n);
             return (
               <div {...sheet} key={n}>
+                {selection?.picture && selection.page === n && <div className="pic-frame" style={{ left: `${selection.rects[0].x * 100}%`, top: `${selection.rects[0].y * 100}%`, width: `${selection.rects[0].w * 100}%`, height: `${selection.rects[0].h * 100}%` }} aria-hidden="true" />}
                 {lectures.map((l, k) => markPage("s", l) === n && <div key={"s" + k} className="race-line start" style={atLine(markKey("s", l))} aria-hidden="true"><span><FlagTriangleRight /><small>{i18n("Start")}</small><b dir="auto">{l.title}</b></span></div>)}
                 {lectures.map((l, k) => { const key = `${file?.id}|${l.to}|${l.title}`; return markPage("f", l) === n && !(l.done && crossed.includes(key)) && <div key={"f" + k} className={"race-line finish" + (party?.key === key ? " crossed" : "") + (unread(l) ? " locked" : "")} style={atLine(markKey("f", l), clash(markKey("f", l)) ? 40 : 19)}><button type="button" onClick={e => {
                   const fresh = lectureMarks(file?.id), now = fresh.find(o => o.title === l.title && o.to === l.to) ?? l, left = unread(now, fresh);
@@ -2208,6 +2264,15 @@ export default function Reader({
             {selection?.page === n && (
               <div className="sel-pop" style={{ left: selection.x, top: selection.y }} role="dialog" aria-label={i18n("Selected text")}>
                 {lecture(selection.page) && <small className="sel-lecture" dir="auto"><ListTree /> {lecture(selection.page)}</small>}
+                {selection.picture ? <div className="row">
+                  <button className="cat" onClick={() => void toNotebook(selection.image!)}><NotebookPen /> {i18n("Notebook")}</button>
+                  <button className="cat" onClick={() => void toInfographic(selection.image!, selection.page)}><ImagePlus /> {i18n("Infographic")}</button>
+                  {pending ? <button className="cat card-go" onClick={() => cardSide(pending.side === "front" ? "back" : "front")}><SquareStack /> Save as card {pending.side === "front" ? "back" : "front"}</button>
+                    : cardPick ? <><button className="cat card-go" onClick={() => cardSide("front")}><SquareStack /> {i18n("Front")}</button><button className="cat card-go" onClick={() => cardSide("back")}><SquareStack /> {i18n("Back")}</button></>
+                    : <button className="cat" onClick={() => setCardPick(true)}><SquareStack /> {i18n("Flashcard")}</button>}
+                  <button className="cat" onClick={() => copyPicture(selection.image!)}><Copy /> {i18n("Copy picture")}</button>
+                  <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {i18n("Explain")}</button>
+                </div> : <>
                 <div className="row">
                   <button className="primary" onClick={() => send("Explain", "selection", [{ text: selection.text, page: selection.page, image: selection.image }])}><Sparkles /> {i18n("Explain")}</button>
                   <button title={selection.image ? "Select text to translate it (an area has no text)" : "Translate here, over the page"} disabled={!!selection.image}
@@ -2244,6 +2309,7 @@ export default function Reader({
                   )}
                   <button className="cat" onClick={() => { setTopicDraft({ title: selection.text.slice(0, 120), from: String(selection.page), to: "" }); setPanel("topics"); clearSelection(); }}><ListTree /> {i18n("Topic")}</button>
                 </div>
+                </>}
               </div>
             )}
               </div>
@@ -2410,7 +2476,7 @@ export default function Reader({
           </aside>
         )}
         {inkPage && file && <Notebook key={inkPage.id} pages={inkNotes.filter(x => x.page === inkPage.page)} start={inkPage} fresh={freshInk} save={a => save(a, false)} remove={id => { remove(id); setNotice(i18n("Notebook page deleted. Undo at the top brings it back.")); }}
-          close={() => setInkPage(null)} draw={noteLine} pen={pen} using={{ tool: draw ? tool : "pen", color: ink, width: penW }} take={take} />}
+          close={() => setInkPage(null)} draw={noteLine} pen={pen} using={{ tool: draw ? tool : "pen", color: ink, width: penW }} take={take} incoming={nbDrop} taken={() => setNbDrop(null)} />}
         {panel === "list" && (
           <aside className="reader-panel">
             <div className="split"><h3>{i18n("Annotations")}</h3><button title={i18n("Close")} onClick={() => setPanel("")}><X /></button></div>

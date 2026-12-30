@@ -861,3 +861,5 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 @keyframes race-pop { from { transform: scale(.3); opacity: 0; } }
 @keyframes race-leave { 85% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .race-line.crossed *, .race-line.crossed::before, .race-line.crossed::after, .race-done .garland, .race-done > div { animation: none; } .race-line.crossed { opacity: 0; } }
+.pic-frame { position: absolute; z-index: 4; border: 3px solid #7047cf; border-radius: 8px; box-shadow: 0 0 0 6px #7047cf33, 0 12px 30px #0005; pointer-events: none; }
+button.upload-pic { cursor: pointer; }

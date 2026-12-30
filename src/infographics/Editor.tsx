@@ -277,7 +277,8 @@ export default function Editor({ done, load, replace }: { done: (m: Made) => voi
   );
 
   return (
-    <section ref={stage} className={"ig-step ig-editor" + (full ? " full" : "")}>
+    <section ref={stage} className={"ig-step ig-editor" + (full ? " full" : "")} onDragOver={e => e.preventDefault()}
+      onDrop={e => { e.preventDefault(); if (!replace) void add([...e.dataTransfer.files]); }}>
       <h3>{replace ? tr("Edit infographic") : <><span>4</span> {tr("Or make your own: pictures, highlights and text")}</>}</h3>
       <div className="ig-actions">
         {!replace && <label className="ig-pick"><ImagePlus /> {items.some(i => i.kind === "image") ? "Change picture" : "Add picture"}

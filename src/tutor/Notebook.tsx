@@ -29,7 +29,8 @@ export function NotePaper({ ink, pics, draw, id }: { ink: InkLine[]; pics?: Pic[
   </>;
 }
 
-export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, using, take }: {
+export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, using, take, incoming, taken }: {
+  incoming?: File | null; taken?: () => void;
   pages: Note[]; start: Note; fresh: () => Note; save: (n: Note) => void; remove: (id: string) => void; close: () => void;
   draw: Draw; pen: { style: string; feel: number; smooth: number; steady: number; ruler: boolean; opacity: number; size: number; finger: boolean; hl: string; hlW: number; hlStyle: string; hlOp: number };
   /** The tool of the reader's top bar: the notebook writes with the same pen, highlighter and eraser. */
@@ -63,6 +64,7 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
     if (!rubbed.current) { rubbed.current = true; past.current.push(all); }
     now.current = { ...now.current, ink: left }; setNote(now.current);
   }
+  useEffect(() => { if (incoming) { taken?.(); void addPicture(incoming); } }, [incoming]); // eslint-disable-line react-hooks/exhaustive-deps
   async function addPicture(file: File) {
     try {
       const src = await shrinkImage(file, 1000, 0.75), img = new Image();
@@ -133,7 +135,8 @@ export function Notebook({ pages, start, fresh, save, remove, close, draw, pen, 
   const written = useMemo(() => <NotePaper ink={ink} pics={note.pics} draw={draw} id={note.id} />, [note.ink, note.pics, note.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <aside className="notebook" aria-label={tr("Study notebook")}>
+    <aside className="notebook" aria-label={tr("Study notebook")} onDragOver={e => e.preventDefault()}
+      onDrop={e => { const f = [...e.dataTransfer.files].find(f => f.type.startsWith("image/")); e.preventDefault(); if (f) void addPicture(f); }}>
       <h3 className="nb-of">{trf("Notebook of page {n}", { n: note.page })}</h3>
       <div className="nb-top">
         <button aria-label={tr("Previous page")} title={tr("Previous page")} disabled={here < 1} onClick={() => turn(here - 1)}><ChevronLeft /></button>
