@@ -8,8 +8,8 @@ export type OurBook = { slug: string; version: number; id: string; name: string;
 const made = Date.UTC(2026, 11, 30);
 const nahda = "End Obs & Gyn: All Questions for Nahda", expected = "توقعات MEDQUEST على الـ End نسا من أسئلة السنين السابقة";
 export const ourBooks: OurBook[] = [
-  { slug: "end-obs-gyn", version: 2, id: `${nahda}.pdf:3518855:${made}`, name: nahda, cover: ["End Obs & Gyn", "All questions"], subject: "Obs & Gyn" },
-  { slug: "expected-obs-gyn", version: 2, id: `${expected}.pdf:1253517:${made}`, name: expected, cover: ["Expected Questions", "End Obs & Gyn"], subject: "Obs & Gyn · Expected", wine: true },
+  { slug: "end-obs-gyn", version: 3, id: `${nahda}.pdf:3518855:${made}`, name: nahda, cover: ["End Obs & Gyn", "All questions"], subject: "Obs & Gyn" },
+  { slug: "expected-obs-gyn", version: 3, id: `${expected}.pdf:1253517:${made}`, name: expected, cover: ["Expected Questions", "End Obs & Gyn"], subject: "Obs & Gyn · Expected", wine: true },
 ];
 
 /** Fetches a book's questions and saves them on this device; false when there is no room. The version is in the file's name, so no cache can answer with an older edition. */
