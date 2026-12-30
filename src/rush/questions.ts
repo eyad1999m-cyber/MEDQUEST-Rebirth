@@ -16,9 +16,9 @@ if(typeof window!=='undefined'){loadBooks();window.addEventListener(QBANK_EVENT,
 export function question(id:string):LectureMCQ|null{
 const [lecture,passage]=id.split(':'),j=Number(passage?.replace('sample-','')),row=bank[lecture]?.[j]
 if(!row)return null
-const [stem,a,b,c,d,explanation]=row,correct=Math.floor(Math.random()*4) as LectureMCQ['correct'],choices:[string,string,string,string]=[a,b,c,d]
+const [stem,a,b,c,d,explanation,mark]=row,correct=Math.floor(Math.random()*4) as LectureMCQ['correct'],choices:[string,string,string,string]=[a,b,c,d]
 ;[choices[correct],choices[0]]=[choices[0],choices[correct]]
-return {stem,choices,correct,explanation,citations:[{lectureId:lecture,passageId:passage}]}
+return {stem,choices,correct,explanation,mark,citations:[{lectureId:lecture,passageId:passage}]}
 }
 /** book: lecture after lecture, as printed. random: all shuffled. Left out: lectures take turns, long books start at a random spot. */
 export type Order='book'|'random'
@@ -31,9 +31,9 @@ if(order==='random')for(let i=rows.length-1;i>0;i--){const k=Math.floor(Math.ran
 if(!order&&rows.length>16)rows.push(...rows.splice(0,Math.floor(Math.random()*rows.length)))
 if(!rows.length)return []
 return Array.from({length:count},(_,i)=>{
-const {id,j,row:[stem,a,b,c,d,explanation]}=rows[i%rows.length]
+const {id,j,row:[stem,a,b,c,d,explanation,mark]}=rows[i%rows.length]
 const correct=Math.floor(Math.random()*4) as LectureMCQ['correct'],choices:[string,string,string,string]=[a,b,c,d]
 ;[choices[correct],choices[0]]=[choices[0],choices[correct]]
-return {stem,choices,correct,explanation,citations:[{lectureId:id,passageId:'sample-'+j}]}
+return {stem,choices,correct,explanation,mark,citations:[{lectureId:id,passageId:'sample-'+j}]}
 })
 }}

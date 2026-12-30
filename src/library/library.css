@@ -54,3 +54,31 @@ details.lib-chapters[open] > summary::after { transform: rotate(180deg); }
 .qb-bar { height: 4px; border-radius: 4px; background: rgb(var(--veil) / .08); overflow: hidden; }
 .qb-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f5c76a, #00d9ff); }
 .lib-map:hover, .lib-map:focus-visible { color: var(--cyan); }
+
+/* MEDQUEST Books: ready-made books to download */
+.lib-tabs { flex-wrap: wrap; }
+.mq-books { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 14px; }
+.mq-books > p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14px; }
+.mq-book { display: flex; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: rgb(var(--s1) / .55); }
+.mq-cover { --k: #38bdf8; flex: none; box-sizing: border-box; width: 88px; height: 122px; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 8px 10px 16px; border: 1px solid color-mix(in srgb, var(--k) 45%, var(--line)); border-radius: 6px 12px 12px 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--k) 60%, transparent) 0 7px, transparent 7px), linear-gradient(150deg, color-mix(in srgb, var(--k) 34%, transparent), color-mix(in srgb, var(--k) 8%, transparent)); box-shadow: 0 14px 26px -16px var(--k); }
+.mq-cover.gold { --k: #f5c542; }
+.mq-cover b { font-size: 17px; line-height: 1.2; }
+.mq-cover span { font-size: 11px; color: var(--muted); }
+.mq-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mq-info h3 { margin: 0 0 2px; font-size: 16px; line-height: 1.4; }
+.mq-info small { color: var(--muted); font-size: 13px; }
+.mq-bar { display: flex; gap: 3px; height: 6px; margin: 11px 0 8px; }
+.mq-bar i { border-radius: 9px; }
+.mq-key { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 12px; }
+.mq-key i { display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 50%; }
+.mq-books .red { background: #ff6b6b; }
+.mq-books .yellow { background: #f5c542; }
+.mq-books .plain { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.mq-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 13px; }
+.mq-foot button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; font-weight: 700; }
+.mq-foot button.main { border-color: transparent; background: var(--cyan); color: #04121f; }
+.mq-foot button:disabled { opacity: .6; }
+.mq-foot svg { width: 15px; height: 15px; }
+.mq-saved { display: inline-flex; align-items: center; gap: 5px; color: var(--mint); font-size: 12px; font-weight: 700; }
+.mq-info [role="alert"] { margin: 8px 0 0; color: #ff8a8a; font-size: 13px; }

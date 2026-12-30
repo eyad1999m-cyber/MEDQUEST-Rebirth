@@ -24,6 +24,7 @@ import { AudioBus } from "./audio";
 import { render } from "./render";
 import { rearStates, type RearState } from "../sprites/deskRush";
 import type { Character } from "../sprites/engine";
+import MarkStrip from "../qbook/MarkStrip";
 import "./rush.css";
 import { Portrait } from "../avatar/Portrait";
 import { loadLook } from "../avatar/colors";
@@ -383,7 +384,8 @@ function Game({ exit }: { exit: () => void }) {
           ) : (
             <>
               {g.laneMode && p === "running" && g.z >= trackRules.laneQuestionAt && g.deck[g.index] && (
-                <div className="lane-question" role="status">
+                <div className={"lane-question" + (g.deck[g.index].mark ? " marked " + g.deck[g.index].mark!.level : "")} role="status">
+                  <MarkStrip mark={g.deck[g.index].mark} />
                   <small>{trf("Question {i} / {count} · steer into the right answer", { i: g.index + 1, count })}</small>
                   <h2>{g.deck[g.index].stem}</h2>
                 </div>
@@ -402,7 +404,7 @@ function Game({ exit }: { exit: () => void }) {
               {(g.paused ||
                 ["ready", "question", "feedback", "results"].includes(p)) && (
                 <div className="veil">
-                  <article key={g.paused ? "paused" : p}>
+                  <article key={g.paused ? "paused" : p} className={!g.paused && p === "question" && q.mark ? "marked " + q.mark.level : undefined}>
                     {g.paused ? (
                       <>
                         <h2>{tr("Paused")}</h2>
@@ -439,6 +441,7 @@ function Game({ exit }: { exit: () => void }) {
                       </>
                     ) : p === "question" ? (
                       <>
+                        <MarkStrip mark={q.mark} />
                         <div className="split">
                           <small className="cyan">
                             {trf("Question gate {i} / {count}", { i: g.index + 1, count })}
@@ -471,7 +474,7 @@ function Game({ exit }: { exit: () => void }) {
                               : tr("One heart lost")}
                         </small>
                         <h2>{q.choices[q.correct]}</h2>
-                        <p>{q.explanation}</p>
+                        <p className="q-why">{q.explanation}</p>
                         <p>{source(g.index - 1)}</p>
                         <button className="action" onClick={() => g.next()}>
                           {!g.lives || g.index === count
@@ -527,7 +530,7 @@ function Game({ exit }: { exit: () => void }) {
                                 <b>{t.stem}</b>
                                 <p>{tr("Your answer")} · {t.choices[a]}</p>
                                 <b className="cyan">{t.choices[t.correct]}</b>
-                                <p>
+                                <p className="q-why">
                                   {t.explanation} · {source(i)}
                                 </p>
                               </div>

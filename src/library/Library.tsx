@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, FileQuestion, Network, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Download, FileQuestion, Network, Plus, Trash2 } from "lucide-react";
 import { listFiles, loadFile, saveFile, type FileInfo } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
 import { dropQuestions, READER, readBank, scanQuestions, QBANK_EVENT, toRow } from "../qbook/bank";
+import MedquestBooks from "./MedquestBooks";
 import { bySubject, OPEN_BOOK, readShelf, shelve, unshelve, type Shelf } from "./shelf";
 import "./library.css";
 import { bump } from "../achievements/engine.ts";
@@ -14,6 +15,7 @@ const size = (n: number) => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " 
 
 export default function Library() {
   const [shelf, setShelf] = useState<Shelf>(() => sessionStorage.getItem(LIBRARY_SHELF) === "questions" ? "questions" : "study"),
+    [ours, setOurs] = useState(false), // the MEDQUEST Books tab
     [files, setFiles] = useState<FileInfo[]>([]),
     [entries, setEntries] = useState(() => readShelf(localStorage)),
     [subject, setSubject] = useState(""),
@@ -26,7 +28,7 @@ export default function Library() {
   useEffect(refresh, []);
   useEffect(() => sessionStorage.removeItem(LIBRARY_SHELF), []);
   const [bank, setBank] = useState(() => readBank());
-  useEffect(() => { const on = () => setBank(readBank()); window.addEventListener(QBANK_EVENT, on); return () => window.removeEventListener(QBANK_EVENT, on); }, []);
+  useEffect(() => { const on = () => { setBank(readBank()); refresh(); }; window.addEventListener(QBANK_EVENT, on); return () => window.removeEventListener(QBANK_EVENT, on); }, []);
   // Question books shelved before questions were read, whose reading failed, or read by an older parser: read them once now.
   const tried = useRef(new Set<string>());
   useEffect(() => {
@@ -70,9 +72,11 @@ export default function Library() {
     <article className="library">
       <div className="lib-tabs" role="tablist">
         {shelves.map(([k, label, Icon]) => (
-          <button key={k} role="tab" aria-selected={shelf === k} onClick={() => { setShelf(k); setNotice(""); }}><Icon /> {label}</button>
+          <button key={k} role="tab" aria-selected={!ours && shelf === k} onClick={() => { setOurs(false); setShelf(k); setNotice(""); }}><Icon /> {label}</button>
         ))}
+        <button role="tab" aria-selected={ours} onClick={() => setOurs(true)}><Download /> {tr("MEDQUEST Books")}</button>
       </div>
+      {ours ? <MedquestBooks files={files} entries={entries} open={open} saved={refresh} /> : <>
       <form className="lib-add" onSubmit={add}>
         <h3><Plus /> Add {shelf === "study" ? "study" : "question"} books</h3>
         <label>{tr("Subject")}
@@ -121,6 +125,7 @@ export default function Library() {
           </details>
         ))}
       </section>
+      </>}
     </article>
   );
 }

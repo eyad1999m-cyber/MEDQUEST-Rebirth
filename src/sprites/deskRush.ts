@@ -1,4 +1,5 @@
 import type { Variant } from "./engine";
+import type { Mark } from "../qbook/parse";
 export const rearStates = [
   "Rear Idle",
   "Rear Run",
@@ -27,6 +28,8 @@ export type LectureMCQ = {
   choices: readonly [string, string, string, string];
   correct: 0 | 1 | 2 | 3;
   explanation: string;
+  /** Highlighted in the question book: it came in past exams. */
+  mark?: Mark;
   citations: readonly [Citation, ...Citation[]];
 };
 export interface LectureProvider {

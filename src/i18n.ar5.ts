@@ -405,4 +405,11 @@ export const ar5: Record<string, string> = {
   "Choose who sees each part of your profile. Your student card (name, Player ID, year, university, doctor) stays visible so classmates can find you.": "اختار مين يشوف كل جزء من ملفك. كارت الطالب (الاسم ورقم اللاعب والسنة والجامعة والدكتور) بيفضل ظاهر عشان زمايلك يلاقوك.",
   Buy: "اشتري", drinks: "مشروبات", LV: "م", "just now": "دلوقتي", yesterday: "امبارح", "defeated a first monster": "هزم أول وحش",
   "Your level is": "مستواك",
+  // Questions highlighted in the question book
+  "High yield": "مهم", Repeated: "متكرر", "Seen once": "جه مرة واحدة", "Seen {n} times": "جه {n} مرات", "Estimated chance {n}%": "احتمال تقريبي {n}%",
+  // Library: books MEDQUEST provides
+  "MEDQUEST Books": "كتب MEDQUEST", "Ready-made books for every student. Download one and it goes to its own shelf, ready for Practice and the games.": "كتب جاهزة لكل الطلبة. حمّل الكتاب ينزل على الرف بتاعه، جاهز للتدريب والألعاب.",
+  "{n} questions · {c} topics": "{n} سؤال · {c} موضوع", "{n} High yield": "{n} مهم", "{n} Repeated": "{n} متكرر", "{n} Normal": "{n} عادي",
+  Download: "حمّل", "Downloading…": "بيتحمّل…", "Saved on this device": "متخزن على الجهاز",
+  "Could not download. Check the internet and the free space on this device, then try again.": "التحميل ما كملش. اتأكد من النت ومن المساحة على الجهاز، وجرّب تاني.",
 };

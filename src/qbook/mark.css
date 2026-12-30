@@ -1,0 +1,21 @@
+/* Questions highlighted in the question book. --edge is the padding of the card the strip sits in. */
+.mark-strip, .marked { --mark: #ff6b6b; }
+.mark-strip.yellow, .marked.yellow { --mark: #f5c542; }
+:root[data-theme="light"] :is(.mark-strip, .marked) { --mark: #cf3636; }
+:root[data-theme="light"] :is(.mark-strip, .marked).yellow { --mark: #b98200; }
+.mark-strip { --edge: 20px; display: flex; align-items: center; gap: 13px; margin: calc(-1 * var(--edge)) calc(-1 * var(--edge)) 16px; padding: 12px 18px; text-align: start; color: var(--text);
+  border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; border-bottom: 1px solid color-mix(in srgb, var(--mark) 35%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--mark) 32%, transparent), color-mix(in srgb, var(--mark) 9%, transparent)); }
+.mark-name { flex: 1; display: grid; }
+.mark-name b { font-size: 17px; font-weight: 800; line-height: 1.25; letter-spacing: normal; }
+.mark-name small, .mark-end { color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: normal; text-transform: none; font-variant-numeric: tabular-nums; }
+.mark-star { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--mark); }
+.mark-strip .mark-star svg { width: 18px; height: 18px; fill: #0b1529; }
+:root[data-theme="light"] .mark-star svg { fill: #fff; }
+.mark-strip .mark-ring { flex: none; width: 54px; height: 54px; }
+.mark-ring circle { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke: color-mix(in srgb, var(--mark) 25%, transparent); }
+.mark-ring .value { stroke: var(--mark); }
+.mark-ring text { fill: var(--text); font-size: 14px; font-weight: 800; }
+.marked.marked { border-color: color-mix(in srgb, var(--mark) 60%, var(--line)); box-shadow: 0 20px 44px -24px color-mix(in srgb, var(--mark) 80%, transparent); }
+/* A book's explanation: page, Arabic text and mnemonic on their own lines, each in its own direction. */
+.q-why { white-space: pre-line; unicode-bidi: plaintext; text-align: start; }
