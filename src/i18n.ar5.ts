@@ -411,5 +411,7 @@ export const ar5: Record<string, string> = {
   "MEDQUEST Books": "كتب MEDQUEST", "Ready-made books for every student. Download one and it goes to its own shelf, ready for Practice and the games.": "كتب جاهزة لكل الطلبة. حمّل الكتاب ينزل على الرف بتاعه، جاهز للتدريب والألعاب.",
   "{n} questions · {c} topics": "{n} سؤال · {c} موضوع", "{n} High yield": "{n} مهم", "{n} Repeated": "{n} متكرر", "{n} Normal": "{n} عادي",
   Download: "حمّل", "Downloading…": "بيتحمّل…", "Saved on this device": "متخزن على الجهاز",
+  "Topics and questions in each": "المواضيع وعدد أسئلة كل واحد",
+  "Study chapters": "ذاكر الفصول", Change: "غيّر", Minimize: "صغّر", "Practice this book": "اتدرّب على الكتاب ده", "Choose chapters": "اختار فصل أو أكتر", "Drag over the boxes": "اسحب على المربعات تختار كذا فصل", "{n} chapters": "الفصول المختارة: {n}", "All chapters": "كل الفصول", "{n} questions": "{n} سؤال",
   "Could not download. Check the internet and the free space on this device, then try again.": "التحميل ما كملش. اتأكد من النت ومن المساحة على الجهاز، وجرّب تاني.",
 };

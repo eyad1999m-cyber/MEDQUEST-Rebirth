@@ -4,8 +4,11 @@ import { indexEntries, readBook, readPageSeen, readPageTimes, topicsFromOutline,
 import { markGone } from "../cloud/syncGone";
 import { heardFromAccount } from "../others";
 import { SYNC_EVENT } from "../cloud/studySync";
+import { studentFiles } from "../library/ourBooks";
+import { practise, questionsOnly, withQuestionBooks } from "../qbook/open";
+import { readBank } from "../qbook/bank";
 import { OPEN_BOOK, openBook as openInReader, readShelf, shelve, type Shelf } from "../library/shelf";
-import { checkPdf, listFiles, loadFile, saveFile } from "../tutor/readerStore";
+import { checkPdf, loadFile, saveFile } from "../tutor/readerStore";
 import { pageCount, pagesLabel, pageWeights, topicRanges, topicWeight } from "./scanTopics";
 import { bookPageTexts, matchTopics, parsePages, parseTopicList, readScanned, readTopics, type Found, type FoundTopic } from "./readTopics";
 import { OPEN_CARDS, OPEN_CARDS_KEY, OPEN_DECK_KEY } from "../practice/reminders";
@@ -129,7 +132,7 @@ function Setup({ create, initial, cancel, repage }: { create: (p: Plan) => void;
     [minutes, setMinutes] = useState("60"),
     [error, setError] = useState("");
   // Every book saved in this browser (Library, Professor AI or here), with its Library subject.
-  const refreshBooks = () => listFiles().then(fs => {
+  const refreshBooks = () => studentFiles().then(withQuestionBooks).then(fs => {
     const shelf = readShelf(localStorage);
     const all = fs.map(f => ({ id: f.id, name: f.name.replace(/\.pdf$/i, ""), subject: shelf[f.id]?.subject ?? tr("Unsorted"), shelf: shelf[f.id]?.shelf ?? tr("study") }));
     setBooks(all);
@@ -148,7 +151,8 @@ function Setup({ create, initial, cancel, repage }: { create: (p: Plan) => void;
     if (!id) return;
     setReading("Reading the book's topics…");
     try {
-      const f = await loadFile(id);
+      // A MEDQUEST book is here as questions only: its topics come from them, not from a PDF.
+      const f = await loadFile(id) ?? (readBank()[id] && { id, name: id, bytes: new ArrayBuffer(0) });
       if (!f) throw new Error("missing");
       const r = await readTopics(f, as, books.find(b => b.id === id)?.subject ?? (exam.trim() || "Unsorted"));
       setFound(r.topics.map(t => ({ ...t, on: r.topics.length <= 8 }))); setQuery(""); setSource(r.source); setReading("");
@@ -271,7 +275,7 @@ function Setup({ create, initial, cancel, repage }: { create: (p: Plan) => void;
           <b>{tr("Speed test")}</b>
           <small>{tr("Read 3 or more pages of your book the way you really study, then come back and press Check. The plan is built on your own minutes a page.")}</small>
           <div className="pl-row">
-            <button type="button" disabled={!bookId} onClick={() => openInReader(bookId, Math.max(1, topics.find(t => t.fileId === bookId)?.from ?? 1))}>{tr("Start the test in the reader")}</button>
+            <button type="button" disabled={!bookId || kind === "questions"} onClick={() => openInReader(bookId, Math.max(1, topics.find(t => t.fileId === bookId)?.from ?? 1))}>{tr("Start the test in the reader")}</button>
             <button type="button" disabled={!bookId} onClick={() => {
               const r = measuredPace(readPageTimes(bookId), mpp);
               if (!r) return setTestNote(tr("Not enough yet: read at least 3 pages for 30 seconds or more each."));
@@ -458,6 +462,7 @@ function PlanView({ plan, sessions, update, told, remove, edit }: { plan: Plan; 
     location.hash = "#practice";
   }
   function openBook(id: string, page?: number) {
+    if (questionsOnly(id) && practise(id)) return;
     window.dispatchEvent(new CustomEvent(OPEN_BOOK, { detail: page ? { id, page } : id }));
     location.hash = "#professor-ai";
   }

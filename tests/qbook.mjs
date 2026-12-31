@@ -122,3 +122,8 @@ test("a numbered line inside an explanation does not swallow the next question; 
   assert.deepEqual(qs.map((q) => [q.no, q.answer, q.choices.length]), [[321, 5, 6], [322, 5, 6]]);
   assert.equal(qs[0].explanation, "Book p.2\nthe sum is 11. More than 5 is ready. Mnemonic: add them 5 / 39");
 });
+
+test("choices go past F when the book lists more", () => {
+  const all = "ABCDEFGHI".split(""), [q] = parseQuestions(`1. Stem\n${all.map((l) => `${l}. choice ${l}`).join("\n")}\nAnswer: H) choice H p.54`);
+  assert.deepEqual([q.choices.length, q.answer, q.explanation], [9, 7, "p.54"]);
+});

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Download, FileQuestion, Network, Plus, Trash2 } from "lucide-react";
-import { listFiles, loadFile, saveFile, type FileInfo } from "../tutor/readerStore";
+import { BookOpen, Download, FileQuestion, Network, Plus, Target, Trash2 } from "lucide-react";
+import { loadFile, saveFile, type FileInfo } from "../tutor/readerStore";
 import { scanBook } from "../tutor/pdf";
 import { dropQuestions, READER, readBank, scanQuestions, QBANK_EVENT, toRow } from "../qbook/bank";
 import MedquestBooks from "./MedquestBooks";
@@ -9,6 +9,8 @@ import "./library.css";
 import { bump } from "../achievements/engine.ts";
 import { tr } from "../i18n";
 import { LIBRARY_SHELF } from "../navigation";
+import { practise, withQuestionBooks } from "../qbook/open";
+import { studentFiles } from "./ourBooks";
 
 const shelves: [Shelf, string, typeof BookOpen][] = [["study", "Study books", BookOpen], ["questions", "Question books", FileQuestion]];
 const size = (n: number) => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB";
@@ -24,7 +26,7 @@ export default function Library() {
     [adding, setAdding] = useState(false),
     [notice, setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const refresh = () => { listFiles().then(setFiles, () => setFiles([])); setEntries(readShelf(localStorage)); };
+  const refresh = () => { studentFiles().then(setFiles, () => setFiles([])); setEntries(readShelf(localStorage)); };
   useEffect(refresh, []);
   useEffect(() => sessionStorage.removeItem(LIBRARY_SHELF), []);
   const [bank, setBank] = useState(() => readBank());
@@ -37,7 +39,7 @@ export default function Library() {
       loadFile(f.id).then(x => x && scanQuestions(x.id, x.name, x.bytes, entries[f.id].subject)).catch(() => { /* not a readable PDF */ });
     }
   }, [files, entries, bank]);
-  const groups = bySubject(files, entries, shelf),
+  const groups = bySubject(shelf === "questions" ? withQuestionBooks(files) : files, entries, shelf),
     subjects = [...new Set(Object.values(entries).map(e => e.subject))].sort(),
     // A PDF opened in Professor AI lands on the study shelf, so question books must be pickable from there too.
     loose = files.filter(f => shelf === "questions" ? entries[f.id]?.shelf !== "questions" : !entries[f.id]),
@@ -55,7 +57,8 @@ export default function Library() {
     }
     shelve(localStorage, ids, { subject, shelf });
     // Read each book's topics now, so Study Plan and Focus Lab can use it before it is opened in Professor AI.
-    for (const id of ids) loadFile(id).then((f): Promise<unknown> | undefined => f && (shelf === "questions" ? scanQuestions(f.id, f.name, f.bytes, subject.trim()) : scanBook(f.id, f.name, f.bytes))).catch(() => { /* not a readable PDF: topics can be added in the reader */ });
+    // One new question book goes straight to its chapters in Practice, unless the student has moved to another page.
+    for (const id of ids) loadFile(id).then((f): Promise<unknown> | undefined => f && (shelf === "questions" ? scanQuestions(f.id, f.name, f.bytes, subject.trim()).then(() => { if (ids.length === 1 && location.hash === "#library") study(id); }) : scanBook(f.id, f.name, f.bytes))).catch(() => { /* not a readable PDF: topics can be added in the reader */ });
     setAdding(false);
     setPicked([]);
     setChosen([]);
@@ -67,6 +70,8 @@ export default function Library() {
     window.dispatchEvent(new CustomEvent(OPEN_BOOK, { detail: id }));
     location.hash = "#professor-ai";
   }
+  /** A question book opens on its chapters in Practice, never as a PDF (owner's rule). */
+  const study = (id: string) => { if (!practise(id)) setNotice(tr("No numbered questions found in this book. Is it a study book?")); };
 
   return (
     <article className="library">
@@ -76,7 +81,7 @@ export default function Library() {
         ))}
         <button role="tab" aria-selected={ours} onClick={() => setOurs(true)}><Download /> {tr("MEDQUEST Books")}</button>
       </div>
-      {ours ? <MedquestBooks files={files} entries={entries} open={open} saved={refresh} /> : <>
+      {ours ? <MedquestBooks bank={bank} entries={entries} practise={study} saved={refresh} /> : <>
       <form className="lib-add" onSubmit={add}>
         <h3><Plus /> Add {shelf === "study" ? "study" : "question"} books</h3>
         <label>{tr("Subject")}
@@ -110,13 +115,13 @@ export default function Library() {
             <ul>
               {g.files.map(f => (
                 <li key={f.id}>
-                  <button className="lib-open" onClick={() => open(f.id)} title={tr("Open in Professor AI")}>
-                    <BookOpen /> <span>{f.name.replace(/\.pdf$/i, "")}</span>
+                  <button className="lib-open" onClick={() => shelf === "questions" ? study(f.id) : open(f.id)} title={tr(shelf === "questions" ? "Practice this book" : "Open in Professor AI")}>
+                    {shelf === "questions" ? <Target /> : <BookOpen />} <span>{f.name.replace(/\.pdf$/i, "")}</span>
                   </button>
                   {shelf === "study" && <button className="lib-remove lib-map" aria-label={`Knowledge Map of ${f.name}`} title="Knowledge Map in My Studies"
                     onClick={() => { sessionStorage.setItem("medquest.studies.showmap", f.id); location.hash = "#my-studies"; }}><Network /></button>}
-                  <small>{size(f.size)}</small>
-                  <button className="lib-remove" aria-label={`Remove ${f.name} from the library`} title={tr("Remove from the library (the file stays in Professor AI)")}
+                  {f.size > 0 && <small>{size(f.size)}</small>}
+                  <button className="lib-remove" aria-label={`Remove ${f.name} from the library`} title={tr(f.size ? "Remove from the library (the file stays in Professor AI)" : "Remove")}
                     onClick={() => { unshelve(localStorage, f.id); dropQuestions(f.id); refresh(); }}><Trash2 /></button>
                   {shelf === "questions" && <Chapters list={bank[f.id]?.chapters} />}
                 </li>
