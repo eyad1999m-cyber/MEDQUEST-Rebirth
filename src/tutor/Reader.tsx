@@ -1323,6 +1323,13 @@ export default function Reader({
   const later = (a: Annotation) => { const p = voiceNotes.playing; return !!p && a.created > p.clip.start + p.at && a.created <= p.clip.start + p.clip.ms; };
   const [sidePick, setSidePick] = useState(false);
   const videos = useLectureVideos(active), [vidOpen, setVidOpen] = useState(false);
+  // The video takes room from the book: fit the page to what is left, and give the old zoom back after.
+  useEffect(() => {
+    if (!vidOpen) return;
+    const before = zoomNow.current;
+    void fit();
+    return () => setZoom(before);
+  }, [vidOpen]);
   useEffect(() => { if (panel) { setSheet(""); setSidePick(false); } }, [panel]); // one open list or settings sheet at a time
   const inkSheet = sheet === "pen" || sheet === "marker";
   /** Top bar: the first press takes the tool, the next one opens its settings. */
@@ -2111,8 +2118,8 @@ export default function Reader({
         </div>
       )}
 
+      <div className="reader-split">
       {vidOpen && videos.length > 0 && <LectureDock names={videos} close={() => setVidOpen(false)} />}
-
       <div className="reader-body">
         {rail ? (
           <div className="reader-rail" role="toolbar" aria-label={i18n("Book bar")}>
@@ -2550,6 +2557,7 @@ export default function Reader({
             </ul>
           </aside>
         )}
+      </div>
       </div>
       {notice && <p className="reader-notice" role="status" onClick={() => setNotice("")}>{notice}</p>}
       {children}
