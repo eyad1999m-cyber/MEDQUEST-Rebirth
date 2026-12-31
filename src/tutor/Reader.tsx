@@ -1,4 +1,5 @@
 import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
+import { LectureDock, useLectureVideos } from "./LectureVideos";
 import { HomeSteps } from "../guide/HomeScreen";
 import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
@@ -11,7 +12,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
   ArrowLeftRight, Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eraser, Eye, ImagePlus, Move, EyeOff, FileText, FolderOpen, Lasso, PanelLeftClose, PanelLeftOpen, Redo2, PaintBucket, Mic, Play, Settings, Shapes, Type, TextSelect, Palette, CircleHelp, Wand2, Upload,
-  Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
+  Clapperboard, Highlighter, Languages, Layers, ListTree, Maximize2, MessageSquare, Minimize2, Pin, PinOff, Square, CornerDownLeft, MessageSquarePlus, NotebookPen, PenLine, Scan, Volume2, Search, SquareStack, Star, Sparkles, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut,
   Flag, FlagTriangleRight, Trophy } from "lucide-react";
 import { openPdf, outlineEntries, pageTexts, pdfjs } from "./pdf";
 import { cachedWords, cacheWords, cleanWords, columnOrder, looksScanned, onlyPicture, ocrCanvas, ocrText, pictureOf, readAhead, readFront, readPicture, warmOcr, type OcrWord } from "./ocr";
@@ -1321,6 +1322,7 @@ export default function Reader({
   /** While a recording plays, what was written after that moment of it waits, faint. */
   const later = (a: Annotation) => { const p = voiceNotes.playing; return !!p && a.created > p.clip.start + p.at && a.created <= p.clip.start + p.clip.ms; };
   const [sidePick, setSidePick] = useState(false);
+  const videos = useLectureVideos(active), [vidOpen, setVidOpen] = useState(false);
   useEffect(() => { if (panel) { setSheet(""); setSidePick(false); } }, [panel]); // one open list or settings sheet at a time
   const inkSheet = sheet === "pen" || sheet === "marker";
   /** Top bar: the first press takes the tool, the next one opens its settings. */
@@ -2109,6 +2111,8 @@ export default function Reader({
         </div>
       )}
 
+      {vidOpen && videos.length > 0 && <LectureDock names={videos} close={() => setVidOpen(false)} />}
+
       <div className="reader-body">
         {rail ? (
           <div className="reader-rail" role="toolbar" aria-label={i18n("Book bar")}>
@@ -2120,6 +2124,7 @@ export default function Reader({
             <button data-tour="notebook" title={i18n("Study notebook: write with the pen")} disabled={!file} aria-pressed={!!inkPage} onClick={() => inkPage ? setInkPage(null) : openBook()}><NotebookPen /><small>{i18n("Notebook")}</small></button>
             <button title={i18n("Select an area (scanned books)")} disabled={!file} aria-pressed={area && !areaTr} onClick={() => { endTyping(); setArea(!(area && !areaTr)); setAreaTr(false); setDraw(false); setSheet(""); clearSelection(); }}><Scan /><small>{i18n("Area")}</small></button>
             <button className={voiceNotes.recording ? "on-air" : undefined} data-tour="voice" title={i18n("Voice recordings")} disabled={!file} aria-expanded={panel === "voice"} onClick={() => setPanel(panel === "voice" ? "" : "voice")}><Mic /><small>{voiceNotes.recording ? clock(voiceNotes.ms) : i18n("Record")}</small></button>
+            {videos.length > 0 && <button title={i18n("Lecture videos")} aria-pressed={vidOpen} onClick={() => setVidOpen(!vidOpen)}><Clapperboard /><small>{i18n("Video")}</small></button>}
             <button className="rail-help" title={i18n("The tools of the reader, one by one")} disabled={!file} onClick={() => dispatchEvent(new CustomEvent(LESSON_EVENT, { detail: readerLesson }))}><CircleHelp /><small>{i18n("How to use")}</small></button>
             <button className="rail-set" data-tour="side" title={i18n("Bar settings")} aria-expanded={sidePick} onClick={() => setSidePick(!sidePick)}><Settings /><small>{i18n("Settings")}</small></button>
             <button className="rail-close" title={i18n("Close this bar")} onClick={() => { setRail(false); setPanel(""); setSidePick(false); }}><PanelLeftClose /></button>
