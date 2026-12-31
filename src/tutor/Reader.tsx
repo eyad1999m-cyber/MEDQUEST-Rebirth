@@ -1,5 +1,5 @@
 import { decks as cardDecks, findDeck, newCardId, putCard, readCards, readDeckNames } from "../practice/cards";
-import { LectureDock, useLectureVideos } from "./LectureVideos";
+import { LectureDock, readLectureLayout, readLectureSize, useLectureVideos } from "./LectureVideos";
 import { HomeSteps } from "../guide/HomeScreen";
 import { LESSON_EVENT, READER_EVENT, type ReaderShow } from "../guide/tour";
 import { readerLesson } from "../guide/readerLesson";
@@ -1327,9 +1327,11 @@ export default function Reader({
   useEffect(() => {
     if (!vidOpen) return;
     const before = zoomNow.current;
-    void fit();
     return () => setZoom(before);
   }, [vidOpen]);
+  const [vidSize, setVidSize] = useState(readLectureSize);
+  const [vidLayout, setVidLayout] = useState(readLectureLayout);
+  useEffect(() => { if (vidOpen && vidLayout !== "only") void fit(); }, [vidOpen, vidSize, vidLayout]);
   useEffect(() => { if (panel) { setSheet(""); setSidePick(false); } }, [panel]); // one open list or settings sheet at a time
   const inkSheet = sheet === "pen" || sheet === "marker";
   /** Top bar: the first press takes the tool, the next one opens its settings. */
@@ -2119,7 +2121,7 @@ export default function Reader({
       )}
 
       <div className="reader-split">
-      {vidOpen && videos.length > 0 && <LectureDock names={videos} close={() => setVidOpen(false)} />}
+      {vidOpen && videos.length > 0 && <LectureDock names={videos} close={() => setVidOpen(false)} size={vidSize} resize={setVidSize} layout={vidLayout} arrange={setVidLayout} />}
       <div className="reader-body">
         {rail ? (
           <div className="reader-rail" role="toolbar" aria-label={i18n("Book bar")}>

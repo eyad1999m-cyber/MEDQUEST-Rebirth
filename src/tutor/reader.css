@@ -869,11 +869,19 @@ button.upload-pic { cursor: pointer; }
 .lecture-dock { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .lecture-dock > div { display: flex; gap: 6px; }
 .lecture-dock select { flex: 1; min-width: 0; }
-.lecture-dock video { width: 100%; max-height: 40vh; background: #000; }
-/* Wide screens: the video beside the book, so both are read at once. */
-@media (orientation: landscape) and (min-width: 700px) {
-  .reader-split { flex-direction: row; }
-  .reader-split > .reader-body { min-width: 0; }
-  .lecture-dock { order: 1; width: 50%; justify-content: center; border-bottom: 0; border-left: 1px solid var(--line); }
-  .lecture-dock video { max-height: calc(100% - 50px); min-height: 0; }
-}
+.lecture-dock video { width: 100%; background: #000; }
+.lecture-dock[data-layout="top"] video { max-height: 34vh; }
+.lecture-dock[data-layout="top"][data-size="1"] video { max-height: 42vh; }
+.lecture-dock[data-layout="top"][data-size="2"] video { max-height: 50vh; }
+/* Beside the book, so both are read at once. */
+.reader-split:has(> .lecture-dock[data-layout="side"]) { flex-direction: row; }
+.reader-split > .reader-body { min-width: 0; }
+.lecture-dock[data-layout="side"] { order: 1; width: 50%; justify-content: center; border-bottom: 0; border-left: 1px solid var(--line); }
+.lecture-dock[data-layout="side"][data-size="1"] { width: 58%; }
+.lecture-dock[data-layout="side"][data-size="2"] { width: 66%; }
+.lecture-dock[data-layout="side"] video { max-height: calc(100% - 50px); min-height: 0; }
+/* The video alone: the book waits behind it. */
+.lecture-dock[data-layout="only"] { flex: 1; min-height: 0; }
+.lecture-dock[data-layout="only"] video { flex: 1; min-height: 0; }
+.lecture-dock[data-layout="only"] ~ .reader-body { display: none; }
+.lecture-dock button[aria-pressed="true"] { background: var(--line); outline: 1px solid currentColor; }
