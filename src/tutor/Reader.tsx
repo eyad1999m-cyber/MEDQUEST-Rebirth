@@ -1334,6 +1334,7 @@ export default function Reader({
   const [vidLayout, setVidLayout] = useState(readLectureLayout);
   useEffect(() => {
     if (!vidOpen || vidLayout === "only") return;
+    if (vidLayout === "audio") { setZoom(zoomBefore.current); return; }
     if (vidLayout === "float") setZoom(zoomBefore.current); else void fit(); // a floating video takes no room from the book
   }, [vidOpen, vidSize, vidLayout]);
   useEffect(() => { if (panel) { setSheet(""); setSidePick(false); } }, [panel]); // one open list or settings sheet at a time
