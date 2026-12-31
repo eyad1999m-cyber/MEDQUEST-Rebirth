@@ -1,6 +1,6 @@
 // Lecture videos kept on this student's account (bucket "lectures", migration 0054), played above the open book.
-import { useEffect, useState } from "react";
-import { Columns2, Rows2, Square, X, ZoomIn } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Columns2, GripHorizontal, PictureInPicture2, Rows2, Square, X, ZoomIn } from "lucide-react";
 import { supabase } from "../cloud/client";
 import { t as i18n } from "../i18n";
 
@@ -23,14 +23,43 @@ export function useLectureVideos(active: boolean) {
 const SIZES = 3, sizeKey = "medquest.lecture.size";
 export const readLectureSize = () => Number(localStorage.getItem(sizeKey)) % SIZES || 0;
 
-export type Layout = "side" | "top" | "only";
-const layoutKey = "medquest.lecture.layout", layouts = [["side", "Video beside the book", Columns2], ["top", "Video above the book", Rows2], ["only", "Video alone", Square]] as const;
-export const readLectureLayout = (): Layout => layouts.find(([l]) => l === localStorage.getItem(layoutKey))?.[0] ?? (matchMedia("(orientation: landscape) and (min-width: 700px)").matches ? "side" : "top");
+export type Layout = "float" | "side" | "top" | "only";
+const atKey = "medquest.lecture.window", widths = [36, 48, 64]; // the floating window, percent of the reader
+const layoutKey = "medquest.lecture.layout", layouts = [["float", "Floating video", PictureInPicture2], ["side", "Video beside the book", Columns2], ["top", "Video above the book", Rows2], ["only", "Video alone", Square]] as const;
+export const readLectureLayout = (): Layout => layouts.find(([l]) => l === localStorage.getItem(layoutKey))?.[0] ?? "float";
 
 export function LectureDock({ names, close, size, resize, layout, arrange }: { names: string[]; close: () => void; size: number; resize: (size: number) => void; layout: Layout; arrange: (layout: Layout) => void }) {
   const [name, setName] = useState(() => { const last = localStorage.getItem("medquest.lecture.last"); return last && names.includes(last) ? last : names[0]; });
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
+  const [spot, setSpot] = useState<{ x: number; y: number } | null>(() => { try { return JSON.parse(localStorage.getItem(atKey) ?? "null"); } catch { return null; } });
+  const held = useRef<{ x: number; y: number } | null>(null);
+  const grab = (e: React.PointerEvent<HTMLElement>) => {
+    const dock = e.currentTarget.closest<HTMLElement>(".lecture-dock")!;
+    held.current = { x: e.clientX - dock.offsetLeft, y: e.clientY - dock.offsetTop };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const drag = (e: React.PointerEvent<HTMLElement>) => {
+    if (!held.current) return;
+    const dock = e.currentTarget.closest<HTMLElement>(".lecture-dock")!, room = dock.parentElement!;
+    const within = (v: number, max: number) => Math.round(Math.max(0, Math.min(v, max)));
+    setSpot({ x: within(e.clientX - held.current.x, room.clientWidth - dock.offsetWidth), y: within(e.clientY - held.current.y, room.clientHeight - dock.offsetHeight) });
+  };
+  const drop = () => { held.current = null; try { if (spot) localStorage.setItem(atKey, JSON.stringify(spot)); } catch {} };
+  // The window stays on the screen when it grows, its video loads or the iPad turns.
+  const shell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const dock = shell.current;
+    if (!dock || layout !== "float") return;
+    const watch = new ResizeObserver(() => setSpot((at) => {
+      if (!at) return at;
+      const room = dock.parentElement!, x = Math.max(0, Math.min(at.x, room.clientWidth - dock.offsetWidth)), y = Math.max(0, Math.min(at.y, room.clientHeight - dock.offsetHeight));
+      return x === at.x && y === at.y ? at : { x, y };
+    }));
+    watch.observe(dock); watch.observe(dock.parentElement!);
+    return () => watch.disconnect();
+  }, [layout]);
+  const place = layout !== "float" ? undefined : { width: `${widths[size]}%`, ...(spot && { left: spot.x, top: spot.y, right: "auto" }) };
   useEffect(() => {
     let off = false;
     setUrl(""); setFailed(false);
@@ -44,8 +73,9 @@ export function LectureDock({ names, close, size, resize, layout, arrange }: { n
   }, [name]);
   const at = `medquest.lecture.at.${name}`;
   return (
-    <div className="lecture-dock" data-size={size} data-layout={layout}>
+    <div ref={shell} className="lecture-dock" data-size={size} data-layout={layout} style={place}>
       <div>
+        {layout === "float" && <span className="lecture-grip" title={i18n("Drag to move")} onPointerDown={grab} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}><GripHorizontal /></span>}
         <select aria-label={i18n("Lecture")} value={name} onChange={(e) => { setName(e.target.value); try { localStorage.setItem("medquest.lecture.last", e.target.value); } catch {} }}>
           {names.map((n) => <option key={n} value={n}>{n.replace(/\.mp4$/, "")}</option>)}
         </select>

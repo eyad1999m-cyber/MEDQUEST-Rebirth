@@ -1324,14 +1324,18 @@ export default function Reader({
   const [sidePick, setSidePick] = useState(false);
   const videos = useLectureVideos(active), [vidOpen, setVidOpen] = useState(false);
   // The video takes room from the book: fit the page to what is left, and give the old zoom back after.
+  const zoomBefore = useRef(1);
   useEffect(() => {
     if (!vidOpen) return;
-    const before = zoomNow.current;
+    const before = zoomBefore.current = zoomNow.current;
     return () => setZoom(before);
   }, [vidOpen]);
   const [vidSize, setVidSize] = useState(readLectureSize);
   const [vidLayout, setVidLayout] = useState(readLectureLayout);
-  useEffect(() => { if (vidOpen && vidLayout !== "only") void fit(); }, [vidOpen, vidSize, vidLayout]);
+  useEffect(() => {
+    if (!vidOpen || vidLayout === "only") return;
+    if (vidLayout === "float") setZoom(zoomBefore.current); else void fit(); // a floating video takes no room from the book
+  }, [vidOpen, vidSize, vidLayout]);
   useEffect(() => { if (panel) { setSheet(""); setSidePick(false); } }, [panel]); // one open list or settings sheet at a time
   const inkSheet = sheet === "pen" || sheet === "marker";
   /** Top bar: the first press takes the tool, the next one opens its settings. */

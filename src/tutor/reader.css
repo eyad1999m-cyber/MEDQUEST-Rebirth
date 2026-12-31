@@ -865,7 +865,7 @@ input[type="color"].ink-custom::-webkit-color-swatch { border: 0; }
 button.upload-pic { cursor: pointer; }
 .paste-box { min-height: 64px; border: 2px dashed #7047cf; border-radius: 12px; background: #fff; color: #222; padding: 10px; -webkit-user-select: text; user-select: text; }
 .nb-name small { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-.reader-split { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.reader-split { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .lecture-dock { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .lecture-dock > div { display: flex; gap: 6px; }
 .lecture-dock select { flex: 1; min-width: 0; }
@@ -885,3 +885,13 @@ button.upload-pic { cursor: pointer; }
 .lecture-dock[data-layout="only"] video { flex: 1; min-height: 0; }
 .lecture-dock[data-layout="only"] ~ .reader-body { display: none; }
 .lecture-dock button[aria-pressed="true"] { background: var(--line); outline: 1px solid currentColor; }
+/* A small window over the book: the book keeps the whole height. */
+.lecture-dock[data-layout="float"] { max-height: calc(100% - 8px); position: absolute; z-index: 9; top: 8px; right: 8px; min-width: 260px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: rgb(var(--s2)); box-shadow: 0 10px 30px #0008; }
+.lecture-dock[data-layout="float"] > div { flex-wrap: wrap; }
+.lecture-dock[data-layout="float"] select { order: 1; flex-basis: 100%; }
+.lecture-grip { display: grid; place-items: center; flex: 1; min-width: 36px; cursor: move; touch-action: none; }
+.lecture-dock[data-layout="float"] video { flex: 0 1 auto; min-height: 0; }
+.lecture-dock[data-layout="float"] > div { gap: 2px; }
+.lecture-dock[data-layout="float"] button { flex: none; width: 34px; min-width: 0; height: 34px; min-height: 0; padding: 0; display: grid; place-items: center; }
+.lecture-dock[data-layout="float"] select { min-height: 0; height: 32px; padding-block: 0; }
+.lecture-dock[data-layout="float"] .lecture-grip { min-width: 28px; }
