@@ -1,13 +1,17 @@
 import { sessionId } from "./model";
-import { useState } from "react";
-import { seed, fresh, defaults, type Chat, type Turn } from "./model";
+import { useEffect, useState } from "react";
+import { fresh, defaults, type Chat, type Turn } from "./model";
 import { demoService } from "./service";
+import type { ReaderContext } from "./annotations";
+import { bump, bumpMax } from "../achievements/engine.ts";
 export function useChats() {
-  const [list, set] = useState(() => [seed()]),
+  const [list, set] = useState(() => [fresh()]),
     [id, select] = useState(list[0].id),
     [prefs, save] = useState(defaults),
-    [pending, wait] = useState<{ turn: string; controller: AbortController }>();
+    [pending, wait] = useState<{ turn: string; controller: AbortController }>(),
+    [partial, setPartial] = useState(""); // the answer so far, while it is still being written
   const c = list.find((x) => x.id === id)!;
+  useEffect(() => { bumpMax(localStorage, "ai.chats", list.length - 1); }, [list.length]);
   function patch(data: Partial<Chat>, key = id) {
     set((all) => all.map((x) => (x.id === key ? { ...x, ...data } : x)));
   }
@@ -44,11 +48,13 @@ export function useChats() {
       ),
     );
   }
-  async function send(prompt = c.draft.trim(), previous?: Turn) {
+  async function send(prompt = c.draft.trim(), previous?: Turn, context?: ReaderContext) {
     if (!prompt || pending) return;
-    const turn = previous ?? { prompt, id: sessionId() };
+    const turn: Turn = previous ?? { prompt, id: sessionId(), context };
+    context = turn.context;
     const controller = new AbortController();
     wait({ turn: turn.id, controller });
+    if (!previous) { bump(localStorage, "ai.asked"); bumpMax(localStorage, "ai.deep", c.turns.length + 1); }
     if (!previous)
       patch({
         turns: [...c.turns, turn],
@@ -65,21 +71,23 @@ export function useChats() {
       const reply = await demoService.respond(
         {
           mode: c.mode,
-          selected: c.selected,
           preferences: prefs,
           prompt,
+          context,
           turns: previous
             ? c.turns.slice(0, c.turns.indexOf(previous))
             : c.turns,
         },
         controller.signal,
+        setPartial,
       );
-      update(turn.id, { reply: { ...reply, answer: previous?.reply?.answer } });
+      update(turn.id, { reply });
     } catch (e) {
       update(turn.id, {
         status: e instanceof Error ? e.message : "Demo unavailable",
       });
     } finally {
+      setPartial("");
       wait(undefined);
     }
   }
@@ -95,6 +103,7 @@ export function useChats() {
     send,
     update,
     pending,
+    partial,
     stop,
   };
 }

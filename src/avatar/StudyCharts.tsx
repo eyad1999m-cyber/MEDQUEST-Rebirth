@@ -1,5 +1,6 @@
 import { readSamples } from "../focus/samples";
 import { hours, studyAnalytics, weekdays } from "../stats";
+import { tr } from "../i18n";
 
 const short = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en", o);
 const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`;
@@ -27,7 +28,8 @@ function Bars({ title, data }: { title: string; data: { label: string; tip: stri
 
 const level = (m: number | null) => (m === null ? "future" : m === 0 ? 0 : m < 30 ? 1 : m < 60 ? 2 : m < 120 ? 3 : 4);
 
-export function StudyCharts() {
+export type Range = "week" | "month" | "year";
+export function StudyCharts({ range }: { range: Range }) {
   const a = studyAnalytics(readSamples(localStorage));
   const tiles: [string, string, string][] = [
     ["Current study streak", `${a.current} day${a.current === 1 ? "" : "s"}`, "Days in a row, up to today"],
@@ -37,7 +39,7 @@ export function StudyCharts() {
   ];
   return (
     <section className="study-stats" aria-labelledby="study-analytics-title">
-      <h2 id="study-analytics-title">Visual analytics</h2>
+      <h2 id="study-analytics-title">{tr("Visual analytics")}</h2>
       <div className="stats-grid">
         {tiles.map(([label, value, hint]) => (
           <div key={label} className="stat-tile" title={hint}>
@@ -48,11 +50,12 @@ export function StudyCharts() {
         ))}
       </div>
       <div className="study-charts">
-        <Bars title="This week" data={a.week.map((d) => ({ label: short(d.date, { weekday: "narrow" }), tip: short(d.date, { weekday: "long", day: "numeric", month: "short" }), minutes: d.minutes }))} />
-        <Bars title="Last 12 months" data={a.year.map((d) => ({ label: short(d.month, { month: "narrow" }), tip: short(d.month, { month: "long", year: "numeric" }), minutes: d.minutes }))} />
+        {range === "week" && <Bars title={tr("This week")} data={a.week.map((d) => ({ label: short(d.date, { weekday: "narrow" }), tip: short(d.date, { weekday: "long", day: "numeric", month: "short" }), minutes: d.minutes }))} />}
+        {range === "month" && <Bars title={tr("Last 30 days")} data={a.month.map((d, i) => ({ label: i % 5 === 4 ? String(d.date.getDate()) : "", tip: short(d.date, { weekday: "long", day: "numeric", month: "short" }), minutes: d.minutes }))} />}
+        {range === "year" && <Bars title={tr("Last 12 months")} data={a.year.map((d) => ({ label: short(d.month, { month: "narrow" }), tip: short(d.month, { month: "long", year: "numeric" }), minutes: d.minutes }))} />}
       </div>
       <figure className="study-chart heatmap">
-        <figcaption>Study heatmap · last 12 months</figcaption>
+        <figcaption>{tr("Study heatmap · last 12 months")}</figcaption>
         <div className="heatmap-scroll">
           <div className="heatmap-grid" role="img" aria-label={`Study heatmap: ${a.heatmap.filter((c) => c.minutes).length} study days in the last year`}>
             {a.heatmap.map((c, i) => (

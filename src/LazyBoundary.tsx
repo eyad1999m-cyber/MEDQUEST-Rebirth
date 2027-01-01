@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, type ComponentType, type ReactNode } from "react";
-import { importWithRetry, retryable } from "./lazyRetry";
+import { importWithRetry, outdated, retryable } from "./lazyRetry";
 import { Empty } from "./ui";
+import { tr } from "./i18n";
 
 /**
  * A lazily loaded feature whose download can be retried after a failure.
@@ -11,7 +12,11 @@ export function lazyFeature<M, T extends ComponentType<any>>(
   pick: (module: M) => T,
 ) {
   return retryable(() =>
-    lazy(() => importWithRetry(load).then((module) => ({ default: pick(module) }))),
+    lazy(() => importWithRetry(load).catch(async (error): Promise<M> => {
+      if (!await outdated()) throw error;
+      location.reload();
+      return new Promise(() => {}); // the loading look stays until the new version opens
+    }).then((module) => ({ default: pick(module) }))),
   );
 }
 /** What the boundary needs from a feature: a way to start a fresh download. */
@@ -23,15 +28,14 @@ export function LoadFailure({ label, retry }: { label: string; retry: () => void
     <article className="placeholder" role="alert">
       <h2>{label} could not load</h2>
       <Empty>
-        Check your connection and try again. If MEDQUEST was just updated,
-        reload the page.
+        {tr("Check your connection and try again. If MEDQUEST was just updated, reload the page.")}
       </Empty>
       <div className="row lazy-actions">
         <button className="action" onClick={retry}>
-          Retry
+          {tr("Retry")}
         </button>
         <button className="lazy-reload" onClick={() => location.reload()}>
-          Reload page
+          {tr("Reload page")}
         </button>
       </div>
     </article>

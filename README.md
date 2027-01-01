@@ -1,6 +1,6 @@
 # MEDQUEST Rebirth
 
-A medical study prototype with an illustrated dashboard, a scripted medical tutor and Desk Rush, a three-lane runner with lecture-based demo questions.
+A medical study prototype with an illustrated dashboard, a scripted medical tutor and Desk Rush, a three-lane runner that asks questions from the student's own question books.
 
 ## Run locally
 

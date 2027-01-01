@@ -1,6 +1,6 @@
 # Google Antigravity handoff
 
-Open the repository root as the workspace. The source baseline is `3ede0bdba4f8ceb08f848dac4dc1bd4f91edf9bf` on `master`, including the faster run and question-gate slow motion. Handoff documentation follows that commit. The earlier V0.2 checkpoint is `bee464b`. Use `git log -1` for the current documentation revision.
+Open the repository root as the workspace and work from `master`, which includes Focus Laboratory Phase 6. See [CURRENT_STATE.md](CURRENT_STATE.md) for what it contains. The sections below are a history of checkpoints, oldest first. The Desk Rush V0.2 checkpoint is `bee464b`; the faster run and question-gate slow motion followed in `3ede0bd`.
 
 ## First session
 
@@ -12,9 +12,9 @@ Open the repository root as the workspace. The source baseline is `3ede0bdba4f8c
 | Area | Smoke test |
 | --- | --- |
 | Shell | Start the focus timer, visit Professor AI, return and confirm time advanced. Pause and reset. Answer the daily question, reload and verify the recorded result and XP. |
-| Tutor | Open the sample page citation, answer its quiz, create a thread and attach a filename. Remove the sample cardiac lecture and retry its scripted question to see the missing-source state. |
+| Tutor | With no book saved, confirm the reader shows "No book open". Open a PDF, select words and press Explain. Create a thread and attach a filename. |
 | Character Lab | In development, inspect both doctors in the Desk Rush set. Step through Rear Run. Import a disposable uniform transparent PNG into a test slot, edit its anchor, reload and verify the saved clip. |
-| Desk Rush | Select lectures and doctor. Start, change lane with A/D and arrows, then pause. On touch, swipe and use the buttons. Confirm normal hits consume a shield or heart. At a question, check the slow approach, unlimited reading, disabled steering, action, explanation and results. |
+| Desk Rush | With no question book, confirm the game asks for one. Upload a question book in the Library, then select lectures. Start, change lane with A/D and arrows, then pause. On touch, swipe and use the buttons. Confirm normal hits consume a shield or heart. At a question, check the slow approach, unlimited reading, disabled steering, action, explanation and results. |
 | Responsive layout | Check desktop at 1920×1080 and 1366×768, tablet at 768×1024 and phone in portrait and landscape. Inspect the game HUD and answer targets with the keyboard and touch. |
 
 ## Build and deploy
@@ -48,7 +48,7 @@ Branch `feature/focus-laboratory-v1.1` contains the approved Physical Sample Cab
 
 ## Phase 6 persistent shelf checkpoint
 
-Continue on `feature/focus-laboratory-v1.1`. Sample records retain `medquest.focus.sample.v1.<session-id>` as the source of truth; each record's cabinet location is stored separately as `v2:<page>:<shelf>:<slot>` under its existing position key. Legacy numeric locations migrate on read. Each page has three independently selectable shelves with six slots each. Pages 1–4 are always available, and additional pages appear when existing or future samples need them, so the cabinet does not strand records after 72 slots. Empty-slot selection, Add Sample, sample details, cross-shelf and cross-page moves, and directional depth transitions are in the Focus Laboratory component. Navigation and animation do not delete or recreate sample records.
+This checkpoint is merged into `master`. Sample records retain `medquest.focus.sample.v1.<session-id>` as the source of truth; each record's cabinet location is stored separately as `v2:<page>:<shelf>:<slot>` under its existing position key. Legacy numeric locations migrate on read. Each page has three independently selectable shelves with six slots each. Pages 1–4 are always available, and additional pages appear when existing or future samples need them, so the cabinet does not strand records after 72 slots. Empty-slot selection, Add Sample, sample details, cross-shelf and cross-page moves, and directional depth transitions are in the Focus Laboratory component. Navigation and animation do not delete or recreate sample records.
 
 Verification for this checkpoint: `node --test tests/*.mjs` passed all three suites; `npm run build` passed with the existing chunk-size and ineffective dynamic-import warnings. An isolated Brave run at 1440×1000 and simulated 390×844 verified all three shelves, Pages 1–4 forward and reverse navigation, empty-slot selection without creating a sample, unique sample IDs and positions, details, within-page and cross-page moves, refresh persistence, and no horizontal overflow. The browser run used disposable context storage. Start the preview with `npm run dev` and open `/#focus-lab`. Re-run the committed suites and production build before further changes. No timer, centrifuge, or saved study-session model changes were made for Phase 6.
 
